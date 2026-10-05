@@ -15,6 +15,20 @@
       "when": 1791197406034,
       "tag": "0001_init_app_settings_singleton",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791199957875,
+      "tag": "0002_sd_free_qty_combined_discount",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791200116511,
+      "tag": "0003_wholesale_expenses",
+      "breakpoints": true
     }
   ]
 }

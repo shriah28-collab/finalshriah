@@ -1,3 +1,4 @@
+import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,6 +36,7 @@ type Line = {
   product_id: string;
   name: string;
   qty: number;
+  free_qty?: number; // part of qty given free (still leaves stock, no payable value)
   price: number;
   cost?: number; // for profit estimate
   image_url?: string | null;
@@ -426,12 +428,18 @@ export function TransactionDialog({
   function setQty(id: string, qty: number) {
     setArmedAction(null);
     updateLines(prev => prev
-      .map(l => l.product_id === id ? { ...l, qty } : l)
+      .map(l => l.product_id === id ? { ...l, qty, free_qty: Math.min(l.free_qty ?? 0, qty) || undefined } : l)
       .filter(l => l.qty > 0));
   }
   function setPrice(id: string, price: number) {
     setArmedAction(null);
     updateLines(prev => prev.map(l => l.product_id === id ? { ...l, price } : l));
+  }
+  function setFree(id: string, free: number) {
+    if (!sd.can("allow_free_products")) { showPermissionWarning("allow_free_products"); return; }
+    setArmedAction(null);
+    updateLines(prev => prev.map(l => l.product_id === id
+      ? { ...l, free_qty: Math.max(0, Math.min(l.qty, Math.floor(free))) || undefined } : l));
   }
   function removeLine(id: string) {
     setArmedAction(null);
@@ -444,12 +452,26 @@ export function TransactionDialog({
     // No auto-focus — keyboard should only open on explicit user tap.
   }
 
-  const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
+  const paidQty = (l: Line) => Math.max(0, l.qty - (l.free_qty ?? 0));
+  const subtotal = lines.reduce((s, l) => s + paidQty(l) * l.price, 0);
+  const freeValue = lines.reduce((s, l) => s + (l.free_qty ?? 0) * l.price, 0);
+  const freeQtyTotal = lines.reduce((s, l) => s + (l.free_qty ?? 0), 0);
+  const discountPct = subtotal > 0 ? (discount / subtotal) * 100 : 0;
+  const discountLocked = kind === "sale" && sd.restricted && sd.maxDiscount <= 0;
+  function setDiscountPct(pct: number) {
+    if (discountLocked) { showPermissionWarning("max_discount_pct"); return; }
+    let v = Math.max(0, pct || 0);
+    if (sd.restricted && v > sd.maxDiscount) {
+      showPermissionWarning({ title: "Discount Limit", message: `Maximum allowed discount is ${sd.maxDiscount}%.` });
+      v = sd.maxDiscount;
+    }
+    setDiscount(Math.round(subtotal * v) / 100);
+  }
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
   const total = Math.max(0, subtotal - discount);
   const vatPortion = subtotal - subtotal / 1.15;
   const estProfit = kind === "sale"
-    ? lines.reduce((s, l) => s + l.qty * (l.price - (l.cost ?? 0)), 0) - discount
+    ? lines.reduce((s, l) => s + paidQty(l) * l.price - l.qty * (l.cost ?? 0), 0) - discount
     : 0;
 
   // Payment math (sale)
@@ -503,13 +525,13 @@ export function TransactionDialog({
       }
       if (lines.length === 0) throw new Error("Add at least one product");
       if (kind === "sale" && sd.restricted) {
-        if (editId && !sd.can("allow_invoice_edit")) throw new Error("You are not allowed to edit invoices");
+        if (editId && !sd.can("allow_invoice_edit")) throw new PermissionError("allow_invoice_edit");
         if (subtotal > 0 && discount / subtotal * 100 > sd.maxDiscount + 0.0001)
-          throw new Error(`Discount cannot exceed ${sd.maxDiscount}%`);
+          throw new PermissionError("max_discount_pct");
         if (!sd.can("allow_free_products") && lines.some(l => !(l.price > 0)))
-          throw new Error("Free products (price 0) are not allowed");
+          throw new PermissionError("allow_free_products");
         if (!sd.can("allow_credit_sale") && total - paidAmount > 0.009)
-          throw new Error("Credit / due sales are not allowed. Full payment is required");
+          throw new PermissionError("allow_credit_sale");
       }
       const payload: any = {
         items: lines,
@@ -647,7 +669,7 @@ export function TransactionDialog({
         setLockedOpen(true);
         return;
       }
-      toast.error(e?.message ?? "Failed");
+      showActionError(e, "Failed");
     },
   });
 
@@ -1018,6 +1040,8 @@ export function TransactionDialog({
                     priceLocked={kind === "sale" && !sd.can("allow_price_change")}
                     onQty={(q) => setQty(l.product_id, q)}
                     onPrice={(v) => setPrice(l.product_id, v)}
+                    showFree={kind === "sale"}
+                    onFree={(f) => setFree(l.product_id, f)}
                     onRemove={() => removeLine(l.product_id)}
                   />
                 ))}
@@ -1032,6 +1056,43 @@ export function TransactionDialog({
                 onChange={(e) => setNotes(e.target.value)}
                 className="mt-2 text-sm"
               />
+            )}
+
+            {kind === "sale" && lines.length > 0 && (
+              <div className="mt-2 rounded-xl border border-border/50 bg-muted/20 p-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Discount</label>
+                  <div className="flex items-center gap-1" onClick={() => { if (discountLocked) showPermissionWarning("max_discount_pct"); }}>
+                    <Input
+                      type="number" inputMode="decimal" step="0.01" min={0}
+                      max={sd.restricted ? sd.maxDiscount : 100}
+                      readOnly={discountLocked}
+                      value={discount > 0 ? Number(discountPct.toFixed(2)) : ""}
+                      placeholder="0"
+                      onChange={(e) => setDiscountPct(Number(e.target.value))}
+                      className={cn("h-8 w-20 text-right text-sm", discountLocked && "cursor-not-allowed opacity-60")}
+                    />
+                    <span className="text-sm text-muted-foreground">%</span>
+                  </div>
+                </div>
+                {sd.restricted && (
+                  <p className="mt-1 text-right text-[10.5px] text-muted-foreground">
+                    {discountLocked ? "Discount not allowed" : `Maximum allowed: ${sd.maxDiscount}%`}
+                  </p>
+                )}
+                <dl className="mt-2 space-y-0.5 border-t border-border/40 pt-1.5 text-[11.5px]">
+                  <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd className="tabular-nums">{(subtotal + freeValue).toFixed(2)}</dd></div>
+                  {freeQtyTotal > 0 && (
+                    <div className="flex justify-between text-emerald-600"><dt>Free ({freeQtyTotal.toFixed(0)} pcs)</dt><dd className="tabular-nums">−{freeValue.toFixed(2)}</dd></div>
+                  )}
+                  {discount > 0 && (
+                    <div className="flex justify-between"><dt className="text-muted-foreground">Discount ({discountPct.toFixed(2)}%)</dt><dd className="tabular-nums">−{discount.toFixed(2)}</dd></div>
+                  )}
+                  <div className="flex justify-between font-semibold"><dt>Payable</dt><dd className="tabular-nums">{total.toFixed(2)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted-foreground">Paid</dt><dd className="tabular-nums">{paidAmount.toFixed(2)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted-foreground">Due</dt><dd className={cn("tabular-nums", dueAmount > 0 ? "text-rose-600" : "text-emerald-600")}>{dueAmount.toFixed(2)}</dd></div>
+                </dl>
+              </div>
             )}
 
             {/* Payment block (sale) — compact horizontal */}
@@ -1362,8 +1423,10 @@ function LowStockWarningDialog({
 
 
 function CartItem({
-  line, showCost, priceLocked, onQty, onPrice, onRemove,
+  line, showCost, priceLocked, onQty, onPrice, onRemove, showFree, onFree,
 }: {
+  showFree?: boolean;
+  onFree?: (f: number) => void;
   line: Line;
   showCost: boolean;
   priceLocked?: boolean;
@@ -1371,8 +1434,9 @@ function CartItem({
   onPrice: (v: number) => void;
   onRemove: () => void;
 }) {
-  const amount = line.qty * line.price;
-  const profit = showCost ? (line.price - (line.cost ?? 0)) * line.qty : 0;
+  const free = line.free_qty ?? 0;
+  const amount = (line.qty - free) * line.price;
+  const profit = showCost ? amount - (line.cost ?? 0) * line.qty : 0;
   return (
     <div className="rounded-xl border border-primary/30 bg-card shadow-sm">
       <div className="flex items-start gap-2 p-2">
@@ -1386,7 +1450,10 @@ function CartItem({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium leading-tight">{line.name}</p>
+          <p className="truncate text-sm font-medium leading-tight">
+            {line.name}
+            {free > 0 && <span className="ml-1.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-bold text-emerald-700 dark:text-emerald-400">{free} FREE</span>}
+          </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">
             {showCost && line.cost ? (
               <span className="text-muted-foreground">Buy {line.cost.toFixed(1)}</span>
@@ -1447,11 +1514,25 @@ function CartItem({
             value={line.price || ""}
             placeholder="0.00"
             readOnly={priceLocked}
+            onClick={() => { if (priceLocked) showPermissionWarning("allow_price_change"); }}
             onChange={(e) => { if (!priceLocked) onPrice(Number(e.target.value) || 0); }}
             className="h-8 flex-1 text-sm"
           />
         </div>
       </div>
+      {showFree && onFree && (
+        <div className="flex items-center justify-between gap-2 border-t border-border/40 px-2 py-1.5 text-[11px]">
+          <span className="font-medium text-muted-foreground">Free Qty</span>
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Less free" onClick={() => onFree(free - 1)} disabled={free <= 0}
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background disabled:opacity-40"><Minus className="h-3 w-3" /></button>
+            <span className="w-6 text-center font-semibold tabular-nums">{free}</span>
+            <button type="button" aria-label="More free" onClick={() => onFree(free + 1)} disabled={free >= line.qty}
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background disabled:opacity-40"><Plus className="h-3 w-3" /></button>
+          </div>
+          <span className="text-muted-foreground">Paid Qty: <b className="text-foreground tabular-nums">{line.qty - free}</b></span>
+        </div>
+      )}
     </div>
   );
 }

@@ -55,6 +55,7 @@ import { Route as ApiPublicSendSalesmanPushRouteImport } from './routes/api/publ
 import { Route as ApiPublicSendOrderPushRouteImport } from './routes/api/public/send-order-push'
 import { Route as ApiPublicSendOrderEmailRouteImport } from './routes/api/public/send-order-email'
 import { Route as ApiPublicSendAuditEmailRouteImport } from './routes/api/public/send-audit-email'
+import { Route as AppStoreAdminExpensesRouteImport } from './routes/_app/store-admin_.expenses'
 import { Route as AppStockCountSessionIdRouteImport } from './routes/_app/stock-count.$sessionId'
 import { Route as AppSalesmanWarehouseSettlementRouteImport } from './routes/_app/salesman.warehouse-settlement'
 import { Route as AppSalesmanWalletRouteImport } from './routes/_app/salesman.wallet'
@@ -325,6 +326,11 @@ const ApiPublicSendAuditEmailRoute = ApiPublicSendAuditEmailRouteImport.update({
   id: '/api/public/send-audit-email',
   path: '/api/public/send-audit-email',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppStoreAdminExpensesRoute = AppStoreAdminExpensesRouteImport.update({
+  id: '/store-admin_/expenses',
+  path: '/store-admin/expenses',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppStockCountSessionIdRoute = AppStockCountSessionIdRouteImport.update({
   id: '/stock-count/$sessionId',
@@ -604,6 +610,7 @@ export interface FileRoutesByFullPath {
   '/salesman/wallet': typeof AppSalesmanWalletRoute
   '/salesman/warehouse-settlement': typeof AppSalesmanWarehouseSettlementRoute
   '/stock-count/$sessionId': typeof AppStockCountSessionIdRoute
+  '/store-admin/expenses': typeof AppStoreAdminExpensesRoute
   '/api/public/send-audit-email': typeof ApiPublicSendAuditEmailRoute
   '/api/public/send-order-email': typeof ApiPublicSendOrderEmailRoute
   '/api/public/send-order-push': typeof ApiPublicSendOrderPushRoute
@@ -687,6 +694,7 @@ export interface FileRoutesByTo {
   '/salesman/wallet': typeof AppSalesmanWalletRoute
   '/salesman/warehouse-settlement': typeof AppSalesmanWarehouseSettlementRoute
   '/stock-count/$sessionId': typeof AppStockCountSessionIdRoute
+  '/store-admin/expenses': typeof AppStoreAdminExpensesRoute
   '/api/public/send-audit-email': typeof ApiPublicSendAuditEmailRoute
   '/api/public/send-order-email': typeof ApiPublicSendOrderEmailRoute
   '/api/public/send-order-push': typeof ApiPublicSendOrderPushRoute
@@ -775,6 +783,7 @@ export interface FileRoutesById {
   '/_app/salesman/wallet': typeof AppSalesmanWalletRoute
   '/_app/salesman/warehouse-settlement': typeof AppSalesmanWarehouseSettlementRoute
   '/_app/stock-count/$sessionId': typeof AppStockCountSessionIdRoute
+  '/_app/store-admin_/expenses': typeof AppStoreAdminExpensesRoute
   '/api/public/send-audit-email': typeof ApiPublicSendAuditEmailRoute
   '/api/public/send-order-email': typeof ApiPublicSendOrderEmailRoute
   '/api/public/send-order-push': typeof ApiPublicSendOrderPushRoute
@@ -863,6 +872,7 @@ export interface FileRouteTypes {
     | '/salesman/wallet'
     | '/salesman/warehouse-settlement'
     | '/stock-count/$sessionId'
+    | '/store-admin/expenses'
     | '/api/public/send-audit-email'
     | '/api/public/send-order-email'
     | '/api/public/send-order-push'
@@ -946,6 +956,7 @@ export interface FileRouteTypes {
     | '/salesman/wallet'
     | '/salesman/warehouse-settlement'
     | '/stock-count/$sessionId'
+    | '/store-admin/expenses'
     | '/api/public/send-audit-email'
     | '/api/public/send-order-email'
     | '/api/public/send-order-push'
@@ -1033,6 +1044,7 @@ export interface FileRouteTypes {
     | '/_app/salesman/wallet'
     | '/_app/salesman/warehouse-settlement'
     | '/_app/stock-count/$sessionId'
+    | '/_app/store-admin_/expenses'
     | '/api/public/send-audit-email'
     | '/api/public/send-order-email'
     | '/api/public/send-order-push'
@@ -1395,6 +1407,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/public/send-audit-email'
       preLoaderRoute: typeof ApiPublicSendAuditEmailRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/store-admin_/expenses': {
+      id: '/_app/store-admin_/expenses'
+      path: '/store-admin/expenses'
+      fullPath: '/store-admin/expenses'
+      preLoaderRoute: typeof AppStoreAdminExpensesRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/stock-count/$sessionId': {
       id: '/_app/stock-count/$sessionId'
@@ -1827,6 +1846,7 @@ interface AppRouteChildren {
   AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesExpensesRoute: typeof AppEmployeesExpensesRoute
   AppStockCountSessionIdRoute: typeof AppStockCountSessionIdRoute
+  AppStoreAdminExpensesRoute: typeof AppStoreAdminExpensesRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
   AppStockCountIndexRoute: typeof AppStockCountIndexRoute
 }
@@ -1867,6 +1887,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesExpensesRoute: AppEmployeesExpensesRoute,
   AppStockCountSessionIdRoute: AppStockCountSessionIdRoute,
+  AppStoreAdminExpensesRoute: AppStoreAdminExpensesRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
   AppStockCountIndexRoute: AppStockCountIndexRoute,
 }

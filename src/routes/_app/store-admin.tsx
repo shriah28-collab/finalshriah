@@ -1,3 +1,6 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
+import { showPermissionWarning } from "@/lib/permission-warning";
+import { Receipt as ReceiptIcon } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
@@ -508,10 +511,18 @@ function QuickActions({
           <ActionBtn icon={FileSpreadsheet} label="Import Vyapar" onClick={onImport} />
           <ActionBtn icon={ShoppingCart} label="Open orders" onClick={onOrders} />
           <ActionBtn icon={Image} label="Banner Ads" onClick={onBannerAds} badge={activeBannerCount} />
+          <WholesaleExpensesAction render={(go) => <ActionBtn icon={ReceiptIcon} label="Expenses" onClick={go} />} />
         </div>
       </Card>
     </section>
   );
+}
+
+/** Opens Wholesale Expenses; restricted users without permission get the top warning instead. */
+function WholesaleExpensesAction({ render }: { render: (go: () => void) => React.ReactNode }) {
+  const navigate = useNavigate();
+  const sd = useSalesDeliveryPermissions();
+  return <>{render(() => (sd.can("allow_expense") ? navigate({ to: "/store-admin/expenses" }) : showPermissionWarning("allow_expense")))}</>;
 }
 
 function ActionBtn({ icon: Icon, label, onClick, accent, badge }: { icon: any; label: string; onClick?: () => void; accent?: boolean; badge?: number }) {
@@ -3276,6 +3287,7 @@ function SalesDeliveryDashboard({
           <ActionTile icon={Users} label="Customers" onClick={onViewCustomers} />
           <ActionTile icon={ShoppingCart} label="Pending Orders" onClick={onViewOrders} badge={d?.pendingOrders} />
           <ActionTile icon={Package} label="Products" onClick={onViewProducts} />
+          <WholesaleExpensesAction render={(go) => <ActionTile icon={ReceiptIcon} label="Expenses" onClick={go} />} />
         </div>
       </section>
 

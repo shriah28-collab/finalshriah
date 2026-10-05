@@ -5710,6 +5710,89 @@ export type Database = {
         }
         Relationships: []
       }
+      wholesale_expense_categories: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      wholesale_expenses: {
+        Row: {
+          amount: number
+          category: string
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          expense_date: string
+          id: string
+          is_deleted: boolean
+          notes: string | null
+          payment_method: Database["public"]["Enums"]["pay_method"]
+          reference_no: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          category: string
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          expense_date?: string
+          id?: string
+          is_deleted?: boolean
+          notes?: string | null
+          payment_method?: Database["public"]["Enums"]["pay_method"]
+          reference_no?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          expense_date?: string
+          id?: string
+          is_deleted?: boolean
+          notes?: string | null
+          payment_method?: Database["public"]["Enums"]["pay_method"]
+          reference_no?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wholesale_expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "wholesale_expense_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wholesale_stock_checks: {
         Row: {
           checked_at: string

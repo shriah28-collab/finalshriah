@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { showPermissionWarning } from "@/lib/permission-warning";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { mergeSD, SD_DEFAULTS, type SDKey } from "@/lib/sales-delivery-permissions";
@@ -62,7 +62,7 @@ export function useSalesDeliveryPermissions() {
   const maxDiscount = restricted ? Number(perms.max_discount_pct ?? 0) : 100;
   const enforce = (key: SDKey, message?: string) => {
     if (can(key)) return true;
-    toast.error(message ?? "You do not have permission to perform this action.");
+    showPermissionWarning(message ? { message } : key);
     return false;
   };
   return { restricted, can, maxDiscount, enforce, perms };

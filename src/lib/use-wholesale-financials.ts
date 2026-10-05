@@ -24,6 +24,10 @@ export type WholesaleFinancials = {
   openingDue: number;
   salesDue: number;
   paidIn: number;
+  /** Separate component — never subtracted from revenue or Wholesale Value. */
+  wholesaleExpenses: number;
+  /** Converted-to-cash minus Wholesale expenses. */
+  netAfterExpenses: number;
 };
 
 export function useWholesaleFinancials() {
@@ -33,11 +37,12 @@ export function useWholesaleFinancials() {
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const [products, customers, sales, payments] = await Promise.all([
+      const [products, customers, sales, payments, expenses] = await Promise.all([
         supabase.from("shop_products").select("id,stock,purchase_price,price").eq("is_deleted", false),
         supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
         supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
         supabase.from("pos_payments" as any).select("amount,kind"),
+        supabase.from("wholesale_expenses" as any).select("amount").eq("is_deleted", false),
       ]);
 
       // Current Stock = Σ(remaining qty × purchase/cost rate). Never use sale price.
@@ -62,6 +67,7 @@ export function useWholesaleFinancials() {
 
       const warehouseValue = currentStock + receivable;
       const convertedToCash = OPENING_BALANCE - warehouseValue;
+      const wholesaleExpenses = ((expenses.data ?? []) as any[]).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
 
       return {
         currentStock,
@@ -72,6 +78,8 @@ export function useWholesaleFinancials() {
         openingDue,
         salesDue: dueSum,
         paidIn,
+        wholesaleExpenses,
+        netAfterExpenses: convertedToCash - wholesaleExpenses,
       };
     },
   });
