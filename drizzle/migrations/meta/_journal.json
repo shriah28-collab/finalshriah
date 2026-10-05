@@ -57,6 +57,13 @@
       "when": 1791206672609,
       "tag": "0007_wh_expense_paid_from",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791217451991,
+      "tag": "0008_company_vault",
+      "breakpoints": true
     }
   ]
 }
