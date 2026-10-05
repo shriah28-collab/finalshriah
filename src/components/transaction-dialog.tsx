@@ -1448,6 +1448,7 @@ function CartItem({
             value={line.price || ""}
             placeholder="0.00"
             readOnly={priceLocked}
+            onClick={() => { if (priceLocked) showPermissionWarning("allow_price_change"); }}
             onChange={(e) => { if (!priceLocked) onPrice(Number(e.target.value) || 0); }}
             className="h-8 flex-1 text-sm"
           />
