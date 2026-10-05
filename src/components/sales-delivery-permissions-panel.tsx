@@ -5,7 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { SD_FIELDS, type SDKey } from "@/lib/sales-delivery-permissions";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Info } from "lucide-react";
+import { SD_FIELDS, SD_INFO, type SDKey } from "@/lib/sales-delivery-permissions";
 import { SD_QUERY_KEY, useSalesDeliverySettings } from "@/hooks/use-sales-delivery-permissions";
 import { useUserAccess } from "@/hooks/use-user-access";
 
@@ -42,13 +44,27 @@ export function SalesDeliveryPermissionsPanel() {
       <div className="divide-y divide-border/40 rounded-xl border border-border/40">
         {SD_FIELDS.map((f) => (
           <div key={f.key} className="flex items-center justify-between gap-3 px-3 py-2.5">
-            <span className="text-sm">{f.label}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-sm">
+              {f.type === "number" ? "Maximum Discount" : f.label}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" aria-label={`About ${f.label}`}
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+                    <Info className="h-3.5 w-3.5" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" className="w-64 text-xs leading-relaxed">{SD_INFO[f.key]}</PopoverContent>
+              </Popover>
+            </span>
             {f.type === "toggle" ? (
               <Switch disabled={!isAdmin} checked={!!draft[f.key]}
                 onCheckedChange={(v) => setDraft({ ...draft, [f.key]: v })} />
             ) : (
-              <Input disabled={!isAdmin} type="number" min={0} max={100} className="h-8 w-20 text-right"
-                value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
+              <div className="flex items-center gap-1.5">
+                <Input disabled={!isAdmin} type="number" min={0} max={100} inputMode="decimal" className="h-8 w-20 text-right"
+                  value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
             )}
           </div>
         ))}
