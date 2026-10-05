@@ -27,12 +27,12 @@ export function showPermissionWarning(input: SDKey | Warn) {
 /** Map a raw database error to a friendly permission message when it is a permission block. */
 export function friendlyPermissionError(err: unknown): Warn | null {
   const msg = String((err as any)?.message ?? err ?? "");
-  if (/row-level security|permission denied|policy|not allowed|42501|P0001/i.test(msg)) {
-    const clean = /not allowed|permission/i.test(msg) && !/row-level|policy|42501/i.test(msg)
-      ? msg.replace(/^.*?:\s*/, "")
-      : "You do not have permission to perform this action.";
-    return { title: "Permission Required", message: clean };
-  }
+  const m = msg.match(/Permission denied:\s*(.+)$/i);
+  if (m) { const t = m[1].trim(); return { title: "Permission Required", message: t.charAt(0).toUpperCase() + t.slice(1) + (/[.!]$/.test(t) ? "" : ".") }; }
+  if (/discount exceeds the maximum/i.test(msg)) return { title: "Discount Not Allowed", message: msg };
+  if (/not enough stock/i.test(msg)) return { title: "Not Enough Stock", message: msg };
+  if (/row-level security|permission denied|violates.*policy|42501/i.test(msg))
+    return { title: "Permission Required", message: "You do not have permission to perform this action." };
   return null;
 }
 
