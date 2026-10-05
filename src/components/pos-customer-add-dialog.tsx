@@ -1,3 +1,4 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,8 +27,10 @@ export function PosCustomerAddDialog({ open, onOpenChange, onCreated }: Props) {
 
   useEffect(() => { if (open) setF({ ...empty }); }, [open]);
 
+  const sd = useSalesDeliveryPermissions();
   const save = useMutation({
     mutationFn: async () => {
+      if (!sd.can("allow_customer_create")) throw new Error("You are not allowed to create customers");
       const name = f.name.trim();
       if (!name) throw new Error("Customer name required");
       const payload = {

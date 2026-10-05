@@ -1,3 +1,4 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,8 +41,10 @@ export function PosPaymentInDialog({ open, onOpenChange, initialCustomer }: Prop
     queryFn: () => fetchCustomerBalance(customer!.id),
   });
 
+  const sd = useSalesDeliveryPermissions();
   const save = useMutation({
     mutationFn: async (alsoShare: boolean) => {
+      if (!sd.can("allow_due_collection")) throw new Error("You are not allowed to collect dues");
       if (!customer) throw new Error("Pick a customer");
       const amt = Number(amount);
       if (!amt || amt <= 0) throw new Error("Enter amount");

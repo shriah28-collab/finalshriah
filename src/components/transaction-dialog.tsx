@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,6 +64,7 @@ export function TransactionDialog({
   open, onOpenChange, kind, initial, editId,
 }: { open: boolean; onOpenChange: (v: boolean) => void; kind: Kind; initial?: Initial; editId?: string | null }) {
   const qc = useQueryClient();
+  const sd = useSalesDeliveryPermissions();
   const navigate = useNavigate();
   const [pendingLowStock, setPendingLowStock] = useState<null | { alsoShare: boolean; items: { name: string; stock: number; qty: number }[] }>(null);
   const [partyName, setPartyName] = useState(initial?.partyName ?? "");
@@ -500,6 +502,15 @@ export function TransactionDialog({
         throw new Error("Supplier name required");
       }
       if (lines.length === 0) throw new Error("Add at least one product");
+      if (kind === "sale" && sd.restricted) {
+        if (editId && !sd.can("allow_invoice_edit")) throw new Error("You are not allowed to edit invoices");
+        if (subtotal > 0 && discount / subtotal * 100 > sd.maxDiscount + 0.0001)
+          throw new Error(`Discount cannot exceed ${sd.maxDiscount}%`);
+        if (!sd.can("allow_free_products") && lines.some(l => !(l.price > 0)))
+          throw new Error("Free products (price 0) are not allowed");
+        if (!sd.can("allow_credit_sale") && total - paidAmount > 0.009)
+          throw new Error("Credit / due sales are not allowed. Full payment is required");
+      }
       const payload: any = {
         items: lines,
         subtotal,
@@ -909,6 +920,7 @@ export function TransactionDialog({
                 const unitPrice = Number(kind === "sale" ? p.price : (p.purchase_price || p.price)) || 0;
                 return (
                   <ProductPickRow
+                    showBuy={sd.can("view_purchase_rate")}
                     key={p.id}
                     product={p}
                     inCart={inCart}
@@ -1002,7 +1014,8 @@ export function TransactionDialog({
                   <CartItem
                     key={l.product_id}
                     line={l}
-                    showCost={kind === "sale"}
+                    showCost={kind === "sale" && sd.can("view_purchase_rate")}
+                    priceLocked={kind === "sale" && !sd.can("allow_price_change")}
                     onQty={(q) => setQty(l.product_id, q)}
                     onPrice={(v) => setPrice(l.product_id, v)}
                     onRemove={() => removeLine(l.product_id)}
@@ -1045,7 +1058,7 @@ export function TransactionDialog({
                       <SelectItem value="cash">Cash</SelectItem>
                       <SelectItem value="pos">POS</SelectItem>
                       <SelectItem value="bank">Bank</SelectItem>
-                      <SelectItem value="due">Due (credit)</SelectItem>
+                      {sd.can("allow_credit_sale") && <SelectItem value="due">Due (credit)</SelectItem>}
                       <SelectItem value="mixed">Mixed</SelectItem>
                     </SelectContent>
                   </Select>
@@ -1349,10 +1362,11 @@ function LowStockWarningDialog({
 
 
 function CartItem({
-  line, showCost, onQty, onPrice, onRemove,
+  line, showCost, priceLocked, onQty, onPrice, onRemove,
 }: {
   line: Line;
   showCost: boolean;
+  priceLocked?: boolean;
   onQty: (q: number) => void;
   onPrice: (v: number) => void;
   onRemove: () => void;
@@ -1432,7 +1446,8 @@ function CartItem({
             inputMode="decimal"
             value={line.price || ""}
             placeholder="0.00"
-            onChange={(e) => onPrice(Number(e.target.value) || 0)}
+            readOnly={priceLocked}
+            onChange={(e) => { if (!priceLocked) onPrice(Number(e.target.value) || 0); }}
             className="h-8 flex-1 text-sm"
           />
         </div>
@@ -1442,8 +1457,9 @@ function CartItem({
 }
 
 const ProductPickRow = memo(function ProductPickRow({
-  product, inCart, unitPrice, onAdd, onSetQty,
+  product, inCart, unitPrice, onAdd, onSetQty, showBuy = true,
 }: {
+  showBuy?: boolean;
   product: Product;
   inCart: Line | undefined;
   unitPrice: number;
@@ -1486,7 +1502,7 @@ const ProductPickRow = memo(function ProductPickRow({
         <p className="truncate text-sm font-medium leading-tight">{product.name}</p>
         <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
           <span className="font-semibold text-foreground">SAR {unitPrice.toFixed(2)}</span>
-          {product.purchase_price && product.purchase_price > 1 && (
+          {showBuy && product.purchase_price && product.purchase_price > 1 && (
             <span className="text-muted-foreground/70">· Buy {product.purchase_price.toFixed(0)}</span>
           )}
           <span className={cn("text-muted-foreground", product.stock <= 0 && "text-rose-600")}>

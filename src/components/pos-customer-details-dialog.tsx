@@ -1,3 +1,4 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,6 +55,7 @@ export function PosCustomerDetailsDialog({
   const { isAdmin, isManager } = useUserAccess();
   const canEditOpening = isAdmin || isManager;
 
+  const sd = useSalesDeliveryPermissions();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -135,6 +137,7 @@ export function PosCustomerDetailsDialog({
 
   const save = useMutation({
     mutationFn: async () => {
+      if (!sd.can("allow_customer_edit")) throw new Error("You are not allowed to edit customers");
       if (!draft || !customer.data) return;
       const orig: any = customer.data;
       const name = draft.name.trim();

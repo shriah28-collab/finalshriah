@@ -74,6 +74,7 @@ export type Database = {
           opening_stock_value: number
           opening_supplier_payable: number
           opening_warehouse_balance: number
+          sales_delivery_permissions: Json
           salesman_request_show_oos: boolean
           stock_validation_mode: string
           store_whatsapp: string | null
@@ -89,6 +90,7 @@ export type Database = {
           opening_stock_value?: number
           opening_supplier_payable?: number
           opening_warehouse_balance?: number
+          sales_delivery_permissions?: Json
           salesman_request_show_oos?: boolean
           stock_validation_mode?: string
           store_whatsapp?: string | null
@@ -104,6 +106,7 @@ export type Database = {
           opening_stock_value?: number
           opening_supplier_payable?: number
           opening_warehouse_balance?: number
+          sales_delivery_permissions?: Json
           salesman_request_show_oos?: boolean
           stock_validation_mode?: string
           store_whatsapp?: string | null
@@ -6097,6 +6100,9 @@ export type Database = {
         Args: { _record_id: string; _table_name: string }
         Returns: undefined
       }
+      sd_can: { Args: { _key: string }; Returns: boolean }
+      sd_is_restricted: { Args: { _u: string }; Returns: boolean }
+      sd_perm: { Args: { _key: string }; Returns: Json }
       send_stock_transfer: { Args: { _transfer_id: string }; Returns: Json }
       set_erp_user_password: {
         Args: { _password: string; _user_id: string }
