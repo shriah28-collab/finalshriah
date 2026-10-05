@@ -75,49 +75,47 @@ export function SalesDeliveryPermissionsPanel() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border/60 bg-card/70 shadow-sm backdrop-blur-sm">
-        {SD_FIELDS.map((f) => (
-          <div key={f.key} className="flex min-h-20 items-center justify-between gap-4 border-b border-border/50 px-4 py-3.5 transition-colors last:border-b-0 hover:bg-muted/25 sm:px-5">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-semibold leading-snug text-foreground">
-                  {f.type === "number" ? "Maximum Discount" : f.label}
-                </h3>
+      <div className="space-y-3">
+        {SD_FIELDS.map((f) => {
+          const title = f.type === "number" ? "Maximum Discount" : f.label;
+          const on = !!draft[f.key];
+          return (
+          <div key={f.key} className="flex min-h-[4.5rem] items-center justify-between gap-3 rounded-xl border border-border/60 bg-card px-4 py-3 shadow-sm transition-shadow hover:shadow-md sm:px-5">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <h3 className="min-w-0 text-[15px] font-semibold leading-snug text-foreground">{title}</h3>
               <Popover>
                 <PopoverTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`About ${f.label}`}
-                      className="h-8 w-8 shrink-0 rounded-full text-muted-foreground hover:text-foreground">
-                    <Info className="h-3.5 w-3.5" />
-                    </Button>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`About ${title}`}
+                    className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground">
+                    <Info className="h-4 w-4" />
+                  </Button>
                 </PopoverTrigger>
-                  <PopoverContent side="top" align="start" sideOffset={8} className="w-[min(calc(100vw-2rem),20rem)] rounded-lg p-4 shadow-lg">
-                    <p className="text-sm font-semibold text-foreground">{f.type === "number" ? "Maximum Discount" : f.label}</p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{SD_INFO[f.key]}</p>
-                  </PopoverContent>
+                <PopoverContent side="top" align="start" sideOffset={8} className="w-[min(calc(100vw-2rem),20rem)] rounded-xl p-4 shadow-lg">
+                  <p className="text-sm font-semibold text-foreground">{title}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{SD_INFO[f.key]}</p>
+                </PopoverContent>
               </Popover>
-              </div>
-              <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted-foreground">
-                {SD_INFO[f.key]}
-              </p>
             </div>
             {f.type === "toggle" ? (
-              <div className="flex min-w-16 shrink-0 flex-col items-end gap-1">
-                <Switch disabled={!isAdmin} checked={!!draft[f.key]}
-                  aria-label={`${f.label}: ${draft[f.key] ? "On" : "Off"}`}
-                  onCheckedChange={(v) => setDraft({ ...draft, [f.key]: v })} />
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground">
-                  {draft[f.key] ? "On" : "Off"}
+              <div className="flex shrink-0 items-center gap-2.5">
+                <span className={`w-7 text-right text-[11px] font-semibold uppercase ${on ? "text-primary" : "text-muted-foreground"}`}>
+                  {on ? "On" : "Off"}
                 </span>
+                <Switch disabled={!isAdmin} checked={on}
+                  aria-label={`${title}: ${on ? "On" : "Off"}`}
+                  className="h-8 w-14 shadow-inner [&>span]:h-7 [&>span]:w-7 [&>span]:shadow-md [&>span[data-state=checked]]:translate-x-6"
+                  onCheckedChange={(v) => setDraft({ ...draft, [f.key]: v })} />
               </div>
             ) : (
               <div className="relative w-24 shrink-0">
-                <Input disabled={!isAdmin} type="number" min={0} max={100} inputMode="decimal" aria-label="Maximum discount percentage" className="h-10 w-full rounded-md pr-8 text-right font-semibold tabular-nums"
+                <Input disabled={!isAdmin} type="number" min={0} max={100} inputMode="decimal" aria-label="Maximum discount percentage" className="h-11 w-full rounded-xl pr-8 text-center text-base font-semibold tabular-nums"
                   value={draft[f.key]} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground">%</span>
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {isAdmin && (
