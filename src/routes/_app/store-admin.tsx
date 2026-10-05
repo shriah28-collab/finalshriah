@@ -2,6 +2,7 @@ import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { showPermissionWarning } from "@/lib/permission-warning";
 import { Receipt as ReceiptIcon } from "lucide-react";
+import { WholesaleExpensesView } from "@/components/wholesale-expenses-view";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
@@ -137,7 +138,9 @@ function StoreAdmin() {
     }
   }, [search.tab, search.newSale, search.paymentIn]);
 
+  const sdTab = useSalesDeliveryPermissions();
   const handleTabChange = (v: string) => {
+    if (v === "wexpense" && !sdTab.can("allow_expense")) return showPermissionWarning("allow_expense");
     setTab(v);
     navigate({ search: (p: any) => ({ ...p, tab: v }), replace: true, resetScroll: false });
   };
@@ -257,6 +260,7 @@ function StoreAdmin() {
         })}
       />
     ),
+    wexpense: <WholesaleExpensesView embedded />,
     website: (
       <WebsiteSection sub={websiteSubTab} onSubChange={setWebsiteSubTab} activeBannerCount={activeBannerCount} />
     ),
@@ -276,6 +280,7 @@ function StoreAdmin() {
     { value: "customers", label: "Customer",  icon: Users },
     { value: "payments",  label: "Payment",   icon: Wallet },
     { value: "orders",    label: "Order",     icon: ShoppingCart },
+    { value: "wexpense",  label: "W. Expense", icon: ReceiptIcon },
     { value: "website",   label: "Website",   icon: Image },
   ];
   const BASE_TOP_TABS = isSalesDelivery
@@ -321,7 +326,7 @@ function StoreAdmin() {
 
 
       {/* Active tab content (lazy: only the active one is rendered) */}
-      <>{tabContent[tab] ?? tabContent.dashboard}</>
+      <>{(tab === "wexpense" && !sdTab.can("allow_expense") ? null : tabContent[tab]) ?? tabContent.dashboard}</>
 
 
 
