@@ -113,7 +113,7 @@ export const createManagedUser = createServerFn({ method: "POST" })
       password: z.string().min(1).max(128),
       full_name: z.string().trim().min(1).max(120),
       role: ROLE.optional(),
-      roles: z.array(ROLE).min(1).max(4).optional(),
+      roles: z.array(ROLE).min(1).max(12).optional(),
       shop_ids: z.array(z.string().uuid()).max(50).default([]),
     }).refine(
       (d) => !!(d.email || d.username || d.mobile),
@@ -189,7 +189,7 @@ export const updateManagedUser = createServerFn({ method: "POST" })
       user_id: z.string().uuid(),
       full_name: z.string().trim().min(1).max(120).optional(),
       role: ROLE.optional(),
-      roles: z.array(ROLE).min(1).max(4).optional(),
+      roles: z.array(ROLE).min(1).max(12).optional(),
       shop_ids: z.array(z.string().uuid()).max(50).optional(),
       page_keys: z.array(z.string().min(1).max(64).regex(/^[a-z0-9-]+$/)).max(40).optional(),
       landing_page: z.string().min(1).max(64).regex(/^[a-z0-9-]+$/).nullable().optional(),

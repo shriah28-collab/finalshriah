@@ -133,7 +133,7 @@ export function UserManagementPanel() {
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
     return users
-      .filter((u) => roleFilter === "all" || u.role === roleFilter)
+      .filter((u) => roleFilter === "all" || (u.roles?.length ? u.roles : [u.role]).includes(roleFilter))
       .filter((u) =>
         !qq ||
         u.email.toLowerCase().includes(qq) ||
@@ -219,10 +219,12 @@ export function UserManagementPanel() {
                 </p>
                 <p className="truncate text-[11px] text-muted-foreground">{u.email}</p>
               </div>
-              <div className="hidden sm:block">
-                <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider", ROLE_BADGE[u.role])}>
-                  {u.role}
-                </span>
+              <div className="flex max-w-[45%] flex-wrap justify-end gap-1">
+                {(u.roles?.length ? u.roles : [u.role]).map((r) => (
+                  <span key={r} className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider", ROLE_BADGE[r])}>
+                    {r.replace("_", " ")}
+                  </span>
+                ))}
               </div>
               <div className="hidden text-[11px] text-muted-foreground sm:block">
                 {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleDateString() : "—"}
