@@ -37,7 +37,7 @@ const useFinancials = useWholesaleFinancials;
 
 /* ============ PROFIT ============ */
 
-type ProfitBucket = { profit: number; revenue: number; cost: number; qty: number };
+type ProfitBucket = { profit: number; revenue: number; cost: number; qty: number; expense: number; net: number };
 
 function useProfit(workingDate: string) {
   return useQuery({
@@ -46,12 +46,13 @@ function useProfit(workingDate: string) {
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const [products, sales] = await Promise.all([
+      const [products, sales, expenses] = await Promise.all([
         supabase.from("shop_products_safe").select("id,purchase_price,price"),
         supabase.from("shop_sales" as any)
           .select("items,created_at")
           .eq("is_deleted", false)
           .neq("status", "cancelled"),
+        (supabase as any).from("wholesale_expenses").select("amount,expense_date").eq("is_deleted", false),
       ]);
 
       const costMap = new Map<string, number>();
@@ -66,7 +67,7 @@ function useProfit(workingDate: string) {
       const endOfDay = new Date(startOfDay); endOfDay.setHours(23, 59, 59, 999);
       const startOfMonth = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), 1);
 
-      const make = (): ProfitBucket => ({ profit: 0, revenue: 0, cost: 0, qty: 0 });
+      const make = (): ProfitBucket => ({ profit: 0, revenue: 0, cost: 0, qty: 0, expense: 0, net: 0 });
       const daily = make(), monthly = make(), all = make();
 
       for (const row of (sales.data ?? []) as any[]) {
@@ -91,6 +92,15 @@ function useProfit(workingDate: string) {
         }
       }
 
+      // Wholesale expenses for the same period (by expense date) — never subtracted from revenue.
+      const monthKey = workingDate.slice(0, 8) + "01";
+      for (const e of ((expenses as any).data ?? []) as any[]) {
+        const amt = Number(e.amount ?? 0); const d = String(e.expense_date);
+        all.expense += amt;
+        if (d >= monthKey && d <= workingDate) monthly.expense += amt;
+        if (d === workingDate) daily.expense += amt;
+      }
+      for (const b of [daily, monthly, all]) b.net = b.profit - b.expense;
       return { daily, monthly, all };
     },
   });
@@ -326,10 +336,10 @@ function ProfitCard() {
             </div>
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Profit · {PERIOD_LABEL[period]}
+                Net Profit · {PERIOD_LABEL[period]}
               </p>
               <p className="truncate text-[18px] font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">
-                {b ? fmt(b.profit) : "—"}
+                {b ? fmt(b.net) : "—"}
               </p>
             </div>
           </div>
@@ -339,7 +349,8 @@ function ProfitCard() {
         </div>
         <div className="mt-2 flex items-center justify-between border-t border-border/40 pt-2 text-[11px] text-muted-foreground">
           <span>Sold: <b className="text-foreground tabular-nums">{b?.qty ?? 0}</b></span>
-          <span>Sales: <b className="text-foreground tabular-nums">{b ? fmt(b.revenue) : "—"}</b></span>
+          <span>Gross: <b className="text-foreground tabular-nums">{b ? fmt(b.profit) : "—"}</b></span>
+          <span>W. Exp: <b className="text-foreground tabular-nums">{b ? fmt(b.expense) : "—"}</b></span>
           {isFetching && <RefreshCw className="h-3 w-3 animate-spin text-primary" />}
         </div>
       </Card>
@@ -389,13 +400,13 @@ function ProfitDetailsDialog({
 
           <div className="mt-4 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 p-4 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              Net realized profit · {PERIOD_LABEL[period]}
+              Net profit · {PERIOD_LABEL[period]}
             </p>
             <p className="mt-1 text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-              {b ? fmt(b.profit) : "—"}
+              {b ? fmt(b.net) : "—"}
             </p>
             <p className="mt-1 text-[10px] text-muted-foreground">
-              (Sale rate − Purchase rate) × Sold qty
+              Gross profit − Wholesale expense
             </p>
           </div>
 
@@ -403,8 +414,10 @@ function ProfitDetailsDialog({
             <DetailRow label="Total sold items">{b?.qty ?? 0}</DetailRow>
             <DetailRow label="Total sales">{b ? fmt(b.revenue) : "—"}</DetailRow>
             <DetailRow label="Total purchase cost">{b ? fmt(b.cost) : "—"}</DetailRow>
-            <DetailRow label="Net realized profit">
-              <span className="text-emerald-600 dark:text-emerald-400">{b ? fmt(b.profit) : "—"}</span>
+            <DetailRow label="Gross profit">{b ? fmt(b.profit) : "—"}</DetailRow>
+            <DetailRow label="Wholesale expense">{b ? fmt(b.expense) : "—"}</DetailRow>
+            <DetailRow label="Net profit">
+              <span className="text-emerald-600 dark:text-emerald-400">{b ? fmt(b.net) : "—"}</span>
             </DetailRow>
           </dl>
         </div>

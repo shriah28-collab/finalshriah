@@ -562,6 +562,16 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
       return data ?? [];
     },
   });
+  const { data: expRows } = useQuery({
+    queryKey: ["ws-profit-exp", from, to],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await (supabase as any).from("wholesale_expenses").select("amount")
+        .gte("expense_date", from).lte("expense_date", to).eq("is_deleted", false);
+      return (data ?? []) as { amount: number }[];
+    },
+  });
+  const totalExpense = (expRows ?? []).reduce((s, r) => s + Number(r.amount ?? 0), 0);
 
   const { daily, products } = useMemo(() => {
     const byDay = new Map<string, { date: string; sale: number; cost: number; profit: number }>();
@@ -598,7 +608,9 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
   const summary = [
     { label: "Total Sale", value: totalSale },
     { label: "Total Cost", value: totalCost },
-    { label: "Total Profit", value: totalProfit },
+    { label: "Gross Profit", value: totalProfit },
+    { label: "Wholesale Expense", value: totalExpense },
+    { label: "Net Profit", value: totalProfit - totalExpense },
   ];
   const { visible, more, loadMore, shown, total } = useLoadMore(daily);
   const meta = `${from} → ${to}`;
@@ -615,7 +627,11 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
       <div className="grid grid-cols-3 gap-3">
         <KCard label="Sale" value={totalSale} tone="info" />
         <KCard label="Cost" value={totalCost} tone="warning" />
-        <KCard label="Profit" value={totalProfit} tone="success" />
+        <KCard label="Gross Profit" value={totalProfit} tone="success" />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <KCard label="W. Expense" value={totalExpense} tone="warning" />
+        <KCard label="Net Profit" value={totalProfit - totalExpense} tone="success" />
       </div>
       <DataTable
         loading={isLoading}
