@@ -34,6 +34,7 @@ import { UserManagementPanel } from "@/components/user-management-panel";
 import { NotificationRecipientsManager } from "@/components/notification-recipients-manager";
 import { EmployeeExpenseCategoriesManager } from "@/components/employee-expense-categories-manager";
 import { SalesDeliveryPermissionsPanel } from "@/components/sales-delivery-permissions-panel";
+import { VaultPermissionsPanel } from "@/components/vault-permissions-panel";
 
 // Heavy / rarely-opened panels — load on demand to keep Settings TTI fast.
 const ThemesPanel = lazy(() => import("@/components/themes-panel").then(m => ({ default: m.ThemesPanel })));
@@ -61,6 +62,7 @@ const GROUPS: Group[] = [
       { key: "team-management", labelKey: "Team", icon: Users, descKey: "Manage company users, permissions and responsibilities", render: () => <TeamManagementShortcut /> },
       { key: "team",      labelKey: "Roles & Permissions",    icon: ShieldCheck, descKey: "Members, roles, shops & per-page access", render: () => <TeamShortcut /> },
       { key: "sales-delivery-perms", labelKey: "Roles & Permissions → Delivery & Sales", icon: ShieldCheck, descKey: "Price, discount, stock, credit, returns and other limits for Delivery & Sales users", render: () => <SalesDeliveryPermissionsPanel /> },
+      { key: "vault-perms", labelKey: "Roles & Permissions → Company Vault", icon: ShieldCheck, descKey: "Who can view, add, edit, delete, download and share company papers and transactions", render: () => <VaultPermissionsPanel /> },
       { key: "stock-validation", labelKey: "Stock Validation", icon: Layers, descKey: "Block sale on insufficient stock, or allow negative stock (soft warning only)", render: () => <StockValidationSection /> },
       { key: "salesman-stock-request", labelKey: "Salesman Stock Request", icon: Layers, descKey: "Show or hide out-of-stock wholesale products in the salesman Stock → Request page", render: () => <SalesmanStockRequestSection /> },
       { key: "backup",    labelKey: "settings.backup",  icon: Download, descKey: "settings.backup.desc",  render: () => <BackupSection /> },

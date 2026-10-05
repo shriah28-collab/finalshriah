@@ -57,6 +57,8 @@ type FeedItem = {
 
 // ---------- Labels ----------
 const ENTITY_LABEL: Record<string, string> = {
+  vault_documents: "Vault Document",
+  vault_transactions: "Vault Transaction",
   transactions: "Transaction",
   shop_entries: "Shop Entry",
   shop_sales: "Sale",
@@ -444,7 +446,12 @@ function ActivityPage() {
       const verb =
         h.action === "create" ? "Created " :
         h.action === "soft_delete" ? "Deleted " :
-        h.action === "restore" ? "Restored " : "Edited ";
+        h.action === "restore" ? "Restored " :
+        h.action === "download" ? "Downloaded " :
+        h.action === "share" ? "Shared " :
+        h.action === "preview" ? "Viewed " :
+        h.action === "renew" ? "Renewed " :
+        h.action === "new_version" ? "New version uploaded for " : "Edited ";
       items.push({
         key: `h-${h.id}`,
         kind: "history",

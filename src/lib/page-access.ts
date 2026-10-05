@@ -13,7 +13,8 @@ export type PageKey =
   | "employee-expenses"
   | "price-compare"
   | "salesman"
-  | "salesman-management";
+  | "salesman-management"
+  | "company-vault";
 
 
 
@@ -39,6 +40,7 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "price-compare",    label: "Price Compare" },
   { key: "salesman",         label: "Salesman" },
   { key: "salesman-management", label: "Salesman Management" },
+  { key: "company-vault",    label: "Company Vault" },
 ];
 
 export type AppRole =
