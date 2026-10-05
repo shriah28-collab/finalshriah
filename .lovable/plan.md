@@ -1,106 +1,52 @@
+# Delivery & Sales — Role Permissions
 
-# Salesman Personal Business — Implementation Plan
+Add 16 permission settings for the Delivery & Sales role. They are saved in the database, apply to every Delivery & Sales user, and are enforced both on screen and by the database, so they can't be bypassed.
 
-Extends the Salesman module with a second, isolated inventory source ("personal") that can be sold in the same invoice as Warehouse stock. No existing table, RPC, trigger, page, or UI flow is modified in behavior — only additive.
+## What the admin sees
 
-## 1. Database (new migration)
+A new **Delivery & Sales** card under Settings → Roles & Permissions with:
 
-New tables (all with GRANTs + RLS, salesman-owned):
+- Toggles: Sale Price Change, Negative Stock Sale, Credit/Due Sale, Customer Creation, Customer Edit, Invoice Edit, Invoice Delete, Backdated Sale, Sales Return, Return Without Invoice, Free Products, View Purchase Rate, View Other Salesperson Sales, Expense, Due Collection
+- Number field: Maximum Discount (%), from 0 to 100
+- A Save button. Every change is recorded in the activity log with who changed it and the old and new values.
 
-- `salesman_personal_products`
-  - `salesman_id`, `name`, `category`, `brand`, `unit`, `barcode?`, `image_url?`,
-    `purchase_price` (NOT NULL), `selling_price`, `opening_stock`,
-    `supplier?`, `expiry_date?`, `notes?`, `is_active`, `is_deleted`
-- `salesman_personal_stock_movements`
-  - `salesman_id`, `product_id`, `type` (`opening|add|sale|damage|adjustment|return`),
-    `qty` (+/-), `unit_cost`, `ref_type?`, `ref_id?`, `note?`, `created_by`
-- `salesman_personal_sale_lines` (audit-only mirror; the invoice itself stays in `salesman_sales`)
-  - `sale_id` → `salesman_sales.id`, `salesman_id`, `product_id`, `name`,
-    `qty`, `price`, `purchase_price`, `revenue`, `cost`, `profit`
+Default values are the safe ones: everything is OFF except Customer Creation and Due Collection, and Maximum Discount is 0%. The settings never apply to Admins or Managers.
 
-Enum extension (future-ready):
-- `product_source` text CHECK in (`warehouse`,`personal`) with room to add more (no enum type, keep as text + check for easy extension).
+## How each setting is enforced
 
-New column added additively:
-- `salesman_sale_items` JSON items already store arbitrary shape — we add a `source: 'warehouse'|'personal'` and `personal_product_id?` field inside each line at write-time. No schema change to `salesman_sales` needed.
+| Setting | On screen | In the database |
+|---|---|---|
+| Price change | Price box is read-only | Rejects a line price that differs from the product's selling price |
+| Max discount | Shows an error before saving | Rejects line or invoice discounts above the limit |
+| Negative stock | Blocks adding more than is in stock | Rejects a sale that would push stock below zero |
+| Credit/Due sale | Hides the Due/Partial payment options | Rejects a sale where paid is less than the total |
+| Customer create/edit | Hides the add and edit buttons | Rules on the customer tables |
+| Invoice edit/delete | Hides the edit and delete actions | Rejects updates and deletes |
+| Backdated sale | Date picker can't go before today | Rejects any sale date before today |
+| Sales return / without invoice | Hides the return option or the "no invoice" mode | Checked inside the existing return process |
+| Free products | Blocks a price of 0 and the free-item option | Rejects lines priced at 0 |
+| Purchase rate | Hides cost and profit columns | Not shown in the app's views |
+| Other salesperson sales | Shows only the user's own sales | Rules allow reading only rows the user created |
+| Expense | Hides the expense entry | Rejects new expense rows |
+| Due collection | Hides the collect-payment action | Rejects new payment and collection rows |
 
-New trigger `apply_personal_sale_stock`:
-- Fires AFTER INSERT on `salesman_sales`. For each item where `source='personal'`, insert a `sale` movement (negative qty) into `salesman_personal_stock_movements` and a row in `salesman_personal_sale_lines`. Warehouse items are ignored (existing FIFO trigger already handles them — unchanged).
-- AFTER UPDATE with `is_deleted=true` OR `status='cancelled'`: reverse via a `return` movement and delete audit rows. No touching of existing FIFO code.
+The existing rules stay as they are: no withdraw entries, no editing records older than today, and no hard deletes.
 
-New view `salesman_personal_stock_view`:
-- `salesman_id, product_id, current_stock = SUM(qty)` from movements.
+## Technical details
 
-## 2. Permissions
+- **Storage:** a new `app_settings` key `sales_delivery_permissions` (JSONB). It fits the project's existing settings pattern and keeps the role-wide settings in one row.
+- **Shared definitions:** `src/lib/sales-delivery-permissions.ts` lists every key with its default and a `merge()` helper, similar to `sales-permissions.ts`.
+- **Frontend:** a `useSalesDeliveryPermissions()` hook exposes `can(key)`, `maxDiscount` and `enforce()`. It returns all-true for anyone who isn't Delivery & Sales and refreshes live when the settings row changes.
+- **Database:** a security-definer function `sd_perm(key text) returns jsonb` reads the settings. The existing `enforce_sales_delivery_limits()` trigger is extended with checks for each table (sales, sale items, payments, customers, expenses, `process_sales_return`). The trigger is attached to the tables the Wholesale screen writes to (`warehouse_ledger`, `shop_sales`, `pos_customers`, `pos_payments`, `employee_expenses`, sales returns). RLS SELECT on sales tables gets the condition `created_by = auth.uid() OR sd_perm('view_other_sales')`.
+- **Write access:** only admins can write the settings row, through the existing admin RLS on `app_settings`.
+- **Audit:** settings changes are logged to `entity_history`, and blocked actions to `entry_warning_log`.
+- **UI wiring:** in the Wholesale screen (`store-admin.tsx`) and the sale, customer, return and expense dialogs it uses, action buttons are gated with `can()`. The frozen invoice and print files are not touched.
+- **Testing:** use a Delivery & Sales test account, switch each toggle off and on, and try the action both in the app and as a direct database request.
 
-Extend `SALES_PERMISSION_DEFAULTS` in `src/lib/sales-permissions.ts`:
-- `allow_personal_business`
-- `allow_personal_product_edit`
-- `allow_personal_product_delete`
-- `allow_personal_stock_update`
-- `allow_personal_report_export`
-- `allow_admin_monitoring` (admin-side toggle for visibility)
+## Order of work
 
-Admin toggles UI: append a "Personal Business" group to the existing Salesman Permissions section — no redesign.
-
-## 3. Salesman UI (new pages only, no existing UI touched)
-
-- `src/routes/_app/salesman.personal-products.tsx` — list + create/edit/delete dialog + image upload + stock update dialog (add/damage/adjustment).
-- Sidebar entry "Personal Products" added (only when `allow_personal_business` true). Bottom nav untouched.
-- Dashboard: new card "Personal Business" appended in `salesman.index.tsx` (additive block only; existing cards untouched) showing products / investment / sales / profit / current stock via a new `usePersonalStats` hook.
-
-### Sale screen extension
-- Product picker in existing Salesman Sale composes results from warehouse stock + personal products list (concat with a `source` tag).
-- Each cart row already renders name/qty/price; add a tiny `<Badge>` "Personal" / "Warehouse" only. No layout change.
-- On submit, each item carries `source` and `personal_product_id` in JSON — invoice HTML unchanged.
-
-## 4. Admin UI (additive)
-
-- `salesman-management.$salesmanId.tsx`: add a new tab "Personal Business" alongside existing Warehouse Business tab. Contains:
-  - Cards: Total Products, Current Stock, Investment, Sales, Profit, Invoices
-  - Sub-sections: Products, Inventory, Sales, Profit, Customer-wise, Invoice-wise, Product-wise Profit, Daily/Monthly/Custom
-  - Export: PDF / Excel / CSV / Print via existing helpers (`business-export-center` patterns) — new file `src/lib/personal-business-export.ts`.
-
-## 5. Data source of truth
-
-- `src/lib/personal-stats.ts` — new hook `usePersonalStats(salesmanId, range?)` mirroring `useSalesmanStats` shape but for personal ledger only. Existing `useSalesmanStats` is NOT modified.
-
-## 6. Files to create
-
-```
-supabase migration              (new tables + trigger + view + RLS + grants)
-src/lib/personal-business.ts    (types + CRUD helpers)
-src/lib/personal-stats.ts       (stats hook)
-src/lib/personal-business-export.ts
-src/routes/_app/salesman.personal-products.tsx
-src/components/personal-product-picker.tsx  (used by Sale screen)
-src/components/admin-personal-business-tab.tsx
-```
-
-## 7. Files to extend (append-only)
-
-```
-src/lib/sales-permissions.ts             (add 6 keys + defaults=false)
-src/routes/_app/salesman.tsx             (sidebar link, gated)
-src/routes/_app/salesman.index.tsx       (append Personal Business card)
-src/routes/_app/salesman.sales.tsx       (merge personal products into picker; add source badge; write source into items)
-src/routes/_app/salesman-management.$salesmanId.tsx  (add new tab)
-Admin Salesman Permissions UI            (add new toggles group)
-```
-
-## 8. Guarantees
-
-- No changes to: warehouse tables, `stock_transfers`, `salesman_stock*`, FIFO triggers, Wholesale, Warehouse Settlement formula, invoice HTML/PDF, existing dashboards, POS.
-- Warehouse-source items in a sale flow through the existing FIFO trigger untouched. Personal-source items are filtered out inside the new personal trigger only.
-- All new tables default `is_deleted=false`, are salesman-scoped by RLS (`auth.uid() = salesman_id` for salesman; admin via `has_role`).
-
-## 9. Rollout order
-
-1. Migration (approval required)
-2. Permissions + helpers + hook
-3. Salesman Personal Products page + sidebar link
-4. Sale screen picker extension + source badge
-5. Admin tab + reports/export
-6. Dashboard Personal Business card
-
-Ready to proceed on approval.
+1. Database migration: settings row, helper function, triggers and RLS changes
+2. Shared definitions and the hook
+3. Settings card
+4. Gating the Wholesale screen and its dialogs
+5. Checks with a test account
