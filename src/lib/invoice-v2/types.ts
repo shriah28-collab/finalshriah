@@ -9,6 +9,8 @@ export type InvoiceV2Line = {
   price: number;
   /** Quantity returned so far via Sales Returns (for display only). */
   returnedQty?: number;
+  /** Free (non-chargeable) units included in qty. Missing on old invoices = 0. */
+  freeQty?: number;
 };
 
 export type InvoiceV2Data = {

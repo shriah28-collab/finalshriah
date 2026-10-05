@@ -82,16 +82,17 @@ export async function buildInvoiceV2Node(
     .map((it, i) => {
       const rQty = Number(it.returnedQty ?? 0);
       const net = Math.max(0, it.qty - rQty);
-      const nameCell = rQty > 0
-        ? `${escapeHtml(it.name)}<div style="font-size:10px;color:#b45309;font-weight:600;margin-top:2px;">Returned: ${rQty} · Net Sold: ${net}</div>`
-        : escapeHtml(it.name);
+      const fQty = Math.min(Math.max(0, Number(it.freeQty) || 0), Number(it.qty) || 0);
+      const nameCell = escapeHtml(it.name)
+        + (fQty > 0 ? `<div style="font-size:10px;color:#047857;font-weight:700;margin-top:2px;">Qty ${it.qty} · FREE ${fQty} · Chargeable ${it.qty - fQty}</div>` : "")
+        + (rQty > 0 ? `<div style="font-size:10px;color:#b45309;font-weight:600;margin-top:2px;">Returned: ${rQty} · Net Sold: ${net}</div>` : "");
       return `
       <tr style="background:${i % 2 ? "#f8fafc" : "#ffffff"};">
         <td style="padding:11px 8px;text-align:center;border-bottom:1px solid #eef2f7;width:38px;color:#64748b;font-variant-numeric:tabular-nums;">${i + 1}</td>
         <td style="padding:11px 10px;border-bottom:1px solid #eef2f7;text-align:left;font-weight:600;color:#0f172a;">${nameCell}</td>
         <td style="padding:11px 8px;text-align:center;border-bottom:1px solid #eef2f7;width:64px;font-variant-numeric:tabular-nums;">${it.qty}</td>
         <td style="padding:11px 8px;text-align:right;border-bottom:1px solid #eef2f7;width:96px;font-variant-numeric:tabular-nums;color:#334155;">${money(it.price)}</td>
-        <td style="padding:11px 10px;text-align:right;border-bottom:1px solid #eef2f7;width:110px;font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums;">${money(it.qty * it.price)}</td>
+        <td style="padding:11px 10px;text-align:right;border-bottom:1px solid #eef2f7;width:110px;font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums;">${money((it.qty - fQty) * it.price)}</td>
       </tr>`;
     })
     .join("");
