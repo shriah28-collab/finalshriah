@@ -29,7 +29,7 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     className={cn(
-      "fixed inset-0 z-50 bg-black/80",
+      "fixed inset-0 z-50 bg-foreground/40 backdrop-blur-[3px]",
       className,
     )}
     {...props}
@@ -39,13 +39,13 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "fixed z-50 gap-4 bg-background p-6 shadow-md",
+  "fixed z-50 gap-4 bg-background p-6 shadow-[0_24px_60px_-20px_color-mix(in_oklab,var(--foreground)_35%,transparent)]",
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 border-b",
+        top: "inset-x-0 top-0 rounded-b-[26px] border-b",
         bottom:
-          "inset-x-0 bottom-0 border-t",
+          "inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[26px] border-t border-border/60",
         left: "inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm",
         right:
           "inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
@@ -98,7 +98,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold text-foreground", className)}
+    className={cn("font-display text-lg font-bold text-foreground", className)}
     {...props}
   />
 ));

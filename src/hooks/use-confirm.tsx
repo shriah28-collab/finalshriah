@@ -101,7 +101,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <AlertDialogContent
           className={cn(
             "max-w-[min(92vw,420px)] gap-0 overflow-hidden border-border/40 bg-background/95 p-0 backdrop-blur-xl",
-            "rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.45)]",
+            "rounded-[26px] pt-4",
             "animate-in fade-in-0 zoom-in-95 duration-150",
           )}
         >
@@ -126,7 +126,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             </AlertDialogHeader>
           </div>
           {opts.details && opts.details.length > 0 && (
-            <div className="mx-5 mb-3 mt-1 overflow-hidden rounded-xl border border-border/50 bg-muted/40 backdrop-blur-sm">
+            <div className="mx-5 mb-3 mt-1 overflow-hidden rounded-[20px] border border-border/50 bg-muted/40 backdrop-blur-sm">
               <dl className="divide-y divide-border/40">
                 {opts.details.map((d, i) => (
                   <div key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
@@ -138,12 +138,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             </div>
           )}
           <AlertDialogFooter className="flex-row gap-2 border-t border-border/40 bg-muted/30 p-3 sm:flex-row sm:justify-stretch sm:space-x-0">
-            <AlertDialogCancel className="m-0 h-11 flex-1 rounded-xl">
+            <AlertDialogCancel className="m-0 h-12 flex-1 rounded-[18px]">
               {opts.cancelText ?? "Cancel"}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => finish(true)}
-              className={cn("m-0 h-11 flex-1 rounded-xl border-0 font-semibold transition-transform active:scale-[0.97]", t.btn)}
+              className={cn("m-0 h-12 flex-1 rounded-[18px] border-0 font-semibold transition-transform active:scale-[0.97]", t.btn)}
             >
               {opts.confirmText ?? (tone === "safe" ? "Confirm" : tone === "destroy" ? "Delete forever" : "Delete")}
             </AlertDialogAction>
