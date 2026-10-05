@@ -23,12 +23,12 @@ export function SalesDeliveryPermissionsPanel() {
   const save = async () => {
     const pct = Number(draft.max_discount_pct);
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) return toast.error("Maximum discount must be between 0 and 100");
-    if (!data?.id) return toast.error("Settings row not found");
     setSaving(true);
-    const { error } = await (supabase as any).from("app_settings")
-      .update({ sales_delivery_permissions: { ...draft, max_discount_pct: pct } }).eq("id", data.id);
+    const { data: saved, error } = await (supabase as any).from("app_settings")
+      .update({ sales_delivery_permissions: { ...draft, max_discount_pct: pct } }).eq("id", 1).select("id");
     setSaving(false);
     if (error) return toast.error(error.message);
+    if (!saved?.length) return toast.error("You are not allowed to change these settings.");
     toast.success("Delivery & Sales permissions saved");
     qc.invalidateQueries({ queryKey: SD_QUERY_KEY });
   };
