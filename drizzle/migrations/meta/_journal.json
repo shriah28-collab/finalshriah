@@ -50,6 +50,13 @@
       "when": 1791205936944,
       "tag": "0006_wh_expense_staff_category",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791206672609,
+      "tag": "0007_wh_expense_paid_from",
+      "breakpoints": true
     }
   ]
 }
