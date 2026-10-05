@@ -18,8 +18,17 @@ export function useSalesDeliverySettings() {
     queryKey: SD_QUERY_KEY,
     staleTime: 30_000,
     queryFn: async () => {
-      const { data } = await (supabase as any)
-        .from("app_settings").select("id, sales_delivery_permissions").order("id").limit(1).maybeSingle();
+      const load = () => (supabase as any)
+        .from("app_settings").select("id, sales_delivery_permissions").eq("id", 1).maybeSingle();
+      let { data, error } = await load();
+      if (error) throw error;
+      if (!data) {
+        // First run: create the single settings row with database defaults (never overwrites).
+        const { error: initErr } = await (supabase as any).rpc("ensure_app_settings");
+        if (initErr) throw initErr;
+        ({ data, error } = await load());
+        if (error) throw error;
+      }
       return { id: data?.id as number | undefined, perms: mergeSD(data?.sales_delivery_permissions) };
     },
   });

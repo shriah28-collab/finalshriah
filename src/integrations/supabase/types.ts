@@ -5974,6 +5974,7 @@ export type Database = {
       }
       delete_entity_history: { Args: { _ids: string[] }; Returns: number }
       end_stock_count_session: { Args: { _session_id: string }; Returns: Json }
+      ensure_app_settings: { Args: never; Returns: undefined }
       fifo_add_layer: {
         Args: {
           _owner_id: string
