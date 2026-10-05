@@ -919,6 +919,7 @@ export function TransactionDialog({
                 const unitPrice = Number(kind === "sale" ? p.price : (p.purchase_price || p.price)) || 0;
                 return (
                   <ProductPickRow
+                    showBuy={sd.can("view_purchase_rate")}
                     key={p.id}
                     product={p}
                     inCart={inCart}
@@ -1455,8 +1456,9 @@ function CartItem({
 }
 
 const ProductPickRow = memo(function ProductPickRow({
-  product, inCart, unitPrice, onAdd, onSetQty,
+  product, inCart, unitPrice, onAdd, onSetQty, showBuy = true,
 }: {
+  showBuy?: boolean;
   product: Product;
   inCart: Line | undefined;
   unitPrice: number;
@@ -1499,7 +1501,7 @@ const ProductPickRow = memo(function ProductPickRow({
         <p className="truncate text-sm font-medium leading-tight">{product.name}</p>
         <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
           <span className="font-semibold text-foreground">SAR {unitPrice.toFixed(2)}</span>
-          {product.purchase_price && product.purchase_price > 1 && (
+          {showBuy && product.purchase_price && product.purchase_price > 1 && (
             <span className="text-muted-foreground/70">· Buy {product.purchase_price.toFixed(0)}</span>
           )}
           <span className={cn("text-muted-foreground", product.stock <= 0 && "text-rose-600")}>
