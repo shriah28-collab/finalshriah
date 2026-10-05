@@ -46,6 +46,7 @@ export async function buildAm80DataFromSaleId(saleId: string): Promise<InvoiceV2
         name: it.name,
         qty: Number(it.qty) || 0,
         price: Number(it.price) || 0,
+        freeQty: Number(it.free_qty) || 0,
         returnedQty: rQty > 0 ? rQty : undefined,
       };
     }),

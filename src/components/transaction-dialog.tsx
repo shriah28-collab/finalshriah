@@ -170,7 +170,7 @@ export function TransactionDialog({
     // Fresh lookup against Product Barcode (item_code) with legacy barcode fallback.
     const select = "id,name,price,purchase_price,stock,image_url,tax_rate,barcode,item_code";
     let { data } = await supabase
-      .from("shop_products")
+      .from("shop_products_safe")
       .select(select)
       .eq("item_code", clean)
       .eq("is_deleted", false)
@@ -179,7 +179,7 @@ export function TransactionDialog({
 
     if (!data) {
       ({ data } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select(select)
         .eq("barcode", clean)
         .eq("is_deleted", false)
@@ -191,7 +191,7 @@ export function TransactionDialog({
     // match (handles old rows stored with stray leading zeros / spaces).
     if (!data && /^\d+$/.test(clean)) {
       const { data: rows } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select(select)
         .eq("is_deleted", false)
         .or(`item_code.ilike.%${clean}%,barcode.ilike.%${clean}%`)
@@ -328,7 +328,7 @@ export function TransactionDialog({
       const from = (pageParam as number) * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
       const { data, error } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,price,purchase_price,stock,image_url,tax_rate,barcode,item_code")
         .eq("is_deleted", false)
         .order("name")
@@ -350,7 +350,7 @@ export function TransactionDialog({
       const safe = trimmedSearch.replace(/[%,]/g, " ");
       const pattern = `%${safe}%`;
       const { data, error } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,price,purchase_price,stock,image_url,tax_rate,barcode,item_code")
         .eq("is_deleted", false)
         .or(`name.ilike.${pattern},barcode.ilike.${pattern},item_code.ilike.${pattern}`)
@@ -1317,7 +1317,7 @@ export function TransactionDialog({
               try {
                 // Duplicate check by name (case-insensitive)
                 const { data: existing } = await supabase
-                  .from("shop_products")
+                  .from("shop_products_safe")
                   .select("id,name,price,purchase_price,stock,image_url,tax_rate,barcode,item_code")
                   .ilike("name", name)
                   .eq("is_deleted", false)

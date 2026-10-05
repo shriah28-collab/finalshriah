@@ -29,6 +29,20 @@
       "when": 1791200116511,
       "tag": "0003_wholesale_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791200789263,
+      "tag": "0004_purchase_rate_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791200815643,
+      "tag": "0005_strip_cost_only_for_users",
+      "breakpoints": true
     }
   ]
 }

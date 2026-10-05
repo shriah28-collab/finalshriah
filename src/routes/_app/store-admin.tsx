@@ -1,3 +1,4 @@
+import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { showPermissionWarning } from "@/lib/permission-warning";
 import { Receipt as ReceiptIcon } from "lucide-react";
@@ -106,6 +107,9 @@ function StoreAdmin() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { isSalesDelivery } = useUserAccess();
+  const sdCost = useSalesDeliveryPermissions();
+  const canViewCost = sdCost.can("view_purchase_rate");
+  const openPurchase = () => (canViewCost ? setPurchaseOpen(true) : showPermissionWarning("view_purchase_rate"));
   const [tab, setTab] = useState(search.tab ?? "dashboard");
   const [salesSubTab, setSalesSubTab] = useState<"completed" | "bin">("completed");
   const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "notifications">("banners");
@@ -212,7 +216,7 @@ function StoreAdmin() {
       <SalesDeliveryDashboard
         onNewSale={() => openSale(undefined)}
         onPaymentIn={() => setPayOpen(true)}
-        onPurchase={() => setPurchaseOpen(true)}
+        onPurchase={openPurchase}
         onViewOrders={() => handleTabChange("orders")}
         onViewCustomers={() => handleTabChange("customers")}
         onViewProducts={() => handleTabChange("products")}
@@ -226,7 +230,7 @@ function StoreAdmin() {
         onAddProduct={() => handleTabChange("products")}
         onImport={() => setImportOpen(true)}
         onAddCustomer={() => setAddCustomerOpen(true)}
-        onPurchase={() => setPurchaseOpen(true)}
+        onPurchase={openPurchase}
       />
     ),
 
@@ -237,7 +241,12 @@ function StoreAdmin() {
         onNew={() => openSale(undefined)}
       />
     ),
-    purchases: <PurchasesTab onNew={() => setPurchaseOpen(true)} />,
+    purchases: canViewCost ? <PurchasesTab onNew={openPurchase} /> : (
+      <div className="rounded-xl border border-border/60 bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+        <p className="font-semibold text-foreground">{SD_MESSAGES.view_purchase_rate.title}</p>
+        <p className="mt-1">{SD_MESSAGES.view_purchase_rate.message}</p>
+      </div>
+    ),
     customers: <CustomersTab onAdd={() => setAddCustomerOpen(true)} />,
     payments: <PaymentsTab onPaymentIn={() => setPayOpen(true)} />,
     orders: (
@@ -411,7 +420,7 @@ function BusinessOverview() {
       const isoEnd = dayEnd.toISOString();
       const [orders, products, sales, purchases, customers, payments] = await Promise.all([
         supabase.from("shop_orders").select("status", { count: "exact", head: true }).eq("status", "pending").eq("is_deleted", false),
-        supabase.from("shop_products").select("price,purchase_price,stock,min_stock").eq("is_deleted", false),
+        supabase.from("shop_products_safe").select("price,purchase_price,stock,min_stock").eq("is_deleted", false),
         supabase.from("shop_sales" as any).select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false),
         supabase.from("shop_purchases").select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false),
         supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
@@ -811,7 +820,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
     // Backward compat: a scanned code may live in item_code (Product Barcode)
     // or in the legacy barcode column. Check both.
     const { data } = await supabase
-      .from("shop_products")
+      .from("shop_products_safe")
       .select("id,name,item_code,barcode")
       .or(`item_code.eq.${code},barcode.eq.${code}`)
       .eq("is_deleted", false)
@@ -819,7 +828,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
       .maybeSingle();
     if (data && data.id !== editing.id) {
       setScannerOpen(false);
-      setScannerDup({ id: data.id, name: data.name, barcode: code });
+      setScannerDup({ id: data.id as string, name: data.name as string, barcode: code });
       return;
     }
     setEditing({ ...editing, item_code: code });
@@ -861,7 +870,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
   const products = useQuery({
     queryKey: ["admin-products"],
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase.from("shop_products").select("*").eq("is_deleted", false).order("sort_order").order("name");
+      const { data, error } = await supabase.from("shop_products_safe").select("*").eq("is_deleted", false).order("sort_order").order("name");
       if (error) throw error;
       return (data ?? []) as Product[];
     },
@@ -1473,9 +1482,9 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
                 <Field label="Sale price (SAR, VAT incl.)">
                   <Input type="number" step="0.01" value={editing.price ?? ""} placeholder="" onChange={e => setEditing({ ...editing, price: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} />
                 </Field>
-                <Field label="Purchase price (SAR)">
+                {(!editing.id || editing.purchase_price != null) && <Field label="Purchase price (SAR)">
                   <Input type="number" step="0.01" value={editing.purchase_price ?? ""} placeholder="" onChange={e => setEditing({ ...editing, purchase_price: e.target.value === "" ? (undefined as any) : Number(e.target.value) })} />
-                </Field>
+                </Field>}
               </div>
 
               <Field label="Other Company Price (SAR) — optional, shown to customers as strike-through">
@@ -1572,7 +1581,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
             <AlertDialogAction
               onClick={async () => {
                 if (!scannerDup) return;
-                const { data } = await supabase.from("shop_products").select("*").eq("id", scannerDup.id).maybeSingle();
+                const { data } = await supabase.from("shop_products_safe").select("*").eq("id", scannerDup.id).maybeSingle();
                 if (data) setEditing(data as any);
                 setScannerDup(null);
               }}
@@ -1649,7 +1658,7 @@ const ProductCard = memo(function ProductCard({
           <p className="truncate text-[14px] font-semibold leading-tight text-foreground">{p.name}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] leading-tight">
             <span><span className="text-muted-foreground">Sale:</span> <span className="font-semibold text-emerald-600 dark:text-emerald-400">SAR {Number(p.price).toFixed(0)}</span></span>
-            <span><span className="text-muted-foreground">Purchase:</span> <span className="font-semibold text-blue-600 dark:text-blue-400">SAR {Number(p.purchase_price ?? 0).toFixed(0)}</span></span>
+            {p.purchase_price != null && <span><span className="text-muted-foreground">Purchase:</span> <span className="font-semibold text-blue-600 dark:text-blue-400">SAR {Number(p.purchase_price ?? 0).toFixed(0)}</span></span>}
             <span className="flex items-center gap-1">
               <span className="text-muted-foreground">Stock:</span> <span className="font-semibold text-violet-600 dark:text-violet-400">{p.stock}</span>
               {Number(p.stock) < 0 && <span className="inline-flex items-center rounded-full bg-rose-500 px-1.5 py-0 text-[9px] font-semibold text-white">Negative</span>}
@@ -1726,7 +1735,7 @@ function DeleteProductDialog({
                 <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] leading-tight text-muted-foreground">
                   <span>Stock <span className="font-semibold text-violet-600 dark:text-violet-400">{product.stock}</span></span>
                   <span>Sale <span className="font-semibold text-emerald-600 dark:text-emerald-400">SAR {Number(product.price).toFixed(0)}</span></span>
-                  <span>Purchase <span className="font-semibold text-blue-600 dark:text-blue-400">SAR {Number(product.purchase_price ?? 0).toFixed(0)}</span></span>
+                  {product.purchase_price != null && <span>Purchase <span className="font-semibold text-blue-600 dark:text-blue-400">SAR {Number(product.purchase_price ?? 0).toFixed(0)}</span></span>}
                 </div>
               </div>
             </div>
@@ -1771,7 +1780,7 @@ function CategoriesTab() {
   const products = useQuery({
     queryKey: ["admin-products"],
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase.from("shop_products").select("*").eq("is_deleted", false).order("name");
+      const { data, error } = await supabase.from("shop_products_safe").select("*").eq("is_deleted", false).order("name");
       if (error) throw error;
       return (data ?? []) as Product[];
     },
@@ -2150,7 +2159,7 @@ function CategoryDrilldown({
                     <p className="truncate text-[15px] font-semibold leading-tight">{p.name}</p>
                     <p className="text-[12px] text-muted-foreground">
                       Stock: <b className={stockTone}>{p.stock}</b>
-                      {" | "}Purchase: SAR {Number(p.purchase_price ?? 0).toFixed(2)}
+                      {p.purchase_price != null && <>{" | "}Purchase: SAR {Number(p.purchase_price ?? 0).toFixed(2)}</>}
                       {" | "}Sale: SAR {Number(p.price ?? 0).toFixed(2)}
                     </p>
                   </div>
@@ -2327,7 +2336,7 @@ function ShopAdsManager() {
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("shop_products").select("id,name").eq("is_deleted", false).order("name");
+        .from("shop_products_safe").select("id,name").eq("is_deleted", false).order("name");
       if (error) throw error;
       return (data ?? []) as { id: string; name: string }[];
     },

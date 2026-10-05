@@ -86,7 +86,7 @@ async function fetchProductStock(): Promise<
   { name: string; purchase: number; sale: number; stock: number }[]
 > {
   const { data, error } = await supabase
-    .from("shop_products")
+    .from("shop_products_safe")
     .select("name,purchase_price,price,stock")
     .eq("is_deleted", false)
     .gt("stock", 0);

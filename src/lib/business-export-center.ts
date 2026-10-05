@@ -174,7 +174,7 @@ async function fetchWholesaleSections(filter: DateFilter): Promise<Sheet[]> {
   const [custRes, salesRes, payRes, prodRes] = await Promise.all([
     supabase.from("pos_customers").select("id,name,opening_due").eq("is_active", true).eq("is_deleted", false),
     salesQ, payQ,
-    supabase.from("shop_products").select("name,purchase_price,price,stock").eq("is_deleted", false).gt("stock", 0),
+    supabase.from("shop_products_safe").select("name,purchase_price,price,stock").eq("is_deleted", false).gt("stock", 0),
   ]);
 
   const nameMap = new Map<string, string>();

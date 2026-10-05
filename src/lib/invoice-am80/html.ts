@@ -77,7 +77,8 @@ export async function buildInvoiceAm80Node(
   const itemsHtml = data.items
     .map((it) => {
       const { en, ar } = splitNameAr(it.name);
-      const total = it.qty * it.price;
+      const fQty = Math.min(Math.max(0, Number(it.freeQty) || 0), Number(it.qty) || 0);
+      const total = (it.qty - fQty) * it.price;
       const rQty = Number(it.returnedQty ?? 0);
       const netQty = Math.max(0, it.qty - rQty);
       return `
@@ -95,6 +96,7 @@ export async function buildInvoiceAm80Node(
               <td class="num r b total-col">${money(total)}</td>
             </tr></tbody>
           </table>
+          ${fQty > 0 ? `<div style="font-size:10px;color:#047857;font-weight:700;padding:2px 0 0 2px;">Qty ${+it.qty.toFixed(2)} · FREE ${+fQty.toFixed(2)} · Chargeable ${+(it.qty - fQty).toFixed(2)}</div>` : ""}
           ${rQty > 0 ? `<div style="font-size:10px;color:#b45309;font-weight:600;padding:2px 0 0 2px;">Returned: ${rQty.toFixed(2)} · Net Sold: ${netQty.toFixed(2)}</div>` : ""}
         </div>
         <div class="am-divider-dashed"></div>

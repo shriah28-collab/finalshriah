@@ -350,7 +350,7 @@ export async function commitImport(
   if (rows.length === 0) return summary;
 
   const { data: existing, error: exErr } = await supabase
-    .from("shop_products")
+    .from("shop_products_safe")
     .select("id,name,item_code,barcode");
   if (exErr) { summary.errors.push(exErr.message); return summary; }
 
@@ -456,7 +456,7 @@ export type StockPreviewRow = {
 
 export async function buildStockPreview(rows: VyaparRow[]): Promise<StockPreviewRow[]> {
   const { data: existing } = await supabase
-    .from("shop_products")
+    .from("shop_products_safe")
     .select("id,name,item_code,barcode,stock");
   const byBarcode = new Map<string, any>();
   const byCode = new Map<string, any>();

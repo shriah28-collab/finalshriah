@@ -144,7 +144,7 @@ function SalesmanManagementListPage() {
       const priceMap: Record<string, number> = {};
       if (productIds.length) {
         const { data: prods } = await supabase
-          .from("shop_products")
+          .from("shop_products_safe")
           .select("id,price,purchase_price")
           .in("id", productIds);
         for (const p of (prods ?? []) as any[]) {

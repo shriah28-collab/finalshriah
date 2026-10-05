@@ -1,3 +1,5 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
+import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
 // No dependency on shop/wholesale/warehouse/purchase-history.
 import { createFileRoute } from "@tanstack/react-router";
@@ -63,6 +65,19 @@ function presetBounds(p: DatePreset): { from: string | null; to: string | null }
 
 
 export function PriceComparePage() {
+  const sd = useSalesDeliveryPermissions();
+  if (!sd.can("view_purchase_rate")) {
+    return (
+      <div className="mx-auto mt-10 max-w-md rounded-xl border border-border/60 bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+        <p className="font-semibold text-foreground">{SD_MESSAGES.view_purchase_rate.title}</p>
+        <p className="mt-1">Price Compare shows purchase rates, so it is not available for your account.</p>
+      </div>
+    );
+  }
+  return <PriceCompareInner />;
+}
+
+function PriceCompareInner() {
   const qc = useQueryClient();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [product, setProduct] = useState<PCProduct | null>(null);

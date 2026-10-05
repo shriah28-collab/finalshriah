@@ -88,7 +88,7 @@ function SalesmanStockRequestPage() {
     queryKey: ["salesman-request-wholesale-products"],
     queryFn: async (): Promise<WholesaleProduct[]> => {
       const { data } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id, name, item_code, barcode, image_url, price, stock, min_stock, category_id")
         .eq("is_deleted", false)
         .order("name");

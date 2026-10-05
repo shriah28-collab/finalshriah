@@ -38,7 +38,7 @@ export function StoreRecommendations({
     staleTime: 60_000,
     queryFn: async (): Promise<RecProduct[]> => {
       let query = supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,name_bn,name_ar,image_url,price,stock,category_id,is_featured,min_stock")
         .eq("is_visible", true)
         .eq("is_deleted", false)

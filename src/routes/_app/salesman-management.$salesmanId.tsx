@@ -1777,7 +1777,7 @@ function StockTransferDialog({ salesmanId, onClose, onDone }: { salesmanId: stri
     queryKey: ["stock-transfer-products", search],
     enabled: showList,
     queryFn: async () => {
-      let q = supabase.from("shop_products").select("id,name,stock").eq("is_deleted", false).limit(20).order("name");
+      let q = supabase.from("shop_products_safe").select("id,name,stock").eq("is_deleted", false).limit(20).order("name");
       if (search.trim()) q = q.ilike("name", `%${search.trim()}%`);
       const { data } = await q;
       return data ?? [];

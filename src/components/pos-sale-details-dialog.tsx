@@ -85,7 +85,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     staleTime: 60_000,
     queryFn: async (): Promise<Product[]> => {
       const { data, error } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,price,purchase_price,stock,image_url,barcode")
         .order("name");
       if (error) throw error;
@@ -304,6 +304,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         name: it.name,
         qty: Number(it.qty) || 0,
         price: Number(it.price) || 0,
+        freeQty: Number(it.free_qty) || 0,
       })),
       subtotal: Number(payload.subtotal) || 0,
       vat: Number(payload.tax) || 0,
@@ -329,6 +330,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         name: it.name,
         qty: Number(it.qty) || 0,
         price: Number(it.price) || 0,
+        freeQty: Number(it.free_qty) || 0,
       })),
       subtotal: Number(payload.subtotal) || 0,
       vat: Number(payload.tax) || 0,
