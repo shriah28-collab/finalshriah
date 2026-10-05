@@ -96,7 +96,7 @@ function NewStockTransfer() {
   const { data: products = [], isLoading: productsLoading } = useQuery({
     queryKey: ["products-transfer-picker"],
     queryFn: async (): Promise<Product[]> => {
-      const { data } = await supabase.from("shop_products")
+      const { data } = await supabase.from("shop_products_safe")
         .select("id, name, barcode, item_code, stock, purchase_price, price, image_url")
         .eq("is_deleted", false)
         .order("name").limit(1000);

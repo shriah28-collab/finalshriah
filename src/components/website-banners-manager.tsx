@@ -80,7 +80,7 @@ export function WebsiteBannersManager() {
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name")
         .eq("is_deleted", false)
         .order("name");

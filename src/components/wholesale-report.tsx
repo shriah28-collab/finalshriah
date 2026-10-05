@@ -393,7 +393,7 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
     queryFn: async () => {
       const [s, prod] = await Promise.all([
         supabase.from("shop_sales").select("items,status,txn_date").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false),
-        supabase.from("shop_products").select("id,name,stock,purchase_price,price").eq("is_deleted", false),
+        supabase.from("shop_products_safe").select("id,name,stock,purchase_price,price").eq("is_deleted", false),
       ]);
       return { sales: s.data ?? [], products: prod.data ?? [] };
     },
@@ -477,7 +477,7 @@ function StockValue({ sk }: { sk: string }) {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const { data } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,stock,min_stock,purchase_price,price")
         .eq("is_deleted", false);
       return data ?? [];

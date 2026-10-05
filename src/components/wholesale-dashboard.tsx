@@ -47,7 +47,7 @@ function useProfit(workingDate: string) {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [products, sales] = await Promise.all([
-        supabase.from("shop_products").select("id,purchase_price,price"),
+        supabase.from("shop_products_safe").select("id,purchase_price,price"),
         supabase.from("shop_sales" as any)
           .select("items,created_at")
           .eq("is_deleted", false)

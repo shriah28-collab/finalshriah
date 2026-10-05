@@ -85,7 +85,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     staleTime: 60_000,
     queryFn: async (): Promise<Product[]> => {
       const { data, error } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,price,purchase_price,stock,image_url,barcode")
         .order("name");
       if (error) throw error;

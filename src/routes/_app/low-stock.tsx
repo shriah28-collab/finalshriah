@@ -40,7 +40,7 @@ function LowStockPage() {
     staleTime: 30_000,
     queryFn: async (): Promise<LowProduct[]> => {
       const { data, error } = await supabase
-        .from("shop_products")
+        .from("shop_products_safe")
         .select("id,name,image_url,stock,min_stock,price,purchase_price")
         .eq("is_deleted", false)
         .order("stock", { ascending: true });

@@ -38,7 +38,7 @@ export function useWholesaleFinancials() {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [products, customers, sales, payments, expenses] = await Promise.all([
-        supabase.from("shop_products").select("id,stock,purchase_price,price").eq("is_deleted", false),
+        supabase.from("shop_products_safe").select("id,stock,purchase_price,price").eq("is_deleted", false),
         supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
         supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
         supabase.from("pos_payments" as any).select("amount,kind"),

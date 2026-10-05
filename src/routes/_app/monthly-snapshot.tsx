@@ -110,7 +110,7 @@ async function computeSnapshot(year: number, month0: number): Promise<SnapshotPa
       supabase.from("shops").select("*").eq("is_deleted", false),
       supabase.from("shop_entries").select("*").eq("is_deleted", false)
         .gte("txn_date", from).lte("txn_date", to),
-      supabase.from("shop_products").select("stock,purchase_price").eq("is_deleted", false),
+      supabase.from("shop_products_safe").select("stock,purchase_price").eq("is_deleted", false),
       supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
       supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
       supabase.from("pos_payments" as any).select("amount,kind"),

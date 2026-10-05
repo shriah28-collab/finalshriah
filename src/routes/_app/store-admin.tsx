@@ -411,7 +411,7 @@ function BusinessOverview() {
       const isoEnd = dayEnd.toISOString();
       const [orders, products, sales, purchases, customers, payments] = await Promise.all([
         supabase.from("shop_orders").select("status", { count: "exact", head: true }).eq("status", "pending").eq("is_deleted", false),
-        supabase.from("shop_products").select("price,purchase_price,stock,min_stock").eq("is_deleted", false),
+        supabase.from("shop_products_safe").select("price,purchase_price,stock,min_stock").eq("is_deleted", false),
         supabase.from("shop_sales" as any).select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false),
         supabase.from("shop_purchases").select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false),
         supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
@@ -811,7 +811,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
     // Backward compat: a scanned code may live in item_code (Product Barcode)
     // or in the legacy barcode column. Check both.
     const { data } = await supabase
-      .from("shop_products")
+      .from("shop_products_safe")
       .select("id,name,item_code,barcode")
       .or(`item_code.eq.${code},barcode.eq.${code}`)
       .eq("is_deleted", false)
@@ -861,7 +861,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
   const products = useQuery({
     queryKey: ["admin-products"],
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase.from("shop_products").select("*").eq("is_deleted", false).order("sort_order").order("name");
+      const { data, error } = await supabase.from("shop_products_safe").select("*").eq("is_deleted", false).order("sort_order").order("name");
       if (error) throw error;
       return (data ?? []) as Product[];
     },
@@ -1572,7 +1572,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
             <AlertDialogAction
               onClick={async () => {
                 if (!scannerDup) return;
-                const { data } = await supabase.from("shop_products").select("*").eq("id", scannerDup.id).maybeSingle();
+                const { data } = await supabase.from("shop_products_safe").select("*").eq("id", scannerDup.id).maybeSingle();
                 if (data) setEditing(data as any);
                 setScannerDup(null);
               }}
@@ -1771,7 +1771,7 @@ function CategoriesTab() {
   const products = useQuery({
     queryKey: ["admin-products"],
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase.from("shop_products").select("*").eq("is_deleted", false).order("name");
+      const { data, error } = await supabase.from("shop_products_safe").select("*").eq("is_deleted", false).order("name");
       if (error) throw error;
       return (data ?? []) as Product[];
     },
@@ -2327,7 +2327,7 @@ function ShopAdsManager() {
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("shop_products").select("id,name").eq("is_deleted", false).order("name");
+        .from("shop_products_safe").select("id,name").eq("is_deleted", false).order("name");
       if (error) throw error;
       return (data ?? []) as { id: string; name: string }[];
     },
