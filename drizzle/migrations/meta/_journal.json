@@ -8,6 +8,13 @@
       "when": 1791196015472,
       "tag": "0000_sales_delivery_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791197406034,
+      "tag": "0001_init_app_settings_singleton",
+      "breakpoints": true
     }
   ]
 }
