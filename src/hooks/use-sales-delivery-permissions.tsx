@@ -9,7 +9,8 @@ export const SD_QUERY_KEY = ["sales-delivery-permissions"];
 
 // One shared realtime channel for all hook users (avoids re-adding listeners to a subscribed channel).
 let sdChannel: ReturnType<typeof supabase.channel> | null = null;
-const sdListeners = new Set<ReturnType<typeof useQueryClient>>();
+let sdUsers = 0;
+let sdQc: ReturnType<typeof useQueryClient> | null = null;
 
 export function useSalesDeliverySettings() {
   const qc = useQueryClient();
@@ -23,16 +24,16 @@ export function useSalesDeliverySettings() {
     },
   });
   useEffect(() => {
-    sdListeners.add(qc);
+    sdUsers++; sdQc = qc;
     if (!sdChannel) {
       sdChannel = supabase.channel("sd-perms")
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_settings" },
-          () => sdListeners.forEach((c) => c.invalidateQueries({ queryKey: SD_QUERY_KEY })))
+          () => sdQc?.invalidateQueries({ queryKey: SD_QUERY_KEY }))
         .subscribe();
     }
     return () => {
-      sdListeners.delete(qc);
-      if (sdListeners.size === 0 && sdChannel) {
+      sdUsers--;
+      if (sdUsers <= 0 && sdChannel) {
         supabase.removeChannel(sdChannel);
         sdChannel = null;
       }
