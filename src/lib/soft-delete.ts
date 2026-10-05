@@ -20,6 +20,8 @@ export const SOFT_DELETABLE_TABLES = [
   "shop_products",
   "pos_customers",
   "company_transactions",
+  "vault_documents",
+  "vault_transactions",
 ] as const;
 
 export type SoftDeletableTable = (typeof SOFT_DELETABLE_TABLES)[number];
@@ -97,4 +99,6 @@ export const TABLE_LABELS: Record<SoftDeletableTable, { label: string; source: s
   shop_products: { label: "Product", source: "Products" },
   pos_customers: { label: "Customer", source: "Customers" },
   company_transactions: { label: "Company transaction", source: "Company" },
+  vault_documents: { label: "Vault document", source: "Company Vault" },
+  vault_transactions: { label: "Vault transaction", source: "Company Vault" },
 };

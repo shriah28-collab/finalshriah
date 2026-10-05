@@ -78,6 +78,7 @@ export type Database = {
           salesman_request_show_oos: boolean
           stock_validation_mode: string
           store_whatsapp: string | null
+          vault_permissions: Json
         }
         Insert: {
           cf_require_attachment?: boolean
@@ -94,6 +95,7 @@ export type Database = {
           salesman_request_show_oos?: boolean
           stock_validation_mode?: string
           store_whatsapp?: string | null
+          vault_permissions?: Json
         }
         Update: {
           cf_require_attachment?: boolean
@@ -110,6 +112,7 @@ export type Database = {
           salesman_request_show_oos?: boolean
           stock_validation_mode?: string
           store_whatsapp?: string | null
+          vault_permissions?: Json
         }
         Relationships: []
       }
@@ -5156,6 +5159,408 @@ export type Database = {
           },
         ]
       }
+      vault_actions: {
+        Row: {
+          action_type: string
+          created_at: string
+          created_by: string | null
+          document_id: string
+          done_at: string | null
+          done_by: string | null
+          due_date: string | null
+          id: string
+          is_done: boolean
+          notes: string | null
+          responsible_user_id: string | null
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          created_by?: string | null
+          document_id: string
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          is_done?: boolean
+          notes?: string | null
+          responsible_user_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          created_by?: string | null
+          document_id?: string
+          done_at?: string | null
+          done_by?: string | null
+          due_date?: string | null
+          id?: string
+          is_done?: boolean
+          notes?: string | null
+          responsible_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_actions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "vault_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_categories: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          kind: string
+          name: string
+          parent_id: string | null
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name: string
+          parent_id?: string | null
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name?: string
+          parent_id?: string | null
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "vault_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_document_versions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document_id: string
+          expiry_date: string | null
+          file_name: string | null
+          file_path: string | null
+          id: string
+          is_current: boolean
+          issue_date: string | null
+          kind: string
+          mime: string | null
+          notes: string | null
+          renewal_cost: number | null
+          version_label: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document_id: string
+          expiry_date?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          is_current?: boolean
+          issue_date?: string | null
+          kind?: string
+          mime?: string | null
+          notes?: string | null
+          renewal_cost?: number | null
+          version_label?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document_id?: string
+          expiry_date?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          is_current?: boolean
+          issue_date?: string | null
+          kind?: string
+          mime?: string | null
+          notes?: string | null
+          renewal_cost?: number | null
+          version_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_document_versions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "vault_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_documents: {
+        Row: {
+          allowed_roles: string[]
+          allowed_users: string[]
+          archived_at: string | null
+          archived_by: string | null
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          custom_reminders: string[]
+          deleted_at: string | null
+          deleted_by: string | null
+          doc_number: string | null
+          expiry_date: string | null
+          folder_id: string | null
+          id: string
+          is_archived: boolean
+          is_deleted: boolean
+          is_sensitive: boolean
+          issue_date: string | null
+          issued_by: string | null
+          name: string
+          notes: string | null
+          reminder_days: number[]
+          renewal_date: string | null
+          renewal_fee_pending: boolean
+          responsible_user_id: string | null
+          tags: string[]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          allowed_roles?: string[]
+          allowed_users?: string[]
+          archived_at?: string | null
+          archived_by?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          custom_reminders?: string[]
+          deleted_at?: string | null
+          deleted_by?: string | null
+          doc_number?: string | null
+          expiry_date?: string | null
+          folder_id?: string | null
+          id?: string
+          is_archived?: boolean
+          is_deleted?: boolean
+          is_sensitive?: boolean
+          issue_date?: string | null
+          issued_by?: string | null
+          name: string
+          notes?: string | null
+          reminder_days?: number[]
+          renewal_date?: string | null
+          renewal_fee_pending?: boolean
+          responsible_user_id?: string | null
+          tags?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allowed_roles?: string[]
+          allowed_users?: string[]
+          archived_at?: string | null
+          archived_by?: string | null
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          custom_reminders?: string[]
+          deleted_at?: string | null
+          deleted_by?: string | null
+          doc_number?: string | null
+          expiry_date?: string | null
+          folder_id?: string | null
+          id?: string
+          is_archived?: boolean
+          is_deleted?: boolean
+          is_sensitive?: boolean
+          issue_date?: string | null
+          issued_by?: string | null
+          name?: string
+          notes?: string | null
+          reminder_days?: number[]
+          renewal_date?: string | null
+          renewal_fee_pending?: boolean
+          responsible_user_id?: string | null
+          tags?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_documents_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "vault_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vault_documents_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "vault_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_favorites: {
+        Row: {
+          created_at: string
+          document_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          document_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_favorites_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "vault_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vault_folders: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      vault_transactions: {
+        Row: {
+          amount: number
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          document_id: string | null
+          id: string
+          is_deleted: boolean
+          notes: string | null
+          party: string | null
+          payment_method: string
+          receipt_mime: string | null
+          receipt_path: string | null
+          reference: string | null
+          title: string
+          txn_date: string
+          txn_type: string
+          updated_at: string
+          updated_by: string | null
+          version_id: string | null
+        }
+        Insert: {
+          amount: number
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          document_id?: string | null
+          id?: string
+          is_deleted?: boolean
+          notes?: string | null
+          party?: string | null
+          payment_method?: string
+          receipt_mime?: string | null
+          receipt_path?: string | null
+          reference?: string | null
+          title: string
+          txn_date?: string
+          txn_type?: string
+          updated_at?: string
+          updated_by?: string | null
+          version_id?: string | null
+        }
+        Update: {
+          amount?: number
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          document_id?: string | null
+          id?: string
+          is_deleted?: boolean
+          notes?: string | null
+          party?: string | null
+          payment_method?: string
+          receipt_mime?: string | null
+          receipt_path?: string | null
+          reference?: string | null
+          title?: string
+          txn_date?: string
+          txn_type?: string
+          updated_at?: string
+          updated_by?: string | null
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vault_transactions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "vault_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vault_transactions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "vault_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vault_transactions_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "vault_document_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_items: {
         Row: {
           created_at: string
@@ -6480,6 +6885,30 @@ export type Database = {
       user_can_access_shop: {
         Args: { _shop_id: string; _user: string }
         Returns: boolean
+      }
+      vault_add_version: {
+        Args: {
+          _cost: number
+          _create_txn: boolean
+          _doc: string
+          _expiry: string
+          _file_name: string
+          _file_path: string
+          _issue: string
+          _kind: string
+          _label: string
+          _mime: string
+          _notes: string
+          _txn_method: string
+        }
+        Returns: string
+      }
+      vault_can: { Args: { _cap: string }; Returns: boolean }
+      vault_doc_visible: { Args: { _doc: string }; Returns: boolean }
+      vault_is_admin: { Args: never; Returns: boolean }
+      vault_log_event: {
+        Args: { _action: string; _doc: string; _info?: Json }
+        Returns: undefined
       }
       verify_erp_login: {
         Args: { _identifier: string; _password: string }

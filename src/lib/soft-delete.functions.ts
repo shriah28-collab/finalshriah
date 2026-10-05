@@ -21,6 +21,8 @@ const TableEnum = z.enum([
   "shop_products",
   "pos_customers",
   "company_transactions",
+  "vault_documents",
+  "vault_transactions",
 ]);
 
 async function assertAdmin(supabase: any, userId: string) {
