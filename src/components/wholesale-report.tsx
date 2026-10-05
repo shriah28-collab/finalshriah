@@ -403,7 +403,7 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
     if (!data) return [];
     const m = new Map<string, any>();
     for (const p of data.products) {
-      m.set(p.id, {
+      m.set(p.id as string, {
         id: p.id,
         name: p.name,
         qty: 0,

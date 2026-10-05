@@ -819,7 +819,7 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
       .maybeSingle();
     if (data && data.id !== editing.id) {
       setScannerOpen(false);
-      setScannerDup({ id: data.id, name: data.name, barcode: code });
+      setScannerDup({ id: data.id as string, name: data.name as string, barcode: code });
       return;
     }
     setEditing({ ...editing, item_code: code });
