@@ -11,13 +11,14 @@ import { useUserAccess } from "@/hooks/use-user-access";
 
 export function SalesDeliveryPermissionsPanel() {
   const { isAdmin } = useUserAccess();
-  const { data, isLoading } = useSalesDeliverySettings();
+  const { data, isLoading, error: loadError } = useSalesDeliverySettings();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Record<SDKey, any> | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => { if (data) setDraft(data.perms); }, [data]);
 
+  if (loadError) return <div className="py-6 text-center text-xs text-destructive">Could not load settings: {(loadError as Error).message}</div>;
   if (isLoading || !draft) return <div className="py-6 text-center text-xs text-muted-foreground">Loading…</div>;
 
   const save = async () => {
