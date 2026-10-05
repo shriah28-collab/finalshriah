@@ -1520,6 +1520,19 @@ function CartItem({
           />
         </div>
       </div>
+      {showFree && onFree && (
+        <div className="flex items-center justify-between gap-2 border-t border-border/40 px-2 py-1.5 text-[11px]">
+          <span className="font-medium text-muted-foreground">Free Qty</span>
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Less free" onClick={() => onFree(free - 1)} disabled={free <= 0}
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background disabled:opacity-40"><Minus className="h-3 w-3" /></button>
+            <span className="w-6 text-center font-semibold tabular-nums">{free}</span>
+            <button type="button" aria-label="More free" onClick={() => onFree(free + 1)} disabled={free >= line.qty}
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background disabled:opacity-40"><Plus className="h-3 w-3" /></button>
+          </div>
+          <span className="text-muted-foreground">Paid Qty: <b className="text-foreground tabular-nums">{line.qty - free}</b></span>
+        </div>
+      )}
     </div>
   );
 }
