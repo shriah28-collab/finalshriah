@@ -242,6 +242,12 @@ function FinancialSummaryCard({
           tone={d && d.convertedToCash >= 0 ? "success" : "danger"}
           onInfo={() => onMetric("converted")} />
       </div>
+      {d && d.wholesaleExpenses > 0 && (
+        <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2 text-[11px]">
+          <span className="text-muted-foreground">Wholesale expenses <b className="tabular-nums text-foreground">{fmt(d.wholesaleExpenses)}</b></span>
+          <span className="text-muted-foreground">Net after expense <b className={d.netAfterExpenses >= 0 ? "tabular-nums text-emerald-600" : "tabular-nums text-rose-600"}>{fmt(d.netAfterExpenses)}</b></span>
+        </div>
+      )}
     </Card>
   );
 }
@@ -937,7 +943,7 @@ function MetricInfoDialog({
 }: {
   metric: MetricKey | null;
   onOpenChange: (v: boolean) => void;
-  fin: { currentStock: number; receivable: number; warehouseValue: number; convertedToCash: number; openingBalance: number; openingDue: number; salesDue: number; paidIn: number } | null;
+  fin: { currentStock: number; receivable: number; warehouseValue: number; convertedToCash: number; openingBalance: number; openingDue: number; salesDue: number; paidIn: number; wholesaleExpenses?: number; netAfterExpenses?: number } | null;
 }) {
   const open = !!metric;
   const title =
