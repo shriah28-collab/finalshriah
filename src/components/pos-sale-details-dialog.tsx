@@ -1,3 +1,4 @@
+import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -581,7 +582,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
             </>
           ) : (
             <>
-              {sd.can("allow_invoice_edit") && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
+              {<Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
               <Button
                 size="sm"
                 className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"

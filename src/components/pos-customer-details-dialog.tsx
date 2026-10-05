@@ -1,3 +1,4 @@
+import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -137,7 +138,7 @@ export function PosCustomerDetailsDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!sd.can("allow_customer_edit")) throw new Error("You are not allowed to edit customers");
+      if (!sd.can("allow_customer_edit")) throw new PermissionError("allow_customer_edit");
       if (!draft || !customer.data) return;
       const orig: any = customer.data;
       const name = draft.name.trim();
@@ -182,7 +183,7 @@ export function PosCustomerDetailsDialog({
       qc.invalidateQueries({ queryKey: ["pos-due-map"] });
       setEditing(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => showActionError(e, "Failed"),
   });
 
   async function handleDelete() {
@@ -299,7 +300,7 @@ export function PosCustomerDetailsDialog({
                 <ActionTile icon={FileText} label="Statement" onClick={() => onViewStatement?.(c)} />
                 <ActionTile icon={ShoppingCart} label="New Sale" onClick={() => onNewSale?.(c)} />
                 <ActionTile icon={MessageCircle} label="Share" onClick={handleShareStatement} />
-                <ActionTile icon={Pencil} label={editing ? "Editing…" : "Edit"} onClick={() => setEditing(true)} active={editing} />
+                <ActionTile icon={Pencil} label={editing ? "Editing…" : "Edit"} onClick={() => { if (!sd.can("allow_customer_edit")) return showPermissionWarning("allow_customer_edit"); setEditing(true); }} active={editing} />
                 <ActionTile
                   icon={Trash2}
                   label={historyCounts.isLoading ? "Checking…" : "Delete"}

@@ -1,3 +1,4 @@
+import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,7 +45,7 @@ export function PosPaymentInDialog({ open, onOpenChange, initialCustomer }: Prop
   const sd = useSalesDeliveryPermissions();
   const save = useMutation({
     mutationFn: async (alsoShare: boolean) => {
-      if (!sd.can("allow_due_collection")) throw new Error("You are not allowed to collect dues");
+      if (!sd.can("allow_due_collection")) throw new PermissionError("allow_due_collection");
       if (!customer) throw new Error("Pick a customer");
       const amt = Number(amount);
       if (!amt || amt <= 0) throw new Error("Enter amount");
@@ -92,7 +93,7 @@ export function PosPaymentInDialog({ open, onOpenChange, initialCustomer }: Prop
         });
       }
     },
-    onError: (e: any) => { traceWholesaleFlow("mutation failed", { type: "payment_in", message: e?.message }); toast.error(e?.message ?? "Failed"); },
+    onError: (e: any) => { traceWholesaleFlow("mutation failed", { type: "payment_in", message: e?.message }); showActionError(e, "Failed"); },
   });
 
   const prevDue = balance.data?.current_due ?? 0;

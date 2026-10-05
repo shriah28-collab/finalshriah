@@ -1,3 +1,4 @@
+import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -30,7 +31,7 @@ export function PosCustomerAddDialog({ open, onOpenChange, onCreated }: Props) {
   const sd = useSalesDeliveryPermissions();
   const save = useMutation({
     mutationFn: async () => {
-      if (!sd.can("allow_customer_create")) throw new Error("You are not allowed to create customers");
+      if (!sd.can("allow_customer_create")) throw new PermissionError("allow_customer_create");
       const name = f.name.trim();
       if (!name) throw new Error("Customer name required");
       const payload = {
@@ -53,7 +54,7 @@ export function PosCustomerAddDialog({ open, onOpenChange, onCreated }: Props) {
       onCreated?.(id);
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => showActionError(e, "Failed"),
   });
 
   return (

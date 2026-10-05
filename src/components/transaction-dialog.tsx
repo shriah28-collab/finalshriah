@@ -1,3 +1,4 @@
+import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -503,13 +504,13 @@ export function TransactionDialog({
       }
       if (lines.length === 0) throw new Error("Add at least one product");
       if (kind === "sale" && sd.restricted) {
-        if (editId && !sd.can("allow_invoice_edit")) throw new Error("You are not allowed to edit invoices");
+        if (editId && !sd.can("allow_invoice_edit")) throw new PermissionError("allow_invoice_edit");
         if (subtotal > 0 && discount / subtotal * 100 > sd.maxDiscount + 0.0001)
-          throw new Error(`Discount cannot exceed ${sd.maxDiscount}%`);
+          throw new PermissionError("max_discount_pct");
         if (!sd.can("allow_free_products") && lines.some(l => !(l.price > 0)))
-          throw new Error("Free products (price 0) are not allowed");
+          throw new PermissionError("allow_free_products");
         if (!sd.can("allow_credit_sale") && total - paidAmount > 0.009)
-          throw new Error("Credit / due sales are not allowed. Full payment is required");
+          throw new PermissionError("allow_credit_sale");
       }
       const payload: any = {
         items: lines,

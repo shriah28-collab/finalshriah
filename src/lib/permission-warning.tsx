@@ -2,6 +2,11 @@ import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
 import { SD_MESSAGES, type SDKey } from "@/lib/sales-delivery-permissions";
 
+/** Throw inside actions to surface the top permission warning for a key. */
+export class PermissionError extends Error {
+  constructor(public key: SDKey) { super(SD_MESSAGES[key]?.message ?? "Permission required"); }
+}
+
 type Warn = { title?: string; message: string };
 
 /** Shows a top-of-screen "Permission Required" warning. Accepts a permission key or a custom message. */
@@ -33,6 +38,7 @@ export function friendlyPermissionError(err: unknown): Warn | null {
 
 /** Show a permission warning if the error is a permission block; otherwise a normal error toast. */
 export function showActionError(err: unknown, fallback = "Something went wrong") {
+  if (err instanceof PermissionError) return showPermissionWarning(err.key);
   const p = friendlyPermissionError(err);
   if (p) return showPermissionWarning(p);
   toast.error((err as any)?.message ?? fallback);
