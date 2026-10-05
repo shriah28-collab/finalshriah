@@ -1842,6 +1842,7 @@ export type Database = {
           notes: string | null
           sale_id: string | null
           txn_date: string
+          wh_expense_id: string | null
         }
         Insert: {
           amount: number
@@ -1854,6 +1855,7 @@ export type Database = {
           notes?: string | null
           sale_id?: string | null
           txn_date?: string
+          wh_expense_id?: string | null
         }
         Update: {
           amount?: number
@@ -1866,6 +1868,7 @@ export type Database = {
           notes?: string | null
           sale_id?: string | null
           txn_date?: string
+          wh_expense_id?: string | null
         }
         Relationships: [
           {
@@ -1880,6 +1883,13 @@ export type Database = {
             columns: ["sale_id"]
             isOneToOne: false
             referencedRelation: "shop_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_payments_wh_expense_id_fkey"
+            columns: ["wh_expense_id"]
+            isOneToOne: false
+            referencedRelation: "wholesale_expenses"
             referencedColumns: ["id"]
           },
         ]
@@ -5793,48 +5803,57 @@ export type Database = {
       wholesale_expenses: {
         Row: {
           amount: number
+          bank_account: string | null
           category: string
           category_id: string | null
           created_at: string
           created_by: string | null
+          customer_id: string | null
           deleted_at: string | null
           deleted_by: string | null
           expense_date: string
           id: string
           is_deleted: boolean
           notes: string | null
+          paid_from: string
           payment_method: Database["public"]["Enums"]["pay_method"]
           reference_no: string | null
           updated_at: string
         }
         Insert: {
           amount: number
+          bank_account?: string | null
           category: string
           category_id?: string | null
           created_at?: string
           created_by?: string | null
+          customer_id?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           expense_date?: string
           id?: string
           is_deleted?: boolean
           notes?: string | null
+          paid_from?: string
           payment_method?: Database["public"]["Enums"]["pay_method"]
           reference_no?: string | null
           updated_at?: string
         }
         Update: {
           amount?: number
+          bank_account?: string | null
           category?: string
           category_id?: string | null
           created_at?: string
           created_by?: string | null
+          customer_id?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
           expense_date?: string
           id?: string
           is_deleted?: boolean
           notes?: string | null
+          paid_from?: string
           payment_method?: Database["public"]["Enums"]["pay_method"]
           reference_no?: string | null
           updated_at?: string
@@ -5845,6 +5864,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "wholesale_expense_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wholesale_expenses_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pos_customers"
             referencedColumns: ["id"]
           },
         ]
@@ -6461,6 +6487,10 @@ export type Database = {
           email: string
           user_id: string
         }[]
+      }
+      wh_customer_due: {
+        Args: { _customer: string; _exclude_expense?: string }
+        Returns: number
       }
     }
     Enums: {
