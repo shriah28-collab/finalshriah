@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ModalHeader, ModalBody, SummaryCard, DetailSection, DetailRow, ModalActions, shareButtonClass } from "@/components/ui/detail-modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SARAmount } from "@/components/sar-amount";
@@ -10,7 +11,7 @@ import { softDelete } from "@/lib/soft-delete";
 import { toast } from "sonner";
 import {
   Pencil, Trash2, Paperclip, Sparkles, ScanLine, CalendarDays,
-  Store, User2, FileText, Loader2, MessageCircle,
+  Store, User2, FileText, Loader2, MessageCircle, Receipt, Wallet, Banknote, Landmark, Clock, CreditCard, Scale,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSignedAttachmentUrl } from "@/lib/attachment-url";
@@ -126,79 +127,56 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border px-5 py-4 text-left">
-          <DialogTitle className="font-display text-base">
-            {isSale ? "Sale Entry" : isPurchase ? "Purchase Entry" : isExpense ? "Expense Entry" : "Withdraw Entry"}
-          </DialogTitle>
-          {entry?.ocr_scan_id && (
-            <Badge variant="secondary" className="mt-1 w-fit gap-1 px-1.5 py-0.5 text-[10px]">
+      <DialogContent className="max-w-md gap-0 p-0">
+        <ModalHeader
+          icon={isSale ? Receipt : Wallet}
+          tone={isSale ? "success" : "danger"}
+          title={isSale ? "Sale Entry" : isPurchase ? "Purchase Entry" : isExpense ? "Expense Entry" : "Withdraw Entry"}
+          subtitle={[entry?.shops?.name, entry?.cashiers?.name].filter(Boolean).join(" · ") || undefined}
+          extra={entry?.ocr_scan_id ? (
+            <Badge variant="secondary" className="mt-1 w-fit gap-1 rounded-full px-2 py-0.5 text-[10px]">
               <Sparkles className="h-3 w-3" /> OCR linked
             </Badge>
-          )}
-        </DialogHeader>
+          ) : undefined}
+        />
 
         {isLoading || !entry ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
-            {/* Top summary */}
-            <div className="rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">
-                {isSale ? "Total Sale" : isPurchase ? "Purchase Amount" : isExpense ? "Expense Amount" : "Withdraw Amount"}
-              </p>
-              <div className="mt-1">
-                <SARAmount
-                  value={isSale ? totalSale : isPurchase ? Number(entry.purchase_amount ?? 0) : isExpense ? Number(entry.expense_amount ?? 0) : Number(entry.withdraw_amount ?? 0)}
-                  size="2xl"
-                  whole={false}
+          <ModalBody>
+            <SummaryCard
+              tone={isSale ? "success" : "danger"}
+              label={isSale ? "Total Sale" : isPurchase ? "Purchase Amount" : isExpense ? "Expense Amount" : "Withdraw Amount"}
+              amount={<SARAmount value={isSale ? totalSale : isPurchase ? Number(entry.purchase_amount ?? 0) : isExpense ? Number(entry.expense_amount ?? 0) : Number(entry.withdraw_amount ?? 0)} size="2xl" whole={false} />}
+              meta={entry.txn_date}
+              status="Recorded"
+            />
 
-                />
-              </div>
-              <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{entry.txn_date}</span>
-                {entry.shops?.name && <span className="flex items-center gap-1"><Store className="h-3 w-3" />{entry.shops.name}</span>}
-                {entry.cashiers?.name && <span className="flex items-center gap-1"><User2 className="h-3 w-3" />{entry.cashiers.name}</span>}
-              </div>
-            </div>
-
-            {/* Field grid */}
-            <dl className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
+            <DetailSection>
+              {entry.shops?.name && <DetailRow icon={Store} label="Shop">{entry.shops.name}</DetailRow>}
+              {entry.cashiers?.name && <DetailRow icon={User2} label="Cashier">{entry.cashiers.name}</DetailRow>}
+              <DetailRow icon={CalendarDays} label="Date">{entry.txn_date}</DetailRow>
               {isSale && (
                 <>
-                  <Row label="Cash Sale"><SARAmount value={entry.cash_sale} size="sm" /></Row>
-                  <Row label="Bank Sale"><SARAmount value={entry.bank_sale} size="sm" /></Row>
-                  <Row label="Credit Sale"><SARAmount value={entry.credit_sale} size="sm" /></Row>
-                  <Row label="Total Sale" highlight><SARAmount value={totalSale} size="sm" /></Row>
-                  <Row label="POS Sale"><SARAmount value={entry.pos_sale} size="sm" /></Row>
-                  <Row label="Plus / Minus">
+                  <DetailRow icon={Banknote} label="Cash Sale"><SARAmount value={entry.cash_sale} size="sm" /></DetailRow>
+                  <DetailRow icon={Landmark} label="Bank Sale"><SARAmount value={entry.bank_sale} size="sm" /></DetailRow>
+                  <DetailRow icon={Clock} tone="warning" label="Credit Sale"><SARAmount value={entry.credit_sale} size="sm" /></DetailRow>
+                  <DetailRow icon={Receipt} tone="success" label="Total Sale"><SARAmount value={totalSale} size="sm" /></DetailRow>
+                  <DetailRow icon={CreditCard} label="POS Sale"><SARAmount value={entry.pos_sale} size="sm" /></DetailRow>
+                  <DetailRow icon={Scale} label="Plus / Minus">
                     <span className={cn(Number(entry.difference) < 0 ? "text-destructive" : "text-success")}>
                       <SARAmount value={entry.difference} size="sm" />
                     </span>
-                  </Row>
+                  </DetailRow>
                 </>
               )}
-              {isPurchase && (
-                <Row label="Purchase Amount"><SARAmount value={entry.purchase_amount} size="sm" /></Row>
-              )}
-              {isWithdraw && (
-                <Row label="Withdraw Amount"><SARAmount value={entry.withdraw_amount} size="sm" /></Row>
-              )}
-              {isExpense && (
-                <Row label="Expense Amount"><SARAmount value={entry.expense_amount} size="sm" /></Row>
-              )}
-            </dl>
-
-            {entry.notes && (
-              <div className="mt-4 rounded-xl border border-border bg-muted/30 px-4 py-3">
-                <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <FileText className="h-3 w-3" /> Notes
-                </p>
-                <p className="whitespace-pre-wrap text-sm">{entry.notes}</p>
-              </div>
-            )}
+              {isPurchase && <DetailRow icon={Wallet} tone="danger" label="Purchase Amount"><SARAmount value={entry.purchase_amount} size="sm" /></DetailRow>}
+              {isWithdraw && <DetailRow icon={Landmark} tone="danger" label="Withdraw Amount"><SARAmount value={entry.withdraw_amount} size="sm" /></DetailRow>}
+              {isExpense && <DetailRow icon={Wallet} tone="danger" label="Expense Amount"><SARAmount value={entry.expense_amount} size="sm" /></DetailRow>}
+              {entry.notes && <DetailRow icon={FileText} label="Notes" multiline>{entry.notes}</DetailRow>}
+            </DetailSection>
 
             {entry.attachment_url && (
               <AttachmentBlock url={entry.attachment_url} isImage={!!isImage} onOpenLightbox={(u) => setLightbox(u)} />
@@ -207,38 +185,31 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
             {entry.ocr_scan_id && (
               <Button
                 variant="outline"
-                size="sm"
-                className="mt-3 w-full"
+                className="h-11 w-full rounded-[18px]"
                 onClick={() => {
                   onOpenChange(false);
                   navigate({ to: "/summary", search: { scan: entry.ocr_scan_id } as any });
                 }}
               >
-                <ScanLine className="mr-1.5 h-3.5 w-3.5" /> View OCR Details
+                <ScanLine className="mr-1.5 h-4 w-4" /> View OCR Details
               </Button>
             )}
 
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3 w-full border-success/40 text-success hover:bg-success/10"
-              onClick={handleShare}
-            >
-              <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Share via WhatsApp
+            <Button variant="outline" className={shareButtonClass} onClick={handleShare}>
+              <MessageCircle className="mr-2 h-4 w-4" /> Share via WhatsApp
             </Button>
-          </div>
+          </ModalBody>
         )}
 
-        {/* Footer actions */}
-        <div className="flex gap-2 border-t border-border bg-muted/20 px-5 py-3">
-          <Button variant="outline" size="sm" className="flex-1" onClick={handleEdit} disabled={!entry}>
-            <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
+        <ModalActions>
+          <Button variant="outline" className="shadow-sm" onClick={handleEdit} disabled={!entry}>
+            <Pencil className="mr-1.5 h-4 w-4" /> Edit
           </Button>
-          <Button variant="destructive" size="sm" className="flex-1" onClick={handleDelete} disabled={!entry || deleting}>
-            {deleting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
+          <Button variant="destructive" onClick={handleDelete} disabled={!entry || deleting}>
+            {deleting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Trash2 className="mr-1.5 h-4 w-4" />}
             Delete
           </Button>
-        </div>
+        </ModalActions>
         <AttachmentLightbox open={!!lightbox} url={lightbox} onClose={() => setLightbox(null)} />
       </DialogContent>
     </Dialog>
