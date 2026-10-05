@@ -69,6 +69,8 @@ const TITLE_FIELDS: Record<SoftDeletableTable, (r: any) => string> = {
   shop_products: (r) => `${r.name}${r.item_code ? ` (${r.item_code})` : ""}`,
   pos_customers: (r) => `${r.name}${r.phone ? ` · ${r.phone}` : ""}`,
   company_transactions: (r) => `${r.txn_type} · ${r.category}`,
+  vault_documents: (r) => `Vault doc · ${r.name ?? "—"}`,
+  vault_transactions: (r) => `Vault txn · ${r.title ?? "—"}`,
 };
 
 const KIND_FIELDS: Partial<Record<SoftDeletableTable, (r: any) => string | null>> = {

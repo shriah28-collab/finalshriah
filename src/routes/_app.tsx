@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Store, FileBarChart, Settings, Wallet,
   Menu, X, ChevronRight, ChevronLeft, Sparkles, Users, ShieldCheck, LogOut, HardDriveDownload,
   Package, ShoppingCart, ClipboardList, AlertTriangle, ArrowDownCircle, ArrowUpCircle, BookOpen, Workflow, Bell, Home,
-  Globe, CalendarCheck, CalendarRange, TrendingUp, Building2, Lock, PanelLeftClose, PanelLeftOpen, Undo2, Receipt, Truck,
+  Globe, CalendarCheck, CalendarRange, TrendingUp, Building2, Lock, PanelLeftClose, PanelLeftOpen, Undo2, Receipt, Truck, FolderLock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
