@@ -341,7 +341,7 @@ function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; onOpenC
     enabled: open && paidFrom === "customer",
     queryFn: async () => {
       const { data, error } = await supabase.from("pos_customers")
-        .select("id,name,mobile").eq("is_active", true).eq("is_deleted", false).order("name").limit(2000);
+        .select("id,name,mobile:phone").eq("is_active", true).eq("is_deleted", false).order("name").limit(2000);
       if (error) throw error;
       return (data ?? []) as { id: string; name: string; mobile: string | null }[];
     },
