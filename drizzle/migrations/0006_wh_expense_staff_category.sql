@@ -1,0 +1,2 @@
+INSERT INTO public.wholesale_expense_categories (name, sort_order) VALUES ('Staff Expense', 8) ON CONFLICT (name) DO NOTHING;
+UPDATE public.wholesale_expense_categories SET sort_order = 9 WHERE name = 'Other';
