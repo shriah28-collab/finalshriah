@@ -101,7 +101,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <AlertDialogContent
           className={cn(
             "max-w-[min(92vw,420px)] gap-0 overflow-hidden border-border/40 bg-background/95 p-0 backdrop-blur-xl",
-            "rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.45)]",
+            "rounded-[26px] pt-4",
             "animate-in fade-in-0 zoom-in-95 duration-150",
           )}
         >
