@@ -648,7 +648,7 @@ export function TransactionDialog({
         setLockedOpen(true);
         return;
       }
-      toast.error(e?.message ?? "Failed");
+      showActionError(e, "Failed");
     },
   });
 
