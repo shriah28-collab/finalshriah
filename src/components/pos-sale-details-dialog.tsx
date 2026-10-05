@@ -1,3 +1,4 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +47,7 @@ function normStr(s: string) {
 
 export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const qc = useQueryClient();
+  const sd = useSalesDeliveryPermissions();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Sale | null>(null);
   const [productSearch, setProductSearch] = useState("");
@@ -579,7 +581,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
             </>
           ) : (
             <>
-              <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>
+              {sd.can("allow_invoice_edit") && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
               <Button
                 size="sm"
                 className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"

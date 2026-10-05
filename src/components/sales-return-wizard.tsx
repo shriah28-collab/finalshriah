@@ -1,3 +1,4 @@
+import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 // Standalone Sales Return wizard (customer → invoice → lines → settlement).
 // Not opened from the Sales Invoice — invoked only from the Sales Return page.
 import { useEffect, useMemo, useState } from "react";
@@ -56,6 +57,8 @@ const keyOf = (it: { product_id?: string | null; name: string }) =>
 
 export function SalesReturnWizard({ open, onOpenChange }: Props) {
   const qc = useQueryClient();
+  const sd = useSalesDeliveryPermissions();
+  useEffect(() => { if (open && !sd.can("allow_sales_return")) { toast.error("Sales returns are not allowed for your role"); onOpenChange(false); } }, [open]);
   const [step, setStep] = useState<Step>(1);
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [sale, setSale] = useState<SaleRow | null>(null);
