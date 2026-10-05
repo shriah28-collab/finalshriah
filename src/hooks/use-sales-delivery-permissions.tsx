@@ -7,6 +7,11 @@ import { mergeSD, SD_DEFAULTS, type SDKey } from "@/lib/sales-delivery-permissio
 
 export const SD_QUERY_KEY = ["sales-delivery-permissions"];
 
+// One shared realtime channel for all hook users (avoids re-adding listeners to a subscribed channel).
+let sdChannel: ReturnType<typeof supabase.channel> | null = null;
+let sdUsers = 0;
+let sdQc: ReturnType<typeof useQueryClient> | null = null;
+
 export function useSalesDeliverySettings() {
   const qc = useQueryClient();
   const q = useQuery({
@@ -19,11 +24,20 @@ export function useSalesDeliverySettings() {
     },
   });
   useEffect(() => {
-    const ch = supabase.channel("sd-perms")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_settings" },
-        () => qc.invalidateQueries({ queryKey: SD_QUERY_KEY }))
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    sdUsers++; sdQc = qc;
+    if (!sdChannel) {
+      sdChannel = supabase.channel("sd-perms")
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_settings" },
+          () => sdQc?.invalidateQueries({ queryKey: SD_QUERY_KEY }))
+        .subscribe();
+    }
+    return () => {
+      sdUsers--;
+      if (sdUsers <= 0 && sdChannel) {
+        supabase.removeChannel(sdChannel);
+        sdChannel = null;
+      }
+    };
   }, [qc]);
   return q;
 }
