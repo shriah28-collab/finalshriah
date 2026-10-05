@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
-import { useProfileMap } from "@/hooks/use-profile-map";
+import { displayProfile, useProfileMap } from "@/hooks/use-profile-map";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -73,10 +73,7 @@ function WholesaleExpensesPage() {
   const todayTotal = (list.data ?? []).filter((r) => r.expense_date === today()).reduce((s, r) => s + Number(r.amount), 0);
   const byCat = useMemo(() => group(rows, (r) => r.category), [rows]);
   const byUser = useMemo(() => group(rows, (r) => r.created_by ?? "—"), [rows]);
-  const nameOf = (id: string) => {
-    const p: any = (profiles as any)?.data?.[id] ?? (profiles as any)?.[id];
-    return p?.full_name || p?.email || (id === "—" ? "—" : "User");
-  };
+  const nameOf = (id: string) => (id === "—" ? "—" : displayProfile(profiles[id]));
 
   if (!allowed) {
     return (
