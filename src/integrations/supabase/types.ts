@@ -3205,6 +3205,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "salesman_sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "salesman_sale_items_sale_id_fkey"
             columns: ["sale_id"]
             isOneToOne: false
@@ -3369,6 +3376,13 @@ export type Database = {
             referencedRelation: "shop_products_public"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "salesman_stock_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
+            referencedColumns: ["id"]
+          },
         ]
       }
       salesman_stock_movements: {
@@ -3418,6 +3432,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "shop_products_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "salesman_stock_movements_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -3480,6 +3501,13 @@ export type Database = {
             referencedRelation: "shop_products_public"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "salesman_stock_requests_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
+            referencedColumns: ["id"]
+          },
         ]
       }
       salesman_stock_returns: {
@@ -3535,6 +3563,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "shop_products_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "salesman_stock_returns_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -4575,6 +4610,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "stock_count_adjustments_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "stock_count_adjustments_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
@@ -4642,6 +4684,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "shop_products_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
             referencedColumns: ["id"]
           },
           {
@@ -4824,6 +4873,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "shop_products_public"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "shop_products_safe"
             referencedColumns: ["id"]
           },
           {
@@ -5824,6 +5880,13 @@ export type Database = {
             referencedRelation: "shop_products_public"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "wholesale_stock_checks_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "shop_products_safe"
+            referencedColumns: ["id"]
+          },
         ]
       }
     }
@@ -5955,6 +6018,123 @@ export type Database = {
           },
         ]
       }
+      shop_products_safe: {
+        Row: {
+          barcode: string | null
+          category_id: string | null
+          category_ids: string[] | null
+          compare_price: number | null
+          created_at: string | null
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          description: string | null
+          gallery_image_urls: string[] | null
+          id: string | null
+          image_url: string | null
+          is_deleted: boolean | null
+          is_featured: boolean | null
+          is_visible: boolean | null
+          item_code: string | null
+          location: string | null
+          min_stock: number | null
+          name: string | null
+          name_ar: string | null
+          name_bn: string | null
+          price: number | null
+          purchase_price: number | null
+          search_keywords: string[] | null
+          show_stock: boolean | null
+          sort_order: number | null
+          stock: number | null
+          tax_inclusive: boolean | null
+          tax_rate: number | null
+          updated_at: string | null
+          warehouse_item_id: string | null
+        }
+        Insert: {
+          barcode?: string | null
+          category_id?: string | null
+          category_ids?: string[] | null
+          compare_price?: number | null
+          created_at?: string | null
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          description?: string | null
+          gallery_image_urls?: string[] | null
+          id?: string | null
+          image_url?: string | null
+          is_deleted?: boolean | null
+          is_featured?: boolean | null
+          is_visible?: boolean | null
+          item_code?: string | null
+          location?: string | null
+          min_stock?: number | null
+          name?: string | null
+          name_ar?: string | null
+          name_bn?: string | null
+          price?: number | null
+          purchase_price?: never
+          search_keywords?: string[] | null
+          show_stock?: boolean | null
+          sort_order?: number | null
+          stock?: number | null
+          tax_inclusive?: boolean | null
+          tax_rate?: number | null
+          updated_at?: string | null
+          warehouse_item_id?: string | null
+        }
+        Update: {
+          barcode?: string | null
+          category_id?: string | null
+          category_ids?: string[] | null
+          compare_price?: number | null
+          created_at?: string | null
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          description?: string | null
+          gallery_image_urls?: string[] | null
+          id?: string | null
+          image_url?: string | null
+          is_deleted?: boolean | null
+          is_featured?: boolean | null
+          is_visible?: boolean | null
+          item_code?: string | null
+          location?: string | null
+          min_stock?: number | null
+          name?: string | null
+          name_ar?: string | null
+          name_bn?: string | null
+          price?: number | null
+          purchase_price?: never
+          search_keywords?: string[] | null
+          show_stock?: boolean | null
+          sort_order?: number | null
+          stock?: number | null
+          tax_inclusive?: boolean | null
+          tax_rate?: number | null
+          updated_at?: string | null
+          warehouse_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "shop_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_products_warehouse_item_id_fkey"
+            columns: ["warehouse_item_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_cash_holders: {
         Row: {
           balance: number | null
@@ -6025,6 +6205,7 @@ export type Database = {
         }
       }
       bump_failed_login: { Args: { _identifier: string }; Returns: undefined }
+      can_view_cost: { Args: never; Returns: boolean }
       cancel_public_shop_order: {
         Args: { _customer_mobile: string; _order_id: string }
         Returns: Database["public"]["Enums"]["shop_order_status"]
