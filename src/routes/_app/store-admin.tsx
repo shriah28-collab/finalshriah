@@ -5,7 +5,7 @@ import { Receipt as ReceiptIcon } from "lucide-react";
 import { WholesaleExpensesView } from "@/components/wholesale-expenses-view";
 import { WebsiteBannersManager } from "@/components/website-banners-manager";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
-import { Globe, ExternalLink } from "lucide-react";
+import { Globe } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
