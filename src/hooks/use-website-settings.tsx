@@ -75,6 +75,9 @@ export type WebsiteSettings = {
   enablePhoneCall: boolean;
   enableMessenger: boolean;
   enableContactForm: boolean;
+  showContactSection: boolean;
+  contactTitle: string;
+  contactWhatsapp: string;
 
   // Delivery
   deliveryCharge: number;
@@ -150,7 +153,7 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   enableOnlineOrders: true,
   enableCOD: true,
   enableOrderNotes: true,
-  allowGuestCheckout: true,
+  allowGuestCheckout: false,
   minOrderAmount: 0,
   maxOrderAmount: 0,
 
@@ -186,6 +189,9 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   enablePhoneCall: true,
   enableMessenger: false,
   enableContactForm: true,
+  showContactSection: true,
+  contactTitle: "",
+  contactWhatsapp: "",
 
   deliveryCharge: 0,
   freeDeliveryLimit: 0,
@@ -247,7 +253,8 @@ export function useWebsiteSettings() {
         .maybeSingle();
       if (error) throw error;
       const stored = ((data as any)?.settings ?? {}) as Partial<WebsiteSettings>;
-      return { ...DEFAULT_WEBSITE_SETTINGS, ...stored };
+      // Guest ordering is permanently off.
+      return { ...DEFAULT_WEBSITE_SETTINGS, ...stored, allowGuestCheckout: false };
     },
     staleTime: 30_000,
     // Website Settings drives customer-website behaviour (Pre-Order,

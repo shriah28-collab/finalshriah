@@ -24,6 +24,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PopupAdsManager } from "@/components/popup-ads-manager";
+import { WebsiteBannersManager } from "@/components/website-banners-manager";
 import { Type, Megaphone, MessageCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_app/website-settings")({
@@ -159,18 +160,14 @@ function WebsiteSettingsPage() {
       { value: "branding", label: "Branding & Text", icon: Type },
       { value: "products", label: "Products", icon: Package },
       { value: "orders", label: "Orders", icon: ShoppingCart },
-      { value: "customers", label: "Customers", icon: Users },
       { value: "homepage", label: "Homepage", icon: Home },
-      { value: "product-page", label: "Product Page", icon: Tag },
       { value: "pricing", label: "Pricing", icon: BarChart3 },
       { value: "contact", label: "Contact", icon: Phone },
       { value: "delivery", label: "Delivery", icon: Truck },
       { value: "maintenance", label: "Maintenance", icon: AlertTriangle },
-      { value: "seo", label: "SEO", icon: Search },
       { value: "theme", label: "Theme", icon: Palette },
       { value: "banners", label: "Banners", icon: ImageIcon },
       { value: "popups", label: "Popup Ads", icon: Megaphone },
-      { value: "analytics", label: "Analytics", icon: BarChart3 },
       { value: "footer", label: "Footer", icon: LayoutIcon },
       { value: "advanced", label: "Advanced", icon: Wrench },
     ],
@@ -231,7 +228,6 @@ function WebsiteSettingsPage() {
             <FieldRow label="Homepage Hero Subtitle"><Textarea rows={2} value={draft.heroSubtitle} onChange={(e) => set("heroSubtitle", e.target.value)} /></FieldRow>
           </SectionCard>
           <SectionCard title="Contact & Footer">
-            <FieldRow label="Contact / Help Text"><Input value={draft.contactText} onChange={(e) => set("contactText", e.target.value)} placeholder="Chat with us on WhatsApp anytime." /></FieldRow>
             <FieldRow label="Footer Text"><Textarea rows={2} value={draft.footerText} onChange={(e) => set("footerText", e.target.value)} /></FieldRow>
             <FieldRow label="Copyright Text"><Input value={draft.copyrightText} onChange={(e) => set("copyrightText", e.target.value)} /></FieldRow>
           </SectionCard>
@@ -245,14 +241,19 @@ function WebsiteSettingsPage() {
         {/* Products */}
         <TabsContent value="products" className="mt-4 space-y-4">
           <SectionCard title="Product Visibility">
-            <ToggleRow label="Show Out of Stock Products" checked={draft.showOutOfStock} onChange={(v) => set("showOutOfStock", v)} />
-            <ToggleRow label="Hide Out of Stock Products completely" checked={draft.hideOutOfStockCompletely} onChange={(v) => set("hideOutOfStockCompletely", v)} />
-            <ToggleRow label="Show only In Stock Products" checked={draft.showOnlyInStock} onChange={(v) => set("showOnlyInStock", v)} />
-            <ToggleRow label="Show Product Quantity on Website" checked={draft.showProductQty} onChange={(v) => set("showProductQty", v)} />
-            <ToggleRow label="Show Product Price" checked={draft.showProductPrice} onChange={(v) => set("showProductPrice", v)} />
-            <ToggleRow label="Show Discount Price" checked={draft.showDiscountPrice} onChange={(v) => set("showDiscountPrice", v)} />
-            <ToggleRow label="Show New Arrival Badge" checked={draft.showNewArrivalBadge} onChange={(v) => set("showNewArrivalBadge", v)} />
-            <ToggleRow label="Show Featured Products only" checked={draft.showFeaturedOnly} onChange={(v) => set("showFeaturedOnly", v)} />
+            <FieldRow label="Out of stock products" hint="What customers see when a product has no stock.">
+              <Select value={draft.showOutOfStock ? "show" : "hide"} onValueChange={(v) => setDraft((d) => { setDirty(true); return { ...d, showOutOfStock: v === "show", hideOutOfStockCompletely: v === "hide", showOnlyInStock: false }; })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="show">Show with an "Out of stock" label</SelectItem>
+                  <SelectItem value="hide">Hide them completely</SelectItem>
+                </SelectContent>
+              </Select>
+            </FieldRow>
+            <ToggleRow label="Show stock quantity" hint="Shows how many are left on products that allow it." checked={draft.showProductQty} onChange={(v) => set("showProductQty", v)} />
+            <ToggleRow label="Show prices" hint="Turn off to hide all prices on the website." checked={draft.showProductPrice} onChange={(v) => set("showProductPrice", v)} />
+            <ToggleRow label="Show discounted prices" hint="Shows the reduced price when a product has a compare price." checked={draft.showDiscountPrice} onChange={(v) => set("showDiscountPrice", v)} />
+            <ToggleRow label="Show featured products only" hint="Only products marked as Featured appear on the website." checked={draft.showFeaturedOnly} onChange={(v) => set("showFeaturedOnly", v)} />
           </SectionCard>
 
           {draft.showOutOfStock && (
@@ -328,9 +329,7 @@ function WebsiteSettingsPage() {
           </SectionCard>
           <SectionCard title="Order Settings">
             <ToggleRow label="Enable Online Orders" checked={draft.enableOnlineOrders} onChange={(v) => set("enableOnlineOrders", v)} />
-            <ToggleRow label="Enable Cash on Delivery" checked={draft.enableCOD} onChange={(v) => set("enableCOD", v)} />
             <ToggleRow label="Enable Order Notes" checked={draft.enableOrderNotes} onChange={(v) => set("enableOrderNotes", v)} />
-            <ToggleRow label="Allow Guest Checkout" checked={draft.allowGuestCheckout} onChange={(v) => set("allowGuestCheckout", v)} />
             <FieldRow label="Minimum Order Amount">
               <Input type="number" min={0} value={draft.minOrderAmount} onChange={(e) => set("minOrderAmount", Number(e.target.value) || 0)} />
             </FieldRow>
@@ -340,16 +339,6 @@ function WebsiteSettingsPage() {
           </SectionCard>
         </TabsContent>
 
-        {/* Customers */}
-        <TabsContent value="customers" className="mt-4 space-y-4">
-          <SectionCard title="Customer Settings">
-            <ToggleRow label="Customer Registration" checked={draft.customerRegistration} onChange={(v) => set("customerRegistration", v)} />
-            <ToggleRow label="Customer Login Required" checked={draft.loginRequired} onChange={(v) => set("loginRequired", v)} />
-            <ToggleRow label="OTP Verification" checked={draft.otpVerification} onChange={(v) => set("otpVerification", v)} />
-            <ToggleRow label="Allow Wishlist" checked={draft.allowWishlist} onChange={(v) => set("allowWishlist", v)} />
-            <ToggleRow label="Allow Product Reviews" checked={draft.allowReviews} onChange={(v) => set("allowReviews", v)} />
-          </SectionCard>
-        </TabsContent>
 
         {/* Homepage */}
         <TabsContent value="homepage" className="mt-4 space-y-4">
@@ -359,22 +348,10 @@ function WebsiteSettingsPage() {
             <ToggleRow label="Show Featured Products" checked={draft.showFeaturedProducts} onChange={(v) => set("showFeaturedProducts", v)} />
             <ToggleRow label="Show Best Selling Products" checked={draft.showBestSelling} onChange={(v) => set("showBestSelling", v)} />
             <ToggleRow label="Show New Arrival Section" checked={draft.showNewArrivals} onChange={(v) => set("showNewArrivals", v)} />
-            <ToggleRow label="Show Brands" checked={draft.showBrands} onChange={(v) => set("showBrands", v)} />
             <ToggleRow label="Show Offers Section" checked={draft.showOffers} onChange={(v) => set("showOffers", v)} />
           </SectionCard>
         </TabsContent>
 
-        {/* Product page */}
-        <TabsContent value="product-page" className="mt-4 space-y-4">
-          <SectionCard title="Product Page Settings">
-            <ToggleRow label="Show Related Products" checked={draft.showRelatedProducts} onChange={(v) => set("showRelatedProducts", v)} />
-            <ToggleRow label="Show Similar Products" checked={draft.showSimilarProducts} onChange={(v) => set("showSimilarProducts", v)} />
-            <ToggleRow label="Show Product Description" checked={draft.showProductDescription} onChange={(v) => set("showProductDescription", v)} />
-            <ToggleRow label="Show Product Specification" checked={draft.showProductSpecification} onChange={(v) => set("showProductSpecification", v)} />
-            <ToggleRow label="Show Share Button" checked={draft.showShareButton} onChange={(v) => set("showShareButton", v)} />
-            <ToggleRow label="Show WhatsApp Button" checked={draft.showWhatsappButton} onChange={(v) => set("showWhatsappButton", v)} />
-          </SectionCard>
-        </TabsContent>
 
         {/* Pricing */}
         <TabsContent value="pricing" className="mt-4 space-y-4">
@@ -382,7 +359,6 @@ function WebsiteSettingsPage() {
             <ToggleRow label="Show Original Price" checked={draft.showOriginalPrice} onChange={(v) => set("showOriginalPrice", v)} />
             <ToggleRow label="Show Discount Percentage" checked={draft.showDiscountPercentage} onChange={(v) => set("showDiscountPercentage", v)} />
             <ToggleRow label="Show Savings Amount" checked={draft.showSavingsAmount} onChange={(v) => set("showSavingsAmount", v)} />
-            <ToggleRow label="Show Stock Status" checked={draft.showStockStatus} onChange={(v) => set("showStockStatus", v)} />
             <ToggleRow label={`Show "Only X Left"`} checked={draft.showOnlyXLeft} onChange={(v) => set("showOnlyXLeft", v)} />
             <FieldRow label={`"Only X Left" threshold`}>
               <Input type="number" min={1} value={draft.onlyXLeftThreshold} onChange={(e) => set("onlyXLeftThreshold", Number(e.target.value) || 1)} />
@@ -392,11 +368,18 @@ function WebsiteSettingsPage() {
 
         {/* Contact */}
         <TabsContent value="contact" className="mt-4 space-y-4">
-          <SectionCard title="Contact Settings">
-            <ToggleRow label="Enable WhatsApp Chat" checked={draft.enableWhatsappChat} onChange={(v) => set("enableWhatsappChat", v)} />
-            <ToggleRow label="Enable Phone Call Button" checked={draft.enablePhoneCall} onChange={(v) => set("enablePhoneCall", v)} />
-            <ToggleRow label="Enable Messenger Button" checked={draft.enableMessenger} onChange={(v) => set("enableMessenger", v)} />
-            <ToggleRow label="Enable Contact Form" checked={draft.enableContactForm} onChange={(v) => set("enableContactForm", v)} />
+          <SectionCard title="Contact Section">
+            <ToggleRow label="Show contact section on the website" hint="A contact card near the bottom of the store." checked={draft.showContactSection} onChange={(v) => set("showContactSection", v)} />
+            <FieldRow label="Section title"><Input value={draft.contactTitle} onChange={(e) => set("contactTitle", e.target.value)} placeholder="Contact us" /></FieldRow>
+            <FieldRow label="Section description"><Textarea rows={2} value={draft.contactText} onChange={(e) => set("contactText", e.target.value)} placeholder="Chat with us on WhatsApp anytime." /></FieldRow>
+          </SectionCard>
+          <SectionCard title="Contact Details">
+            <FieldRow label="Phone number"><Input inputMode="tel" value={draft.companyPhone} onChange={(e) => set("companyPhone", e.target.value)} placeholder="05XXXXXXXX" /></FieldRow>
+            <ToggleRow label="Show Call button" checked={draft.enablePhoneCall} onChange={(v) => set("enablePhoneCall", v)} />
+            <FieldRow label="Contact WhatsApp number" hint="For general questions. Leave empty to use the Order WhatsApp number."><Input inputMode="tel" value={draft.contactWhatsapp} onChange={(e) => set("contactWhatsapp", e.target.value)} placeholder={wa.data || "05XXXXXXXX"} /></FieldRow>
+            <ToggleRow label="Show WhatsApp button" checked={draft.enableWhatsappChat} onChange={(v) => set("enableWhatsappChat", v)} />
+            <FieldRow label="Email address"><Input type="email" value={draft.companyEmail} onChange={(e) => set("companyEmail", e.target.value)} /></FieldRow>
+            <FieldRow label="Business address"><Textarea rows={2} value={draft.companyAddress} onChange={(e) => set("companyAddress", e.target.value)} /></FieldRow>
           </SectionCard>
         </TabsContent>
 
@@ -412,7 +395,6 @@ function WebsiteSettingsPage() {
             <FieldRow label="Estimated Delivery Time">
               <Input value={draft.estimatedDeliveryTime} onChange={(e) => set("estimatedDeliveryTime", e.target.value)} placeholder="e.g. 1-3 days" />
             </FieldRow>
-            <ToggleRow label="Cash on Delivery Available" checked={draft.codAvailable} onChange={(v) => set("codAvailable", v)} />
           </SectionCard>
         </TabsContent>
 
@@ -429,26 +411,6 @@ function WebsiteSettingsPage() {
           </SectionCard>
         </TabsContent>
 
-        {/* SEO */}
-        <TabsContent value="seo" className="mt-4 space-y-4">
-          <SectionCard title="SEO">
-            <FieldRow label="Website Title">
-              <Input value={draft.websiteTitle} onChange={(e) => set("websiteTitle", e.target.value)} />
-            </FieldRow>
-            <FieldRow label="Meta Description">
-              <Textarea rows={2} value={draft.metaDescription} onChange={(e) => set("metaDescription", e.target.value)} />
-            </FieldRow>
-            <FieldRow label="Meta Keywords">
-              <Input value={draft.metaKeywords} onChange={(e) => set("metaKeywords", e.target.value)} placeholder="comma,separated" />
-            </FieldRow>
-            <FieldRow label="Open Graph Image URL">
-              <Input value={draft.ogImage} onChange={(e) => set("ogImage", e.target.value)} placeholder="https://…" />
-            </FieldRow>
-            <FieldRow label="Favicon URL">
-              <Input value={draft.favicon} onChange={(e) => set("favicon", e.target.value)} placeholder="https://…" />
-            </FieldRow>
-          </SectionCard>
-        </TabsContent>
 
         {/* Theme */}
         <TabsContent value="theme" className="mt-4 space-y-4">
@@ -459,98 +421,20 @@ function WebsiteSettingsPage() {
                 <Input value={draft.primaryColor} onChange={(e) => set("primaryColor", e.target.value)} />
               </div>
             </FieldRow>
-            <FieldRow label="Secondary Color">
-              <div className="flex items-center gap-2">
-                <input type="color" value={draft.secondaryColor} onChange={(e) => set("secondaryColor", e.target.value)} className="h-9 w-12 cursor-pointer rounded border" />
-                <Input value={draft.secondaryColor} onChange={(e) => set("secondaryColor", e.target.value)} />
-              </div>
-            </FieldRow>
-            <FieldRow label="Button Style">
-              <Select value={draft.buttonStyle} onValueChange={(v) => set("buttonStyle", v as WebsiteSettings["buttonStyle"])}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="square">Square</SelectItem>
-                  <SelectItem value="rounded">Rounded</SelectItem>
-                  <SelectItem value="pill">Pill</SelectItem>
-                </SelectContent>
-              </Select>
-            </FieldRow>
-            <FieldRow label="Border Radius">
-              <Select value={draft.borderRadius} onValueChange={(v) => set("borderRadius", v as WebsiteSettings["borderRadius"])}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sm">Small</SelectItem>
-                  <SelectItem value="md">Medium</SelectItem>
-                  <SelectItem value="lg">Large</SelectItem>
-                  <SelectItem value="xl">Extra Large</SelectItem>
-                </SelectContent>
-              </Select>
-            </FieldRow>
-            <FieldRow label="Font Family">
-              <Select value={draft.fontFamily} onValueChange={(v) => set("fontFamily", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {["Inter", "Roboto", "Poppins", "Manrope", "System"].map((f) => (
-                    <SelectItem key={f} value={f}>{f}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldRow>
-            <ToggleRow label="Dark Mode Support" checked={draft.darkModeSupport} onChange={(v) => set("darkModeSupport", v)} />
           </SectionCard>
         </TabsContent>
 
         {/* Banners */}
         <TabsContent value="banners" className="mt-4 space-y-4">
-          <SectionCard title="Banner Manager">
-            <p className="text-xs text-muted-foreground">
-              For advanced banner slots (multiple carousels, popups), use{" "}
-              <Link to="/website-banners" className="text-primary underline">Website Banners</Link>.
-            </p>
-            <FieldRow label="Hero Banner URL">
-              <Input value={draft.heroBannerUrl} onChange={(e) => set("heroBannerUrl", e.target.value)} placeholder="https://…" />
-            </FieldRow>
-            <ToggleRow label="Enable Hero Banner" checked={draft.heroBannerEnabled} onChange={(v) => set("heroBannerEnabled", v)} />
-            <FieldRow label="Promotional Banner URL">
-              <Input value={draft.promoBannerUrl} onChange={(e) => set("promoBannerUrl", e.target.value)} placeholder="https://…" />
-            </FieldRow>
-            <ToggleRow label="Enable Promotional Banner" checked={draft.promoBannerEnabled} onChange={(v) => set("promoBannerEnabled", v)} />
-            <FieldRow label="Popup Banner URL">
-              <Input value={draft.popupBannerUrl} onChange={(e) => set("popupBannerUrl", e.target.value)} placeholder="https://…" />
-            </FieldRow>
-            <ToggleRow label="Enable Popup Banner" checked={draft.popupBannerEnabled} onChange={(v) => set("popupBannerEnabled", v)} />
-          </SectionCard>
+          <Card className="rounded-2xl border-border/60 p-4 shadow-none"><WebsiteBannersManager /></Card>
         </TabsContent>
 
-        {/* Analytics */}
-        <TabsContent value="analytics" className="mt-4 space-y-4">
-          <SectionCard title="Analytics">
-            <FieldRow label="Facebook Pixel ID">
-              <Input value={draft.facebookPixelId} onChange={(e) => set("facebookPixelId", e.target.value)} />
-            </FieldRow>
-            <FieldRow label="Google Analytics ID">
-              <Input value={draft.googleAnalyticsId} onChange={(e) => set("googleAnalyticsId", e.target.value)} placeholder="G-XXXXXXXXXX" />
-            </FieldRow>
-            <FieldRow label="Google Tag Manager ID">
-              <Input value={draft.googleTagManagerId} onChange={(e) => set("googleTagManagerId", e.target.value)} placeholder="GTM-XXXXXXX" />
-            </FieldRow>
-          </SectionCard>
-        </TabsContent>
 
         {/* Footer */}
         <TabsContent value="footer" className="mt-4 space-y-4">
           <SectionCard title="Footer Settings">
             <FieldRow label="Company Information / Name">
               <Input value={draft.companyName} onChange={(e) => set("companyName", e.target.value)} />
-            </FieldRow>
-            <FieldRow label="Address">
-              <Textarea rows={2} value={draft.companyAddress} onChange={(e) => set("companyAddress", e.target.value)} />
-            </FieldRow>
-            <FieldRow label="Email">
-              <Input type="email" value={draft.companyEmail} onChange={(e) => set("companyEmail", e.target.value)} />
-            </FieldRow>
-            <FieldRow label="Phone">
-              <Input value={draft.companyPhone} onChange={(e) => set("companyPhone", e.target.value)} />
             </FieldRow>
             <FieldRow label="Facebook URL">
               <Input value={draft.socialFacebook} onChange={(e) => set("socialFacebook", e.target.value)} />
@@ -653,20 +537,21 @@ function SectionCard({ title, children }: { title: string; children: React.React
   );
 }
 
-function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function ToggleRow({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 py-2.5">
-      <span className="min-w-0 text-sm font-medium">{label}</span>
+      <span className="min-w-0"><span className="block text-sm font-medium">{label}</span>{hint && <span className="block text-[11px] text-muted-foreground">{hint}</span>}</span>
       <Switch checked={checked} onCheckedChange={onChange} />
     </label>
   );
 }
 
-function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
+function FieldRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5 px-4 py-3">
       <Label className="text-[13px] font-medium text-foreground/80">{label}</Label>
       {children}
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
