@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Download, Share2, Pencil, RefreshCcw, FileUp, Plus, Bell, Star, Archive, ArchiveRestore, Trash2, Eye,
-  FileText, Hash, Building2, CalendarDays, User2, Tags, FolderOpen, Clock, ListTodo, CheckCircle2, Receipt, History, Lock, X, Loader2,
+  FileText, Hash, Building2, CalendarDays, User2, Tags, FolderOpen, Clock, ChevronDown, ListTodo, CheckCircle2, Receipt, History, Lock, X, Loader2,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { DetailRow, DetailSection } from "@/components/ui/detail-modal";
 import { cn } from "@/lib/utils";
 import { SAR } from "@/lib/format";
 import {
-  STATUS_STYLE, docStatus, fmtDate, isImageMime, isPdfMime, logVaultEvent, nextReminder, reminderDates,
+  STATUS_STYLE, docStatus, daysUntil, fmtDate, isImageMime, isPdfMime, logVaultEvent, nextReminder, reminderDates,
   remainingText, statusText, vaultSignedUrl, friendlyVaultError,
   type VaultAction, type VaultDoc, type VaultTxn, type VaultVersion,
 } from "@/lib/vault";
@@ -382,7 +382,7 @@ function SmallBtn({ icon: Icon, onClick, children }: { icon: React.ElementType; 
 
 function QuickBtn({ icon: Icon, label, onClick, active }: { icon: React.ElementType; label: string; onClick: () => void; active?: boolean }) {
   return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1 rounded-[16px] border border-border/60 bg-card px-1 py-2.5 text-[11px] font-medium shadow-sm hover:bg-muted">
+    <button onClick={onClick} className="flex flex-col items-center gap-1 rounded-[16px] border border-border/60 bg-card px-1 py-2 text-[11px] font-medium shadow-sm hover:bg-muted">
       <Icon className={cn("h-4 w-4", active && "fill-warning text-warning")} />{label}
     </button>
   );
