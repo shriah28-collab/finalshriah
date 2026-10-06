@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { MapPin, Store, CheckSquare, Check, X, ChevronDown } from "lucide-react";
+import { FileUp, MapPin, Store, CheckSquare, Check, X, ChevronDown } from "lucide-react";
 import {
   Plus, FilePlus2, Receipt, Search, SlidersHorizontal, Star, MoreVertical, FileText, Image as ImageIcon,
   AlertTriangle, CalendarClock, CalendarRange, Infinity as InfinityIcon, Files, Wallet, FolderCog, ShieldCheck,
@@ -226,6 +226,8 @@ function CompanyVaultPage() {
         {can("share") && <DropdownMenuItem onClick={() => shareVersion(d, currentVersion(d.id))}><Share2 className="mr-2 h-4 w-4" />Share</DropdownMenuItem>}
         {can("edit_documents") && <DropdownMenuItem onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
         {can("edit_documents") && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-2 h-4 w-4" />Renew</DropdownMenuItem>}
+        {can("edit_documents") && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "replace" })}><FileUp className="mr-2 h-4 w-4" />Replace</DropdownMenuItem>}
+        {can("add_transactions") && <DropdownMenuItem onClick={() => setTxnDlg({ open: true, txn: null, docId: d.id })}><Receipt className="mr-2 h-4 w-4" />Add Transaction</DropdownMenuItem>}
         {can("delete_documents") && <>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => toggleArchive(d)}>{d.is_archived ? <><ArchiveRestore className="mr-2 h-4 w-4" />Unarchive</> : <><Archive className="mr-2 h-4 w-4" />Archive</>}</DropdownMenuItem>
