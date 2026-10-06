@@ -78,8 +78,9 @@ import { FileText as FileTextIcon } from "lucide-react";
 
 
 export const Route = createFileRoute("/_app/store-admin")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string; newSale?: "1"; paymentIn?: "1"; category?: string; newName?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: string; wsub?: string; newSale?: "1"; paymentIn?: "1"; category?: string; newName?: string } => ({
     tab: typeof s.tab === "string" ? s.tab : undefined,
+    wsub: typeof s.wsub === "string" ? s.wsub : undefined,
     newSale: s.newSale === "1" || s.newSale === true ? "1" : undefined,
     paymentIn: s.paymentIn === "1" || s.paymentIn === true ? "1" : undefined,
     category: typeof s.category === "string" ? s.category : undefined,
@@ -117,7 +118,7 @@ function StoreAdmin() {
   const openPurchase = () => (canViewCost ? setPurchaseOpen(true) : showPermissionWarning("view_purchase_rate"));
   const [tab, setTab] = useState(search.tab ?? "dashboard");
   const [salesSubTab, setSalesSubTab] = useState<"completed" | "bin">("completed");
-  const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "ads" | "popups" | "notifications">("banners");
+  const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "ads" | "popups" | "notifications">(((["banners", "ads", "popups", "notifications"] as const).find((x) => x === search.wsub)) ?? "banners");
 
 
   const [importOpen, setImportOpen] = useState(false);
@@ -266,7 +267,7 @@ function StoreAdmin() {
     ),
     wexpense: <WholesaleExpensesView embedded />,
     website: (
-      <WebsiteSection sub={websiteSubTab} onSubChange={setWebsiteSubTab} activeBannerCount={activeBannerCount} />
+      <WebsiteSection sub={websiteSubTab} onSubChange={(v) => { setWebsiteSubTab(v); navigate({ search: (p: any) => ({ ...p, wsub: v }), replace: true, resetScroll: false }); }} activeBannerCount={activeBannerCount} />
     ),
     // legacy / secondary deep-links still supported
     products: <ProductsTab onImport={() => setImportOpen(true)} onOpenBin={() => setRecycleOpen(true)} />,
