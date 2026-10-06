@@ -239,7 +239,7 @@ function WebsiteSettingsPage() {
 
         {/* Popup Ads */}
         <TabsContent value="popups" className="mt-4 space-y-4">
-          <Card className="rounded-[20px] border-border/50 p-4"><PopupAdsManager /></Card>
+          <Card className="rounded-2xl border-border/60 p-4 shadow-none"><PopupAdsManager /></Card>
         </TabsContent>
 
         {/* Products */}
@@ -648,7 +648,7 @@ function SectionCard({ title, children }: { title: string; children: React.React
   return (
     <section className="space-y-1.5">
       <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      <Card className="divide-y divide-border/50 overflow-hidden rounded-2xl border-border/60 bg-card shadow-none">{children}</Card>
+      <Card className="divide-y divide-border/50 overflow-hidden rounded-2xl border-border/60 bg-card shadow-none [&>p]:px-4 [&>p]:py-3 [&>.grid]:p-4 [&>.space-y-2]:p-3">{children}</Card>
     </section>
   );
 }
