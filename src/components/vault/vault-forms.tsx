@@ -480,7 +480,7 @@ export function ManageDialog({ open, onOpenChange, data, canCats, canFolders, on
         <ModalBody className="space-y-3">
           <div className="grid grid-cols-3 gap-1 rounded-[16px] bg-muted p-1">
             {([["document", "Doc categories"], ["transaction", "Txn categories"]] as const).map(([k, l]) => (
-              <button key={k} disabled={k === "folders" ? !canFolders : !canCats} onClick={() => setTab(k)}
+              <button key={k} disabled={!canCats} onClick={() => setTab(k)}
                 className={cn("rounded-[12px] px-2 py-1.5 text-xs font-medium disabled:opacity-40", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
             ))}
           </div>
