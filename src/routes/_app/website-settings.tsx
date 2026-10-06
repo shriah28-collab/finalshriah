@@ -242,7 +242,7 @@ function WebsiteSettingsPage() {
         <TabsContent value="products" className="mt-4 space-y-4">
           <SectionCard title="Product Visibility">
             <FieldRow label="Out of stock products" hint="What customers see when a product has no stock.">
-              <Select value={draft.showOutOfStock ? "show" : "hide"} onValueChange={(v) => setDraft((d) => { setDirty(true); return { ...d, showOutOfStock: v === "show", hideOutOfStockCompletely: v === "hide", showOnlyInStock: false }; })}>
+              <Select value={draft.showOutOfStock && !draft.hideOutOfStockCompletely && !draft.showOnlyInStock ? "show" : "hide"} onValueChange={(v) => setDraft((d) => { setDirty(true); return { ...d, showOutOfStock: v === "show", hideOutOfStockCompletely: v === "hide", showOnlyInStock: false }; })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="show">Show with an "Out of stock" label</SelectItem>

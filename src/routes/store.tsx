@@ -519,8 +519,8 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
         )}
       </header>
 
-      {cfg.announcementText && (
-        <div className="bg-primary px-4 py-1.5 text-center text-xs font-medium text-primary-foreground">{cfg.announcementText}</div>
+      {cfg.announcementText?.trim() && (
+        <AnnouncementTicker text={cfg.announcementText.trim()} />
       )}
       <main className="mx-auto max-w-3xl px-4 pt-4">
         {!search && !catFilter && (cfg.heroTitle || cfg.heroSubtitle) && (
@@ -653,9 +653,34 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
           {t("store.helpFooter")}
         </p>
       </main>
-      {(cfg.footerText || cfg.copyrightText) && (
+      {cfg.showContactSection && (cfg.companyPhone || cfg.companyEmail || cfg.companyAddress || cfg.enableWhatsappChat) && (
+        <section className="mx-auto mt-6 max-w-3xl px-4">
+          <div className="rounded-2xl border border-border/60 bg-card p-4">
+            <p className="text-sm font-semibold">{cfg.contactTitle || "Contact us"}</p>
+            {cfg.contactText && <p className="mt-0.5 text-xs text-muted-foreground">{cfg.contactText}</p>}
+            {cfg.companyAddress && <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">{cfg.companyAddress}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {cfg.enableWhatsappChat && (cfg.contactWhatsapp || contactWA) && (
+                <a href={whatsappLink(cfg.contactWhatsapp || contactWA, "Hi")} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground">WhatsApp</a>
+              )}
+              {cfg.enablePhoneCall && cfg.companyPhone && (
+                <a href={`tel:${cfg.companyPhone.replace(/\s+/g, "")}`} className="inline-flex h-9 items-center rounded-full border border-border px-4 text-xs font-semibold">Call {cfg.companyPhone}</a>
+              )}
+              {cfg.companyEmail && (
+                <a href={`mailto:${cfg.companyEmail}`} className="inline-flex h-9 items-center rounded-full border border-border px-4 text-xs font-semibold">{cfg.companyEmail}</a>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+      {(cfg.footerText || cfg.copyrightText || cfg.companyName || cfg.socialFacebook || cfg.socialInstagram || cfg.socialTwitter || cfg.socialYoutube || cfg.socialTiktok) && (
         <footer className="mx-auto mt-8 max-w-3xl space-y-1 px-4 pb-4 text-center text-[11px] text-muted-foreground">
+          {cfg.companyName && <p className="font-semibold text-foreground/80">{cfg.companyName}</p>}
           {cfg.footerText && <p className="whitespace-pre-wrap">{cfg.footerText}</p>}
+          <div className="flex flex-wrap justify-center gap-3 py-1">
+            {([["Facebook", cfg.socialFacebook], ["Instagram", cfg.socialInstagram], ["X", cfg.socialTwitter], ["YouTube", cfg.socialYoutube], ["TikTok", cfg.socialTiktok]] as const)
+              .filter(([, u]) => !!u).map(([n, u]) => <a key={n} href={u} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{n}</a>)}
+          </div>
           {cfg.copyrightText && <p>{cfg.copyrightText}</p>}
         </footer>
       )}
@@ -1984,5 +2009,35 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+
+/** One-line announcement bar: scrolls sideways only when the text is too long to fit. */
+function AnnouncementTicker({ text }: { text: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [scroll, setScroll] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const b = boxRef.current, t = textRef.current;
+      if (b && t) setScroll(t.scrollWidth > b.clientWidth);
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [text]);
+  const dur = Math.max(10, text.length * 0.22);
+  return (
+    <div ref={boxRef} className="relative h-7 overflow-hidden whitespace-nowrap bg-primary text-xs font-medium leading-7 text-primary-foreground">
+      {scroll ? (
+        <div className="inline-flex animate-[store-ticker_var(--d)_linear_infinite] hover:[animation-play-state:paused]" style={{ ["--d" as any]: `${dur}s` }}>
+          <span className="px-8">{text}</span><span className="px-8" aria-hidden>{text}</span>
+        </div>
+      ) : (
+        <span ref={textRef} className="block px-4 text-center">{text}</span>
+      )}
+      {scroll && <span ref={textRef} className="invisible absolute px-4">{text}</span>}
+    </div>
   );
 }
