@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { MapPin, Store, CheckSquare, Check, X, ChevronDown } from "lucide-react";
+import { FileUp, MapPin, Store, CheckSquare, Check, X, ChevronDown } from "lucide-react";
 import {
   Plus, FilePlus2, Receipt, Search, SlidersHorizontal, Star, MoreVertical, FileText, Image as ImageIcon,
   AlertTriangle, CalendarClock, CalendarRange, Infinity as InfinityIcon, Files, Wallet, FolderCog, ShieldCheck,
@@ -198,10 +198,9 @@ function CompanyVaultPage() {
     try { window.open(await vaultSignedUrl(t.receipt_path), "_blank", "noreferrer"); } catch (e) { toast.error(friendlyVaultError(e)); }
   }
   const txnCard = (t: VaultTxn, badge = false) => {
-    const open = openTxn === t.id;
     return (
-      <div key={t.id} className={cn("rounded-[20px] border bg-card shadow-sm transition-all duration-200", open ? "border-primary/40 shadow-md" : "border-border/60")}>
-        <button onClick={() => setOpenTxn(open ? null : t.id)} className="flex w-full items-center gap-3 p-3.5 text-left">
+      <div key={t.id} className="rounded-[20px] border border-border/60 bg-card shadow-sm transition-all duration-150 active:scale-[0.99] active:bg-muted/40">
+        <button onClick={() => setTxnView(t)} className="flex w-full items-center gap-3 p-3.5 text-left">
           <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px]", t.txn_type === "receipt" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}><Receipt className="h-4 w-4" /></div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -211,24 +210,7 @@ function CompanyVaultPage() {
             <p className="truncate text-[11px] text-muted-foreground">{fmtDate(t.txn_date)}{shopName(t.shop_id) ? ` · ${shopName(t.shop_id)}` : ""}{t.document_id ? ` · ${docsById.get(t.document_id)?.name ?? ""}` : ""}</p>
           </div>
           <span className={cn("shrink-0 text-sm font-bold", t.txn_type === "receipt" ? "text-success" : "text-destructive")}>{SAR(t.amount)}</span>
-          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} />
         </button>
-        {open && (
-          <div className="space-y-2.5 border-t border-border/60 px-3.5 pb-3.5 pt-3 text-xs animate-in fade-in-0 slide-in-from-top-1 duration-200">
-            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-              <Info label={t.txn_type === "receipt" ? "Received from" : "Paid to"}>{t.party ?? "—"}</Info>
-              <Info label="Payment method">{t.payment_method}</Info>
-              <Info label="Reference">{t.reference ?? "—"}</Info>
-              <Info label="Entered by">{userName(t.created_by)}</Info>
-            </div>
-            {t.notes && <p className="whitespace-pre-wrap break-words text-muted-foreground">{t.notes}</p>}
-            <div className="flex flex-wrap gap-1.5">
-              {t.receipt_path && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => openReceipt(t)}><Eye className="mr-1 h-3.5 w-3.5" />View Receipt</Button>}
-              {can("edit_transactions") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setTxnDlg({ open: true, txn: t })}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>}
-              <Button size="sm" className="h-8 rounded-full" onClick={() => setTxnView(t)}>View Full Details</Button>
-            </div>
-          </div>
-        )}
       </div>
     );
   };
@@ -244,6 +226,8 @@ function CompanyVaultPage() {
         {can("share") && <DropdownMenuItem onClick={() => shareVersion(d, currentVersion(d.id))}><Share2 className="mr-2 h-4 w-4" />Share</DropdownMenuItem>}
         {can("edit_documents") && <DropdownMenuItem onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
         {can("edit_documents") && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-2 h-4 w-4" />Renew</DropdownMenuItem>}
+        {can("edit_documents") && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "replace" })}><FileUp className="mr-2 h-4 w-4" />Replace</DropdownMenuItem>}
+        {can("add_transactions") && <DropdownMenuItem onClick={() => setTxnDlg({ open: true, txn: null, docId: d.id })}><Receipt className="mr-2 h-4 w-4" />Add Transaction</DropdownMenuItem>}
         {can("delete_documents") && <>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => toggleArchive(d)}>{d.is_archived ? <><ArchiveRestore className="mr-2 h-4 w-4" />Unarchive</> : <><Archive className="mr-2 h-4 w-4" />Archive</>}</DropdownMenuItem>
@@ -391,10 +375,10 @@ function CompanyVaultPage() {
               const s = docStatus(d);
               const v = currentVersion(d.id);
               return (
-                <div key={d.id} className={cn("self-start rounded-[20px] border bg-card shadow-sm transition-all duration-200 hover:shadow-md", expanded === d.id && !selMode && "shadow-md ring-1 ring-primary/25",
+                <div key={d.id} className={cn("self-start rounded-[20px] border bg-card shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.99] active:bg-muted/40",
                     selMode && sel.has(d.id) && "!border-primary ring-2 ring-primary/30 bg-primary/[0.04]",
                     s === "expired" ? "border-destructive/50 bg-destructive/[0.03]" : s === "expiring" ? "border-warning/50" : "border-border/60")}>
-                  <div onClick={() => selMode ? toggleSel(d.id) : setExpanded(expanded === d.id ? null : d.id)} className="flex cursor-pointer gap-3 p-3.5">
+                  <div role="button" tabIndex={0} onClick={() => selMode ? toggleSel(d.id) : setDetailId(d.id)} className="flex cursor-pointer gap-3 p-3.5">
                   {selMode && (
                     <div className={cn("mt-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", sel.has(d.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
                       {sel.has(d.id) && <Check className="h-3.5 w-3.5" />}
@@ -418,40 +402,8 @@ function CompanyVaultPage() {
                     </div>
                     <div className="mt-1.5"><StatusBadge doc={d} /></div>
                   </div>
-                  {!selMode && <div className="flex shrink-0 flex-col items-center">{docMenu(d)}<ChevronDown className={cn("mt-1 h-4 w-4 text-muted-foreground transition-transform duration-200", expanded === d.id && "rotate-180")} /></div>}
+                  {!selMode && <div className="shrink-0" onClick={(e) => e.stopPropagation()}>{docMenu(d)}</div>}
                   </div>
-                  {expanded === d.id && !selMode && (() => {
-                    const rel = data.txns.filter((t) => t.document_id === d.id);
-                    const act = data.actions.find((a) => a.document_id === d.id && !a.is_done);
-                    const nr = nextReminder(d);
-                    return (
-                      <div className="space-y-3 border-t border-border/60 px-3.5 pb-3.5 pt-3 text-xs animate-in fade-in-0 slide-in-from-top-1 duration-200">
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                          <Info label="Issue date">{fmtDate(d.issue_date)}</Info>
-                          <Info label="Expiry date">{fmtDate(d.expiry_date)}</Info>
-                          <Info label="Shop">{shopName(d.shop_id) ?? "—"}</Info>
-                          <Info label="Responsible">{userName(d.responsible_user_id)}</Info>
-                          <Info label="Next action">{act ? `${act.action_type}${act.due_date ? ` · ${fmtDate(act.due_date)}` : ""}` : "—"}</Info>
-                          <Info label="Next reminder">{nr ? fmtDate(nr) : "—"}</Info>
-                          <Info label="Uploaded by">{userName(d.created_by)}</Info>
-                          <Info label="Last updated">{fmtDate(d.updated_at)}</Info>
-                        </div>
-                        {d.tags?.length > 0 && <div className="flex flex-wrap gap-1">{d.tags.map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-[10px]">{t}</span>)}</div>}
-                        {d.notes && <p className="whitespace-pre-wrap break-words text-muted-foreground">{d.notes}</p>}
-                        {can("view_transactions") && rel.length > 0 && (
-                          <p className="text-muted-foreground">{rel.length} transaction{rel.length === 1 ? "" : "s"} · {SAR(rel.reduce((x, t) => x + Number(t.amount), 0))}</p>
-                        )}
-                        <div className="flex flex-wrap gap-1.5">
-                          <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setPreviewId(d.id)}><Eye className="mr-1 h-3.5 w-3.5" />Preview</Button>
-                          {can("download") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => downloadVersion(d, v)}><Download className="mr-1 h-3.5 w-3.5" />Download</Button>}
-                          {can("share") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => shareVersion(d, v)}><Share2 className="mr-1 h-3.5 w-3.5" />Share</Button>}
-                          {can("edit_documents") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>}
-                          {can("edit_documents") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-1 h-3.5 w-3.5" />Renew</Button>}
-                        </div>
-                        <Button className="h-10 w-full rounded-full" onClick={() => setDetailId(d.id)}>View Full Details</Button>
-                      </div>
-                    );
-                  })()}
                 </div>
               );
             })}
