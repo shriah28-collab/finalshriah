@@ -407,3 +407,8 @@ html, body {
   border-radius: 0.75rem;
   scroll-margin-top: 5rem;
 }
+
+@keyframes store-ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
