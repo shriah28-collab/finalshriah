@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { MapPin, Store, CheckSquare, Check, X } from "lucide-react";
+import { MapPin, Store, CheckSquare, Check, X, ChevronDown } from "lucide-react";
 import {
   Plus, FilePlus2, Receipt, Search, SlidersHorizontal, Star, MoreVertical, FileText, Image as ImageIcon,
   AlertTriangle, CalendarClock, CalendarRange, Infinity as InfinityIcon, Files, Wallet, FolderCog, ShieldCheck,
@@ -18,7 +18,7 @@ import { ModalHeader, ModalBody, SummaryCard, DetailSection, DetailRow, ModalAct
 import { cn } from "@/lib/utils";
 import { SAR } from "@/lib/format";
 import {
-  attentionItems, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, remainingText, useVaultPermissions, vaultSignedUrl,
+  attentionItems, nextReminder, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, remainingText, useVaultPermissions, vaultSignedUrl,
   type VaultAction, type VaultDoc, type VaultTxn,
 } from "@/lib/vault";
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_app/company-vault")({
   component: CompanyVaultPage,
 });
 
-type Tab = "all" | "expiring" | "attention" | "transactions" | "favorites" | "archived";
+type Tab = "all" | "expiring" | "expired" | "attention" | "shops" | "transactions" | "favorites" | "noexp" | "archived";
 const sb = supabase as any;
 
 function CompanyVaultPage() {
@@ -67,6 +67,8 @@ function CompanyVaultPage() {
   const [txnView, setTxnView] = useState<VaultTxn | null>(null);
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [openTxn, setOpenTxn] = useState<string | null>(null);
   const [selMode, setSelMode] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const toggleSel = (id: string) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -100,7 +102,9 @@ function CompanyVaultPage() {
       if (tab === "archived") { if (!d.is_archived) return false; }
       else if (d.is_archived && !(qq && tab === "all")) return false;
       if (tab === "favorites" && !data.favorites.has(d.id)) return false;
-      if (tab === "expiring") { const n = daysUntil(d.expiry_date); if (n === null || n > 90) return false; }
+      if (tab === "expiring") { const n = daysUntil(d.expiry_date); if (n === null || n < 0 || n > 90) return false; }
+      if (tab === "expired" && docStatus(d) !== "expired") return false;
+      if (tab === "noexp" && d.expiry_date) return false;
       if (fStatus && docStatus(d) !== fStatus) return false;
       if (fCat && d.category_id !== fCat && data.categories.find((c) => c.id === d.category_id)?.parent_id !== fCat) return false;
       if (fFolder && d.shop_id !== fFolder) return false;
@@ -132,10 +136,10 @@ function CompanyVaultPage() {
 
   const filteredTxns = useMemo(() => {
     const qq = q.trim().toLowerCase();
-    return data.txns.filter((t) => !qq || [t.title, t.party, t.reference, t.notes, catName(t.category_id), docsById.get(t.document_id ?? "")?.name, t.txn_date.slice(0, 4)]
-      .filter(Boolean).join(" ").toLowerCase().includes(qq));
+    return data.txns.filter((t) => (!fFolder || tab !== "shops" || t.shop_id === fFolder) && (!qq || [t.title, t.party, t.reference, t.notes, t.payment_method, String(t.amount), catName(t.category_id), data.shops.find((x) => x.id === t.shop_id)?.name, docsById.get(t.document_id ?? "")?.name, t.txn_date.slice(0, 4)]
+      .filter(Boolean).join(" ").toLowerCase().includes(qq)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.txns, q, docsById, data.categories]);
+  }, [data.txns, q, docsById, data.categories, data.shops, fFolder, tab]);
 
   // ---------- actions ----------
   async function toggleFav(doc: VaultDoc) {
@@ -179,12 +183,55 @@ function CompanyVaultPage() {
 
   const tabs: { k: Tab; label: string; count?: number }[] = [
     { k: "all", label: "All Papers", count: stats.total },
-    { k: "expiring", label: "Expiring Soon", count: stats.in90 + stats.expired },
-    { k: "attention", label: "Needs Attention", count: attention.length },
+    { k: "expiring", label: "Expiring Soon", count: stats.in90 },
+    { k: "expired", label: "Expired", count: stats.expired },
+    { k: "attention", label: "Needs Attention", count: stats.attention },
+    { k: "shops", label: "Shops" },
     ...(can("view_transactions") ? [{ k: "transactions" as Tab, label: "Transactions", count: stats.txns }] : []),
     { k: "favorites", label: "Favorites", count: data.favorites.size },
+    { k: "noexp", label: "No Expiry", count: stats.noExp },
     { k: "archived", label: "Archived", count: data.docs.filter((d) => d.is_archived).length },
   ];
+  const shopName = (id: string | null) => (id ? data.shops.find((x) => x.id === id)?.name ?? null : null);
+  async function openReceipt(t: VaultTxn) {
+    if (!t.receipt_path) return;
+    try { window.open(await vaultSignedUrl(t.receipt_path), "_blank", "noreferrer"); } catch (e) { toast.error(friendlyVaultError(e)); }
+  }
+  const txnCard = (t: VaultTxn, badge = false) => {
+    const open = openTxn === t.id;
+    return (
+      <div key={t.id} className={cn("rounded-[20px] border bg-card shadow-sm transition-all duration-200", open ? "border-primary/40 shadow-md" : "border-border/60")}>
+        <button onClick={() => setOpenTxn(open ? null : t.id)} className="flex w-full items-center gap-3 p-3.5 text-left">
+          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px]", t.txn_type === "receipt" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}><Receipt className="h-4 w-4" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <p className="min-w-0 truncate text-sm font-semibold">{t.title}</p>
+              {badge && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Transaction</span>}
+            </div>
+            <p className="truncate text-[11px] text-muted-foreground">{fmtDate(t.txn_date)}{shopName(t.shop_id) ? ` · ${shopName(t.shop_id)}` : ""}{t.document_id ? ` · ${docsById.get(t.document_id)?.name ?? ""}` : ""}</p>
+          </div>
+          <span className={cn("shrink-0 text-sm font-bold", t.txn_type === "receipt" ? "text-success" : "text-destructive")}>{SAR(t.amount)}</span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")} />
+        </button>
+        {open && (
+          <div className="space-y-2.5 border-t border-border/60 px-3.5 pb-3.5 pt-3 text-xs animate-in fade-in-0 slide-in-from-top-1 duration-200">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+              <Info label={t.txn_type === "receipt" ? "Received from" : "Paid to"}>{t.party ?? "—"}</Info>
+              <Info label="Payment method">{t.payment_method}</Info>
+              <Info label="Reference">{t.reference ?? "—"}</Info>
+              <Info label="Entered by">{userName(t.created_by)}</Info>
+            </div>
+            {t.notes && <p className="whitespace-pre-wrap break-words text-muted-foreground">{t.notes}</p>}
+            <div className="flex flex-wrap gap-1.5">
+              {t.receipt_path && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => openReceipt(t)}><Eye className="mr-1 h-3.5 w-3.5" />View Receipt</Button>}
+              {can("edit_transactions") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setTxnDlg({ open: true, txn: t })}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>}
+              <Button size="sm" className="h-8 rounded-full" onClick={() => setTxnView(t)}>View Full Details</Button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const docMenu = (d: VaultDoc) => (
     <DropdownMenu>
@@ -208,10 +255,10 @@ function CompanyVaultPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 pb-32 sm:px-5 animate-in fade-in-0 duration-300">
-      <div className="mb-4 flex items-start justify-between gap-3 px-1">
+      <div className="mb-2 flex items-start justify-between gap-3 px-1">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Company Vault</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">Important papers, expiry tracking and occasional payments.</p>
+          <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">Important papers, expiry tracking and occasional payments.</p>
         </div>
         <div className="flex shrink-0 gap-2">
           {can("manage_categories") && (
@@ -220,43 +267,28 @@ function CompanyVaultPage() {
         </div>
       </div>
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
-        <Stat id="total" active={card} icon={Files} label="Total Documents" value={stats.total} onClick={() => { setCard("total"); setTab("all"); setFStatus(""); }} />
-        <Stat id="expired" active={card} icon={AlertTriangle} label="Expired" value={stats.expired} tone="danger" onClick={() => { setCard("expired"); setTab("all"); setFStatus("expired"); }} />
-        <Stat id="in30" active={card} icon={CalendarClock} label="Within 30 Days" value={stats.in30} tone="warning" onClick={() => { setCard("in30"); setTab("all"); setFStatus("expiring"); }} />
-        <Stat id="in90" active={card} icon={CalendarRange} label="Within 90 Days" value={stats.in90} onClick={() => { setCard("in90"); setTab("expiring"); setFStatus(""); }} />
-        <Stat id="noexp" active={card} icon={InfinityIcon} label="No Expiry Date" value={stats.noExp} onClick={() => { setCard("noexp"); setTab("all"); setFStatus("no_expiry"); }} />
-        {can("view_transactions") && <Stat id="txns" active={card} icon={Wallet} label="Transactions" value={stats.txns} onClick={() => { setCard("txns"); setFStatus(""); setTab("transactions"); }} />}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <div><Stat id="shop" active={fFolder ? "shop" : ""} icon={Store} label={fFolder ? `Shop: ${data.shops.find((x) => x.id === fFolder)?.name ?? ""}` : "Shop"} value={fFolder ? data.docs.filter((d) => !d.is_archived && d.shop_id === fFolder).length : data.shops.length} onClick={() => {}} /></div>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="max-h-[60vh] w-56 overflow-y-auto">
-            <DropdownMenuItem className="py-2.5 font-semibold" onClick={() => setFFolder("")}>All Shops</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {data.shops.map((x) => (
-              <DropdownMenuItem key={x.id} className={cn("py-2.5", fFolder === x.id && "bg-primary/10 font-semibold text-primary")} onClick={() => { setFFolder(x.id); if (tab === "transactions" || tab === "attention") setTab("all"); }}>{x.name}</DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Stat id="attn" active={card} icon={AlertTriangle} label="Needs Attention" value={stats.attention} tone={stats.attention ? "danger" : undefined} onClick={() => { setCard("attn"); setFStatus(""); setTab("attention"); }} />
-      </div>
-
       {/* Tabs */}
-      <div className="sticky top-0 z-10 -mx-3 mt-4 bg-background/90 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
+      <div className="sticky top-0 z-10 -mx-3 mt-1 bg-background/90 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {tabs.map((t) => (
             <button key={t.k} onClick={() => { setTab(t.k); setCard(""); }}
-              className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition", tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-              {t.label}{t.count ? <span className="ml-1.5 opacity-70">{t.count}</span> : null}
+              className={cn("inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-200", tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
+              {t.label}{t.count ? <span className={cn("ml-1.5 rounded-full px-1.5 text-[10px] leading-4", tab === t.k ? "bg-primary-foreground/20" : t.k === "expired" || t.k === "attention" ? "bg-destructive/10 text-destructive" : "bg-muted")}>{t.count}</span> : null}
             </button>
           ))}
         </div>
+        {tab === "shops" && (
+          <div className="mt-2 flex items-center gap-2">
+            <Store className="h-4 w-4 shrink-0 text-primary" />
+            <NSelect value={fFolder} onChange={setFFolder} className={cn("h-10 flex-1 rounded-full font-semibold", fFolder && "border-primary text-primary")}>
+              <option value="">All Shops</option>{data.shops.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </NSelect>
+          </div>
+        )}
         <div className="mt-2 flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, number, tag, notes, year…" className="h-10 rounded-full pl-9" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === "transactions" ? "Search transactions…" : "Search papers and transactions…"} className="h-10 rounded-full pl-9" />
           </div>
           {tab !== "transactions" && tab !== "attention" && (
             <>
@@ -331,16 +363,7 @@ function CompanyVaultPage() {
         ) : tab === "transactions" ? (
           filteredTxns.length === 0 ? <Empty text="No transactions yet." /> : (
             <div className="space-y-2">
-              {filteredTxns.map((t) => (
-                <button key={t.id} onClick={() => setTxnView(t)} className="flex w-full items-center gap-3 rounded-[20px] border border-border/60 bg-card p-3.5 text-left shadow-sm hover:bg-muted/30">
-                  <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px]", t.txn_type === "receipt" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}><Receipt className="h-4 w-4" /></div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{t.title}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">{fmtDate(t.txn_date)} · {t.payment_method}{t.party ? ` · ${t.party}` : ""}{t.document_id ? ` · ${docsById.get(t.document_id)?.name ?? ""}` : ""} · {userName(t.created_by)}</p>
-                  </div>
-                  <span className={cn("shrink-0 text-sm font-bold", t.txn_type === "receipt" ? "text-success" : "text-destructive")}>{SAR(t.amount)}</span>
-                </button>
-              ))}
+              {filteredTxns.map((t) => txnCard(t))}
               <p className="px-2 pt-1 text-right text-xs text-muted-foreground">
                 Paid {SAR(filteredTxns.filter((t) => t.txn_type === "payment").reduce((s, t) => s + Number(t.amount), 0))} · Received {SAR(filteredTxns.filter((t) => t.txn_type === "receipt").reduce((s, t) => s + Number(t.amount), 0))}
               </p>
@@ -368,10 +391,10 @@ function CompanyVaultPage() {
               const s = docStatus(d);
               const v = currentVersion(d.id);
               return (
-                <div key={d.id} onClick={() => selMode ? toggleSel(d.id) : setDetailId(d.id)}
-                  className={cn("flex cursor-pointer gap-3 rounded-[20px] border bg-card p-3.5 shadow-sm transition hover:shadow-md",
+                <div key={d.id} className={cn("self-start rounded-[20px] border bg-card shadow-sm transition-all duration-200 hover:shadow-md", expanded === d.id && !selMode && "shadow-md ring-1 ring-primary/25",
                     selMode && sel.has(d.id) && "!border-primary ring-2 ring-primary/30 bg-primary/[0.04]",
                     s === "expired" ? "border-destructive/50 bg-destructive/[0.03]" : s === "expiring" ? "border-warning/50" : "border-border/60")}>
+                  <div onClick={() => selMode ? toggleSel(d.id) : setExpanded(expanded === d.id ? null : d.id)} className="flex cursor-pointer gap-3 p-3.5">
                   {selMode && (
                     <div className={cn("mt-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", sel.has(d.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
                       {sel.has(d.id) && <Check className="h-3.5 w-3.5" />}
@@ -383,6 +406,7 @@ function CompanyVaultPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-1.5">
                       <p className="min-w-0 flex-1 truncate text-sm font-semibold">{d.name}</p>
+                      {q.trim() && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Document</span>}
                       {d.is_sensitive && <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                       <button onClick={(e) => { e.stopPropagation(); toggleFav(d); }} aria-label="Favorite" className="-mt-0.5"><Star className={cn("h-4 w-4", data.favorites.has(d.id) ? "fill-warning text-warning" : "text-muted-foreground/50")} /></button>
                     </div>
@@ -390,17 +414,55 @@ function CompanyVaultPage() {
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                       <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{fmtDate(d.expiry_date)}</span>
                       <span className={cn("font-semibold", s === "expired" ? "text-destructive" : s === "expiring" ? "text-warning-foreground dark:text-warning" : "")}>{remainingText(d.expiry_date)}</span>
-                      <span className="inline-flex items-center gap-1"><User2 className="h-3 w-3" />{userName(d.responsible_user_id)}</span>
                       {d.shop_id && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{data.shops.find((x) => x.id === d.shop_id)?.name ?? "Shop"}</span>}
                     </div>
                     <div className="mt-1.5"><StatusBadge doc={d} /></div>
                   </div>
-                  {!selMode && <div className="shrink-0">{docMenu(d)}</div>}
+                  {!selMode && <div className="flex shrink-0 flex-col items-center">{docMenu(d)}<ChevronDown className={cn("mt-1 h-4 w-4 text-muted-foreground transition-transform duration-200", expanded === d.id && "rotate-180")} /></div>}
+                  </div>
+                  {expanded === d.id && !selMode && (() => {
+                    const rel = data.txns.filter((t) => t.document_id === d.id);
+                    const act = data.actions.find((a) => a.document_id === d.id && !a.is_done);
+                    const nr = nextReminder(d);
+                    return (
+                      <div className="space-y-3 border-t border-border/60 px-3.5 pb-3.5 pt-3 text-xs animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                          <Info label="Issue date">{fmtDate(d.issue_date)}</Info>
+                          <Info label="Expiry date">{fmtDate(d.expiry_date)}</Info>
+                          <Info label="Shop">{shopName(d.shop_id) ?? "—"}</Info>
+                          <Info label="Responsible">{userName(d.responsible_user_id)}</Info>
+                          <Info label="Next action">{act ? `${act.action_type}${act.due_date ? ` · ${fmtDate(act.due_date)}` : ""}` : "—"}</Info>
+                          <Info label="Next reminder">{nr ? fmtDate(nr) : "—"}</Info>
+                          <Info label="Uploaded by">{userName(d.created_by)}</Info>
+                          <Info label="Last updated">{fmtDate(d.updated_at)}</Info>
+                        </div>
+                        {d.tags?.length > 0 && <div className="flex flex-wrap gap-1">{d.tags.map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-[10px]">{t}</span>)}</div>}
+                        {d.notes && <p className="whitespace-pre-wrap break-words text-muted-foreground">{d.notes}</p>}
+                        {can("view_transactions") && rel.length > 0 && (
+                          <p className="text-muted-foreground">{rel.length} transaction{rel.length === 1 ? "" : "s"} · {SAR(rel.reduce((x, t) => x + Number(t.amount), 0))}</p>
+                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setPreviewId(d.id)}><Eye className="mr-1 h-3.5 w-3.5" />Preview</Button>
+                          {can("download") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => downloadVersion(d, v)}><Download className="mr-1 h-3.5 w-3.5" />Download</Button>}
+                          {can("share") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => shareVersion(d, v)}><Share2 className="mr-1 h-3.5 w-3.5" />Share</Button>}
+                          {can("edit_documents") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>}
+                          {can("edit_documents") && <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-1 h-3.5 w-3.5" />Renew</Button>}
+                        </div>
+                        <Button className="h-10 w-full rounded-full" onClick={() => setDetailId(d.id)}>View Full Details</Button>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
           </div>
           </>
+        )}
+        {q.trim() && can("view_transactions") && tab !== "transactions" && tab !== "attention" && filteredTxns.length > 0 && (
+          <div className="mt-4 space-y-2">
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Matching transactions</p>
+            {filteredTxns.map((t) => txnCard(t, true))}
+          </div>
         )}
       </div>
 
@@ -517,4 +579,8 @@ function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, onOpenDo
       </DialogContent>
     </Dialog>
   );
+}
+
+function Info({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="min-w-0"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p><p className="truncate font-medium">{children}</p></div>;
 }
