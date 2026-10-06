@@ -22,7 +22,7 @@ import {
   type VaultAction, type VaultDoc, type VaultTxn,
 } from "@/lib/vault";
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
-import { ActionDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
+import { ActionDialog, AddVaultDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
 import { DocumentDetailSheet, PreviewOverlay, StatusBadge, downloadVersion, shareVersion } from "@/components/vault/vault-detail";
 
 export const Route = createFileRoute("/_app/company-vault")({
