@@ -3,6 +3,9 @@ import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissi
 import { showPermissionWarning } from "@/lib/permission-warning";
 import { Receipt as ReceiptIcon } from "lucide-react";
 import { WholesaleExpensesView } from "@/components/wholesale-expenses-view";
+import { WebsiteBannersManager } from "@/components/website-banners-manager";
+import { useWebsiteSettings } from "@/hooks/use-website-settings";
+import { Globe, ExternalLink } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
@@ -113,7 +116,7 @@ function StoreAdmin() {
   const openPurchase = () => (canViewCost ? setPurchaseOpen(true) : showPermissionWarning("view_purchase_rate"));
   const [tab, setTab] = useState(search.tab ?? "dashboard");
   const [salesSubTab, setSalesSubTab] = useState<"completed" | "bin">("completed");
-  const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "notifications">("banners");
+  const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "ads" | "notifications">("banners");
 
 
   const [importOpen, setImportOpen] = useState(false);
@@ -2831,16 +2834,18 @@ function PaymentsTab({ onPaymentIn }: { onPaymentIn: () => void }) {
 function WebsiteSection({
   sub, onSubChange, activeBannerCount,
 }: {
-  sub: "banners" | "notifications";
-  onSubChange: (v: "banners" | "notifications") => void;
+  sub: "banners" | "ads" | "notifications";
+  onSubChange: (v: "banners" | "ads" | "notifications") => void;
   activeBannerCount: number;
 }) {
   return (
     <div className="space-y-3">
+      <WebsiteOverviewCard activeAds={activeBannerCount} />
       <div className="-mx-1 overflow-x-auto">
         <div className="inline-flex w-auto min-w-full gap-1 rounded-2xl bg-muted/50 p-1">
           {[
-            { v: "banners", label: `Banner Ads${activeBannerCount ? ` (${activeBannerCount})` : ""}` },
+            { v: "banners", label: "Website Banners" },
+            { v: "ads", label: `Website Ads${activeBannerCount ? ` (${activeBannerCount})` : ""}` },
             { v: "notifications", label: "Notifications" },
           ].map((t) => (
             <button
@@ -2856,9 +2861,71 @@ function WebsiteSection({
           ))}
         </div>
       </div>
-      {sub === "banners" && <AdsTab />}
+      {sub === "banners" && <WebsiteBannersManager />}
+      {sub === "ads" && <AdsTab />}
       {sub === "notifications" && <NotificationsTab />}
     </div>
+  );
+}
+
+function WebsiteOverviewCard({ activeAds }: { activeAds: number }) {
+  const navigate = useNavigate();
+  const { data: ws } = useWebsiteSettings();
+  const meta = useQuery({
+    queryKey: ["website-hub-meta"],
+    staleTime: 30_000,
+    queryFn: async () => {
+      const now = new Date().toISOString();
+      const [b, p, w] = await Promise.all([
+        (supabase as any).from("shop_banners").select("id,start_date,end_date").eq("is_active", true),
+        supabase.from("shop_products_safe").select("id", { count: "exact", head: true }).eq("is_deleted", false),
+        (supabase as any).from("website_settings").select("updated_at").eq("id", 1).maybeSingle(),
+      ]);
+      const banners = ((b.data ?? []) as any[]).filter((x) => (!x.start_date || x.start_date <= now) && (!x.end_date || x.end_date >= now)).length;
+      return { banners, products: p.count ?? 0, updated: (w.data as any)?.updated_at as string | null | undefined };
+    },
+  });
+  const live = !ws?.maintenanceMode && ws?.enableOnlineOrders !== false;
+  const offline = !!ws?.maintenanceMode;
+  const url = typeof window !== "undefined" ? `${window.location.origin}/store` : "/store";
+  const name = ws?.websiteTitle || ws?.companyName || "Wholesale Store";
+  const stats = [
+    { label: "Status", value: offline ? "Offline" : "Live" },
+    { label: "Active banners", value: meta.data?.banners ?? "—" },
+    { label: "Active ads", value: activeAds },
+    { label: "Products", value: meta.data?.products ?? "—" },
+  ];
+  return (
+    <Card className="overflow-hidden rounded-[22px] p-0">
+      <div className="space-y-3 p-4">
+        <div className="flex items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><Globe className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className="truncate text-base font-bold">{name}</p>
+              <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${offline ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${offline ? "bg-destructive" : "bg-success animate-pulse"}`} />{offline ? "Offline" : "Live"}
+              </span>
+            </div>
+            <p className="truncate text-[11px] text-muted-foreground">{url.replace(/^https?:\/\//, "")}</p>
+            {meta.data?.updated && <p className="text-[11px] text-muted-foreground">Settings updated {new Date(meta.data.updated).toLocaleString()}</p>}
+            {live === false && !offline && <p className="text-[11px] text-warning-foreground dark:text-warning">Online orders are turned off</p>}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button className="h-10 rounded-xl" onClick={() => window.open("/store", "_blank", "noopener")}><ExternalLink className="me-1.5 h-4 w-4" />Visit Website</Button>
+          <Button variant="outline" className="h-10 rounded-xl" onClick={() => navigate({ to: "/website-settings" })}><Settings2 className="me-1.5 h-4 w-4" />Website Settings</Button>
+        </div>
+      </div>
+      <div className="grid grid-cols-4 divide-x divide-border/60 border-t border-border/60 bg-muted/30">
+        {stats.map((x) => (
+          <div key={x.label} className="min-w-0 px-2 py-2 text-center">
+            <p className="truncate text-sm font-bold">{x.value}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{x.label}</p>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
