@@ -19,7 +19,10 @@ import {
   useWebsiteSettings, saveWebsiteSettings, DEFAULT_WEBSITE_SETTINGS,
   type WebsiteSettings,
 } from "@/hooks/use-website-settings";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { PopupAdsManager } from "@/components/popup-ads-manager";
+import { Type, Megaphone, MessageCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_app/website-settings")({
   component: WebsiteSettingsPage,
@@ -95,8 +98,38 @@ function WebsiteSettingsPage() {
     }
   };
 
+  const [tab, setTab] = useState("branding");
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t) setTab(t);
+  }, []);
+
+  // Order WhatsApp number lives in app_settings (single row id=1) — the store already reads it.
+  const wa = useQuery({
+    queryKey: ["app-settings-whatsapp"],
+    queryFn: async () => {
+      const { data } = await (supabase as any).from("app_settings").select("store_whatsapp").eq("id", 1).maybeSingle();
+      return (data?.store_whatsapp as string | null) ?? "";
+    },
+  });
+  const [waDraft, setWaDraft] = useState<string | null>(null);
+  const [waSaving, setWaSaving] = useState(false);
+  const saveWa = async () => {
+    setWaSaving(true);
+    try {
+      await (supabase as any).rpc("ensure_app_settings").then(() => null, () => null);
+      const { error } = await (supabase as any).from("app_settings").update({ store_whatsapp: (waDraft ?? "").trim() || null }).eq("id", 1);
+      if (error) throw error;
+      setWaDraft(null);
+      qc.invalidateQueries({ queryKey: ["app-settings-whatsapp"] });
+      qc.invalidateQueries({ queryKey: ["store-settings"] });
+      toast.success("Order WhatsApp number saved");
+    } catch (e: any) { toast.error(e?.message || "Could not save number"); } finally { setWaSaving(false); }
+  };
+
   const tabs = useMemo(
     () => [
+      { value: "branding", label: "Branding & Text", icon: Type },
       { value: "products", label: "Products", icon: Package },
       { value: "orders", label: "Orders", icon: ShoppingCart },
       { value: "customers", label: "Customers", icon: Users },
@@ -109,6 +142,7 @@ function WebsiteSettingsPage() {
       { value: "seo", label: "SEO", icon: Search },
       { value: "theme", label: "Theme", icon: Palette },
       { value: "banners", label: "Banners", icon: ImageIcon },
+      { value: "popups", label: "Popup Ads", icon: Megaphone },
       { value: "analytics", label: "Analytics", icon: BarChart3 },
       { value: "footer", label: "Footer", icon: LayoutIcon },
       { value: "advanced", label: "Advanced", icon: Wrench },
@@ -152,14 +186,40 @@ function WebsiteSettingsPage() {
         </Link>
       </header>
 
-      <Tabs defaultValue="products" className="w-full">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-muted/40 p-1">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
+        <div className="sticky top-0 z-20 -mx-3 bg-background/90 px-3 py-2 backdrop-blur sm:mx-0 sm:px-0">
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl bg-muted/50 p-1 [scrollbar-width:none]">
           {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="gap-1 text-xs">
+            <TabsTrigger key={t.value} value={t.value} className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs data-[state=active]:shadow-sm">
               <t.icon className="h-3.5 w-3.5" /> {t.label}
             </TabsTrigger>
           ))}
         </TabsList>
+        </div>
+
+        {/* Branding & Text */}
+        <TabsContent value="branding" className="mt-4 space-y-4">
+          <SectionCard title="Header">
+            <FieldRow label="Company Name"><Input value={draft.companyName} onChange={(e) => set("companyName", e.target.value)} /></FieldRow>
+            <FieldRow label="Website Header Title"><Input value={draft.headerTitle} onChange={(e) => set("headerTitle", e.target.value)} placeholder="Leave empty to use the default" /></FieldRow>
+            <FieldRow label="Header Subtitle / Tagline"><Input value={draft.headerTagline} onChange={(e) => set("headerTagline", e.target.value)} placeholder="Leave empty to use the default" /></FieldRow>
+            <FieldRow label="Announcement Text (thin bar under the header)"><Input value={draft.announcementText} onChange={(e) => set("announcementText", e.target.value)} placeholder="e.g. Free delivery above SAR 500" /></FieldRow>
+          </SectionCard>
+          <SectionCard title="Homepage">
+            <FieldRow label="Homepage Hero Title"><Input value={draft.heroTitle} onChange={(e) => set("heroTitle", e.target.value)} /></FieldRow>
+            <FieldRow label="Homepage Hero Subtitle"><Textarea rows={2} value={draft.heroSubtitle} onChange={(e) => set("heroSubtitle", e.target.value)} /></FieldRow>
+          </SectionCard>
+          <SectionCard title="Contact & Footer">
+            <FieldRow label="Contact / Help Text"><Input value={draft.contactText} onChange={(e) => set("contactText", e.target.value)} placeholder="Chat with us on WhatsApp anytime." /></FieldRow>
+            <FieldRow label="Footer Text"><Textarea rows={2} value={draft.footerText} onChange={(e) => set("footerText", e.target.value)} /></FieldRow>
+            <FieldRow label="Copyright Text"><Input value={draft.copyrightText} onChange={(e) => set("copyrightText", e.target.value)} /></FieldRow>
+          </SectionCard>
+        </TabsContent>
+
+        {/* Popup Ads */}
+        <TabsContent value="popups" className="mt-4">
+          <Card className="rounded-[20px] border-border/50 p-4"><PopupAdsManager /></Card>
+        </TabsContent>
 
         {/* Products */}
         <TabsContent value="products" className="mt-4">
@@ -233,6 +293,18 @@ function WebsiteSettingsPage() {
 
         {/* Orders */}
         <TabsContent value="orders" className="mt-4">
+          <SectionCard title="Order WhatsApp">
+            <FieldRow label="Order WhatsApp Number (opens when a customer places an order)">
+              <div className="flex gap-2">
+                <Input inputMode="tel" value={waDraft ?? wa.data ?? ""} onChange={(e) => setWaDraft(e.target.value)} placeholder="05XXXXXXXX" />
+                <Button onClick={saveWa} disabled={waDraft === null || waSaving} className="shrink-0 gap-1"><MessageCircle className="h-4 w-4" />{waSaving ? "Saving…" : "Save"}</Button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Currently active: {wa.data || "default store number"}</p>
+            </FieldRow>
+            <FieldRow label="Default Order WhatsApp Message (added above the order details)">
+              <Textarea rows={2} value={draft.orderWhatsappMessage} onChange={(e) => set("orderWhatsappMessage", e.target.value)} placeholder="Assalamu alaikum, I'd like to place this order:" />
+            </FieldRow>
+          </SectionCard>
           <SectionCard title="Order Settings">
             <ToggleRow label="Enable Online Orders" checked={draft.enableOnlineOrders} onChange={(v) => set("enableOnlineOrders", v)} />
             <ToggleRow label="Enable Cash on Delivery" checked={draft.enableCOD} onChange={(v) => set("enableCOD", v)} />
@@ -547,17 +619,17 @@ function WebsiteSettingsPage() {
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="border-border/40 bg-card/40 p-4">
-      <h2 className="mb-3 text-sm font-semibold tracking-tight">{title}</h2>
-      <div className="space-y-3">{children}</div>
+    <Card className="rounded-[20px] border-border/50 bg-card p-4 shadow-sm sm:p-5">
+      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+      <div className="space-y-2">{children}</div>
     </Card>
   );
 }
 
 function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border/40 bg-background/50 p-3">
-      <span className="text-sm">{label}</span>
+    <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-muted/40 px-3.5 py-2.5">
+      <span className="min-w-0 text-sm font-medium">{label}</span>
       <Switch checked={checked} onCheckedChange={onChange} />
     </label>
   );
@@ -565,7 +637,7 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5 rounded-lg border border-border/40 bg-background/50 p-3">
+    <div className="space-y-1.5 rounded-[14px] bg-muted/40 p-3.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       {children}
     </div>

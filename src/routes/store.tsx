@@ -653,6 +653,12 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
           {t("store.helpFooter")}
         </p>
       </main>
+      {(cfg.footerText || cfg.copyrightText) && (
+        <footer className="mx-auto mt-8 max-w-3xl space-y-1 px-4 pb-4 text-center text-[11px] text-muted-foreground">
+          {cfg.footerText && <p className="whitespace-pre-wrap">{cfg.footerText}</p>}
+          {cfg.copyrightText && <p>{cfg.copyrightText}</p>}
+        </footer>
+      )}
 
       {/* Sticky bottom cart bar */}
       {cart.count > 0 && (
