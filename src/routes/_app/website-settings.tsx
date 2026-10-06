@@ -1,4 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { useConfirm } from "@/hooks/use-confirm";
+import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -43,6 +45,24 @@ function WebsiteSettingsPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const loadedOnce = useRef(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const navigate = useNavigate();
+  const router = useRouter();
+  const confirm = useConfirm();
+  const skipBlock = useRef(false);
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) => {
+      if (skipBlock.current || !dirty || current.pathname === next.pathname) return false;
+      const ok = await confirm({ title: "Discard unsaved changes?", description: "Your website setting changes have not been saved.", confirmText: "Discard Changes" });
+      return !ok;
+    },
+    enableBeforeUnload: () => dirty,
+  });
+  const goBack = () => {
+    const st = window.history.state as { __TSR_index?: number } | null;
+    if ((st?.__TSR_index ?? 0) > 0) router.history.back();
+    else navigate({ to: "/store-admin", search: { tab: "website" } as any });
+  };
 
   useEffect(() => {
     if (data && !loadedOnce.current) {
@@ -61,6 +81,8 @@ function WebsiteSettingsPage() {
     try {
       await saveWebsiteSettings(draft);
       setDirty(false);
+      setJustSaved(true);
+      setTimeout(() => setJustSaved(false), 2500);
       qc.invalidateQueries({ queryKey: ["website-settings"] });
       toast.success("Website settings saved — changes are live now.");
     } catch (e: any) {
@@ -98,11 +120,16 @@ function WebsiteSettingsPage() {
     }
   };
 
-  const [tab, setTab] = useState("branding");
+  const [tab, setTabState] = useState("branding");
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t) setTab(t);
+    if (t) setTabState(t);
   }, []);
+  const setTab = (v: string) => {
+    setTabState(v);
+    // Remember the category in the address (replace — Back still returns to the Website tab).
+    navigate({ to: "/website-settings", search: { tab: v } as any, replace: true, resetScroll: false });
+  };
 
   // Order WhatsApp number lives in app_settings (single row id=1) — the store already reads it.
   const wa = useQuery({
@@ -165,36 +192,30 @@ function WebsiteSettingsPage() {
 
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 pb-32">
-      <header className="flex items-start gap-3 sm:items-center">
-        <Link to="/store-admin">
-          <Button size="icon" variant="ghost" className="rounded-full" aria-label="Back">
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        </Link>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="rounded-xl bg-primary/10 p-2 text-primary">
-            <Settings2 className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-[20px] font-bold tracking-tight sm:text-2xl">Website Settings</h1>
-            <p className="text-[12px] text-muted-foreground">Central control panel for the customer website — changes apply live.</p>
-          </div>
+    <div className="mx-auto w-full max-w-3xl space-y-3 pb-36">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+        <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full" aria-label="Back" onClick={goBack}>
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <div className="min-w-0 leading-tight">
+          <h1 className="truncate text-[17px] font-semibold tracking-tight">Website Settings</h1>
+          <p className="truncate text-xs text-muted-foreground">Manage customer website</p>
         </div>
-        <Link to="/store" target="_blank" rel="noreferrer" className="hidden sm:block">
-          <Button size="sm" variant="outline" className="gap-1"><Eye className="h-4 w-4" /> Preview</Button>
-        </Link>
+        <a href="/store" target="_blank" rel="noreferrer">
+          <Button size="sm" variant="ghost" className="h-9 gap-1 rounded-full px-3 text-xs"><Eye className="h-4 w-4" /><span className="hidden sm:inline">Preview</span></Button>
+        </a>
       </header>
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <div className="sticky top-0 z-20 -mx-3 bg-background/90 px-3 py-2 backdrop-blur sm:mx-0 sm:px-0">
-        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl bg-muted/50 p-1 [scrollbar-width:none]">
-          {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs data-[state=active]:shadow-sm">
-              <t.icon className="h-3.5 w-3.5" /> {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="sticky top-0 z-20 -mx-4 border-b border-border/50 bg-background/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
+          <TabsList className="flex h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.value} value={t.value}
+                className="h-8 shrink-0 snap-start gap-1.5 whitespace-nowrap rounded-full border border-border/60 bg-card px-3 text-xs font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+                <t.icon className="h-3.5 w-3.5" /> {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
 
         {/* Branding & Text */}
@@ -218,7 +239,7 @@ function WebsiteSettingsPage() {
 
         {/* Popup Ads */}
         <TabsContent value="popups" className="mt-4 space-y-4">
-          <Card className="rounded-[20px] border-border/50 p-4"><PopupAdsManager /></Card>
+          <Card className="rounded-2xl border-border/60 p-4 shadow-none"><PopupAdsManager /></Card>
         </TabsContent>
 
         {/* Products */}
@@ -597,38 +618,44 @@ function WebsiteSettingsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Sticky save bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 py-3">
-          <p className="text-xs text-muted-foreground">
-            {dirty ? "Unsaved changes" : "All changes saved"}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={resetToSaved} disabled={!dirty || saving} className="gap-1">
-              <RotateCcw className="h-4 w-4" /> Reset
-            </Button>
-            <Button size="sm" onClick={save} disabled={!dirty || saving} className="gap-1">
-              <Save className="h-4 w-4" /> {saving ? "Saving…" : "Save changes"}
-            </Button>
+      {/* Compact floating save bar — sits above the bottom menu, only while needed */}
+      {(dirty || saving || justSaved) && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-30 px-3 md:bottom-5">
+          <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-2 rounded-full border border-border/60 bg-card/95 py-1.5 ps-4 pe-1.5 shadow-lg backdrop-blur animate-in fade-in-0 slide-in-from-bottom-2">
+            {dirty || saving ? (
+              <>
+                <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-medium"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />Unsaved changes</span>
+                <div className="flex shrink-0 gap-1">
+                  <Button variant="ghost" size="sm" onClick={resetToSaved} disabled={saving} className="h-8 rounded-full px-3 text-xs">
+                    <RotateCcw className="me-1 h-3.5 w-3.5" />Reset
+                  </Button>
+                  <Button size="sm" onClick={save} disabled={saving} className="h-8 rounded-full px-4 text-xs">
+                    <Save className="me-1 h-3.5 w-3.5" />{saving ? "Saving…" : "Save Changes"}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <span className="flex items-center gap-1.5 py-1.5 text-xs font-medium text-primary"><Check className="h-4 w-4" />All changes saved</span>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="rounded-[20px] border-border/50 bg-card p-4 shadow-sm sm:p-5">
-      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      <div className="space-y-2">{children}</div>
-    </Card>
+    <section className="space-y-1.5">
+      <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+      <Card className="divide-y divide-border/50 overflow-hidden rounded-2xl border-border/60 bg-card shadow-none [&>p]:px-4 [&>p]:py-3 [&>.grid]:p-4 [&>.space-y-2]:p-3">{children}</Card>
+    </section>
   );
 }
 
 function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex min-h-[52px] cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-muted/40 px-3.5 py-2.5">
+    <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 py-2.5">
       <span className="min-w-0 text-sm font-medium">{label}</span>
       <Switch checked={checked} onCheckedChange={onChange} />
     </label>
@@ -637,8 +664,8 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5 rounded-[14px] bg-muted/40 p-3.5">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+    <div className="space-y-1.5 px-4 py-3">
+      <Label className="text-[13px] font-medium text-foreground/80">{label}</Label>
       {children}
     </div>
   );

@@ -85,6 +85,13 @@
       "when": 1791307836778,
       "tag": "0011_shop_popup_ads",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791309239648,
+      "tag": "0012_popup_ads_link_type",
+      "breakpoints": true
     }
   ]
 }

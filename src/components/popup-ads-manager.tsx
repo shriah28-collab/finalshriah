@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Megaphone, MonitorPlay } from "lucide-react";
+import { Search, Check, Link2, Plus, Pencil, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Megaphone, MonitorPlay } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,44 @@ export function PopupAdsManager() {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<Partial<PopupAd> | null>(null);
   const [preview, setPreview] = useState<Partial<PopupAd> | null>(null);
+  const [initialJson, setInitialJson] = useState("");
+  const [pickProduct, setPickProduct] = useState(false);
+  const [productQ, setProductQ] = useState("");
+  const openEditor = (a: Partial<PopupAd>) => {
+    const v = { ...a, link_type: a.link_type ?? (a.button_link ? "url" : "none"), link_value: a.link_value ?? (a.button_link || null) } as Partial<PopupAd>;
+    setEditing(v); setInitialJson(JSON.stringify(v));
+  };
+  const closeEditor = async () => {
+    if (editing && JSON.stringify(editing) !== initialJson) {
+      const ok = await confirm({ title: "Discard unsaved changes?", description: "Your changes to this popup ad will be lost.", confirmText: "Discard Changes" });
+      if (!ok) return;
+    }
+    setEditing(null);
+  };
+
+  const products = useQuery({
+    queryKey: ["popup-ads-products"], staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await sb.from("shop_products_safe").select("id,name,image_url").eq("is_deleted", false).order("name");
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string; image_url: string | null }[];
+    },
+  });
+  const categories = useQuery({
+    queryKey: ["popup-ads-cats"], staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await sb.from("shop_categories").select("id,name").order("sort_order");
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string }[];
+    },
+  });
+  const linkLabel = (a: Partial<PopupAd>) => {
+    const t = a.link_type ?? (a.button_link ? "url" : "none");
+    if (t === "product") return "Product · " + (products.data?.find((p) => p.id === a.link_value)?.name ?? "—");
+    if (t === "category") return "Category · " + (categories.data?.find((c) => c.id === a.link_value)?.name ?? "—");
+    if (t === "url") return "Link · " + (a.link_value || a.button_link || "—");
+    return "No link";
+  };
 
   const list = useQuery({
     queryKey: ["popup-ads-admin"],
@@ -45,16 +83,22 @@ export function PopupAdsManager() {
   const save = useMutation({
     mutationFn: async (p: Partial<PopupAd>) => {
       if (!p.image_url && !p.title?.trim()) throw new Error("Add an image or a title");
+      const lt = p.link_type ?? "none";
+      const lv = lt === "none" ? null : (p.link_value?.trim() || null);
+      if (lt === "product" && !lv) throw new Error("Choose a product");
+      if (lt === "category" && !lv) throw new Error("Choose a category");
+      if (lt === "url" && (!lv || !(/^https?:\/\//i.test(lv) || lv.startsWith("/")))) throw new Error("Enter a valid link starting with https:// or /");
       const payload = {
         title: p.title?.trim() || null, subtitle: p.subtitle?.trim() || null, image_url: p.image_url || null,
-        button_text: p.button_text?.trim() || null, button_link: p.button_link?.trim() || null,
+        button_text: p.button_text?.trim() || null, button_link: lt === "url" ? lv : null,
+        link_type: lt, link_value: lv,
         is_active: p.is_active ?? true, sort_order: p.sort_order ?? 0, auto_minimize_seconds: p.auto_minimize_seconds ?? 5,
         updated_at: new Date().toISOString(),
       };
       const { error } = p.id ? await sb.from("shop_popup_ads").update(payload).eq("id", p.id) : await sb.from("shop_popup_ads").insert(payload);
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(); setEditing(null); toast.success("Popup ad saved"); },
+    onSuccess: () => { invalidate(); setEditing(null); setInitialJson(""); toast.success("Popup ad saved"); },
     onError: (e: any) => toast.error(e.message ?? "Save failed"),
   });
   const patch = useMutation({
@@ -80,7 +124,7 @@ export function PopupAdsManager() {
           <h2 className="text-base font-semibold">Popup Ads</h2>
           <p className="text-xs text-muted-foreground">Shown when a customer opens the website, then shrink to a small floating badge.</p>
         </div>
-        <Button size="sm" className="shrink-0" onClick={() => setEditing({ is_active: true, sort_order: nextOrder, auto_minimize_seconds: 5 })}>
+        <Button size="sm" className="shrink-0" onClick={() => openEditor({ is_active: true, sort_order: nextOrder, auto_minimize_seconds: 5, link_type: "none" })}>
           <Plus className="me-1 h-4 w-4" /> Add Popup
         </Button>
       </div>
@@ -104,7 +148,7 @@ export function PopupAdsManager() {
                   {a.is_active && idx === items.findIndex((x) => x.is_active) && <Badge className="text-[10px]">Showing</Badge>}
                 </div>
                 <p className="truncate text-[11px] text-muted-foreground">
-                  Order {a.sort_order} · {a.auto_minimize_seconds ? `Minimizes after ${a.auto_minimize_seconds}s` : "Stays open"}
+                  Order {a.sort_order} · {linkLabel(a)} · {a.auto_minimize_seconds ? `Minimizes after ${a.auto_minimize_seconds}s` : "Stays open"}
                 </p>
               </div>
               <div className="flex flex-col">
@@ -119,7 +163,7 @@ export function PopupAdsManager() {
               <Button size="icon" variant="ghost" onClick={() => patch.mutate({ id: a.id, is_active: !a.is_active })} aria-label="Toggle">
                 {a.is_active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </Button>
-              <Button size="icon" variant="ghost" onClick={() => setEditing(a)} aria-label="Edit"><Pencil className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" onClick={() => openEditor(a)} aria-label="Edit"><Pencil className="h-4 w-4" /></Button>
               <Button size="icon" variant="ghost" aria-label="Delete" onClick={async () => {
                 if (await confirm({ title: "Delete popup ad?", description: "This cannot be undone." })) del.mutate(a.id);
               }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
@@ -128,7 +172,7 @@ export function PopupAdsManager() {
         </div>
       )}
 
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+      <Dialog open={!!editing} onOpenChange={(o) => { if (!o) void closeEditor(); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>{editing?.id ? "Edit Popup Ad" : "Add Popup Ad"}</DialogTitle></DialogHeader>
           {editing && (
@@ -138,10 +182,39 @@ export function PopupAdsManager() {
               </Field>
               <Field label="Title"><Input value={editing.title ?? ""} onChange={(e) => setEditing({ ...editing, title: e.target.value })} placeholder="e.g. Ramadan Offer" /></Field>
               <Field label="Subtitle / description (optional)"><Textarea rows={2} value={editing.subtitle ?? ""} onChange={(e) => setEditing({ ...editing, subtitle: e.target.value })} /></Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Button text"><Input value={editing.button_text ?? ""} onChange={(e) => setEditing({ ...editing, button_text: e.target.value })} placeholder="Shop now" /></Field>
-                <Field label="Button link"><Input value={editing.button_link ?? ""} onChange={(e) => setEditing({ ...editing, button_link: e.target.value })} placeholder="https://… or /store" /></Field>
-              </div>
+              <Field label="Button text"><Input value={editing.button_text ?? ""} onChange={(e) => setEditing({ ...editing, button_text: e.target.value })} placeholder="Shop now" /></Field>
+              <Field label="Link type">
+                <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/50 p-1">
+                  {([["product", "Product"], ["category", "Category"], ["url", "External"], ["none", "No Link"]] as const).map(([v, l]) => (
+                    <button key={v} type="button" onClick={() => setEditing({ ...editing, link_type: v, link_value: null })}
+                      className={`rounded-lg px-1 py-2 text-xs font-medium transition-colors ${(editing.link_type ?? "none") === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>{l}</button>
+                  ))}
+                </div>
+              </Field>
+              {editing.link_type === "product" && (
+                <Field label="Select product">
+                  <Button type="button" variant="outline" className="h-10 w-full justify-between font-normal" onClick={() => { setProductQ(""); setPickProduct(true); }}>
+                    <span className="truncate">{products.data?.find((p) => p.id === editing.link_value)?.name ?? "Choose product…"}</span>
+                    <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Button>
+                </Field>
+              )}
+              {editing.link_type === "category" && (
+                <Field label="Select category">
+                  <Select value={editing.link_value ?? ""} onValueChange={(v) => setEditing({ ...editing, link_value: v })}>
+                    <SelectTrigger><SelectValue placeholder="Choose category…" /></SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {(categories.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+              {editing.link_type === "url" && (
+                <Field label="External URL">
+                  <Input value={editing.link_value ?? ""} inputMode="url" onChange={(e) => setEditing({ ...editing, link_value: e.target.value })} placeholder="https://example.com" />
+                  <span className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground"><Link2 className="h-3 w-3" />Outside links open in a new tab.</span>
+                </Field>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Auto-minimize">
                   <Select value={String(editing.auto_minimize_seconds ?? 5)} onValueChange={(v) => setEditing({ ...editing, auto_minimize_seconds: Number(v) })}>
@@ -165,6 +238,29 @@ export function PopupAdsManager() {
             <Button variant="outline" onClick={() => editing && setPreview(editing)}><MonitorPlay className="me-1 h-4 w-4" />Preview</Button>
             <Button onClick={() => editing && save.mutate(editing)} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save"}</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={pickProduct} onOpenChange={setPickProduct}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Select Product</DialogTitle></DialogHeader>
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input autoFocus value={productQ} onChange={(e) => setProductQ(e.target.value)} placeholder="Search products…" className="ps-9" />
+          </div>
+          <div className="max-h-[50vh] space-y-1 overflow-y-auto">
+            {(products.data ?? []).filter((p) => p.name.toLowerCase().includes(productQ.trim().toLowerCase())).slice(0, 200).map((p) => (
+              <button key={p.id} type="button" onClick={() => { if (editing) setEditing({ ...editing, link_value: p.id }); setPickProduct(false); }}
+                className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-muted">
+                <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+                  {p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+                {editing?.link_value === p.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
+              </button>
+            ))}
+            {products.isLoading && <p className="p-3 text-sm text-muted-foreground">Loading…</p>}
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 export type PopupAd = {
   id: string; title: string | null; subtitle: string | null; image_url: string | null;
   button_text: string | null; button_link: string | null; is_active: boolean;
+  link_type?: "none" | "product" | "category" | "url" | null; link_value?: string | null;
   sort_order: number; auto_minimize_seconds: number;
 };
 
@@ -37,7 +38,7 @@ export function PopupAdCard({ ad, onClose, onMinimize, onAction, countdown }: {
 }
 
 /** Customer-website popup: opens on visit, auto-minimizes to a floating badge. */
-export function StorePopupAd() {
+export function StorePopupAd({ onNavigate }: { onNavigate?: (ad: PopupAd) => void } = {}) {
   const { data } = useQuery({
     queryKey: ["store-popup-ads"],
     staleTime: 5 * 60_000,
@@ -74,7 +75,14 @@ export function StorePopupAd() {
 
   const act = () => {
     setState("mini");
-    if (ad.button_link) window.location.href = ad.button_link;
+    const type = ad.link_type ?? (ad.button_link ? "url" : "none");
+    if (type === "product" || type === "category") { if (ad.link_value) onNavigate?.(ad); return; }
+    if (type === "url") {
+      const url = (ad.link_value || ad.button_link || "").trim();
+      if (!url) return;
+      if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) window.open(url, "_blank", "noopener,noreferrer");
+      else window.location.href = url;
+    }
   };
 
   if (state === "mini") {

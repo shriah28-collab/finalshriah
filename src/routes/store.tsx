@@ -710,7 +710,7 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
       />
 
 
-      <StorePopupAd />
+      <StorePopupAd onNavigate={(a) => handleAdAction(a as any)} />
     </div>
   );
 }
