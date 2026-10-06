@@ -217,12 +217,12 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Popup Ads */}
-        <TabsContent value="popups" className="mt-4">
+        <TabsContent value="popups" className="mt-4 space-y-4">
           <Card className="rounded-[20px] border-border/50 p-4"><PopupAdsManager /></Card>
         </TabsContent>
 
         {/* Products */}
-        <TabsContent value="products" className="mt-4">
+        <TabsContent value="products" className="mt-4 space-y-4">
           <SectionCard title="Product Visibility">
             <ToggleRow label="Show Out of Stock Products" checked={draft.showOutOfStock} onChange={(v) => set("showOutOfStock", v)} />
             <ToggleRow label="Hide Out of Stock Products completely" checked={draft.hideOutOfStockCompletely} onChange={(v) => set("hideOutOfStockCompletely", v)} />
@@ -292,7 +292,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Orders */}
-        <TabsContent value="orders" className="mt-4">
+        <TabsContent value="orders" className="mt-4 space-y-4">
           <SectionCard title="Order WhatsApp">
             <FieldRow label="Order WhatsApp Number (opens when a customer places an order)">
               <div className="flex gap-2">
@@ -320,7 +320,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Customers */}
-        <TabsContent value="customers" className="mt-4">
+        <TabsContent value="customers" className="mt-4 space-y-4">
           <SectionCard title="Customer Settings">
             <ToggleRow label="Customer Registration" checked={draft.customerRegistration} onChange={(v) => set("customerRegistration", v)} />
             <ToggleRow label="Customer Login Required" checked={draft.loginRequired} onChange={(v) => set("loginRequired", v)} />
@@ -331,7 +331,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Homepage */}
-        <TabsContent value="homepage" className="mt-4">
+        <TabsContent value="homepage" className="mt-4 space-y-4">
           <SectionCard title="Homepage Settings">
             <ToggleRow label="Show Hero Banner" checked={draft.showHeroBanner} onChange={(v) => set("showHeroBanner", v)} />
             <ToggleRow label="Show Categories" checked={draft.showCategories} onChange={(v) => set("showCategories", v)} />
@@ -344,7 +344,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Product page */}
-        <TabsContent value="product-page" className="mt-4">
+        <TabsContent value="product-page" className="mt-4 space-y-4">
           <SectionCard title="Product Page Settings">
             <ToggleRow label="Show Related Products" checked={draft.showRelatedProducts} onChange={(v) => set("showRelatedProducts", v)} />
             <ToggleRow label="Show Similar Products" checked={draft.showSimilarProducts} onChange={(v) => set("showSimilarProducts", v)} />
@@ -356,7 +356,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Pricing */}
-        <TabsContent value="pricing" className="mt-4">
+        <TabsContent value="pricing" className="mt-4 space-y-4">
           <SectionCard title="Pricing Settings">
             <ToggleRow label="Show Original Price" checked={draft.showOriginalPrice} onChange={(v) => set("showOriginalPrice", v)} />
             <ToggleRow label="Show Discount Percentage" checked={draft.showDiscountPercentage} onChange={(v) => set("showDiscountPercentage", v)} />
@@ -370,7 +370,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Contact */}
-        <TabsContent value="contact" className="mt-4">
+        <TabsContent value="contact" className="mt-4 space-y-4">
           <SectionCard title="Contact Settings">
             <ToggleRow label="Enable WhatsApp Chat" checked={draft.enableWhatsappChat} onChange={(v) => set("enableWhatsappChat", v)} />
             <ToggleRow label="Enable Phone Call Button" checked={draft.enablePhoneCall} onChange={(v) => set("enablePhoneCall", v)} />
@@ -380,7 +380,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Delivery */}
-        <TabsContent value="delivery" className="mt-4">
+        <TabsContent value="delivery" className="mt-4 space-y-4">
           <SectionCard title="Delivery Settings">
             <FieldRow label="Delivery Charge">
               <Input type="number" min={0} value={draft.deliveryCharge} onChange={(e) => set("deliveryCharge", Number(e.target.value) || 0)} />
@@ -396,7 +396,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Maintenance */}
-        <TabsContent value="maintenance" className="mt-4">
+        <TabsContent value="maintenance" className="mt-4 space-y-4">
           <SectionCard title="Maintenance">
             <ToggleRow label="Maintenance Mode (site offline)" checked={draft.maintenanceMode} onChange={(v) => set("maintenanceMode", v)} />
             <FieldRow label="Maintenance Message">
@@ -409,7 +409,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* SEO */}
-        <TabsContent value="seo" className="mt-4">
+        <TabsContent value="seo" className="mt-4 space-y-4">
           <SectionCard title="SEO">
             <FieldRow label="Website Title">
               <Input value={draft.websiteTitle} onChange={(e) => set("websiteTitle", e.target.value)} />
@@ -430,7 +430,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Theme */}
-        <TabsContent value="theme" className="mt-4">
+        <TabsContent value="theme" className="mt-4 space-y-4">
           <SectionCard title="Theme">
             <FieldRow label="Primary Color">
               <div className="flex items-center gap-2">
@@ -480,7 +480,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Banners */}
-        <TabsContent value="banners" className="mt-4">
+        <TabsContent value="banners" className="mt-4 space-y-4">
           <SectionCard title="Banner Manager">
             <p className="text-xs text-muted-foreground">
               For advanced banner slots (multiple carousels, popups), use{" "}
@@ -502,7 +502,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Analytics */}
-        <TabsContent value="analytics" className="mt-4">
+        <TabsContent value="analytics" className="mt-4 space-y-4">
           <SectionCard title="Analytics">
             <FieldRow label="Facebook Pixel ID">
               <Input value={draft.facebookPixelId} onChange={(e) => set("facebookPixelId", e.target.value)} />
@@ -517,7 +517,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Footer */}
-        <TabsContent value="footer" className="mt-4">
+        <TabsContent value="footer" className="mt-4 space-y-4">
           <SectionCard title="Footer Settings">
             <FieldRow label="Company Information / Name">
               <Input value={draft.companyName} onChange={(e) => set("companyName", e.target.value)} />
@@ -553,7 +553,7 @@ function WebsiteSettingsPage() {
         </TabsContent>
 
         {/* Advanced */}
-        <TabsContent value="advanced" className="mt-4">
+        <TabsContent value="advanced" className="mt-4 space-y-4">
           <SectionCard title="Advanced">
             <div className="grid gap-2 sm:grid-cols-2">
               <Button variant="outline" className="gap-1" onClick={() => {
