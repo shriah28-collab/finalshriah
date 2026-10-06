@@ -5336,6 +5336,7 @@ export type Database = {
           renewal_date: string | null
           renewal_fee_pending: boolean
           responsible_user_id: string | null
+          shop_id: string | null
           tags: string[]
           updated_at: string
           updated_by: string | null
@@ -5366,6 +5367,7 @@ export type Database = {
           renewal_date?: string | null
           renewal_fee_pending?: boolean
           responsible_user_id?: string | null
+          shop_id?: string | null
           tags?: string[]
           updated_at?: string
           updated_by?: string | null
@@ -5396,6 +5398,7 @@ export type Database = {
           renewal_date?: string | null
           renewal_fee_pending?: boolean
           responsible_user_id?: string | null
+          shop_id?: string | null
           tags?: string[]
           updated_at?: string
           updated_by?: string | null
@@ -5413,6 +5416,13 @@ export type Database = {
             columns: ["folder_id"]
             isOneToOne: false
             referencedRelation: "vault_folders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vault_documents_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
         ]
@@ -5484,6 +5494,7 @@ export type Database = {
           receipt_mime: string | null
           receipt_path: string | null
           reference: string | null
+          shop_id: string | null
           title: string
           txn_date: string
           txn_type: string
@@ -5507,6 +5518,7 @@ export type Database = {
           receipt_mime?: string | null
           receipt_path?: string | null
           reference?: string | null
+          shop_id?: string | null
           title: string
           txn_date?: string
           txn_type?: string
@@ -5530,6 +5542,7 @@ export type Database = {
           receipt_mime?: string | null
           receipt_path?: string | null
           reference?: string | null
+          shop_id?: string | null
           title?: string
           txn_date?: string
           txn_type?: string
@@ -5550,6 +5563,13 @@ export type Database = {
             columns: ["document_id"]
             isOneToOne: false
             referencedRelation: "vault_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vault_transactions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
             referencedColumns: ["id"]
           },
           {

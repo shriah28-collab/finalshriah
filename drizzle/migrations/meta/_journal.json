@@ -71,6 +71,13 @@
       "when": 1791250639202,
       "tag": "0009_vault_doc_read_policy_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791252345321,
+      "tag": "0010_vault_shop_link",
+      "breakpoints": true
     }
   ]
 }
