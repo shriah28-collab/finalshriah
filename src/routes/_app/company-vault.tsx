@@ -18,7 +18,7 @@ import { ModalHeader, ModalBody, SummaryCard, DetailSection, DetailRow, ModalAct
 import { cn } from "@/lib/utils";
 import { SAR } from "@/lib/format";
 import {
-  attentionItems, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, remainingText, useVaultPermissions, vaultSignedUrl,
+  attentionItems, nextReminder, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, remainingText, useVaultPermissions, vaultSignedUrl,
   type VaultAction, type VaultDoc, type VaultTxn,
 } from "@/lib/vault";
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
