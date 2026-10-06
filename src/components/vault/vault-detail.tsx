@@ -16,6 +16,7 @@ import {
   type VaultAction, type VaultDoc, type VaultTxn, type VaultVersion,
 } from "@/lib/vault";
 import type { VaultData } from "./vault-data";
+import { requestVaultShare } from "./vault-share";
 
 export function StatusBadge({ doc, className }: { doc: VaultDoc; className?: string }) {
   return <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", STATUS_STYLE[docStatus(doc)], className)}>{statusText(doc)}</span>;
@@ -30,21 +31,9 @@ export async function downloadVersion(doc: VaultDoc, v: VaultVersion | undefined
   } catch (e) { toast.error(friendlyVaultError(e)); }
 }
 
-export async function shareVersion(doc: VaultDoc, v: VaultVersion | undefined) {
+export function shareVersion(doc: VaultDoc, v: VaultVersion | undefined) {
   if (!v?.file_path) { toast.error("No file attached"); return; }
-  try {
-    await logVaultEvent(doc.id, "share", { file: v.file_name });
-    const url = await vaultSignedUrl(v.file_path);
-    const nav = navigator as any;
-    try {
-      const blob = await (await fetch(url)).blob();
-      const file = new File([blob], v.file_name ?? "document", { type: v.mime ?? blob.type });
-      if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: doc.name }); return; }
-    } catch { /* fall back to link */ }
-    if (nav.share) { await nav.share({ title: doc.name, text: `${doc.name} (link valid for 1 hour)`, url }); return; }
-    await navigator.clipboard.writeText(url);
-    toast.success("Secure link copied", { description: "The link stops working after 1 hour." });
-  } catch (e: any) { if (e?.name !== "AbortError") toast.error(friendlyVaultError(e)); }
+  requestVaultShare([{ doc, version: v }]);
 }
 
 export function FilePreview({ version, className }: { version?: VaultVersion; className?: string }) {
