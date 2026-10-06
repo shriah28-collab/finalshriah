@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { MapPin } from "lucide-react";
+import { MapPin, Store, CheckSquare, Check, X } from "lucide-react";
 import {
   Plus, FilePlus2, Receipt, Search, SlidersHorizontal, Star, MoreVertical, FileText, Image as ImageIcon,
   AlertTriangle, CalendarClock, CalendarRange, Infinity as InfinityIcon, Files, Wallet, FolderCog, ShieldCheck,
@@ -24,6 +24,7 @@ import {
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
 import { ActionDialog, AddVaultDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
 import { DocumentDetailSheet, PreviewOverlay, StatusBadge, downloadVersion, shareVersion } from "@/components/vault/vault-detail";
+import { VaultShareHost, requestVaultShare } from "@/components/vault/vault-share";
 
 export const Route = createFileRoute("/_app/company-vault")({
   head: () => ({
@@ -66,12 +67,19 @@ function CompanyVaultPage() {
   const [txnView, setTxnView] = useState<VaultTxn | null>(null);
   const [manage, setManage] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [selMode, setSelMode] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const toggleSel = (id: string) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const docsById = useMemo(() => new Map(data.docs.map((d) => [d.id, d])), [data.docs]);
   const detail = detailId ? docsById.get(detailId) ?? null : null;
   const preview = previewId ? docsById.get(previewId) ?? null : null;
   const userName = (id: string | null) => (id ? data.users.find((u) => u.id === id)?.name ?? "Unknown" : "—");
   const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? "Uncategorised";
+  const selectedDocs = data.docs.filter((d) => sel.has(d.id));
+  async function downloadSelected() {
+    for (const d of selectedDocs) { await downloadVersion(d, currentVersion(d.id)); await new Promise((r) => setTimeout(r, 400)); }
+  }
   const currentVersion = (docId: string) => data.versions.find((v) => v.document_id === docId && v.is_current) ?? data.versions.find((v) => v.document_id === docId);
 
   const attention = useMemo(() => attentionItems(data.docs, data.actions, data.versions), [data.docs, data.actions, data.versions]);
@@ -213,13 +221,25 @@ function CompanyVaultPage() {
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
         <Stat id="total" active={card} icon={Files} label="Total Documents" value={stats.total} onClick={() => { setCard("total"); setTab("all"); setFStatus(""); }} />
         <Stat id="expired" active={card} icon={AlertTriangle} label="Expired" value={stats.expired} tone="danger" onClick={() => { setCard("expired"); setTab("all"); setFStatus("expired"); }} />
         <Stat id="in30" active={card} icon={CalendarClock} label="Within 30 Days" value={stats.in30} tone="warning" onClick={() => { setCard("in30"); setTab("all"); setFStatus("expiring"); }} />
         <Stat id="in90" active={card} icon={CalendarRange} label="Within 90 Days" value={stats.in90} onClick={() => { setCard("in90"); setTab("expiring"); setFStatus(""); }} />
         <Stat id="noexp" active={card} icon={InfinityIcon} label="No Expiry Date" value={stats.noExp} onClick={() => { setCard("noexp"); setTab("all"); setFStatus("no_expiry"); }} />
         {can("view_transactions") && <Stat id="txns" active={card} icon={Wallet} label="Transactions" value={stats.txns} onClick={() => { setCard("txns"); setFStatus(""); setTab("transactions"); }} />}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <div><Stat id="shop" active={fFolder ? "shop" : ""} icon={Store} label={fFolder ? `Shop: ${data.shops.find((x) => x.id === fFolder)?.name ?? ""}` : "Shop"} value={fFolder ? data.docs.filter((d) => !d.is_archived && d.shop_id === fFolder).length : data.shops.length} onClick={() => {}} /></div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-[60vh] w-56 overflow-y-auto">
+            <DropdownMenuItem className="py-2.5 font-semibold" onClick={() => setFFolder("")}>All Shops</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {data.shops.map((x) => (
+              <DropdownMenuItem key={x.id} className={cn("py-2.5", fFolder === x.id && "bg-primary/10 font-semibold text-primary")} onClick={() => { setFFolder(x.id); if (tab === "transactions" || tab === "attention") setTab("all"); }}>{x.name}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Stat id="attn" active={card} icon={AlertTriangle} label="Needs Attention" value={stats.attention} tone={stats.attention ? "danger" : undefined} onClick={() => { setCard("attn"); setFStatus(""); setTab("attention"); }} />
       </div>
 
@@ -329,14 +349,34 @@ function CompanyVaultPage() {
         ) : filteredDocs.length === 0 ? (
           <Empty text={data.docs.length ? "No documents match." : "No documents yet. Tap Add to store your first paper."} />
         ) : (
+          <>
+          {can("share") || can("download") ? (
+            <div className="mb-2 flex items-center justify-between px-1">
+              <p className="text-xs text-muted-foreground">{filteredDocs.length} document{filteredDocs.length === 1 ? "" : "s"}{fFolder ? ` · ${data.shops.find((x) => x.id === fFolder)?.name ?? ""}` : ""}</p>
+              {selMode ? (
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setSel(new Set(filteredDocs.map((d) => d.id)))}>Select all</Button>
+                  <Button size="sm" variant="ghost" className="h-8 rounded-full" onClick={() => { setSelMode(false); setSel(new Set()); }}>Done</Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setSelMode(true)}><CheckSquare className="mr-1 h-3.5 w-3.5" />Select</Button>
+              )}
+            </div>
+          ) : null}
           <div className="grid gap-2.5 md:grid-cols-2">
             {filteredDocs.map((d) => {
               const s = docStatus(d);
               const v = currentVersion(d.id);
               return (
-                <div key={d.id} onClick={() => setDetailId(d.id)}
+                <div key={d.id} onClick={() => selMode ? toggleSel(d.id) : setDetailId(d.id)}
                   className={cn("flex cursor-pointer gap-3 rounded-[20px] border bg-card p-3.5 shadow-sm transition hover:shadow-md",
+                    selMode && sel.has(d.id) && "!border-primary ring-2 ring-primary/30 bg-primary/[0.04]",
                     s === "expired" ? "border-destructive/50 bg-destructive/[0.03]" : s === "expiring" ? "border-warning/50" : "border-border/60")}>
+                  {selMode && (
+                    <div className={cn("mt-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", sel.has(d.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
+                      {sel.has(d.id) && <Check className="h-3.5 w-3.5" />}
+                    </div>
+                  )}
                   <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[14px]", s === "expired" ? "bg-destructive/10 text-destructive" : s === "expiring" ? "bg-warning/15 text-warning-foreground dark:text-warning" : "bg-muted text-muted-foreground")}>
                     {v?.file_path ? (isImageMime(v.mime, v.file_path) ? <ImageIcon className="h-5 w-5" /> : <FileText className="h-5 w-5" />) : <FileIcon className="h-5 w-5 opacity-50" />}
                   </div>
@@ -355,15 +395,26 @@ function CompanyVaultPage() {
                     </div>
                     <div className="mt-1.5"><StatusBadge doc={d} /></div>
                   </div>
-                  <div className="shrink-0">{docMenu(d)}</div>
+                  {!selMode && <div className="shrink-0">{docMenu(d)}</div>}
                 </div>
               );
             })}
           </div>
+          </>
         )}
       </div>
 
-      {(can("add_documents") || can("add_transactions")) && (
+      {selMode && (
+        <div className="fixed inset-x-3 z-40 mx-auto flex max-w-md items-center gap-2 rounded-[22px] border border-border/60 bg-card/95 p-2 pl-4 shadow-xl backdrop-blur"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
+          <p className="flex-1 text-sm font-semibold">{sel.size} Selected</p>
+          {can("download") && <Button size="sm" variant="outline" className="h-10 rounded-full" disabled={!sel.size} onClick={downloadSelected}><Download className="mr-1 h-4 w-4" />Download</Button>}
+          {can("share") && <Button size="sm" className="h-10 rounded-full" disabled={!sel.size} onClick={() => requestVaultShare(selectedDocs.map((d) => ({ doc: d, version: currentVersion(d.id) })))}><Share2 className="mr-1 h-4 w-4" />Share</Button>}
+          <Button size="icon" variant="ghost" className="h-10 w-10 rounded-full" onClick={() => setSel(new Set())} aria-label="Clear"><X className="h-4 w-4" /></Button>
+        </div>
+      )}
+      <VaultShareHost />
+      {!selMode && (can("add_documents") || can("add_transactions")) && (
         <button onClick={() => setAddOpen(true)}
           className="fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition hover:scale-[1.03] active:scale-95 sm:right-8"
           style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
