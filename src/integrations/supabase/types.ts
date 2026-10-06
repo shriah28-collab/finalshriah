@@ -4104,6 +4104,8 @@ export type Database = {
           id: string
           image_url: string | null
           is_active: boolean
+          link_type: string
+          link_value: string | null
           sort_order: number
           subtitle: string | null
           title: string | null
@@ -4117,6 +4119,8 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_active?: boolean
+          link_type?: string
+          link_value?: string | null
           sort_order?: number
           subtitle?: string | null
           title?: string | null
@@ -4130,6 +4134,8 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_active?: boolean
+          link_type?: string
+          link_value?: string | null
           sort_order?: number
           subtitle?: string | null
           title?: string | null
