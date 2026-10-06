@@ -34,7 +34,7 @@ export const ACTION_TYPES = [
 export const PAYMENT_METHODS = ["cash", "bank", "card", "cheque", "mobile", "other"];
 
 export type VaultDoc = {
-  id: string; name: string; category_id: string | null; folder_id: string | null;
+  id: string; name: string; category_id: string | null; folder_id: string | null; shop_id: string | null;
   doc_number: string | null; issued_by: string | null; issue_date: string | null;
   expiry_date: string | null; renewal_date: string | null; responsible_user_id: string | null;
   tags: string[]; notes: string | null; reminder_days: number[]; custom_reminders: string[];
@@ -52,7 +52,7 @@ export type VaultVersion = {
 export type VaultTxn = {
   id: string; title: string; txn_type: "payment" | "receipt"; category_id: string | null;
   amount: number; txn_date: string; party: string | null; payment_method: string;
-  reference: string | null; document_id: string | null; version_id: string | null; notes: string | null;
+  reference: string | null; shop_id: string | null; document_id: string | null; version_id: string | null; notes: string | null;
   receipt_path: string | null; receipt_mime: string | null; created_by: string | null;
   updated_by: string | null; created_at: string; updated_at: string;
 };

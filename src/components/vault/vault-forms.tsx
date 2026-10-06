@@ -46,19 +46,19 @@ function FilePick({ file, onFile, label = "Attach file (PDF or image)" }: { file
 
 // ---------------- Document ----------------
 type DocForm = {
-  name: string; category_id: string; folder_id: string; doc_number: string; issued_by: string;
+  name: string; category_id: string; folder_id: string; shop_id: string; doc_number: string; issued_by: string;
   issue_date: string; expiry_date: string; renewal_date: string; responsible_user_id: string;
   tags: string; notes: string; reminder_days: number[]; custom_reminders: string[];
   is_sensitive: boolean; allowed_roles: string[]; allowed_users: string[]; renewal_fee_pending: boolean;
 };
 const emptyDoc = (): DocForm => ({
-  name: "", category_id: "", folder_id: "", doc_number: "", issued_by: "", issue_date: "", expiry_date: "",
+  name: "", category_id: "", folder_id: "", shop_id: "", doc_number: "", issued_by: "", issue_date: "", expiry_date: "",
   renewal_date: "", responsible_user_id: "", tags: "", notes: "", reminder_days: [30, 7], custom_reminders: [],
   is_sensitive: false, allowed_roles: [], allowed_users: [], renewal_fee_pending: false,
 });
 
-export function DocumentDialog({ open, onOpenChange, doc, data, onSaved }: {
-  open: boolean; onOpenChange: (o: boolean) => void; doc?: VaultDoc | null; data: VaultData; onSaved: (id: string) => void;
+export function DocumentDialog({ bare, tabs, open, onOpenChange, doc, data, onSaved }: {
+  bare?: boolean; tabs?: React.ReactNode; open: boolean; onOpenChange: (o: boolean) => void; doc?: VaultDoc | null; data: VaultData; onSaved: (id: string) => void;
 }) {
   const [f, setF] = useState<DocForm>(emptyDoc());
   const [file, setFile] = useState<File | null>(null);
@@ -68,7 +68,7 @@ export function DocumentDialog({ open, onOpenChange, doc, data, onSaved }: {
     if (!open) return;
     setFile(null); setCustomDate("");
     if (doc) setF({
-      name: doc.name, category_id: doc.category_id ?? "", folder_id: doc.folder_id ?? "", doc_number: doc.doc_number ?? "",
+      name: doc.name, category_id: doc.category_id ?? "", folder_id: doc.folder_id ?? "", shop_id: doc.shop_id ?? "", doc_number: doc.doc_number ?? "",
       issued_by: doc.issued_by ?? "", issue_date: doc.issue_date ?? "", expiry_date: doc.expiry_date ?? "",
       renewal_date: doc.renewal_date ?? "", responsible_user_id: doc.responsible_user_id ?? "", tags: (doc.tags ?? []).join(", "),
       notes: doc.notes ?? "", reminder_days: doc.reminder_days ?? [], custom_reminders: doc.custom_reminders ?? [],
@@ -87,7 +87,7 @@ export function DocumentDialog({ open, onOpenChange, doc, data, onSaved }: {
     setSaving(true);
     try {
       const payload = {
-        name: f.name.trim(), category_id: f.category_id || null, folder_id: f.folder_id || null,
+        name: f.name.trim(), category_id: f.category_id || null, folder_id: f.folder_id || null, shop_id: f.shop_id || null,
         doc_number: f.doc_number.trim() || null, issued_by: f.issued_by.trim() || null,
         issue_date: f.issue_date || null, expiry_date: f.expiry_date || null, renewal_date: f.renewal_date || null,
         responsible_user_id: f.responsible_user_id || null,
@@ -118,10 +118,10 @@ export function DocumentDialog({ open, onOpenChange, doc, data, onSaved }: {
     } catch (e) { toast.error(friendlyVaultError(e)); } finally { setSaving(false); }
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 p-0">
+  const inner = (
+      <>
         <ModalHeader icon={FilePlus2} tone="info" title={doc ? "Edit Document" : "Add Document"} subtitle="Company paper with expiry tracking" />
+        {tabs}
         <ModalBody className="space-y-3">
           <Field label="Document name *"><Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Trade License" autoFocus /></Field>
           <div className="grid grid-cols-2 gap-3">
@@ -136,10 +136,10 @@ export function DocumentDialog({ open, onOpenChange, doc, data, onSaved }: {
                 ))}
               </NSelect>
             </Field>
-            <Field label="Folder">
-              <NSelect value={f.folder_id} onChange={(v) => set("folder_id", v)}>
-                <option value="">—</option>
-                {data.folders.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            <Field label="Shop">
+              <NSelect value={f.shop_id} onChange={(v) => set("shop_id", v)}>
+                <option value="">Select Shop</option>
+                {data.shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </NSelect>
             </Field>
             <Field label="Document / Ref no."><Input value={f.doc_number} onChange={(e) => set("doc_number", e.target.value)} /></Field>
@@ -217,16 +217,21 @@ export function DocumentDialog({ open, onOpenChange, doc, data, onSaved }: {
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={save} disabled={saving}>{saving ? "Saving…" : doc ? "Save changes" : "Add document"}</Button>
         </ModalActions>
-      </DialogContent>
+      </>
+  );
+  if (bare) return inner;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg gap-0 p-0">{inner}</DialogContent>
     </Dialog>
   );
 }
 
 // ---------------- Transaction ----------------
-export function TransactionDialog({ open, onOpenChange, txn, defaultDocId, data, onSaved }: {
-  open: boolean; onOpenChange: (o: boolean) => void; txn?: VaultTxn | null; defaultDocId?: string | null; data: VaultData; onSaved: () => void;
+export function TransactionDialog({ bare, tabs, open, onOpenChange, txn, defaultDocId, data, onSaved }: {
+  bare?: boolean; tabs?: React.ReactNode; open: boolean; onOpenChange: (o: boolean) => void; txn?: VaultTxn | null; defaultDocId?: string | null; data: VaultData; onSaved: () => void;
 }) {
-  const blank = { title: "", txn_type: "payment", category_id: "", amount: "", txn_date: todayISO(), party: "", payment_method: "cash", reference: "", document_id: "", notes: "" };
+  const blank = { title: "", txn_type: "payment", category_id: "", amount: "", txn_date: todayISO(), party: "", payment_method: "cash", reference: "", shop_id: "", document_id: "", notes: "" };
   const [f, setF] = useState(blank);
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
@@ -235,7 +240,7 @@ export function TransactionDialog({ open, onOpenChange, txn, defaultDocId, data,
     setFile(null);
     setF(txn ? {
       title: txn.title, txn_type: txn.txn_type, category_id: txn.category_id ?? "", amount: String(txn.amount), txn_date: txn.txn_date,
-      party: txn.party ?? "", payment_method: txn.payment_method, reference: txn.reference ?? "", document_id: txn.document_id ?? "", notes: txn.notes ?? "",
+      party: txn.party ?? "", payment_method: txn.payment_method, reference: txn.reference ?? "", shop_id: txn.shop_id ?? "", document_id: txn.document_id ?? "", notes: txn.notes ?? "",
     } : { ...blank, document_id: defaultDocId ?? "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, txn, defaultDocId]);
@@ -251,7 +256,7 @@ export function TransactionDialog({ open, onOpenChange, txn, defaultDocId, data,
       const up = file ? await uploadVaultFile(file, "receipts") : null;
       const payload: any = {
         title: f.title.trim(), txn_type: f.txn_type, category_id: f.category_id || null, amount: amt, txn_date: f.txn_date,
-        party: f.party.trim() || null, payment_method: f.payment_method, reference: f.reference.trim() || null,
+        party: f.party.trim() || null, payment_method: f.payment_method, reference: f.reference.trim() || null, shop_id: f.shop_id || null,
         document_id: f.document_id || null, notes: f.notes.trim() || null,
       };
       if (up) { payload.receipt_path = up.path; payload.receipt_mime = up.mime; }
@@ -262,10 +267,10 @@ export function TransactionDialog({ open, onOpenChange, txn, defaultDocId, data,
     } catch (e) { toast.error(friendlyVaultError(e)); } finally { setSaving(false); }
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 p-0">
+  const inner = (
+      <>
         <ModalHeader icon={Receipt} tone={f.txn_type === "receipt" ? "success" : "danger"} title={txn ? "Edit Transaction" : "Add Transaction"} subtitle="Occasional company payment or receipt" />
+        {tabs}
         <ModalBody className="space-y-3">
           <Field label="Title *"><Input value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Trade License Renewal Fee" autoFocus /></Field>
           <div className="grid grid-cols-2 gap-3">
@@ -290,6 +295,12 @@ export function TransactionDialog({ open, onOpenChange, txn, defaultDocId, data,
                 {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </NSelect>
             </Field>
+            <Field label="Shop (optional)">
+              <NSelect value={f.shop_id} onChange={(v) => set("shop_id", v)}>
+                <option value="">Company-wide</option>
+                {data.shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </NSelect>
+            </Field>
             <Field label="Related document">
               <NSelect value={f.document_id} onChange={(v) => set("document_id", v)}>
                 <option value="">—</option>
@@ -304,7 +315,12 @@ export function TransactionDialog({ open, onOpenChange, txn, defaultDocId, data,
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={save} disabled={saving}>{saving ? "Saving…" : txn ? "Save changes" : "Add transaction"}</Button>
         </ModalActions>
-      </DialogContent>
+      </>
+  );
+  if (bare) return inner;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg gap-0 p-0">{inner}</DialogContent>
     </Dialog>
   );
 }
@@ -428,7 +444,7 @@ export function ActionDialog({ open, onOpenChange, doc, action, data, onSaved }:
 export function ManageDialog({ open, onOpenChange, data, canCats, canFolders, onSaved }: {
   open: boolean; onOpenChange: (o: boolean) => void; data: VaultData; canCats: boolean; canFolders: boolean; onSaved: () => void;
 }) {
-  const [tab, setTab] = useState<"document" | "transaction" | "folders">(canCats ? "document" : "folders");
+  const [tab, setTab] = useState<"document" | "transaction" | "folders">("document");
   const [name, setName] = useState(""); const [parent, setParent] = useState("");
   async function add() {
     if (!name.trim()) return;
@@ -460,10 +476,10 @@ export function ManageDialog({ open, onOpenChange, data, canCats, canFolders, on
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md gap-0 p-0">
-        <ModalHeader icon={FolderCog} tone="neutral" title="Categories & Folders" subtitle="Organise your company papers" />
+        <ModalHeader icon={FolderCog} tone="neutral" title="Categories" subtitle="Organise your company papers" />
         <ModalBody className="space-y-3">
           <div className="grid grid-cols-3 gap-1 rounded-[16px] bg-muted p-1">
-            {([["document", "Doc categories"], ["transaction", "Txn categories"], ["folders", "Folders"]] as const).map(([k, l]) => (
+            {([["document", "Doc categories"], ["transaction", "Txn categories"]] as const).map(([k, l]) => (
               <button key={k} disabled={k === "folders" ? !canFolders : !canCats} onClick={() => setTab(k)}
                 className={cn("rounded-[12px] px-2 py-1.5 text-xs font-medium disabled:opacity-40", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
             ))}
@@ -493,6 +509,37 @@ export function ManageDialog({ open, onOpenChange, data, canCats, canFolders, on
           </div>
         </ModalBody>
         <ModalActions><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button></ModalActions>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---------------- Add (Document | Transaction tabs) ----------------
+export function AddVaultDialog({ open, onOpenChange, data, canDoc, canTxn, onSavedDoc, onSavedTxn }: {
+  open: boolean; onOpenChange: (o: boolean) => void; data: VaultData; canDoc: boolean; canTxn: boolean;
+  onSavedDoc: (id: string) => void; onSavedTxn: () => void;
+}) {
+  const [mode, setMode] = useState<"doc" | "txn">("doc");
+  useEffect(() => { if (open) setMode(canDoc ? "doc" : "txn"); }, [open, canDoc]);
+  const tabs = (
+    <div className="px-5 pb-1 sm:px-6">
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+        {([["doc", "Add Document", canDoc], ["txn", "Add Transaction", canTxn]] as const).map(([k, l, ok]) => (
+          <button key={k} type="button" disabled={!ok} onClick={() => setMode(k)}
+            className={cn("h-10 rounded-full text-sm font-semibold transition-all duration-200 disabled:opacity-40",
+              mode === k ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg gap-0 p-0">
+        {mode === "doc"
+          ? <DocumentDialog key="doc" bare tabs={tabs} open={open} onOpenChange={onOpenChange} doc={null} data={data} onSaved={onSavedDoc} />
+          : <TransactionDialog key="txn" bare tabs={tabs} open={open} onOpenChange={onOpenChange} txn={null} data={data} onSaved={onSavedTxn} />}
       </DialogContent>
     </Dialog>
   );
