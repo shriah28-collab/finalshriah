@@ -1678,6 +1678,9 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
   const [mobile, setMobile] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [showNote, setShowNote] = useState(false);
+  const [editInfo, setEditInfo] = useState(false);
+  const hasSavedInfo = profile.profile.name.trim().length >= 2 && profile.profile.mobile.replace(/\D/g, "").length >= 6;
   const [success, setSuccess] = useState<null | { orderNumber: number; message: string; itemIds: string[]; categoryIds: string[]; saving: number; otherTotal: number; ourTotal: number }>(null);
 
   // Delivery / order-amount rules
@@ -1795,32 +1798,28 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
 
   return (
     <Sheet open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setSuccess(null); } }}>
-      <SheetContent side="bottom" className="h-[92vh] rounded-t-3xl p-0">
+      <SheetContent side="bottom" className={`${success ? "h-[92vh]" : "max-h-[92vh]"} rounded-t-3xl p-0`}>
         {!success ? (
-          <div className="flex h-full flex-col">
+          <div className="flex max-h-[92vh] flex-col">
             <SheetHeader className="border-b border-border px-5 py-4">
               <SheetTitle>{t("store.confirmOrder")}</SheetTitle>
             </SheetHeader>
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">{t("store.yourName")} *</label>
-                <Input className="mt-1 h-12 text-base" value={name} onChange={e => setName(e.target.value)} placeholder={t("store.namePlaceholder")} />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">{t("store.mobile")} *</label>
-                <Input className="mt-1 h-12 text-base" inputMode="tel" value={mobile} onChange={e => setMobile(e.target.value)} placeholder={t("store.mobilePlaceholder")} />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">{t("store.address")}</label>
-                <Textarea className="mt-1" rows={2} value={address} onChange={e => setAddress(e.target.value)} placeholder={t("store.addressPlaceholder")} />
-              </div>
-              {cfg.enableOrderNotes && (
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground">{t("store.notes")}</label>
-                  <Textarea className="mt-1" rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder={t("store.notesPlaceholder")} />
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+              {hasSavedInfo && !editInfo ? (
+                <div className="flex items-start justify-between gap-3 rounded-xl bg-muted/50 px-3 py-2">
+                  <div className="min-w-0 text-xs">
+                    <p className="truncate font-semibold">{name} · {mobile}</p>
+                    {address && <p className="truncate text-muted-foreground">{address}</p>}
+                  </div>
+                  <button type="button" onClick={() => setEditInfo(true)} className="shrink-0 text-xs font-medium text-primary">Change</button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Input className="h-10" value={name} onChange={e => setName(e.target.value)} placeholder={`${t("store.yourName")} *`} />
+                  <Input className="h-10" inputMode="tel" value={mobile} onChange={e => setMobile(e.target.value)} placeholder={`${t("store.mobile")} *`} />
+                  <Textarea rows={2} value={address} onChange={e => setAddress(e.target.value)} placeholder={t("store.address")} />
                 </div>
               )}
-
               {/* Visual order summary */}
               <div className="rounded-2xl border border-border bg-card p-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("store.orderSummary")}</p>
@@ -1845,6 +1844,14 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
                   })}
                 </div>
                 <div className="mt-3 space-y-1 border-t border-border pt-2">
+                  <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+                    <span>Subtotal</span><span>SAR {cart.total.toFixed(2)}</span>
+                  </div>
+                  {checkoutSaving > 0 && (
+                    <div className="flex items-baseline justify-between text-xs text-emerald-600">
+                      <span>Discount (already applied)</span><span>− SAR {checkoutSaving.toFixed(2)}</span>
+                    </div>
+                  )}
                   {deliveryFee > 0 && (
                     <div className="flex items-baseline justify-between text-xs text-muted-foreground">
                       <span>Delivery</span><span>SAR {deliveryFee.toFixed(2)}</span>
@@ -1865,6 +1872,11 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
                 </div>
               </div>
 
+              {cfg.enableOrderNotes && (showNote || notes ? (
+                <Textarea rows={2} autoFocus value={notes} onChange={e => setNotes(e.target.value)} placeholder={t("store.notesPlaceholder")} />
+              ) : (
+                <button type="button" onClick={() => setShowNote(true)} className="text-xs font-medium text-primary">+ Add order note</button>
+              ))}
               {(!minOk || !maxOk) && (
                 <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-400">
                   {!minOk && `Minimum order is SAR ${cfg.minOrderAmount.toFixed(2)}.`}
