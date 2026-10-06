@@ -17,7 +17,7 @@ export const VAULT_CAPS = [
   { key: "add_transactions", label: "Add Transactions" },
   { key: "edit_transactions", label: "Edit / Delete Transactions" },
   { key: "manage_categories", label: "Manage Categories" },
-  { key: "manage_folders", label: "Manage Folders" },
+  { key: "manage_folders", label: "Manage Shops" },
   { key: "view_sensitive", label: "View Sensitive Documents" },
 ] as const;
 export type VaultCap = (typeof VAULT_CAPS)[number]["key"];
