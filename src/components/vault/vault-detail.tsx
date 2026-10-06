@@ -121,7 +121,7 @@ export function DocumentDetailSheet({ doc, data, can, isAdmin, onClose, on }: {
   const txns = doc ? data.txns.filter((t) => t.document_id === doc.id) : [];
   const actions = doc ? data.actions.filter((a) => a.document_id === doc.id) : [];
   const cat = doc ? data.categories.find((c) => c.id === doc.category_id) : null;
-  const folder = doc ? data.folders.find((f) => f.id === doc.folder_id) : null;
+  const folder = doc ? data.shops.find((f) => f.id === doc.shop_id) : null;
   const fav = doc ? data.favorites.has(doc.id) : false;
   const next = doc ? nextReminder(doc) : null;
   const lastRenewal = versions.find((v) => v.kind === "renewal");
@@ -162,7 +162,7 @@ export function DocumentDetailSheet({ doc, data, can, isAdmin, onClose, on }: {
                 {fmtDate(doc.expiry_date)}<span className="block text-[11px] font-normal text-muted-foreground">{remainingText(doc.expiry_date)}</span>
               </DetailRow>
               <DetailRow icon={Hash} label="Document no.">{doc.doc_number ?? "—"}</DetailRow>
-              <DetailRow icon={FolderOpen} label="Category / Folder">{cat?.name ?? "—"}{folder ? ` · ${folder.name}` : ""}</DetailRow>
+              <DetailRow icon={FolderOpen} label="Category / Shop">{cat?.name ?? "—"}{folder ? ` · ${folder.name}` : ""}</DetailRow>
               <DetailRow icon={Building2} label="Issued by">{doc.issued_by ?? "—"}</DetailRow>
               <DetailRow icon={CalendarDays} label="Issue date">{fmtDate(doc.issue_date)}</DetailRow>
               <DetailRow icon={RefreshCcw} label="Last renewed">{fmtDate(doc.renewal_date)}{lastRenewal?.renewal_cost ? ` · ${SAR(lastRenewal.renewal_cost)}` : ""}</DetailRow>

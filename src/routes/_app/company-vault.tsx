@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { MapPin } from "lucide-react";
 import {
   Plus, FilePlus2, Receipt, Search, SlidersHorizontal, Star, MoreVertical, FileText, Image as ImageIcon,
   AlertTriangle, CalendarClock, CalendarRange, Infinity as InfinityIcon, Files, Wallet, FolderCog, ShieldCheck,
@@ -21,7 +22,7 @@ import {
   type VaultAction, type VaultDoc, type VaultTxn,
 } from "@/lib/vault";
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
-import { ActionDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
+import { ActionDialog, AddVaultDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
 import { DocumentDetailSheet, PreviewOverlay, StatusBadge, downloadVersion, shareVersion } from "@/components/vault/vault-detail";
 
 export const Route = createFileRoute("/_app/company-vault")({
@@ -52,7 +53,7 @@ function CompanyVaultPage() {
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  const [fStatus, setFStatus] = useState(""); const [fCat, setFCat] = useState(""); const [fFolder, setFFolder] = useState("");
+  const [fStatus, setFStatus] = useState(""); const [fCat, setFCat] = useState(""); const [fFolder, setFFolder] = useState(""); const [card, setCard] = useState<string>("");
   const [fWho, setFWho] = useState(""); const [fExpFrom, setFExpFrom] = useState(""); const [fExpTo, setFExpTo] = useState("");
   const [fAddedFrom, setFAddedFrom] = useState(""); const [sort, setSort] = useState("urgent");
 
@@ -64,6 +65,7 @@ function CompanyVaultPage() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [txnView, setTxnView] = useState<VaultTxn | null>(null);
   const [manage, setManage] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const docsById = useMemo(() => new Map(data.docs.map((d) => [d.id, d])), [data.docs]);
   const detail = detailId ? docsById.get(detailId) ?? null : null;
@@ -93,14 +95,14 @@ function CompanyVaultPage() {
       if (tab === "expiring") { const n = daysUntil(d.expiry_date); if (n === null || n > 90) return false; }
       if (fStatus && docStatus(d) !== fStatus) return false;
       if (fCat && d.category_id !== fCat && data.categories.find((c) => c.id === d.category_id)?.parent_id !== fCat) return false;
-      if (fFolder && d.folder_id !== fFolder) return false;
+      if (fFolder && d.shop_id !== fFolder) return false;
       if (fWho && d.responsible_user_id !== fWho) return false;
       if (fExpFrom && (!d.expiry_date || d.expiry_date < fExpFrom)) return false;
       if (fExpTo && (!d.expiry_date || d.expiry_date > fExpTo)) return false;
       if (fAddedFrom && d.created_at.slice(0, 10) < fAddedFrom) return false;
       if (!qq) return true;
       const hay = [
-        d.name, d.doc_number, catName(d.category_id), data.folders.find((f) => f.id === d.folder_id)?.name, d.issued_by,
+        d.name, d.doc_number, catName(d.category_id), data.shops.find((f) => f.id === d.shop_id)?.name, d.issued_by,
         userName(d.responsible_user_id), (d.tags ?? []).join(" "), d.notes, d.issue_date?.slice(0, 4), d.expiry_date?.slice(0, 4),
       ].filter(Boolean).join(" ").toLowerCase();
       return hay.includes(qq);
@@ -118,7 +120,7 @@ function CompanyVaultPage() {
     // pinned first
     return [...list.filter((d) => data.favorites.has(d.id)), ...list.filter((d) => !data.favorites.has(d.id))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.docs, data.favorites, tab, q, fStatus, fCat, fFolder, fWho, fExpFrom, fExpTo, fAddedFrom, sort, data.categories, data.folders, data.users]);
+  }, [data.docs, data.favorites, tab, q, fStatus, fCat, fFolder, fWho, fExpFrom, fExpTo, fAddedFrom, sort, data.categories, data.shops, data.users]);
 
   const filteredTxns = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -197,44 +199,35 @@ function CompanyVaultPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 pb-24 sm:px-5 animate-in fade-in-0 duration-300">
+    <div className="mx-auto w-full max-w-6xl px-3 pb-32 sm:px-5 animate-in fade-in-0 duration-300">
       <div className="mb-4 flex items-start justify-between gap-3 px-1">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Company Vault</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">Important papers, expiry tracking and occasional payments.</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          {(can("manage_categories") || can("manage_folders")) && (
-            <Button variant="outline" size="icon" className="rounded-full" onClick={() => setManage(true)} aria-label="Categories and folders"><FolderCog className="h-4 w-4" /></Button>
-          )}
-          {(can("add_documents") || can("add_transactions")) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button className="rounded-full"><Plus className="mr-1 h-4 w-4" />Add</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {can("add_documents") && <DropdownMenuItem onClick={() => setDocDlg({ open: true, doc: null })}><FilePlus2 className="mr-2 h-4 w-4" />Add Document</DropdownMenuItem>}
-                {can("add_transactions") && <DropdownMenuItem onClick={() => setTxnDlg({ open: true, txn: null })}><Receipt className="mr-2 h-4 w-4" />Add Transaction</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          {can("manage_categories") && (
+            <Button variant="outline" size="icon" className="rounded-full" onClick={() => setManage(true)} aria-label="Categories"><FolderCog className="h-4 w-4" /></Button>
           )}
         </div>
       </div>
 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-        <Stat icon={Files} label="Total Documents" value={stats.total} onClick={() => { setTab("all"); setFStatus(""); }} />
-        <Stat icon={AlertTriangle} label="Expired" value={stats.expired} tone="danger" onClick={() => { setTab("all"); setFStatus("expired"); }} />
-        <Stat icon={CalendarClock} label="Within 30 Days" value={stats.in30} tone="warning" onClick={() => { setTab("all"); setFStatus("expiring"); }} />
-        <Stat icon={CalendarRange} label="Within 90 Days" value={stats.in90} onClick={() => { setTab("expiring"); setFStatus(""); }} />
-        <Stat icon={InfinityIcon} label="No Expiry Date" value={stats.noExp} onClick={() => { setTab("all"); setFStatus("no_expiry"); }} />
-        {can("view_transactions") && <Stat icon={Wallet} label="Transactions" value={stats.txns} onClick={() => setTab("transactions")} />}
-        <Stat icon={AlertTriangle} label="Needs Attention" value={stats.attention} tone={stats.attention ? "danger" : undefined} onClick={() => setTab("attention")} />
+        <Stat id="total" active={card} icon={Files} label="Total Documents" value={stats.total} onClick={() => { setCard("total"); setTab("all"); setFStatus(""); }} />
+        <Stat id="expired" active={card} icon={AlertTriangle} label="Expired" value={stats.expired} tone="danger" onClick={() => { setCard("expired"); setTab("all"); setFStatus("expired"); }} />
+        <Stat id="in30" active={card} icon={CalendarClock} label="Within 30 Days" value={stats.in30} tone="warning" onClick={() => { setCard("in30"); setTab("all"); setFStatus("expiring"); }} />
+        <Stat id="in90" active={card} icon={CalendarRange} label="Within 90 Days" value={stats.in90} onClick={() => { setCard("in90"); setTab("expiring"); setFStatus(""); }} />
+        <Stat id="noexp" active={card} icon={InfinityIcon} label="No Expiry Date" value={stats.noExp} onClick={() => { setCard("noexp"); setTab("all"); setFStatus("no_expiry"); }} />
+        {can("view_transactions") && <Stat id="txns" active={card} icon={Wallet} label="Transactions" value={stats.txns} onClick={() => { setCard("txns"); setFStatus(""); setTab("transactions"); }} />}
+        <Stat id="attn" active={card} icon={AlertTriangle} label="Needs Attention" value={stats.attention} tone={stats.attention ? "danger" : undefined} onClick={() => { setCard("attn"); setFStatus(""); setTab("attention"); }} />
       </div>
 
       {/* Tabs */}
       <div className="sticky top-0 z-10 -mx-3 mt-4 bg-background/90 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {tabs.map((t) => (
-            <button key={t.k} onClick={() => setTab(t.k)}
+            <button key={t.k} onClick={() => { setTab(t.k); setCard(""); }}
               className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition", tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
               {t.label}{t.count ? <span className="ml-1.5 opacity-70">{t.count}</span> : null}
             </button>
@@ -270,7 +263,7 @@ function CompanyVaultPage() {
               {data.categories.filter((c) => c.kind === "document").map((c) => <option key={c.id} value={c.id}>{c.parent_id ? "— " : ""}{c.name}</option>)}
             </NSelect>
             <NSelect value={fFolder} onChange={setFFolder}>
-              <option value="">All folders</option>{data.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              <option value="">All Shops</option>{data.shops.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </NSelect>
             <NSelect value={fWho} onChange={setFWho}>
               <option value="">Anyone responsible</option>{data.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
@@ -358,6 +351,7 @@ function CompanyVaultPage() {
                       <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{fmtDate(d.expiry_date)}</span>
                       <span className={cn("font-semibold", s === "expired" ? "text-destructive" : s === "expiring" ? "text-warning-foreground dark:text-warning" : "")}>{remainingText(d.expiry_date)}</span>
                       <span className="inline-flex items-center gap-1"><User2 className="h-3 w-3" />{userName(d.responsible_user_id)}</span>
+                      {d.shop_id && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{data.shops.find((x) => x.id === d.shop_id)?.name ?? "Shop"}</span>}
                     </div>
                     <div className="mt-1.5"><StatusBadge doc={d} /></div>
                   </div>
@@ -368,6 +362,16 @@ function CompanyVaultPage() {
           </div>
         )}
       </div>
+
+      {(can("add_documents") || can("add_transactions")) && (
+        <button onClick={() => setAddOpen(true)}
+          className="fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition hover:scale-[1.03] active:scale-95 sm:right-8"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
+          <Plus className="h-5 w-5" />Add
+        </button>
+      )}
+      <AddVaultDialog open={addOpen} onOpenChange={setAddOpen} data={data} canDoc={can("add_documents")} canTxn={can("add_transactions")}
+        onSavedDoc={(id) => { refresh(); setDetailId(id); }} onSavedTxn={refresh} />
 
       {/* Dialogs */}
       <DocumentDialog open={docDlg.open} onOpenChange={(o) => setDocDlg((s) => ({ ...s, open: o }))} doc={docDlg.doc} data={data} onSaved={(id) => { refresh(); if (!docDlg.doc) setDetailId(id); }} />
@@ -406,16 +410,19 @@ function CompanyVaultPage() {
   );
 }
 
-function Stat({ icon: Icon, label, value, tone, onClick }: { icon: React.ElementType; label: string; value: number; tone?: "danger" | "warning"; onClick: () => void }) {
+function Stat({ id, active, icon: Icon, label, value, tone, onClick }: { id: string; active: string; icon: React.ElementType; label: string; value: number; tone?: "danger" | "warning"; onClick: () => void }) {
+  const sel = id === active;
   return (
-    <button onClick={onClick} className={cn("rounded-[20px] border bg-card p-3 text-left shadow-sm transition hover:shadow-md",
-      tone === "danger" && value > 0 ? "border-destructive/40" : tone === "warning" && value > 0 ? "border-warning/50" : "border-border/60")}>
-      <div className={cn("mb-2 grid h-8 w-8 place-items-center rounded-[12px]",
-        tone === "danger" && value > 0 ? "bg-destructive/10 text-destructive" : tone === "warning" && value > 0 ? "bg-warning/15 text-warning-foreground dark:text-warning" : "bg-muted text-muted-foreground")}>
+    <button onClick={onClick} aria-pressed={sel} className={cn("rounded-[20px] border bg-card p-3 text-left shadow-sm transition-all duration-200 hover:shadow-md",
+      sel ? "border-primary bg-primary/[0.07] ring-2 ring-primary/30 shadow-md"
+        : tone === "danger" && value > 0 ? "border-destructive/40" : tone === "warning" && value > 0 ? "border-warning/50" : "border-border/60")}>
+      <div className={cn("mb-2 grid h-8 w-8 place-items-center rounded-[12px] transition-colors",
+        sel ? "bg-primary text-primary-foreground"
+          : tone === "danger" && value > 0 ? "bg-destructive/10 text-destructive" : tone === "warning" && value > 0 ? "bg-warning/15 text-warning-foreground dark:text-warning" : "bg-muted text-muted-foreground")}>
         <Icon className="h-4 w-4" />
       </div>
       <p className="font-display text-2xl font-bold leading-none">{value}</p>
-      <p className="mt-1 text-[11px] text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 text-[11px]", sel ? "font-semibold text-primary" : "text-muted-foreground")}>{label}</p>
     </button>
   );
 }

@@ -54,6 +54,13 @@ export function useVaultData(enabled: boolean) {
       return data ?? [];
     },
   });
+  const shops = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["vault", "shops"], enabled, staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await sb.from("shops").select("id,name").eq("is_deleted", false).order("name");
+      return data ?? [];
+    },
+  });
   const users = useQuery<{ id: string; name: string }[]>({
     queryKey: ["vault", "users"], enabled, staleTime: 5 * 60_000,
     queryFn: async () => {
@@ -65,7 +72,7 @@ export function useVaultData(enabled: boolean) {
     loading: docs.isLoading,
     error: docs.error,
     docs: docs.data ?? [], versions: versions.data ?? [], txns: txns.data ?? [], actions: actions.data ?? [],
-    favorites: new Set(favorites.data ?? []), categories: categories.data ?? [], folders: folders.data ?? [],
+    favorites: new Set(favorites.data ?? []), categories: categories.data ?? [], folders: folders.data ?? [], shops: shops.data ?? [],
     users: users.data ?? [],
   };
 }
