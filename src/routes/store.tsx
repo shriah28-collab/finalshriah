@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { useStoreCart } from "@/hooks/use-store-cart";
 import { useStoreProfile } from "@/hooks/use-store-profile";
 import { buildOrderMessage, whatsappLink } from "@/lib/whatsapp";
+import { StorePopupAd } from "@/components/store-popup-ad";
 import { cn } from "@/lib/utils";
 import {
   StoreI18nProvider, useStoreI18n, useStoreT, STORE_LANGS, pickName,
@@ -456,8 +457,8 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3">
           <div className="min-w-0">
-            <h1 className="truncate text-base font-bold leading-tight">{t("store.title")}</h1>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("store.tagline")}</p>
+            <h1 className="truncate text-base font-bold leading-tight">{cfg.headerTitle || t("store.title")}</h1>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{cfg.headerTagline || t("store.tagline")}</p>
           </div>
           <div className="ms-auto flex items-center gap-1.5">
             <LangSwitcher />
@@ -518,7 +519,16 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
         )}
       </header>
 
+      {cfg.announcementText && (
+        <div className="bg-primary px-4 py-1.5 text-center text-xs font-medium text-primary-foreground">{cfg.announcementText}</div>
+      )}
       <main className="mx-auto max-w-3xl px-4 pt-4">
+        {!search && !catFilter && (cfg.heroTitle || cfg.heroSubtitle) && (
+          <div className="mb-4">
+            {cfg.heroTitle && <h2 className="text-xl font-bold tracking-tight">{cfg.heroTitle}</h2>}
+            {cfg.heroSubtitle && <p className="text-sm text-muted-foreground">{cfg.heroSubtitle}</p>}
+          </div>
+        )}
         {/* Banner carousel */}
         {!search && !catFilter && cfg.showHeroBanner && (banners.data?.length ?? 0) > 0 && (
           <StoreBannerCarousel
@@ -643,6 +653,12 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
           {t("store.helpFooter")}
         </p>
       </main>
+      {(cfg.footerText || cfg.copyrightText) && (
+        <footer className="mx-auto mt-8 max-w-3xl space-y-1 px-4 pb-4 text-center text-[11px] text-muted-foreground">
+          {cfg.footerText && <p className="whitespace-pre-wrap">{cfg.footerText}</p>}
+          {cfg.copyrightText && <p>{cfg.copyrightText}</p>}
+        </footer>
+      )}
 
       {/* Sticky bottom cart bar */}
       {cart.count > 0 && (
@@ -694,35 +710,7 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
       />
 
 
-      {/* Ad popup */}
-      {adShown && !adDismissed && adPopup.data?.is_active && (
-        <Dialog open={true} onOpenChange={(v) => !v && setAdDismissed(true)}>
-          <DialogContent className="max-w-sm p-0 overflow-hidden">
-            {adPopup.data.image_url && (
-              <img src={adPopup.data.image_url} alt="" className="aspect-video w-full object-cover" loading="lazy" />
-            )}
-            <div className="p-5">
-              <DialogHeader>
-                <DialogTitle className="text-xl">{adPopup.data.title ?? "Special Offer"}</DialogTitle>
-              </DialogHeader>
-              {adPopup.data.message && (
-                <p className="mt-2 text-sm text-muted-foreground whitespace-pre-wrap">{adPopup.data.message}</p>
-              )}
-              <div className="mt-5 flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={() => setAdDismissed(true)}>{t("store.close")}</Button>
-                {adPopup.data.button_text && (
-                  <Button className="flex-1" onClick={() => {
-                    setAdDismissed(true);
-                    if (adPopup.data?.button_link) window.location.href = adPopup.data.button_link;
-                  }}>
-                    {adPopup.data.button_text}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      <StorePopupAd />
     </div>
   );
 }
@@ -1771,7 +1759,7 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
 
       // Auto-open WhatsApp (popup may block; CTA button is also shown)
       try {
-        const link = whatsappLink(contactWA, message);
+        const link = whatsappLink(contactWA, cfg?.orderWhatsappMessage ? `${cfg.orderWhatsappMessage}\n\n${message}` : message);
         window.open(link, "_blank", "noopener,noreferrer");
       } catch {}
     },
@@ -1983,7 +1971,7 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
                 </div>
                 <div className="min-w-0 flex-1 text-start">
                   <p className="text-sm font-semibold">Need help?</p>
-                  <p className="text-[11px] text-muted-foreground">Chat with us on WhatsApp anytime.</p>
+                  <p className="text-[11px] text-muted-foreground">{cfg?.contactText || "Chat with us on WhatsApp anytime."}</p>
                 </div>
               </a>
             </div>

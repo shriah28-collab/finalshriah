@@ -4,6 +4,7 @@ import { showPermissionWarning } from "@/lib/permission-warning";
 import { Receipt as ReceiptIcon } from "lucide-react";
 import { WholesaleExpensesView } from "@/components/wholesale-expenses-view";
 import { WebsiteBannersManager } from "@/components/website-banners-manager";
+import { PopupAdsManager } from "@/components/popup-ads-manager";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import { Globe } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -116,7 +117,7 @@ function StoreAdmin() {
   const openPurchase = () => (canViewCost ? setPurchaseOpen(true) : showPermissionWarning("view_purchase_rate"));
   const [tab, setTab] = useState(search.tab ?? "dashboard");
   const [salesSubTab, setSalesSubTab] = useState<"completed" | "bin">("completed");
-  const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "ads" | "notifications">("banners");
+  const [websiteSubTab, setWebsiteSubTab] = useState<"banners" | "ads" | "popups" | "notifications">("banners");
 
 
   const [importOpen, setImportOpen] = useState(false);
@@ -2318,7 +2319,6 @@ function AdsTab() {
   return (
     <div className="space-y-6">
       <ShopAdsManager />
-      <PromoPopupEditor />
     </div>
   );
 }
@@ -2834,8 +2834,8 @@ function PaymentsTab({ onPaymentIn }: { onPaymentIn: () => void }) {
 function WebsiteSection({
   sub, onSubChange, activeBannerCount,
 }: {
-  sub: "banners" | "ads" | "notifications";
-  onSubChange: (v: "banners" | "ads" | "notifications") => void;
+  sub: "banners" | "ads" | "popups" | "notifications";
+  onSubChange: (v: "banners" | "ads" | "popups" | "notifications") => void;
   activeBannerCount: number;
 }) {
   return (
@@ -2846,6 +2846,7 @@ function WebsiteSection({
           {[
             { v: "banners", label: "Website Banners" },
             { v: "ads", label: `Website Ads${activeBannerCount ? ` (${activeBannerCount})` : ""}` },
+            { v: "popups", label: "Popup Ads" },
             { v: "notifications", label: "Notifications" },
           ].map((t) => (
             <button
@@ -2863,6 +2864,7 @@ function WebsiteSection({
       </div>
       {sub === "banners" && <WebsiteBannersManager />}
       {sub === "ads" && <AdsTab />}
+      {sub === "popups" && <PopupAdsManager />}
       {sub === "notifications" && <NotificationsTab />}
     </div>
   );
@@ -2915,6 +2917,10 @@ function WebsiteOverviewCard({ activeAds }: { activeAds: number }) {
         <div className="grid grid-cols-2 gap-2">
           <Button className="h-10 rounded-xl" onClick={() => window.open("/store", "_blank", "noopener")}><ExternalLink className="me-1.5 h-4 w-4" />Visit Website</Button>
           <Button variant="outline" className="h-10 rounded-xl" onClick={() => navigate({ to: "/website-settings" })}><Settings2 className="me-1.5 h-4 w-4" />Website Settings</Button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => navigate({ to: "/website-settings", search: { tab: "branding" } as any })} className="rounded-xl bg-muted/50 px-3 py-2 text-start text-xs font-medium hover:bg-muted">Branding & Text</button>
+          <button onClick={() => navigate({ to: "/website-settings", search: { tab: "orders" } as any })} className="rounded-xl bg-muted/50 px-3 py-2 text-start text-xs font-medium hover:bg-muted">WhatsApp Order Number</button>
         </div>
       </div>
       <div className="grid grid-cols-4 divide-x divide-border/60 border-t border-border/60 bg-muted/30">

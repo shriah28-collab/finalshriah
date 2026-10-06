@@ -3,6 +3,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export type WebsiteSettings = {
+  // Branding & text content
+  headerTitle: string;
+  headerTagline: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  announcementText: string;
+  contactText: string;
+  footerText: string;
+  orderWhatsappMessage: string;
+
   // Product visibility
   showOutOfStock: boolean;
   hideOutOfStockCompletely: boolean;
@@ -119,6 +129,8 @@ export type WebsiteSettings = {
 };
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
+  headerTitle: "", headerTagline: "", heroTitle: "", heroSubtitle: "",
+  announcementText: "", contactText: "", footerText: "", orderWhatsappMessage: "",
   showOutOfStock: true,
   hideOutOfStockCompletely: false,
   showOnlyInStock: false,
