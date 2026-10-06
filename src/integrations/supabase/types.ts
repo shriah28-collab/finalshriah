@@ -6910,6 +6910,15 @@ export type Database = {
         Args: { _action: string; _doc: string; _info?: Json }
         Returns: undefined
       }
+      vault_row_visible: {
+        Args: {
+          _created_by: string
+          _roles: string[]
+          _sensitive: boolean
+          _users: string[]
+        }
+        Returns: boolean
+      }
       verify_erp_login: {
         Args: { _identifier: string; _password: string }
         Returns: {

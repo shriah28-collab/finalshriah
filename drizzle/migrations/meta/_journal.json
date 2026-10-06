@@ -64,6 +64,13 @@
       "when": 1791217451991,
       "tag": "0008_company_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791250639202,
+      "tag": "0009_vault_doc_read_policy_fix",
+      "breakpoints": true
     }
   ]
 }
