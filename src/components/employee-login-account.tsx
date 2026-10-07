@@ -43,7 +43,7 @@ export function useEmployeeLogin(userId: string | null | undefined) {
 /** Existing login account card: username, status, last login, and admin actions. */
 export function EmployeeLoginCard({ employeeId, userId, compact }: { employeeId: string; userId: string; compact?: boolean }) {
   const qc = useQueryClient();
-  const { data, isLoading } = useEmployeeLogin(userId);
+  const { data, isLoading, isError } = useEmployeeLogin(userId);
   const disableFn = useServerFn(setEmployeeLoginDisabled);
   const unlinkFn = useServerFn(linkEmployeeLogin);
   const [resetOpen, setResetOpen] = useState(false);
@@ -61,6 +61,7 @@ export function EmployeeLoginCard({ employeeId, userId, compact }: { employeeId:
     onError: (e: any) => toast.error(e.message || "Failed"),
   });
 
+  if (isError) return null;
   if (isLoading) return <div className="rounded-xl border border-border/60 p-3 text-xs text-muted-foreground">Loading login account…</div>;
   if (!data?.exists) return <div className="rounded-xl border border-border/60 p-3 text-xs text-muted-foreground">Linked login account not found.</div>;
   const ident = data.username || data.email || "—";
