@@ -57,6 +57,7 @@ type FeedItem = {
 
 // ---------- Labels ----------
 const ENTITY_LABEL: Record<string, string> = {
+  rba_user_roles: "Employee Role Access",
   vault_documents: "Vault Document",
   vault_transactions: "Vault Transaction",
   transactions: "Transaction",
