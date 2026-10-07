@@ -34,6 +34,8 @@ export type UserAccess = {
   rbaActive: boolean;
   /** Rules By Ahsan action check (always true when the old system applies). */
   can: (key: string) => boolean;
+  /** Rules By Ahsan check for a specific shop (true when the old system applies). */
+  canShop: (key: string, shopId?: string | null) => boolean;
 };
 
 export function useUserAccess(): UserAccess {
@@ -110,12 +112,13 @@ export function useUserAccess(): UserAccess {
   const canAddPurchase = isAdmin || isManager || isPurchaser;
   const canAddCashIn = isAdmin || isManager || isAccountant;
   const canHandover = isAdmin || isManager || isAccountant || isPurchaser;
-  const hasAllShops = isAdmin || isManager;
+  const hasAllShops = rbaActive ? !!rba!.allShops : (isAdmin || isManager);
+  const effShopIds = rbaActive ? rba!.shopIds : shopIds;
 
   const canAccessShop = (sid: string | null | undefined) => {
     if (hasAllShops) return true;
     if (!sid) return true; // warehouse-level / unscoped
-    return shopIds.includes(sid);
+    return effShopIds.includes(sid);
   };
 
   // Per-role home landing.
@@ -149,11 +152,12 @@ export function useUserAccess(): UserAccess {
     isReadOnly,
     canVerify, canAddPurchase, canAddCashIn, canHandover,
     allowed,
-    shopIds, hasAllShops, canAccessShop,
+    shopIds: effShopIds, hasAllShops, canAccessShop,
     loading: !user || rolesLoading || grantsLoading || shopsLoading || rbaLoading,
     hasPage: (k) => isAdmin || allowed.includes(k),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),
+    canShop: (key: string, shopId?: string | null) => !rbaActive || rba!.canShop(key, shopId),
     primaryRoute,
   };
 }
