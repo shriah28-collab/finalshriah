@@ -1,4 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
+import { EmployeeWalletCard } from "@/components/employee-wallet-card";
 import { EmployeeLoginCard } from "@/components/employee-login-account";
 import { EmployeeRoleAccess } from "@/components/rba/employee-role-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -267,6 +268,8 @@ function EmployeeDetail() {
           )}
         </CardContent>
       </Card>
+
+      <EmployeeWalletCard employeeId={employee.id} />
 
       {employee.user_id && (
         <div className="space-y-1.5">

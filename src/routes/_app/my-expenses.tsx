@@ -105,9 +105,9 @@ export function MyWalletPage() {
         <Card>
           <CardContent className="py-10 text-center">
             <Receipt className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-medium">Not linked to an employee profile</p>
+            <p className="text-sm font-medium">Employee profile connection needs repair.</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Ask an admin to link your login to your employee record from Employees → Edit.
+              This sign-in is not connected to an employee record. Please contact your administrator.
             </p>
           </CardContent>
         </Card>
