@@ -56,16 +56,54 @@ export const RBA_PAGES: RbaPage[] = [
   { key: "price_compare", label: "Price Compare", pageKey: "price-compare", features: [
     { key: "", label: "Products & prices", actions: ["create", "edit", "delete", "export"] },
   ] },
-  { key: "my_wallet", label: "My Wallet", pageKey: "my-expenses", features: [] },
-  { key: "reports", label: "Reports", pageKey: "reports", features: [] },
-  { key: "summary", label: "Home / Summary", pageKey: "summary", features: [] },
-  { key: "finance_workflow", label: "Finance Workflow", pageKey: "finance-workflow", features: [] },
-  { key: "daily_closing", label: "Daily Closing", pageKey: "daily-closing", features: [] },
-  { key: "employees", label: "Employees", pageKey: "employees", features: [] },
-  { key: "company_transactions", label: "Company Transactions", pageKey: "company-transactions", features: [] },
-  { key: "sales_return", label: "Sales Returns", pageKey: "sales-return", features: [] },
-  { key: "salesman", label: "Salesman", pageKey: "salesman", features: [] },
-  { key: "salesman_management", label: "Salesman Management", pageKey: "salesman-management", features: [] },
+  { key: "my_wallet", label: "My Wallet", pageKey: "my-expenses", features: [
+    { key: "entry", label: "Expense Entries", actions: ["create", "edit", "delete", "export"] },
+  ] },
+  { key: "reports", label: "Reports", pageKey: "reports", features: [
+    { key: "", label: "Report output", actions: ["export", "print", "share"] },
+  ] },
+  { key: "summary", label: "Home / Summary", pageKey: "summary", features: [
+    { key: "cash_snapshot", label: "Cash in Hand Snapshot", actions: ["create", "delete"] },
+  ] },
+  { key: "finance_workflow", label: "Finance Workflow", pageKey: "finance-workflow", features: [
+    { key: "cash_in", label: "Cash In", actions: ["create", "edit", "delete"] },
+    { key: "purchases", label: "Purchases", actions: ["create", "edit", "delete"] },
+    { key: "attachments", label: "Purchase Attachments", actions: ["create", "delete"] },
+    { key: "day_lock", label: "Day Lock", actions: ["create", "edit"] },
+    { key: "custody", label: "Cash Handovers", actions: ["create", "edit"] },
+    { key: "cash_returns", label: "Cash Returns", actions: ["create"] },
+    { key: "closing_proof", label: "Closing Proof", actions: ["create", "delete"] },
+  ] },
+  { key: "daily_closing", label: "Daily Closing", pageKey: "daily-closing", features: [
+    { key: "", label: "Closings", actions: ["create", "edit", "export", "share"] },
+  ] },
+  { key: "employees", label: "Employees", pageKey: "employees", features: [
+    { key: "records", label: "Employee Records", actions: ["create", "edit", "export"] },
+    { key: "entries", label: "Salary & Payment Entries", actions: ["create", "edit"] },
+    { key: "expenses", label: "Employee Expenses", actions: ["create", "edit", "delete"] },
+    { key: "expense_categories", label: "Expense Categories", actions: ["create", "edit", "delete"] },
+  ] },
+  { key: "company_transactions", label: "Company Transactions", pageKey: "company-transactions", features: [
+    { key: "", label: "Transactions", actions: ["export"] },
+  ] },
+  { key: "sales_return", label: "Sales Returns", pageKey: "sales-return", features: [
+    { key: "", label: "Returns", actions: ["create", "edit", "delete", "share", "export"] },
+  ] },
+  { key: "salesman", label: "Salesman", pageKey: "salesman", features: [
+    { key: "expenses", label: "Expenses", actions: ["create", "edit", "delete"] },
+    { key: "cash_deposit", label: "Cash Deposit", actions: ["create"] },
+    { key: "collections", label: "Collections", actions: ["create"] },
+    { key: "stock_request", label: "Stock Request", actions: ["create"] },
+    { key: "stock_return", label: "Stock Return", actions: ["create"] },
+  ] },
+  { key: "salesman_management", label: "Salesman Management", pageKey: "salesman-management", features: [
+    { key: "expenses", label: "Salesman Expenses", actions: ["create", "edit", "delete"] },
+    { key: "cash_deposits", label: "Cash Deposits", actions: ["create", "edit", "delete"] },
+    { key: "customer_assign", label: "Customer Assignment", actions: ["create", "delete"] },
+    { key: "stock", label: "Salesman Stock", actions: ["create", "edit"] },
+    { key: "stock_requests", label: "Stock Requests", actions: ["edit"] },
+    { key: "templates", label: "Notification Templates", actions: ["create", "edit", "delete"] },
+  ] },
   { key: "ai_insights", label: "Ask AI", pageKey: "ai-insights", features: [] },
   { key: "settings", label: "Settings", pageKey: "settings", features: [] },
 ];
