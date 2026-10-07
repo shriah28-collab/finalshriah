@@ -329,6 +329,12 @@ function TeamShortcut() {
       >
         <ShieldCheck className="h-4 w-4" /> Open Roles &amp; Permissions
       </Link>
+      <Link
+        to="/rules-by-ahsan"
+        className="ml-2 inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold transition-transform active:scale-95"
+      >
+        <ShieldCheck className="h-4 w-4" /> Open Rules By Ahsan
+      </Link>
     </SectionShell>
   );
 }

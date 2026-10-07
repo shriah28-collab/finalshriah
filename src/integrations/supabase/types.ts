@@ -2300,6 +2300,190 @@ export type Database = {
         }
         Relationships: []
       }
+      rba_audit_logs: {
+        Row: {
+          action_type: string
+          actor_user_id: string | null
+          created_at: string
+          id: string
+          new_value: Json | null
+          old_value: Json | null
+          role_id: string | null
+          role_name: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action_type: string
+          actor_user_id?: string | null
+          created_at?: string
+          id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+          role_id?: string | null
+          role_name?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action_type?: string
+          actor_user_id?: string | null
+          created_at?: string
+          id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+          role_id?: string | null
+          role_name?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
+      rba_permissions: {
+        Row: {
+          action: string
+          description: string | null
+          feature: string | null
+          id: string
+          module: string
+          permission_key: string
+          section: string | null
+        }
+        Insert: {
+          action: string
+          description?: string | null
+          feature?: string | null
+          id?: string
+          module: string
+          permission_key: string
+          section?: string | null
+        }
+        Update: {
+          action?: string
+          description?: string | null
+          feature?: string | null
+          id?: string
+          module?: string
+          permission_key?: string
+          section?: string | null
+        }
+        Relationships: []
+      }
+      rba_role_permissions: {
+        Row: {
+          id: string
+          permission_key: string
+          role_id: string
+        }
+        Insert: {
+          id?: string
+          permission_key: string
+          role_id: string
+        }
+        Update: {
+          id?: string
+          permission_key?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_role_permissions_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "rba_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rba_roles: {
+        Row: {
+          color: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          icon: string
+          id: string
+          name: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          icon?: string
+          id?: string
+          name: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          icon?: string
+          id?: string
+          name?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rba_user_roles: {
+        Row: {
+          assigned_at: string
+          assigned_by: string | null
+          id: string
+          role_id: string
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          role_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          role_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_user_roles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "rba_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rba_user_settings: {
+        Row: {
+          access_disabled: boolean
+          enabled: boolean
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          access_disabled?: boolean
+          enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          access_disabled?: boolean
+          enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       sale_line_costs: {
         Row: {
           created_at: string
@@ -7318,6 +7502,8 @@ export type Database = {
             }
             Returns: string
           }
+      rba_allows: { Args: { _key: string; _uid: string }; Returns: boolean }
+      rba_can_manage: { Args: never; Returns: boolean }
       reapply_stock_count: { Args: { _session_id: string }; Returns: Json }
       refresh_stock_count_progress: {
         Args: { _session_id: string }

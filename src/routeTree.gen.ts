@@ -38,6 +38,7 @@ import { Route as AppPriceCompareRouteImport } from './routes/_app/price-compare
 import { Route as AppProfitSummaryRouteImport } from './routes/_app/profit-summary'
 import { Route as AppPushTestRouteImport } from './routes/_app/push-test'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppRulesByAhsanRouteImport } from './routes/_app/rules-by-ahsan'
 import { Route as AppSalesReturnRouteImport } from './routes/_app/sales-return'
 import { Route as AppSalesmanRouteImport } from './routes/_app/salesman'
 import { Route as AppSalesmanManagementRouteImport } from './routes/_app/salesman-management'
@@ -240,6 +241,11 @@ const AppPushTestRoute = AppPushTestRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRulesByAhsanRoute = AppRulesByAhsanRouteImport.update({
+  id: '/rules-by-ahsan',
+  path: '/rules-by-ahsan',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSalesReturnRoute = AppSalesReturnRouteImport.update({
@@ -590,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/profit-summary': typeof AppProfitSummaryRoute
   '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
+  '/rules-by-ahsan': typeof AppRulesByAhsanRoute
   '/sales-return': typeof AppSalesReturnRoute
   '/salesman': typeof AppSalesmanRouteWithChildren
   '/salesman-management': typeof AppSalesmanManagementRouteWithChildren
@@ -679,6 +686,7 @@ export interface FileRoutesByTo {
   '/profit-summary': typeof AppProfitSummaryRoute
   '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
+  '/rules-by-ahsan': typeof AppRulesByAhsanRoute
   '/sales-return': typeof AppSalesReturnRoute
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
@@ -767,6 +775,7 @@ export interface FileRoutesById {
   '/_app/profit-summary': typeof AppProfitSummaryRoute
   '/_app/push-test': typeof AppPushTestRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/rules-by-ahsan': typeof AppRulesByAhsanRoute
   '/_app/sales-return': typeof AppSalesReturnRoute
   '/_app/salesman': typeof AppSalesmanRouteWithChildren
   '/_app/salesman-management': typeof AppSalesmanManagementRouteWithChildren
@@ -858,6 +867,7 @@ export interface FileRouteTypes {
     | '/profit-summary'
     | '/push-test'
     | '/reports'
+    | '/rules-by-ahsan'
     | '/sales-return'
     | '/salesman'
     | '/salesman-management'
@@ -947,6 +957,7 @@ export interface FileRouteTypes {
     | '/profit-summary'
     | '/push-test'
     | '/reports'
+    | '/rules-by-ahsan'
     | '/sales-return'
     | '/settings'
     | '/shop'
@@ -1034,6 +1045,7 @@ export interface FileRouteTypes {
     | '/_app/profit-summary'
     | '/_app/push-test'
     | '/_app/reports'
+    | '/_app/rules-by-ahsan'
     | '/_app/sales-return'
     | '/_app/salesman'
     | '/_app/salesman-management'
@@ -1311,6 +1323,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rules-by-ahsan': {
+      id: '/_app/rules-by-ahsan'
+      path: '/rules-by-ahsan'
+      fullPath: '/rules-by-ahsan'
+      preLoaderRoute: typeof AppRulesByAhsanRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/sales-return': {
@@ -1873,6 +1892,7 @@ interface AppRouteChildren {
   AppProfitSummaryRoute: typeof AppProfitSummaryRoute
   AppPushTestRoute: typeof AppPushTestRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppRulesByAhsanRoute: typeof AppRulesByAhsanRoute
   AppSalesReturnRoute: typeof AppSalesReturnRoute
   AppSalesmanRoute: typeof AppSalesmanRouteWithChildren
   AppSalesmanManagementRoute: typeof AppSalesmanManagementRouteWithChildren
@@ -1916,6 +1936,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProfitSummaryRoute: AppProfitSummaryRoute,
   AppPushTestRoute: AppPushTestRoute,
   AppReportsRoute: AppReportsRoute,
+  AppRulesByAhsanRoute: AppRulesByAhsanRoute,
   AppSalesReturnRoute: AppSalesReturnRoute,
   AppSalesmanRoute: AppSalesmanRouteWithChildren,
   AppSalesmanManagementRoute: AppSalesmanManagementRouteWithChildren,

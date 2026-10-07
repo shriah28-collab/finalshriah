@@ -153,6 +153,14 @@ function AppLayout() {
   const canAi = access.hasPage("ai-insights");
   const isSalesmanOnly = access.isSalesman && !access.isAdmin;
 
+  if (!routeAllowed && access.rbaActive) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="font-display text-lg font-semibold">You don't have permission to access this page.</p>
+        <a href={access.primaryRoute} className="text-sm font-medium text-primary underline">Go to my home page</a>
+      </div>
+    );
+  }
   if (!routeAllowed) return <Navigate to={access.primaryRoute as any} replace />;
 
   if (isSalesmanOnly) {
