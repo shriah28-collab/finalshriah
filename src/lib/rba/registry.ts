@@ -119,6 +119,7 @@ export const ALL_KEYS = [...new Set(RBA_PAGES.flatMap(pageKeys))];
 export const PAGE_VIEW_KEY: Partial<Record<PageKey, string>> = Object.fromEntries(RBA_PAGES.map((p) => [p.pageKey, pageViewKey(p)]));
 
 export const isShopKey = (k: string) => k.startsWith("shop.");
+export const isPaperKey = (k: string) => k.startsWith("important_papers.documents.") || k.startsWith("important_papers.attachment.");
 export const hasAnyShopPerm = (keys: Set<string>) => [...keys].some(isShopKey);
 
 /** Rows for the rba_permissions table (synced by admins). */

@@ -19,7 +19,7 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { useConfirm } from "@/hooks/use-confirm";
 import { showActionError } from "@/lib/permission-warning";
 import { uploadProductImage } from "@/lib/image-upload";
-import { ACTION_LABEL, ALL_KEYS, RBA_PAGES, featureKey, featureKeys, isShopKey, pageKeys, pageViewKey, registryRows, type RbaPage } from "@/lib/rba/registry";
+import { ACTION_LABEL, ALL_KEYS, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey, registryRows, type RbaPage } from "@/lib/rba/registry";
 import { createRbaUser, updateRbaUser } from "@/lib/rba/rba.functions";
 
 export const Route = createFileRoute("/_app/rules-by-ahsan")({
@@ -289,7 +289,7 @@ function ManageAccessDialog({ user, data, onClose, refresh, onEffective }: { use
           {!user.assigns.length && <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No roles yet. This user follows the old system until a role is assigned.</p>}
           {user.assigns.map((a) => {
             const r = role(a.roleId);
-            const shopRole = !!r && [...r.keys].some(isShopKey);
+            const shopRole = !!r && [...r.keys].some((k) => isShopKey(k) || isPaperKey(k));
             return (
               <div key={a.id} className="rounded-xl border border-border/60 p-3">
                 <div className="flex items-center gap-2">
@@ -330,7 +330,9 @@ function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U; data:
   const [cashierIds, setCashierIds] = useState<string[]>(assign?.cashierIds ?? []);
   const [busy, setBusy] = useState(false);
   const role = data.roles.find((r) => r.id === roleId);
-  const shopRole = !!role && [...role.keys].some(isShopKey);
+  const cashierRole = !!role && [...role.keys].some(isShopKey);
+  const paperRole = !!role && [...role.keys].some(isPaperKey);
+  const shopRole = cashierRole || paperRole;
   const cashierOpts = scope === "hide" ? [] : data.cashiers.filter((c) => allShops || shopIds.includes(c.shop_id));
   const shopName = (id: string) => data.shops.find((x) => x.id === id)?.name ?? "";
   const toggleIn = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
@@ -348,7 +350,7 @@ function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U; data:
       chk(await db.from("rba_role_shop_scope").delete().eq("user_role_id", id));
       chk(await db.from("rba_role_cashier_scope").delete().eq("user_role_id", id));
       const sIds = shopRole && scope === "specific" ? shopIds : [];
-      const cIds = shopRole ? cashierIds.filter((c) => cashierOpts.some((o) => o.id === c)) : [];
+      const cIds = cashierRole ? cashierIds.filter((c) => cashierOpts.some((o) => o.id === c)) : [];
       if (sIds.length) chk(await db.from("rba_role_shop_scope").insert(sIds.map((shop_id) => ({ user_role_id: id, shop_id }))));
       if (cIds.length) chk(await db.from("rba_role_cashier_scope").insert(cIds.map((cashier_id) => ({ user_role_id: id, cashier_id }))));
       toast.success("Assignment saved");
@@ -378,21 +380,23 @@ function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U; data:
               <section>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step 2 · Shop scope</p>
                 <p className="mb-1.5 text-[12px] text-muted-foreground">Optional. All Shop View only widens where the ticked permissions apply — it never adds Create, Edit or Delete.</p>
-                {([["specific", "Specific Shops"], ["all_view", "All Shop View"], ["hide", "All Shop Hide"]] as [Scope, string][]).map(([v, l]) => (
+                {paperRole && <p className="mb-1.5 text-[12px] text-muted-foreground">{cashierRole ? "Also decides which shops' Important Papers documents this role can see." : "Decides which shops' Important Papers documents this role can see. Documents without a shop stay visible."}</p>}
+                {(cashierRole ? [["specific", "Specific Shops"], ["all_view", "All Shop View"], ["hide", "All Shop Hide"]] : [["all_view", "All Shops"], ["specific", "Selected Shops"], ["hide", "No Shop Documents"]]) .map(([v, l]) => [v as Scope, l] as [Scope, string]).map(([v, l]) => (
                   <button key={v} type="button" onClick={() => setScope(v)}
                     className={`mb-1 flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${scope === v ? "border-primary bg-primary/5" : "border-border/60"}`}>
                     <span className={`h-3.5 w-3.5 rounded-full border ${scope === v ? "border-[5px] border-primary" : "border-muted-foreground"}`} />{l}
                   </button>
                 ))}
-                {scope === "all_view" && <Badge variant="secondary" className="mt-1">ALL SHOP VIEW</Badge>}
-                {scope === "hide" && <Badge variant="outline" className="mt-1">ALL SHOP HIDE · no shop visibility</Badge>}
+                {scope === "all_view" && <Badge variant="secondary" className="mt-1">{cashierRole ? "ALL SHOP VIEW" : "ALL SHOPS"}</Badge>}
+                {scope === "hide" && <Badge variant="outline" className="mt-1">{cashierRole ? "ALL SHOP HIDE · no shop visibility" : "NO SHOP DOCUMENTS"}</Badge>}
+                {scope === "specific" && !cashierRole && <Badge variant="outline" className="mb-1 mt-1">Selected Shops Only</Badge>}
                 {scope === "specific" && data.shops.map((s) => (
                   <label key={s.id} className="mb-1 flex items-center gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
                     <Checkbox checked={shopIds.includes(s.id)} onCheckedChange={(c) => setShopIds(toggleIn(shopIds, s.id, !!c))} />{s.name}
                   </label>
                 ))}
               </section>
-              <section>
+              {cashierRole && scope !== "hide" && <section>
                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Allowed cashiers</p>
                 <p className="mb-1.5 text-[12px] text-muted-foreground">None ticked = any cashier of the chosen shops.</p>
                 {cashierOpts.map((c) => (
@@ -402,10 +406,10 @@ function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U; data:
                   </label>
                 ))}
                 {!cashierOpts.length && <p className="text-[12px] text-muted-foreground">Choose a shop to see its cashiers.</p>}
-              </section>
+              </section>}
             </>
           )}
-          {role && !shopRole && <p className="text-[12px] text-muted-foreground">This role has no Shop permissions, so no shop scope is needed.</p>}
+          {role && !shopRole && <p className="text-[12px] text-muted-foreground">This role has no Shop or Important Papers document permissions, so no shop scope is needed.</p>}
         </div>
         <div className="flex gap-2 border-t border-border/50 px-4 py-3">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={busy}>Cancel</Button>
