@@ -114,7 +114,7 @@ async function a4Images(html: string, invNo: string): Promise<Blob[]> {
 
 /* --------------------------- WhatsApp share --------------------------- */
 
-export type PreparedShare = { files: File[]; text: string; phone: string; invoiceNo: string };
+export type PreparedShare = { files: File[]; text: string; phone: string | null; invoiceNo: string };
 
 /**
  * Builds the default-format invoice images (before the user tap that shares,
@@ -122,8 +122,8 @@ export type PreparedShare = { files: File[]; text: string; phone: string; invoic
  * a clear message when something is missing.
  */
 export async function prepareInvoiceShare(saleId: string | null | undefined, mobile: string | null | undefined, am80: () => Promise<InvoiceV2Data | null>): Promise<PreparedShare | null> {
+  // A saved number is optional: without one the user picks the recipient in WhatsApp.
   const phone = normalizeWhatsApp(mobile);
-  if (!phone) { toast.error("No WhatsApp number found for this customer.", { description: "Add the customer's mobile number (Edit) and try again." }); return null; }
   const f = saleId ? await getDefaultInvoiceFormat() : "am80";
   let blobs: Blob[] = [], invNo = "", total = 0;
   if (f === "a4" && saleId) {
@@ -141,23 +141,33 @@ export async function prepareInvoiceShare(saleId: string | null | undefined, mob
     invNo = String(data.invoiceNumber); total = data.total;
     blobs = await am80Images(data);
   }
-  const files = blobs.map((b, i) => new File([b], `Invoice_${invNo}_${i + 1}of${blobs.length}.png`, { type: "image/png" }));
+  const files = blobs.map((b, i) => new File([b], `${String(invNo).replace(/[^\w-]+/g, "-")}-${String(i + 1).padStart(2, "0")}.png`, { type: "image/png" }));
   const text = `Invoice #${invNo}\nTotal: SAR ${total.toFixed(2)}\nPlease find your invoice attached.`;
   return { files, text, phone, invoiceNo: invNo };
 }
 
-/** Must run directly inside a click handler. */
-export async function sharePrepared(p: PreparedShare) {
+/**
+ * Opens the native share sheet with all invoice images (in order).
+ * Returns "opened" | "cancelled" | "needs-tap" (browser lost the tap — call again from a click) | "fallback".
+ * Never reports "sent": the app can't know whether the user finished in WhatsApp.
+ */
+export async function sharePrepared(p: PreparedShare, allowFallback = true): Promise<"opened" | "cancelled" | "needs-tap" | "fallback"> {
   const nav = navigator as any;
   if (typeof nav.share === "function" && typeof nav.canShare === "function" && nav.canShare({ files: p.files })) {
-    try { await nav.share({ files: p.files, text: p.text }); return; }
-    catch (e: any) { if (e?.name === "AbortError") return; }
+    try { await nav.share({ files: p.files, text: p.text }); return "opened"; }
+    catch (e: any) {
+      if (e?.name === "AbortError") return "cancelled";
+      if (e?.name === "NotAllowedError" && !allowFallback) return "needs-tap";
+    }
   }
-  // Fallback: save the images and open the customer's chat to attach them.
+  if (!allowFallback) return "needs-tap";
+  // Fallback (no file sharing on this device): save the images, then open WhatsApp —
+  // the customer's chat when a number is saved, otherwise WhatsApp's recipient picker.
   for (const file of p.files) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove();
   }
-  window.open(`https://wa.me/${p.phone}?text=${encodeURIComponent(p.text)}`, "_blank", "noopener,noreferrer");
-  toast.success(`${p.files.length} image(s) saved — attach them in the WhatsApp chat`);
+  window.open(p.phone ? `https://wa.me/${p.phone}?text=${encodeURIComponent(p.text)}` : `https://wa.me/?text=${encodeURIComponent(p.text)}`, "_blank", "noopener,noreferrer");
+  toast.info(`${p.files.length} image(s) saved — attach them in WhatsApp`);
+  return "fallback";
 }
