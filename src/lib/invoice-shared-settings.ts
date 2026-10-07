@@ -124,3 +124,18 @@ export async function fetchProductInfo(productIds: (string | null | undefined)[]
   for (const r of data ?? []) m.set(r.id, { sku: r.item_code ?? undefined, description: r.description ?? undefined });
   return m;
 }
+
+/** Live A4 presentation inputs for a sale's document (settings + account balance + SKU/description). */
+export async function loadA4Live(saleId: string | null | undefined) {
+  const { st } = await fetchSharedInvoiceSettings();
+  if (!saleId) return { st };
+  const [balance, sale] = await Promise.all([
+    st.show_old_balance ? fetchSaleAccountBalance(saleId).catch(() => null) : Promise.resolve(null),
+    supabase.from("shop_sales").select("items").eq("id", saleId).maybeSingle().then((r) => r.data as any),
+  ]);
+  const items: any[] = (sale?.items as any[]) ?? [];
+  const pi = await fetchProductInfo(items.map((i) => i.product_id)).catch(() => new Map());
+  const info = new Map<number, { sku?: string; description?: string }>();
+  items.forEach((it, i) => { const v = it.product_id ? pi.get(it.product_id) : undefined; if (v) info.set(i + 1, v); });
+  return { st, balance, info };
+}
