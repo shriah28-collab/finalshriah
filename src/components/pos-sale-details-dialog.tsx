@@ -331,7 +331,14 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   // Share WhatsApp — images are prepared first, then shared from a direct tap.
   async function handleShareWhatsApp() {
     setInvBusy("share");
-    try { setShareReady(await prepareInvoiceShare(saleId, live?.customer_mobile ?? null, buildAm80Data)); }
+    try {
+      const p = await prepareInvoiceShare(saleId, live?.customer_mobile ?? null, buildAm80Data);
+      if (!p) return;
+      if (!p.phone) toast.info("No saved WhatsApp number — select a recipient manually.", { duration: 2500 });
+      // Try the share sheet right away; if the browser needs a fresh tap, show a one-tap bar.
+      const r = await sharePrepared(p, false);
+      if (r === "needs-tap") setShareReady(p);
+    }
     catch (e) { showActionError(e); } finally { setInvBusy(null); }
   }
 
@@ -591,10 +598,10 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         </div>
         {shareReady && (
           <div className="border-t border-border bg-card px-4 py-3 text-sm">
-            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · +{shareReady.phone} · {shareReady.files.length} image(s)</div>
+            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · {shareReady.phone ? `+${shareReady.phone}` : "choose recipient in WhatsApp"} · {shareReady.files.length} image(s) ready</div>
             <div className="flex gap-2">
               <Button size="sm" variant="ghost" className="flex-1" onClick={() => setShareReady(null)}>Cancel</Button>
-              <Button size="sm" className="flex-1" onClick={() => { const p = shareReady; setShareReady(null); void sharePrepared(p); }}><MessageCircle className="mr-1 h-4 w-4" /> Send invoice</Button>
+              <Button size="sm" className="flex-1" onClick={() => { const p = shareReady; setShareReady(null); void sharePrepared(p); }}><MessageCircle className="mr-1 h-4 w-4" /> Share now</Button>
             </div>
           </div>
         )}
