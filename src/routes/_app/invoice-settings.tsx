@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -53,19 +53,26 @@ const SELLER_OPT: [string, string][] = [
 type Level = "ok" | "warn" | "error" | "info";
 function Badge({ level, children }: { level: Level; children: React.ReactNode }) {
   const Icon = level === "ok" ? CheckCircle2 : level === "error" ? XCircle : level === "warn" ? AlertTriangle : Info;
-  return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", level === "ok" ? "bg-primary/15 text-primary" : level === "error" ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")}><Icon className="h-3 w-3" />{children}</span>;
+  return <span className={cn("inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium break-words text-start", level === "ok" ? "bg-primary/15 text-primary" : level === "error" ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")}><Icon className="h-3 w-3 shrink-0" /><span className="min-w-0">{children}</span></span>;
 }
 const Tag = ({ t }: { t: "zatca" | "std" | "opt" | "display" }) => (
-  <span className="ms-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t === "zatca" ? "Required for ZATCA" : t === "std" ? "Required for Standard invoice" : t === "opt" ? "Optional" : "Display only"}</span>
+  <span className="ms-1 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t === "zatca" ? "Required for ZATCA" : t === "std" ? "Required for Standard invoice" : t === "opt" ? "Optional" : "Display only"}</span>
 );
 function Card({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
-  return <section className="rounded-2xl border bg-card p-4"><h2 className="font-semibold">{title}</h2>{desc && <p className="mb-3 text-xs text-muted-foreground">{desc}</p>}<div className={desc ? "" : "mt-3"}>{children}</div></section>;
+  return <section className="min-w-0 max-w-full overflow-hidden rounded-2xl border bg-card p-3 sm:p-4 [overflow-wrap:anywhere]"><h2 className="font-semibold">{title}</h2>{desc && <p className="mb-3 text-xs text-muted-foreground">{desc}</p>}<div className={cn("min-w-0", desc ? "" : "mt-3")}>{children}</div></section>;
 }
 function Row({ label, tag, children }: { label: string; tag?: "zatca" | "std" | "opt" | "display"; children: React.ReactNode }) {
-  return <label className="block text-xs text-muted-foreground">{label}{tag && <Tag t={tag} />}<div className="mt-1 text-sm text-foreground">{children}</div></label>;
+  return <label className="block min-w-0 text-xs text-muted-foreground">{label}{tag && <Tag t={tag} />}<div className="mt-1 min-w-0 text-sm text-foreground">{children}</div></label>;
 }
 function Toggle({ label, checked, onChange, tag = "display" }: { label: string; checked: boolean; onChange: (v: boolean) => void; tag?: any }) {
-  return <div className="flex items-center justify-between gap-3 py-2 text-sm"><span>{label}<Tag t={tag} /></span><Switch checked={checked} onCheckedChange={onChange} /></div>;
+  return <div className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0 flex-1">{label}<Tag t={tag} /></span><Switch className="shrink-0" checked={checked} onCheckedChange={onChange} /></div>;
+}
+/** Order-independent serialization for dirty checks (ignores bookkeeping fields). */
+const IGNORE = new Set(["updated_at", "updated_by", "created_at"]);
+function stable(v: any): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).filter((k) => !IGNORE.has(k) && v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
 }
 
 function sampleRecord(seller: any, st: InvoiceSettings, kind: "normal" | "long" | "arabic"): ZatcaInvoiceRecord {
@@ -110,22 +117,31 @@ function InvoiceSettingsPage() {
   const [preview, setPreview] = useState("");
   const [newReason, setNewReason] = useState({ credit: "", debit: "" });
 
+  // Last confirmed-saved snapshots (normalized). Dirty = draft differs from these.
+  const [savedSt, setSavedSt] = useState<string | null>(null);
+  const [savedSeller, setSavedSeller] = useState<string | null>(null);
+  const [savedObj, setSavedObj] = useState<{ st: any; seller: any } | null>(null);
+  const normSt = (raw: any) => ({ ...raw, a4_columns: normalizeCols(raw?.a4_columns, A4_COLUMNS), am80_fields: normalizeCols(raw?.am80_fields, AM80_FIELDS) });
   useEffect(() => {
+    // Initialize once from loaded data; loading is never treated as a change.
     if (q.data && !st) {
-      const x: any = { ...q.data.st, a4_columns: normalizeCols((q.data.st as any).a4_columns, A4_COLUMNS), am80_fields: normalizeCols((q.data.st as any).am80_fields, AM80_FIELDS) };
-      (q.data as any).st = x; setSt(x); setSeller(q.data.seller as any);
+      const x: any = normSt(q.data.st);
+      setSt(x); setSeller(q.data.seller as any);
+      setSavedSt(stable(x)); setSavedSeller(stable(q.data.seller)); setSavedObj({ st: x, seller: q.data.seller });
     }
   }, [q.data, st]);
-  const dirtySt = !!st && !!q.data && JSON.stringify(st) !== JSON.stringify(q.data.st);
-  const dirtySeller = !!seller && !!q.data && JSON.stringify(seller) !== JSON.stringify(q.data.seller);
+  const dirtySt = !!st && savedSt !== null && stable(st) !== savedSt;
+  const dirtySeller = !!seller && savedSeller !== null && stable(seller) !== savedSeller;
   const dirty = dirtySt || dirtySeller;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
 
   useBlocker({
     shouldBlockFn: async ({ current, next }) => {
-      if (!dirty || current.pathname === next.pathname) return false;
+      if (!dirtyRef.current || current.pathname === next.pathname) return false;
       return !(await confirm({ title: "Discard unsaved changes?", description: "Your invoice setting changes have not been saved.", confirmText: "Discard Changes" }));
     },
-    enableBeforeUnload: () => dirty,
+    enableBeforeUnload: () => dirtyRef.current,
   });
   const goBack = () => {
     const s = window.history.state as { __TSR_index?: number } | null;
