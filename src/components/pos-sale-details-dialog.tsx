@@ -53,6 +53,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const sd = useSalesDeliveryPermissions();
   const [editing, setEditing] = useState(false);
   const [zatcaOpen, setZatcaOpen] = useState(false);
+  const [invBusy, setInvBusy] = useState<"print" | "share" | null>(null);
+  const [shareReady, setShareReady] = useState<PreparedShare | null>(null);
   const [draft, setDraft] = useState<Sale | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
