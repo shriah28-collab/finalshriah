@@ -2366,6 +2366,39 @@ export type Database = {
         }
         Relationships: []
       }
+      rba_role_cashier_scope: {
+        Row: {
+          cashier_id: string
+          id: string
+          user_role_id: string
+        }
+        Insert: {
+          cashier_id: string
+          id?: string
+          user_role_id: string
+        }
+        Update: {
+          cashier_id?: string
+          id?: string
+          user_role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_role_cashier_scope_cashier_id_fkey"
+            columns: ["cashier_id"]
+            isOneToOne: false
+            referencedRelation: "cashiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rba_role_cashier_scope_user_role_id_fkey"
+            columns: ["user_role_id"]
+            isOneToOne: false
+            referencedRelation: "rba_user_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rba_role_permissions: {
         Row: {
           id: string
@@ -2388,6 +2421,39 @@ export type Database = {
             columns: ["role_id"]
             isOneToOne: false
             referencedRelation: "rba_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rba_role_shop_scope: {
+        Row: {
+          id: string
+          shop_id: string
+          user_role_id: string
+        }
+        Insert: {
+          id?: string
+          shop_id: string
+          user_role_id: string
+        }
+        Update: {
+          id?: string
+          shop_id?: string
+          user_role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_role_shop_scope_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rba_role_shop_scope_user_role_id_fkey"
+            columns: ["user_role_id"]
+            isOneToOne: false
+            referencedRelation: "rba_user_roles"
             referencedColumns: ["id"]
           },
         ]
@@ -2502,24 +2568,30 @@ export type Database = {
       }
       rba_user_roles: {
         Row: {
+          all_shops: boolean
           assigned_at: string
           assigned_by: string | null
           id: string
           role_id: string
+          status: string
           user_id: string
         }
         Insert: {
+          all_shops?: boolean
           assigned_at?: string
           assigned_by?: string | null
           id?: string
           role_id: string
+          status?: string
           user_id: string
         }
         Update: {
+          all_shops?: boolean
           assigned_at?: string
           assigned_by?: string | null
           id?: string
           role_id?: string
+          status?: string
           user_id?: string
         }
         Relationships: [
@@ -7615,6 +7687,7 @@ export type Database = {
             }
             Returns: string
           }
+      rba_access_of: { Args: { _uid: string }; Returns: Json }
       rba_allows: { Args: { _key: string; _uid: string }; Returns: boolean }
       rba_allows_shop: {
         Args: { _key: string; _shop: string; _uid: string }
@@ -7630,11 +7703,45 @@ export type Database = {
         }
         Returns: boolean
       }
+      rba_can_read_entry2: {
+        Args: {
+          _cashier: string
+          _created_by: string
+          _shop: string
+          _type: string
+          _uid: string
+        }
+        Returns: boolean
+      }
       rba_controlled: { Args: { _uid: string }; Returns: boolean }
+      rba_entry_ok: {
+        Args: {
+          _cashier: string
+          _created_by: string
+          _section: string
+          _shop: string
+          _uid: string
+          _verb: string
+        }
+        Returns: boolean
+      }
       rba_entry_section: { Args: { _t: string }; Returns: string }
       rba_has: { Args: { _key: string; _uid: string }; Returns: boolean }
       rba_has_any_shop_perm: { Args: { _uid: string }; Returns: boolean }
+      rba_has_scoped: {
+        Args: { _cashier: string; _key: string; _shop: string; _uid: string }
+        Returns: boolean
+      }
       rba_shop_ok: { Args: { _shop: string; _uid: string }; Returns: boolean }
+      rba_ur_cashier_ok: {
+        Args: { _cashier: string; _ur: string }
+        Returns: boolean
+      }
+      rba_ur_shop_ok: {
+        Args: { _all: boolean; _shop: string; _ur: string }
+        Returns: boolean
+      }
+      rba_vault_key: { Args: { _cap: string }; Returns: string }
       reapply_stock_count: { Args: { _session_id: string }; Returns: Json }
       refresh_stock_count_progress: {
         Args: { _session_id: string }
