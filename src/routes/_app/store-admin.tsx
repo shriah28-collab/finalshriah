@@ -2867,6 +2867,8 @@ function WebsiteSection({
   onSubChange: (v: "banners" | "ads" | "popups" | "notifications") => void;
   activeBannerCount: number;
 }) {
+  const { can } = useUserAccess();
+  const subOk = (v: string) => can(`wholesale.website.${v}_manage`);
   return (
     <div className="space-y-3">
       <WebsiteOverviewCard activeAds={activeBannerCount} />
@@ -2877,7 +2879,7 @@ function WebsiteSection({
             { v: "ads", label: `Website Ads${activeBannerCount ? ` (${activeBannerCount})` : ""}` },
             { v: "popups", label: "Popup Ads" },
             { v: "notifications", label: "Notifications" },
-          ].map((t) => (
+          ].filter((t) => subOk(t.v)).map((t) => (
             <button
               key={t.v}
               type="button"
@@ -2891,10 +2893,10 @@ function WebsiteSection({
           ))}
         </div>
       </div>
-      {sub === "banners" && <WebsiteBannersManager />}
-      {sub === "ads" && <AdsTab />}
-      {sub === "popups" && <PopupAdsManager />}
-      {sub === "notifications" && <NotificationsTab />}
+      {sub === "banners" && subOk("banners") && <WebsiteBannersManager />}
+      {sub === "ads" && subOk("ads") && <AdsTab />}
+      {sub === "popups" && subOk("popups") && <PopupAdsManager />}
+      {sub === "notifications" && subOk("notifications") && <NotificationsTab />}
     </div>
   );
 }
