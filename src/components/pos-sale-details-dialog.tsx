@@ -11,8 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Pencil, Loader2, History, Save, X, Trash2, Plus, Minus, Search, Package, FileText, Printer, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { openInvoiceAm80 } from "@/lib/invoice-am80/share";
-import { getDefaultInvoiceFormat } from "@/lib/invoice-shared-settings";
+import { printDefaultInvoice, prepareInvoiceShare, sharePrepared, type PreparedShare } from "@/lib/invoice-default-actions";
+import type { InvoiceV2Data } from "@/lib/invoice-v2/types";
+import { MessageCircle } from "lucide-react";
 import { ZatcaInvoiceDialog } from "@/components/zatca-invoice-dialog";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { PosCustomerPicker } from "@/components/pos-customer-picker";
@@ -291,16 +292,11 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   // Legacy thermal + A4 invoice handlers removed — Wholesale & Sale dialogs now use
   // only 80mm by AM.
 
-  // Generic "Invoice" action — follows Invoice Settings → Default Invoice.
-  async function handleDefaultInvoice() {
-    const f = await getDefaultInvoiceFormat();
-    if (f === "a4" && saleId) setZatcaOpen(true); else await handleInvoiceAm80();
-  }
-
-  async function handleInvoiceAm80() {
+  // Builds the existing 88mm by AM data for this sale (no recalculation).
+  async function buildAm80Data(): Promise<InvoiceV2Data | null> {
     const payload = await buildInvoicePayload();
-    if (!payload) return;
-    openInvoiceAm80({
+    if (!payload) return null;
+    return {
       invoiceNumber: payload.invoiceNumber,
       date: payload.date,
       timestamp: payload.timestamp,
@@ -322,9 +318,20 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
       paidAmount: payload.paidAmount,
       previousDue: payload.previousDue,
       newDue: payload.newDue,
-    });
+    };
   }
 
+  // Generic "Invoice" — follows Invoice Settings → Default Invoice, straight to print.
+  async function handleDefaultInvoice() {
+    setInvBusy("print");
+    try { await printDefaultInvoice(saleId, buildAm80Data); } catch (e) { showActionError(e); } finally { setInvBusy(null); }
+  }
+  // Share WhatsApp — images are prepared first, then shared from a direct tap.
+  async function handleShareWhatsApp() {
+    setInvBusy("share");
+    try { setShareReady(await prepareInvoiceShare(saleId, live?.customer_mobile ?? null, buildAm80Data)); }
+    catch (e) { showActionError(e); } finally { setInvBusy(null); }
+  }
 
   const liveNewDue = useMemo(() => {
     if (!live) return 0;
@@ -571,24 +578,24 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
           ) : (
             <>
               {<Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
-              <Button
-                size="sm"
-                className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={handleDefaultInvoice}
-              >
-                <Printer className="mr-1 h-4 w-4" /> Invoice
+              <Button size="sm" className="min-w-[7rem] flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={!!invBusy} onClick={handleDefaultInvoice}>
+                {invBusy === "print" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Printer className="mr-1 h-4 w-4" />} Invoice
               </Button>
-              <Button size="sm" variant="outline" onClick={handleInvoiceAm80}>
-                <Printer className="mr-1 h-4 w-4" /> 80mm by AM
+              <Button size="sm" variant="outline" className="min-w-[7rem] flex-1 border-success/40 text-success" disabled={!!invBusy} onClick={handleShareWhatsApp}>
+                {invBusy === "share" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <MessageCircle className="mr-1 h-4 w-4" />} Share WhatsApp
               </Button>
-              {saleId && (
-                <Button size="sm" variant="outline" onClick={() => setZatcaOpen(true)}>
-                  <FileText className="mr-1 h-4 w-4" /> A4 / ZATCA
-                </Button>
-              )}
             </>
           )}
         </div>
+        {shareReady && (
+          <div className="border-t border-border bg-card px-4 py-3 text-sm">
+            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · +{shareReady.phone} · {shareReady.files.length} image(s)</div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" className="flex-1" onClick={() => setShareReady(null)}>Cancel</Button>
+              <Button size="sm" className="flex-1" onClick={() => { const p = shareReady; setShareReady(null); void sharePrepared(p); }}><MessageCircle className="mr-1 h-4 w-4" /> Send invoice</Button>
+            </div>
+          </div>
+        )}
         {saleId && zatcaOpen && <ZatcaInvoiceDialog saleId={saleId} open={zatcaOpen} onOpenChange={setZatcaOpen} />}
       </DialogContent>
     </Dialog>
