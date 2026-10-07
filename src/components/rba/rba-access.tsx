@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { useConfirm } from "@/hooks/use-confirm";
 import { showActionError } from "@/lib/permission-warning";
-import { ACTION_LABEL, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageViewKey } from "@/lib/rba/registry";
+import { ACTION_LABEL, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey } from "@/lib/rba/registry";
 
 export const db = supabase as any;
 export type Shop = { id: string; name: string };
