@@ -1,4 +1,5 @@
 import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
+import { useUserAccess } from "@/hooks/use-user-access";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +52,7 @@ function normStr(s: string) {
 export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const qc = useQueryClient();
   const sd = useSalesDeliveryPermissions();
+  const rbaAccess = useUserAccess();
   const [editing, setEditing] = useState(false);
   const [zatcaOpen, setZatcaOpen] = useState(false);
   const [invBusy, setInvBusy] = useState<"print" | "share" | null>(null);
@@ -586,7 +588,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
             </>
           ) : (
             <>
-              {<Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
+              {rbaAccess.can("wholesale.sales.edit") && <Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
               <Button size="sm" className="min-w-[7rem] flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={!!invBusy} onClick={handleDefaultInvoice}>
                 {invBusy === "print" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Printer className="mr-1 h-4 w-4" />} Invoice
               </Button>

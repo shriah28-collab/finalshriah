@@ -120,6 +120,20 @@
       "when": 1791345632443,
       "tag": "0016_shared_invoice_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791352677581,
+      "tag": "0017_rules_by_ahsan",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791353061703,
+      "tag": "0018_rba_realtime",
+      "breakpoints": true
     }
   ]
 }

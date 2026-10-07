@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { computeAllowedPages, isReadOnlyRole, type PageKey } from "@/lib/page-access";
+import { useRbaSelf } from "@/hooks/use-rba";
+import { pagesFromKeys } from "@/lib/rba/registry";
 
 export type UserAccess = {
   roles: string[];
@@ -28,10 +30,16 @@ export type UserAccess = {
   loading: boolean;
   hasPage: (key: PageKey) => boolean;
   primaryRoute: string;
+  /** True when Rules By Ahsan controls this user. */
+  rbaActive: boolean;
+  /** Rules By Ahsan action check (always true when the old system applies). */
+  can: (key: string) => boolean;
 };
 
 export function useUserAccess(): UserAccess {
   const { user } = useAuth();
+  const { data: rba, isLoading: rbaLoading } = useRbaSelf();
+
 
   const { data: roles = [], isLoading: rolesLoading } = useQuery({
     queryKey: ["my-roles", user?.id],
@@ -79,11 +87,15 @@ export function useUserAccess(): UserAccess {
     },
   });
 
-  const allowed = computeAllowedPages(roles, grants);
   const isSuperAdmin = roles.includes("super_admin");
   // Treat super_admin as admin everywhere (existing has_role('admin') checks already apply
   // to anyone with the admin row, and super_admins also keep their admin row from the migration).
   const isAdmin = isSuperAdmin || roles.includes("admin");
+  // Rules By Ahsan: when switched on for this (non-admin) user, page access comes only from it.
+  const rbaActive = !!rba?.enabled && !isAdmin;
+  const allowed: PageKey[] = rbaActive
+    ? (pagesFromKeys(rba!.keys) as PageKey[])
+    : computeAllowedPages(roles, grants);
   const isManager = roles.includes("manager");
   const isAccountant = roles.includes("accountant");
   const isCashier = roles.includes("cashier");
@@ -138,8 +150,10 @@ export function useUserAccess(): UserAccess {
     canVerify, canAddPurchase, canAddCashIn, canHandover,
     allowed,
     shopIds, hasAllShops, canAccessShop,
-    loading: !user || rolesLoading || grantsLoading || shopsLoading,
+    loading: !user || rolesLoading || grantsLoading || shopsLoading || rbaLoading,
     hasPage: (k) => isAdmin || allowed.includes(k),
+    rbaActive,
+    can: (key: string) => !rbaActive || rba!.keys.has(key),
     primaryRoute,
   };
 }

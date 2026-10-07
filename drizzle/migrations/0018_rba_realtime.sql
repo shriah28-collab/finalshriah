@@ -1,0 +1,1 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE public.rba_roles, public.rba_role_permissions, public.rba_user_roles, public.rba_user_settings;
