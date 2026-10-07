@@ -1,4 +1,3 @@
-import { useUserAccess } from "@/hooks/use-user-access";
 // Full-screen product picker for Price Compare — independent module with Add/Edit/Delete.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -284,7 +283,7 @@ function ProductRow({
       <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => onEdit(p)}>
         <Pencil className="h-3.5 w-3.5" />
       </Button>
-      {useUserAccess().can("price_compare.delete") && <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive" onClick={() => onDelete(p)}>
+      {true && <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive" onClick={() => onDelete(p)}>
         <Trash2 className="h-3.5 w-3.5" />
       </Button>}
     </div>

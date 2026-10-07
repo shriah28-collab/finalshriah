@@ -1,4 +1,3 @@
-import { useUserAccess } from "@/hooks/use-user-access";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
@@ -79,8 +78,7 @@ export function PriceComparePage() {
 }
 
 function PriceCompareInner() {
-  const pcAccess = useUserAccess();
-  const canDel = pcAccess.can("price_compare.delete"), canEdit = pcAccess.can("price_compare.edit"), canCreate = pcAccess.can("price_compare.create");
+  const canDel = true, canEdit = true, canCreate = true; // Price Compare is not controlled by Rules By Ahsan yet
   const qc = useQueryClient();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [product, setProduct] = useState<PCProduct | null>(null);
