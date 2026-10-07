@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Eye, History, MoreVertical, Pencil, Plus, Power, Search, ShieldCheck, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
+import { ArrowLeft, Copy, Eye, History, MoreVertical, Pencil, Plus, Power, Search, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -492,5 +492,3 @@ function LogList({ data, filter }: { data: RbaData; filter?: { userId?: string; 
   );
 }
 
-// Keep icon import used for the users count elsewhere.
-void UsersIcon;
