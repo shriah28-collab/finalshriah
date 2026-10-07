@@ -19,7 +19,6 @@ export const createRbaUser = createServerFn({ method: "POST" })
     password: z.string().min(6).max(128),
     avatar_url: z.string().url().max(1000).optional().or(z.literal("")),
     active: z.boolean(),
-    shop_ids: z.array(z.string().uuid()).max(50),
   }).refine((d) => !!(d.email || d.username || d.mobile), { message: "Enter a mobile number, email or username" }).parse(i))
   .handler(async ({ data, context }) => {
     await assertManager(context);
@@ -49,14 +48,6 @@ export const createRbaUser = createServerFn({ method: "POST" })
     if (pErr) await fail(pErr.message);
     const { error: pwErr } = await (supabaseAdmin as any).rpc("set_erp_user_password", { _user_id: id, _password: data.password });
     if (pwErr) await fail(pwErr.message);
-    const { error: sErr } = await (supabaseAdmin as any).from("rba_user_settings")
-      .upsert({ user_id: id, enabled: true, access_disabled: false, updated_by: context.userId, updated_at: new Date().toISOString() });
-    if (sErr) await fail(sErr.message);
-    if (data.shop_ids.length) {
-      const { error: shErr } = await (supabaseAdmin as any).from("rba_user_shops")
-        .insert(data.shop_ids.map((shop_id) => ({ user_id: id, shop_id, assigned_by: context.userId })));
-      if (shErr) await fail(shErr.message);
-    }
     if (!data.active) await supabaseAdmin.auth.admin.updateUserById(id, { ban_duration: "876000h" } as any);
     return { id };
   });
