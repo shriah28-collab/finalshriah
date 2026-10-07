@@ -134,6 +134,13 @@
       "when": 1791353061703,
       "tag": "0018_rba_realtime",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791355317637,
+      "tag": "0019_rba_shop_scope",
+      "breakpoints": true
     }
   ]
 }

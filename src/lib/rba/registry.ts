@@ -5,7 +5,9 @@ import { ALL_PAGES } from "@/lib/page-access";
 export type RbaAction =
   | "view" | "create" | "add" | "edit" | "update" | "delete" | "restore" | "approve" | "reject"
   | "print" | "share" | "export" | "import" | "download" | "upload" | "manage" | "configure"
-  | "view_cost" | "view_profit" | "view_sensitive";
+  | "view_cost" | "view_profit" | "view_sensitive"
+  | "view_own" | "view_all" | "edit_own" | "edit_all" | "delete_own" | "delete_all"
+  | "adjust" | "view_balance" | "view_history";
 
 export const ACTION_LABEL: Record<RbaAction, string> = {
   view: "View", create: "Create", add: "Add", edit: "Edit", update: "Update", delete: "Delete",
@@ -13,6 +15,9 @@ export const ACTION_LABEL: Record<RbaAction, string> = {
   export: "Export", import: "Import", download: "Download", upload: "Upload", manage: "Manage",
   configure: "Configure Settings", view_cost: "View Cost", view_profit: "View Profit",
   view_sensitive: "View Sensitive Data",
+  view_own: "View Own", view_all: "View All Shop", edit_own: "Edit Own", edit_all: "Edit All Shop",
+  delete_own: "Delete Own", delete_all: "Delete All Shop", adjust: "Adjust",
+  view_balance: "View Balance", view_history: "View History",
 };
 
 export type RbaSection = { key: string; label: string; actions: RbaAction[] };
@@ -21,7 +26,34 @@ export type RbaModule = { key: string; label: string; pageKey?: string; sections
 const CRUD: RbaAction[] = ["view", "create", "edit", "delete"];
 
 /** Detailed modules. Every app page also gets an automatic "Page access → View". */
+const FIN: RbaAction[] = ["view", "create", "edit", "delete", "approve"];
+
 const DETAILED: RbaModule[] = [
+  {
+    // Shop operations. All checks are per assigned shop (database enforced for shop entries).
+    key: "shop", label: "Shop", pageKey: "shop", sections: [
+      { key: "dashboard", label: "Shop Dashboard", actions: ["view"] },
+      { key: "sales", label: "Sales", actions: ["view_own", "view_all", "create", "edit_own", "edit_all", "delete_own", "delete_all"] },
+      { key: "sale_return", label: "Sale Return", actions: ["view", "create", "edit", "delete"] },
+      { key: "purchase", label: "Purchase", actions: ["view", "create", "edit", "delete"] },
+      { key: "purchase_return", label: "Purchase Return", actions: ["view", "create"] },
+      { key: "withdraw", label: "Withdraw", actions: FIN },
+      { key: "deposit", label: "Deposit", actions: FIN },
+      { key: "expense", label: "Expense", actions: FIN },
+      { key: "cash", label: "Cash", actions: ["view_balance", "view_history", "adjust"] },
+      { key: "products", label: "Products", actions: ["view", "create", "edit", "delete"] },
+      { key: "inventory", label: "Inventory & Stock", actions: ["view", "adjust"] },
+      { key: "transfer", label: "Stock Transfer", actions: ["view", "create"] },
+      { key: "customers", label: "Customers", actions: ["view", "create", "edit", "delete"] },
+      { key: "suppliers", label: "Suppliers", actions: ["view", "create", "edit", "delete"] },
+      { key: "invoice", label: "Invoice", actions: ["print", "share"] },
+      { key: "recent_entries", label: "Recent Entries", actions: ["view"] },
+      { key: "reports", label: "Reports", actions: ["view", "export"] },
+      { key: "cost_price", label: "Cost Price", actions: ["view"] },
+      { key: "profit", label: "Profit", actions: ["view"] },
+      { key: "activity", label: "Activity Logs", actions: ["view"] },
+    ],
+  },
   {
     key: "wholesale", label: "Wholesale", pageKey: "store-admin", sections: [
       { key: "sales", label: "Sales", actions: [...CRUD, "print", "share", "export"] },

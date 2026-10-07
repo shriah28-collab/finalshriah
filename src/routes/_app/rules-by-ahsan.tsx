@@ -20,6 +20,7 @@ import {
 } from "@/lib/rba/api";
 import { PermissionTree, moduleLevel } from "@/components/rba/permission-tree";
 import { RoleBuilder } from "@/components/rba/role-builder";
+import { CreateUserDialog, UserDetailDialog } from "@/components/rba/user-dialogs";
 import { RoleBadge, RoleIcon, ROLE_COLORS } from "@/components/rba/role-visuals";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +98,8 @@ function UsersTab({ data }: { data: RbaData }) {
   const [manage, setManage] = useState<RbaUser | null>(null);
   const [eff, setEff] = useState<RbaUser | null>(null);
   const [hist, setHist] = useState<RbaUser | null>(null);
+  const [details, setDetails] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const refresh = useRefresh();
   const roleById = (id: string) => data.roles.find((r) => r.id === id);
 
@@ -121,6 +124,7 @@ function UsersTab({ data }: { data: RbaData }) {
       <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-[12px] text-muted-foreground">
         Turn on <b>Use Rules By Ahsan</b> for a user to control them with these roles. Users with it off keep the old system. Admins always keep full access.
       </div>
+      <Button className="w-full sm:w-auto" onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" />Create User</Button>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search users" className="pl-9" />
@@ -151,7 +155,11 @@ function UsersTab({ data }: { data: RbaData }) {
                 {u.isAdmin && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">Admin · full access</span>}
                 {u.disabled && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold text-destructive">Access disabled</span>}
               </div>
-              <p className="truncate text-[12px] text-muted-foreground">{u.phone || u.email || "—"}</p>
+              <p className="truncate text-[12px] text-muted-foreground">{u.phone || u.email || "—"}{u.designation ? ` · ${u.designation}` : ""}</p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {u.isAdmin ? "All shops" : u.allShops ? "All shops" : u.shopIds.length ? data.shops.filter((s) => u.shopIds.includes(s.id)).map((s) => s.name).join(", ") : "No shops"}
+                {u.accountDisabled ? " · Account disabled" : ""}
+              </p>
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {u.roleIds.length === 0 && <span className="text-[11px] text-muted-foreground">No roles</span>}
                 {u.roleIds.map((id) => { const r = roleById(id); return r && <RoleBadge key={id} name={r.name} color={r.color} icon={r.icon} muted={r.status !== "active"} />; })}
@@ -161,6 +169,7 @@ function UsersTab({ data }: { data: RbaData }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-9 w-9 shrink-0"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setDetails(u.id)}><Eye className="mr-2 h-4 w-4" />User Details</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setManage(u)}><UserPlus className="mr-2 h-4 w-4" />Manage Roles</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setEff(u)}><Eye className="mr-2 h-4 w-4" />View Effective Permissions</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setHist(u)}><History className="mr-2 h-4 w-4" />Permission History</DropdownMenuItem>
@@ -177,6 +186,11 @@ function UsersTab({ data }: { data: RbaData }) {
           </label>
         </div>
       ))}
+      {creating && <CreateUserDialog data={data} onClose={() => setCreating(false)} onDone={refresh} />}
+      {details && data.users.find((x) => x.id === details) && (
+        <UserDetailDialog key={JSON.stringify(data.users.find((x) => x.id === details))} user={data.users.find((x) => x.id === details)!} data={data}
+          onClose={() => setDetails(null)} onChanged={refresh} LogList={LogList} />
+      )}
       {manage && <ManageRolesDialog user={manage} data={data} onClose={() => setManage(null)} />}
       {eff && <EffectiveDialog user={eff} data={data} onClose={() => setEff(null)} />}
       {hist && <HistoryDialog title={`History — ${hist.name}`} filter={{ userId: hist.id }} data={data} onClose={() => setHist(null)} />}
@@ -453,7 +467,11 @@ const ACTION_TEXT: Record<string, string> = {
   role_created: "Role created", role_edited: "Role edited", role_deleted: "Role deleted", role_disabled: "Role disabled",
   role_enabled: "Role enabled", permission_added: "Permission added", permission_removed: "Permission removed",
   user_assigned: "User assigned to role", user_removed: "User removed from role", multiple_roles_assigned: "Multiple roles assigned",
-  access_changed: "Access changed",
+  access_changed: "Access changed", user_created: "User created", user_edited: "User edited",
+  user_disabled: "User disabled", user_enabled: "User enabled", password_reset: "Password reset",
+  shop_assigned: "Shop assigned", shop_removed: "Shop removed", role_scope_changed: "Role shop scope changed",
+  sale_created: "Sale created", purchase_created: "Purchase created", expense_created: "Expense created",
+  withdraw_created: "Withdraw created", deposit_created: "Deposit created", action_rejected: "Unauthorized action rejected",
 };
 
 function LogTab({ data }: { data: RbaData }) { return <LogList data={data} />; }
