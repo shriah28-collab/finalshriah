@@ -14,6 +14,10 @@ import { cn } from "@/lib/utils";
 import { useEmployeeBalances, sumEmployeeOutstanding } from "@/lib/employee-outstanding";
 import { EmployeeFormDialog } from "@/components/employee-form-dialog";
 import { EmployeeBalanceExportDialog } from "@/components/employee-balance-export-dialog";
+import { EmployeeManageRoles, rolesOf, useRbaAdminData } from "@/components/rba/employee-role-access";
+import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MoreVertical, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/_app/employees/")({
   component: EmployeesIndex,
@@ -37,6 +41,20 @@ function EmployeesIndex() {
   const [shopFilter, setShopFilter] = useState<string>("all");
   const [addOpen, setAddOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [rolesFor, setRolesFor] = useState<string | null>(null);
+  const rba = useRbaAdminData();
+  /** Role & status info per employee, from the linked login's Rules By Ahsan assignments. */
+  const info = useMemo(() => {
+    const m = new Map<string, { userId: string | null; status: "active" | "inactive" | "no_login"; isAdmin: boolean; roles: { id: string; roleId: string; name: string; off: boolean }[] }>();
+    if (!rba.data) return m;
+    for (const e of rba.data.employees) {
+      const u = e.userId ? rba.data.users.find((x) => x.id === e.userId) : undefined;
+      m.set(e.id, { userId: e.userId, isAdmin: !!u?.isAdmin, status: !u ? "no_login" : u.disabled ? "inactive" : "active", roles: rolesOf(u, rba.data) });
+    }
+    return m;
+  }, [rba.data]);
 
   const { data: shops = [] } = useQuery({
     queryKey: ["shops-active"],
@@ -56,15 +74,21 @@ function EmployeesIndex() {
     const q = search.trim().toLowerCase();
     return employees.filter((e: EmployeeBalance) => {
       if (shopFilter !== "all" && e.shop_id !== shopFilter) return false;
+      const inf = info.get(e.id);
+      if (statusFilter === "active" && inf?.status !== "active") return false;
+      if (statusFilter === "inactive" && inf?.status === "active") return false;
+      if (statusFilter === "no_role" && (inf?.isAdmin || (inf?.roles.length ?? 0) > 0)) return false;
+      if (roleFilter !== "all" && !inf?.roles.some((r) => r.roleId === roleFilter)) return false;
       if (!q) return true;
       return (
+        (inf?.roles ?? []).some((r) => r.name.toLowerCase().includes(q)) ||
         e.name.toLowerCase().includes(q) ||
         (e.mobile ?? "").toLowerCase().includes(q) ||
         (e.iqama ?? "").toLowerCase().includes(q) ||
         (e.shop_name ?? "").toLowerCase().includes(q)
       );
     });
-  }, [employees, search, shopFilter]);
+  }, [employees, search, shopFilter, statusFilter, roleFilter, info]);
 
   const totals = useMemo(() => {
     return {
@@ -115,7 +139,7 @@ function EmployeesIndex() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, mobile, iqama…"
+            placeholder="Search by name, mobile, iqama, role…"
             className="pl-9"
             maxLength={80}
           />
@@ -127,6 +151,26 @@ function EmployeesIndex() {
             {shops.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
           </SelectContent>
         </Select>
+        {rba.isAdmin && rba.data && (
+          <>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="sm:w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Employees</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="inactive">Inactive / No login</SelectItem>
+                <SelectItem value="no_role">No Role</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="sm:w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Any role</SelectItem>
+                {rba.data.roles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
+        )}
       </div>
 
       {/* List */}
@@ -173,8 +217,34 @@ function EmployeesIndex() {
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                {rba.isAdmin && info.get(e.id) ? (() => { const inf = info.get(e.id)!; return (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); }} className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-muted" aria-label="Employee menu"><MoreVertical className="h-4 w-4" /></button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" onClick={(ev) => ev.stopPropagation()}>
+                      <DropdownMenuLabel className="text-[11px]">Roles</DropdownMenuLabel>
+                      {inf.isAdmin ? <DropdownMenuItem disabled>Admin · full access</DropdownMenuItem>
+                        : inf.roles.length ? inf.roles.map((r) => <DropdownMenuItem key={r.id} disabled>{r.name}{r.off ? " — Disabled" : ""}</DropdownMenuItem>)
+                        : <DropdownMenuItem disabled>No Role Assigned</DropdownMenuItem>}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem disabled={!inf.userId || inf.isAdmin} onClick={() => inf.userId && setRolesFor(inf.userId)}>
+                        <ShieldCheck className="mr-2 h-4 w-4" />{inf.userId ? "Manage Roles" : "Manage Roles (link a login first)"}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ); })() : <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />}
               </div>
+              {rba.isAdmin && info.get(e.id) && (() => { const inf = info.get(e.id)!; return (
+                <div className="mt-2 flex flex-wrap items-center gap-1">
+                  {inf.isAdmin ? <Badge variant="secondary">Admin</Badge>
+                    : inf.roles.length ? <Badge variant={inf.roles[0].off ? "outline" : "default"}>{inf.roles[0].name}{inf.roles.length > 1 ? ` +${inf.roles.length - 1}` : ""}</Badge>
+                    : <Badge variant="outline">No Role Assigned</Badge>}
+                  <Badge variant="outline" className={cn(inf.status === "active" ? "text-success" : "text-muted-foreground")}>
+                    {inf.status === "active" ? "Active" : inf.status === "inactive" ? "Inactive" : "No login"}
+                  </Badge>
+                </div>
+              ); })()}
 
               <div className="mt-3 flex items-end justify-between">
                 <div>
@@ -203,6 +273,7 @@ function EmployeesIndex() {
       )}
 
       <EmployeeFormDialog open={addOpen} onOpenChange={setAddOpen} />
+      {rolesFor && <EmployeeManageRoles userId={rolesFor} onClose={() => setRolesFor(null)} />}
       <EmployeeBalanceExportDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );

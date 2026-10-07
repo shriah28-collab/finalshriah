@@ -1,4 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
+import { EmployeeRoleAccess } from "@/components/rba/employee-role-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -265,6 +266,8 @@ function EmployeeDetail() {
           )}
         </CardContent>
       </Card>
+
+      <EmployeeRoleAccess userId={employee.user_id} />
 
       {/* Action buttons */}
       <div className="grid grid-cols-2 gap-2">
