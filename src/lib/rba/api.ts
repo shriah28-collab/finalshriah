@@ -10,24 +10,37 @@ export type RbaRole = {
 export type RbaUser = {
   id: string; name: string; email: string | null; phone: string | null; avatar: string | null;
   isAdmin: boolean; enabled: boolean; disabled: boolean; roleIds: string[];
+  accountDisabled: boolean; employeeId: string | null; designation: string | null; notes: string | null;
+  allShops: boolean; shopIds: string[];
+  /** role_id -> shop ids (absent = role applies to all the user's shops). */
+  roleScopes: Record<string, string[]>;
 };
+export type RbaShop = { id: string; name: string };
 export type RbaData = {
   roles: RbaRole[];
   rolePerms: Record<string, Set<string>>;
   users: RbaUser[];
+  shops: RbaShop[];
 };
 
 function chk<T>(r: { data: T; error: any }): T { if (r.error) throw r.error; return r.data; }
 
 export async function loadRbaData(): Promise<RbaData> {
-  const [roles, rp, ur, st, profiles, oldRoles] = await Promise.all([
+  const [roles, rp, ur, st, profiles, oldRoles, shops, us, urs] = await Promise.all([
     db.from("rba_roles").select("*").order("name"),
     db.from("rba_role_permissions").select("role_id,permission_key"),
     db.from("rba_user_roles").select("user_id,role_id"),
     db.from("rba_user_settings").select("*"),
     db.from("profiles").select("*"),
     db.from("user_roles").select("user_id,role"),
+    db.from("shops").select("id,name").order("name"),
+    db.from("rba_user_shops").select("user_id,shop_id"),
+    db.from("rba_user_role_shops").select("user_id,role_id,shop_id").eq("status", "active"),
   ]);
+  const shopsBy: Record<string, string[]> = {};
+  for (const r of chk<any[]>(us) ?? []) (shopsBy[r.user_id] ??= []).push(r.shop_id);
+  const scopes: Record<string, Record<string, string[]>> = {};
+  for (const r of chk<any[]>(urs) ?? []) ((scopes[r.user_id] ??= {})[r.role_id] ??= []).push(r.shop_id);
   const rolePerms: Record<string, Set<string>> = {};
   for (const r of chk<any[]>(rp) ?? []) (rolePerms[r.role_id] ??= new Set()).add(r.permission_key);
   const byUser: Record<string, string[]> = {};
@@ -38,12 +51,15 @@ export async function loadRbaData(): Promise<RbaData> {
   const users: RbaUser[] = (chk<any[]>(profiles) ?? []).map((p) => ({
     id: p.id,
     name: p.full_name || p.username || (p.email ? String(p.email).split("@")[0] : p.id.slice(0, 6)),
-    email: p.email ?? null, phone: p.phone ?? p.mobile ?? null, avatar: p.avatar_url ?? null,
+    email: p.email ?? null, phone: p.mobile ?? null, avatar: p.avatar_url ?? null,
     isAdmin: admins.has(p.id),
     enabled: !!settings[p.id]?.enabled, disabled: !!settings[p.id]?.access_disabled,
     roleIds: byUser[p.id] ?? [],
+    accountDisabled: !!p.is_disabled, employeeId: p.employee_id ?? null,
+    designation: settings[p.id]?.designation ?? null, notes: settings[p.id]?.notes ?? null,
+    allShops: !!settings[p.id]?.all_shops, shopIds: shopsBy[p.id] ?? [], roleScopes: scopes[p.id] ?? {},
   })).sort((a, b) => a.name.localeCompare(b.name));
-  return { roles: chk<RbaRole[]>(roles) ?? [], rolePerms, users };
+  return { roles: chk<RbaRole[]>(roles) ?? [], rolePerms, users, shops: chk<RbaShop[]>(shops) ?? [] };
 }
 
 export async function log(entry: { action_type: string; target_user_id?: string | null; role_id?: string | null; role_name?: string | null; old_value?: any; new_value?: any }) {
@@ -137,6 +153,52 @@ export function effective(user: RbaUser, data: RbaData): Map<string, string[]> {
   for (const rid of user.roleIds) {
     const r = data.roles.find((x) => x.id === rid);
     if (!r || r.status !== "active") continue;
+    for (const k of data.rolePerms[rid] ?? []) out.set(k, [...(out.get(k) ?? []), r.name]);
+  }
+  return out;
+}
+
+export async function setUserShops(user: RbaUser, next: string[], allShops: boolean, shops: RbaShop[]) {
+  const { data: u } = await supabase.auth.getUser();
+  const add = next.filter((x) => !user.shopIds.includes(x));
+  const rem = user.shopIds.filter((x) => !next.includes(x));
+  if (rem.length) chk(await db.from("rba_user_shops").delete().eq("user_id", user.id).in("shop_id", rem));
+  if (add.length) chk(await db.from("rba_user_shops").insert(add.map((shop_id) => ({ user_id: user.id, shop_id, assigned_by: u.user?.id }))));
+  if (allShops !== user.allShops)
+    chk(await db.from("rba_user_settings").upsert({ user_id: user.id, enabled: user.enabled, access_disabled: user.disabled, all_shops: allShops, updated_by: u.user?.id }).select().single());
+  const nm = (id: string) => shops.find((s) => s.id === id)?.name ?? id;
+  for (const id of add) await log({ action_type: "shop_assigned", target_user_id: user.id, new_value: nm(id) });
+  for (const id of rem) await log({ action_type: "shop_removed", target_user_id: user.id, old_value: nm(id) });
+  if (allShops !== user.allShops) await log({ action_type: "access_changed", target_user_id: user.id, old_value: { all_shops: user.allShops }, new_value: { all_shops: allShops } });
+}
+
+/** Set which shops one role applies to for a user. Empty = all of the user's shops. */
+export async function setRoleScope(user: RbaUser, role: RbaRole, shopIds: string[], shops: RbaShop[]) {
+  const { data: u } = await supabase.auth.getUser();
+  chk(await db.from("rba_user_role_shops").delete().eq("user_id", user.id).eq("role_id", role.id));
+  if (shopIds.length) chk(await db.from("rba_user_role_shops").insert(shopIds.map((shop_id) => ({ user_id: user.id, role_id: role.id, shop_id, assigned_by: u.user?.id }))));
+  const nm = (id: string) => shops.find((s) => s.id === id)?.name ?? id;
+  await log({ action_type: "role_scope_changed", target_user_id: user.id, role_id: role.id, role_name: role.name,
+    old_value: (user.roleScopes[role.id] ?? []).map(nm).join(", ") || "All assigned shops", new_value: shopIds.map(nm).join(", ") || "All assigned shops" });
+}
+
+/** Shops a user may open (mirrors rba_shop_ok). */
+export function userShops(user: RbaUser, data: RbaData): RbaShop[] {
+  if (user.allShops) return data.shops;
+  const ids = new Set([...user.shopIds, ...Object.values(user.roleScopes).flat()]);
+  return data.shops.filter((s) => ids.has(s.id));
+}
+
+/** Effective permissions in one shop (mirrors rba_allows_shop). */
+export function effectiveForShop(user: RbaUser, data: RbaData, shopId: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (user.disabled) return out;
+  const inUserShops = user.allShops || user.shopIds.includes(shopId);
+  for (const rid of user.roleIds) {
+    const r = data.roles.find((x) => x.id === rid);
+    if (!r || r.status !== "active") continue;
+    const sc = user.roleScopes[rid];
+    if (sc && sc.length ? !sc.includes(shopId) : !inUserShops) continue;
     for (const k of data.rolePerms[rid] ?? []) out.set(k, [...(out.get(k) ?? []), r.name]);
   }
   return out;
