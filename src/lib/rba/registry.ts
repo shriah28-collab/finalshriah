@@ -14,6 +14,10 @@ export const ACTION_LABEL: Record<string, string> = {
   delete_own: "Delete Own", delete_assigned: "Delete Assigned Cashiers", delete_all: "Delete All Shop Entries",
   transactions_view: "View Transactions", transactions_create: "Add Transactions", transactions_edit: "Edit Transactions",
   categories_manage: "Manage Categories", folders_manage: "Manage Shops",
+  banners_manage: "Manage Banners", ads_manage: "Manage Ads", popups_manage: "Manage Popup Ads", notifications_manage: "Manage Notifications",
+  categories: "Category", customer_ledger: "Customer Ledger", alerts: "Alert", banner_ads: "Banner Ads", website_banners: "Website Banners",
+  website_settings: "Website Settings", invoice_settings: "Invoice Settings", suppliers_menu: "Suppliers", stock_count: "Stock Count",
+  import_vyapar: "Import (Vyapar)", report_export: "Export Wholesale Report", customize_tabs: "Customize Tabs",
 };
 
 export type RbaFeature = { key: string; label: string; actions: string[]; viewOnly?: string[] };
@@ -22,20 +26,28 @@ export type RbaPage = { key: string; label: string; pageKey: PageKey; features: 
 const SHOP_ENTRY_ACTIONS = ["view_all", "view", "view_own", "view_assigned", "create", "edit_own", "edit_assigned", "edit_all", "delete_own", "delete_assigned", "delete_all", "share", "print"];
 const shopFeature = (key: string, label: string): RbaFeature => ({ key, label, actions: SHOP_ENTRY_ACTIONS, viewOnly: ["view", "view_own"] });
 const crud = ["view", "create", "edit", "delete"];
+/** Items inside the Wholesale 3-dot menu — each one has its own permission. */
+export const MORE_MENU_ITEMS = ["categories", "customer_ledger", "alerts", "banner_ads", "website_banners", "website_settings", "invoice_settings", "suppliers_menu", "stock_count", "import_vyapar", "report_export", "customize_tabs"];
 
 export const RBA_PAGES: RbaPage[] = [
   { key: "shop", label: "Shop Page", pageKey: "shop", shopScoped: true, features: [
     shopFeature("sale", "Sale"), shopFeature("withdraw", "Withdraw"), shopFeature("purchase", "Purchase"), shopFeature("expense", "Expense"),
   ] },
   { key: "wholesale", label: "Wholesale", pageKey: "store-admin", features: [
-    { key: "sale", label: "Sale", actions: [...crud, "print", "share"] },
-    { key: "purchase", label: "Purchase", actions: [...crud, "print"] },
+    { key: "dashboard", label: "Dashboard", actions: ["view"] },
+    { key: "sale", label: "Sale", actions: ["view", "view_all", "create", "edit", "delete", "share", "print", "export"], viewOnly: ["view", "view_all"] },
+    { key: "purchase", label: "Purchase", actions: ["view", "view_all", "create", "edit", "delete", "share", "print", "export"], viewOnly: ["view", "view_all"] },
     { key: "sale_return", label: "Sale Return", actions: [...crud, "print", "share"] },
-    { key: "customers", label: "Customers", actions: crud },
-    { key: "suppliers", label: "Suppliers", actions: crud },
+    { key: "customers", label: "Customers", actions: [...crud, "share", "export"] },
+    { key: "orders", label: "Orders", actions: ["view", "edit", "delete", "share"] },
+    { key: "expense", label: "W. Expense", actions: ["view", "view_all", "create", "edit", "delete", "share", "print"], viewOnly: ["view", "view_all"] },
+    { key: "payment", label: "Payment", actions: ["view", "create", "edit", "delete"] },
+    { key: "website", label: "Website", actions: ["view", "banners_manage", "ads_manage", "popups_manage", "notifications_manage"] },
     { key: "products", label: "Products", actions: [...crud, "view_cost"] },
+    { key: "suppliers", label: "Suppliers", actions: crud },
     { key: "invoice", label: "Invoice", actions: ["print", "share"] },
     { key: "reports", label: "Reports", actions: ["view", "export", "view_cost", "view_profit"] },
+    { key: "more_menu", label: "3-Dot Menu", actions: ["view", ...MORE_MENU_ITEMS] },
   ] },
   { key: "important_papers", label: "Important Papers", pageKey: "company-vault", features: [
     { key: "", label: "Documents", actions: ["create", "edit", "delete", "share", "download", "view_sensitive"] },

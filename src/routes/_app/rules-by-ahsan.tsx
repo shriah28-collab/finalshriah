@@ -608,7 +608,7 @@ function PageSection({ page: p, keys, set, only }: { page: RbaPage; keys: Set<st
                   const k = featureKey(p, f, a);
                   return (
                     <label key={a} className="flex items-center gap-1.5 text-[13px]">
-                      <Checkbox checked={keys.has(k)} onCheckedChange={(c) => set([k], !!c)} />{ACTION_LABEL[a] ?? a}
+                      <Checkbox checked={keys.has(k)} onCheckedChange={(c) => set(!c || p.key !== "wholesale" ? [k] : [k, vk, ...(f.actions.includes("view") ? [featureKey(p, f, "view")] : [])], !!c)} />{ACTION_LABEL[a] ?? a}
                     </label>
                   );
                 })}
