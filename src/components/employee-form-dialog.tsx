@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
+import { EmployeeRoleAccess } from "@/components/rba/employee-role-access";
 
 export type EmployeeRow = {
   id: string;
@@ -136,7 +137,7 @@ export function EmployeeFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editing ? "Edit employee" : "Add employee"}</DialogTitle>
         </DialogHeader>
@@ -202,6 +203,8 @@ export function EmployeeFormDialog({
               Link this employee to a login user so they can submit their own Employee Expenses.
             </p>
           </div>
+
+          <EmployeeRoleAccess userId={userId || null} />
 
 
 
