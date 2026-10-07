@@ -40,7 +40,8 @@ const db = supabase as any;
 type Shop = { id: string; name: string };
 type Cashier = { id: string; name: string; shop_id: string };
 type Role = { id: string; name: string; description: string | null; icon: string; status: string; keys: Set<string>; users: number };
-type Assign = { id: string; userId: string; roleId: string; status: string; allShops: boolean; shopIds: string[]; cashierIds: string[] };
+type Assign = { id: string; userId: string; roleId: string; status: string; allShops: boolean; scope: Scope; shopIds: string[]; cashierIds: string[] };
+type Scope = "specific" | "all_view" | "hide";
 type U = { id: string; name: string; contact: string | null; mobile: string | null; disabled: boolean; isAdmin: boolean; assigns: Assign[] };
 type Data = { users: U[]; shops: Shop[]; cashiers: Cashier[]; roles: Role[] };
 const chk = (r: any) => { if (r?.error) throw r.error; return r; };
@@ -51,7 +52,7 @@ async function load(): Promise<Data> {
     db.from("user_roles").select("user_id,role"),
     db.from("rba_roles").select("id,name,description,icon,status").order("name"),
     db.from("rba_role_permissions").select("role_id,permission_key"),
-    db.from("rba_user_roles").select("id,user_id,role_id,status,all_shops"),
+    db.from("rba_user_roles").select("id,user_id,role_id,status,all_shops,shop_scope"),
     db.from("rba_role_shop_scope").select("user_role_id,shop_id"),
     db.from("rba_role_cashier_scope").select("user_role_id,cashier_id"),
     db.from("shops").select("id,name").eq("is_deleted", false).order("name"),
@@ -62,7 +63,7 @@ async function load(): Promise<Data> {
   const keysBy: Record<string, Set<string>> = {};
   for (const r of rp.data) (keysBy[r.role_id] ??= new Set()).add(r.permission_key);
   const assigns: Assign[] = ur.data.map((a: any) => ({
-    id: a.id, userId: a.user_id, roleId: a.role_id, status: a.status, allShops: a.all_shops,
+    id: a.id, userId: a.user_id, roleId: a.role_id, status: a.status, allShops: a.all_shops, scope: (a.shop_scope ?? (a.all_shops ? "all_view" : "specific")) as Scope,
     shopIds: ss.data.filter((x: any) => x.user_role_id === a.id).map((x: any) => x.shop_id),
     cashierIds: cs.data.filter((x: any) => x.user_role_id === a.id).map((x: any) => x.cashier_id),
   }));
@@ -144,7 +145,8 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
       </div>
       {list.map((u) => {
         const shopIds = [...new Set(u.assigns.flatMap((a) => a.shopIds))];
-        const allShops = u.assigns.some((a) => a.allShops);
+        const allShops = u.assigns.some((a) => a.scope === "all_view");
+        const hidden = u.assigns.length > 0 && u.assigns.every((a) => a.scope === "hide");
         return (
           <div key={u.id} className="rounded-2xl border border-border/60 bg-card p-3">
             <div className="flex items-start gap-2">
@@ -169,7 +171,7 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
               {u.isAdmin ? <Badge variant="secondary">Admin · full access</Badge>
                 : u.assigns.length ? u.assigns.map((a) => <Badge key={a.id} variant={a.status === "active" ? "default" : "outline"}>{roleName(a.roleId)}</Badge>)
                 : <Badge variant="outline">No role · old system</Badge>}
-              {!u.isAdmin && (allShops ? <Badge variant="secondary">All shops</Badge> : shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>))}
+              {!u.isAdmin && (allShops ? <Badge variant="secondary">ALL SHOP VIEW</Badge> : hidden ? <Badge variant="outline">ALL SHOP HIDE</Badge> : shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>))}
             </div>
             {!u.isAdmin && (
               <Button size="sm" className="mt-2 w-full" variant="outline" onClick={() => setManage(u.id)}><ShieldCheck className="mr-1 h-3.5 w-3.5" />Manage Access</Button>
@@ -297,7 +299,7 @@ function ManageAccessDialog({ user, data, onClose, refresh, onEffective }: { use
                 </div>
                 {shopRole && (
                   <div className="mt-2 flex flex-wrap gap-1">
-                    {a.allShops ? <Badge variant="secondary">All shops</Badge> : a.shopIds.length ? a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>) : <Badge variant="destructive">No shop</Badge>}
+                    {a.scope === "all_view" ? <Badge variant="secondary">ALL SHOP VIEW</Badge> : a.scope === "hide" ? <Badge variant="outline">ALL SHOP HIDE</Badge> : a.shopIds.length ? a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>) : <Badge variant="outline">No shop selected</Badge>}
                     {a.cashierIds.length ? a.cashierIds.map((id) => <Badge key={id} variant="outline">{cashierName(id)}</Badge>) : <Badge variant="outline">All cashiers</Badge>}
                   </div>
                 )}
@@ -322,29 +324,30 @@ function ManageAccessDialog({ user, data, onClose, refresh, onEffective }: { use
 function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U; data: Data; assign: Assign | null; onClose: () => void; onSaved: () => void }) {
   const taken = new Set(user.assigns.map((a) => a.roleId));
   const [roleId, setRoleId] = useState(assign?.roleId ?? "");
-  const [allShops, setAllShops] = useState(assign?.allShops ?? false);
+  const [scope, setScope] = useState<Scope>(assign?.scope ?? "specific");
+  const allShops = scope === "all_view";
   const [shopIds, setShopIds] = useState<string[]>(assign?.shopIds ?? []);
   const [cashierIds, setCashierIds] = useState<string[]>(assign?.cashierIds ?? []);
   const [busy, setBusy] = useState(false);
   const role = data.roles.find((r) => r.id === roleId);
   const shopRole = !!role && [...role.keys].some(isShopKey);
-  const cashierOpts = data.cashiers.filter((c) => allShops || shopIds.includes(c.shop_id));
+  const cashierOpts = scope === "hide" ? [] : data.cashiers.filter((c) => allShops || shopIds.includes(c.shop_id));
   const shopName = (id: string) => data.shops.find((x) => x.id === id)?.name ?? "";
   const toggleIn = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
 
   const save = async () => {
     if (!roleId) return toast.error("Choose a role");
-    if (shopRole && !allShops && !shopIds.length) return toast.error("Choose at least one shop, or All Shops");
     setBusy(true);
     try {
       const { data: me } = await supabase.auth.getUser();
       let id = assign?.id;
-      const all = shopRole && allShops;
-      if (id) chk(await db.from("rba_user_roles").update({ all_shops: all }).eq("id", id));
-      else id = chk(await db.from("rba_user_roles").insert({ user_id: user.id, role_id: roleId, status: "active", all_shops: all, assigned_by: me.user?.id }).select("id").single()).data.id;
+      const sc: Scope = shopRole ? scope : "hide";
+      const all = sc === "all_view";
+      if (id) chk(await db.from("rba_user_roles").update({ all_shops: all, shop_scope: sc }).eq("id", id));
+      else id = chk(await db.from("rba_user_roles").insert({ user_id: user.id, role_id: roleId, status: "active", all_shops: all, shop_scope: sc, assigned_by: me.user?.id }).select("id").single()).data.id;
       chk(await db.from("rba_role_shop_scope").delete().eq("user_role_id", id));
       chk(await db.from("rba_role_cashier_scope").delete().eq("user_role_id", id));
-      const sIds = shopRole && !allShops ? shopIds : [];
+      const sIds = shopRole && scope === "specific" ? shopIds : [];
       const cIds = shopRole ? cashierIds.filter((c) => cashierOpts.some((o) => o.id === c)) : [];
       if (sIds.length) chk(await db.from("rba_role_shop_scope").insert(sIds.map((shop_id) => ({ user_role_id: id, shop_id }))));
       if (cIds.length) chk(await db.from("rba_role_cashier_scope").insert(cIds.map((cashier_id) => ({ user_role_id: id, cashier_id }))));
@@ -374,10 +377,16 @@ function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U; data:
             <>
               <section>
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step 2 · Shop scope</p>
-                <label className="mb-1 flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-sm">All shops
-                  <Switch checked={allShops} onCheckedChange={setAllShops} />
-                </label>
-                {!allShops && data.shops.map((s) => (
+                <p className="mb-1.5 text-[12px] text-muted-foreground">Optional. All Shop View only widens where the ticked permissions apply — it never adds Create, Edit or Delete.</p>
+                {([["specific", "Specific Shops"], ["all_view", "All Shop View"], ["hide", "All Shop Hide"]] as [Scope, string][]).map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setScope(v)}
+                    className={`mb-1 flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${scope === v ? "border-primary bg-primary/5" : "border-border/60"}`}>
+                    <span className={`h-3.5 w-3.5 rounded-full border ${scope === v ? "border-[5px] border-primary" : "border-muted-foreground"}`} />{l}
+                  </button>
+                ))}
+                {scope === "all_view" && <Badge variant="secondary" className="mt-1">ALL SHOP VIEW</Badge>}
+                {scope === "hide" && <Badge variant="outline" className="mt-1">ALL SHOP HIDE · no shop visibility</Badge>}
+                {scope === "specific" && data.shops.map((s) => (
                   <label key={s.id} className="mb-1 flex items-center gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
                     <Checkbox checked={shopIds.includes(s.id)} onCheckedChange={(c) => setShopIds(toggleIn(shopIds, s.id, !!c))} />{s.name}
                   </label>
@@ -426,7 +435,7 @@ function EffectiveDialog({ user, data, onClose }: { user: U; data: Data; onClose
                 <div key={x.a.id} className="rounded-lg border border-border/60 p-2">
                   <p className="text-[12px] font-medium">{x.r.name} works in</p>
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {x.a.allShops ? <Badge variant="secondary">All shops</Badge> : x.a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>)}
+                    {x.a.scope === "all_view" ? <Badge variant="secondary">ALL SHOP VIEW</Badge> : x.a.scope === "hide" ? <Badge variant="outline">ALL SHOP HIDE</Badge> : x.a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>)}
                     {x.a.cashierIds.length ? x.a.cashierIds.map((id) => <Badge key={id} variant="outline">{cashierName(id)}</Badge>) : <Badge variant="outline">All cashiers</Badge>}
                   </div>
                 </div>
