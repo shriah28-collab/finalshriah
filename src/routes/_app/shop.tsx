@@ -78,6 +78,7 @@ function shopEntryAmount(e: any): number {
 import { WithdrawSlipScan } from "@/components/withdraw-slip-scan";
 import { DuplicateWarningDialog, type DuplicateWarningKind } from "@/components/duplicate-warning-dialog";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { showActionError } from "@/lib/permission-warning";
 
 export const Route = createFileRoute("/_app/shop")({
   validateSearch: (s: Record<string, unknown>): { edit?: string; detail?: string; highlight?: string; date?: string; shop?: string } => ({
@@ -356,6 +357,13 @@ function ShopPage() {
 
   // Shop type awareness — Simple Cash shops use a stripped-down workflow.
   const currentShop = shops.find((s) => s.id === shopId) ?? null;
+  // Rules By Ahsan: keep the selected entry type to one this user may create in this shop.
+  useEffect(() => {
+    if (editing || !shopId || !access.rbaActive || canKind(kind, shopId)) return;
+    const first = (["sale", "expense", "purchase", "withdraw"] as const).find((k) => canKind(k, shopId));
+    if (first) setKind(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopId, kind, editing, access.rbaActive, access.canShop]);
   const simpleMode = isSimpleShop(currentShop);
   // Force kind into the simple-shop allowed set whenever the user switches shop
   useEffect(() => {
