@@ -1,3 +1,4 @@
+import { useRbaSelf } from "@/hooks/use-rba";
 // Company Vault — shared types, status maths, permissions and file helpers.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -172,6 +173,12 @@ export function attentionItems(docs: VaultDoc[], actions: VaultAction[], version
 }
 
 // ---------- permissions ----------
+const VAULT_RBA: Record<string, string> = {
+  add_documents: "create", edit_documents: "edit", delete_documents: "delete", view_transactions: "transactions_view",
+  add_transactions: "transactions_create", edit_transactions: "transactions_edit", manage_categories: "categories_manage", manage_folders: "folders_manage",
+};
+/** Mirrors the database rba_vault_key() mapping. */
+export const vaultRbaKey = (cap: string) => `important_papers.${VAULT_RBA[cap] ?? cap}`;
 export function useVaultPermissions() {
   const { user } = useAuth();
   const q = useQuery({
@@ -188,7 +195,9 @@ export function useVaultPermissions() {
   });
   const roles = q.data?.roles ?? [];
   const isAdmin = roles.includes("admin") || roles.includes("super_admin");
-  const can = (cap: VaultCap) => isAdmin || roles.some((r) => (q.data?.perms[cap] ?? []).includes(r));
+  const rba = useRbaSelf().data;
+  const can = (cap: VaultCap) => isAdmin
+    || (rba?.enabled ? rba.keys.has(vaultRbaKey(cap)) : roles.some((r) => (q.data?.perms[cap] ?? []).includes(r)));
   return { loading: q.isLoading, isAdmin, can, roles, perms: q.data?.perms ?? {} };
 }
 
