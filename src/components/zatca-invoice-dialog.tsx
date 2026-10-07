@@ -1,19 +1,25 @@
-// New ZATCA invoice (A4 + 88mm). Completely separate from "80mm by AM".
-import { useEffect, useState } from "react";
+// ZATCA invoice detail: A4 (new system), 80mm by AM (existing, reused untouched), XML, status, notes.
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, FileText, Printer, ShieldCheck, AlertTriangle, Building2 } from "lucide-react";
+import { Loader2, FileText, Printer, ShieldCheck, AlertTriangle, Building2, FileCode2, Eye, MinusCircle, PlusCircle, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { showActionError } from "@/lib/permission-warning";
 import {
-  decideType, fetchInvoiceForSale, fetchSeller, fmt, issueInvoiceForSale, loadSaleContext,
-  missingForSeller, missingForStandard, computeFromSale, STATUS_LABEL, type ZatcaInvoiceRecord,
+  decideType, fetchEvents, fetchInvoiceForSale, fetchNotes, fetchSeller, fmt, issueInvoiceForSale, loadSaleContext,
+  missingForSeller, missingForStandard, computeFromSale, STATUS_LABEL, STATUS_TONE, DOC_LABEL, type ZatcaInvoiceRecord,
 } from "@/lib/zatca/engine";
-import { build88Html, buildA4Html, printHtml } from "@/lib/zatca/layouts";
+import { buildA4Html, printHtml } from "@/lib/zatca/layouts";
+import { finalizeZatcaDocument } from "@/lib/zatca/zatca.functions";
+import { buildAm80DataFromSaleId } from "@/lib/invoice-am80/from-sale";
+import { openInvoiceAm80 } from "@/lib/invoice-am80/share";
+import { ZatcaNoteDialog } from "@/components/zatca-note-dialog";
+import { cn } from "@/lib/utils";
 
 const BUYER_FIELDS: [string, string][] = [
   ["vat_number", "VAT number"], ["cr_number", "CR number"], ["name_ar", "Arabic name"],
@@ -26,53 +32,102 @@ const SELLER_FIELDS: [string, string][] = [
   ["district", "District"], ["city", "City"], ["postal_code", "Postal code"], ["phone", "Phone"],
 ];
 
+export function ZatcaStatusPill({ status }: { status: string }) {
+  const tone = STATUS_TONE(status);
+  const Icon = tone === "ok" ? CheckCircle2 : tone === "bad" ? XCircle : AlertTriangle;
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+      tone === "ok" ? "bg-primary/15 text-primary" : tone === "bad" ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")}>
+      <Icon className="h-3 w-3" /> {STATUS_LABEL[status] ?? status}
+    </span>
+  );
+}
+
+function downloadXml(r: ZatcaInvoiceRecord) {
+  if (!r.signed_xml) return toast.error("The electronic file isn't generated yet. Tap Generate / Submit.");
+  const blob = new Blob([r.signed_xml], { type: "application/xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `${r.invoice_number}.xml`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
 export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
+  const finalize = useServerFn(finalizeZatcaDocument);
   const key = ["zatca-invoice", saleId];
   const q = useQuery({
     queryKey: key, enabled: open,
     queryFn: async () => {
       const [inv, ctx, seller] = await Promise.all([fetchInvoiceForSale(saleId), loadSaleContext(saleId), fetchSeller()]);
-      return { inv, ctx, seller };
+      const notes = inv ? await fetchNotes(inv.id) : [];
+      const events = inv ? await fetchEvents([inv.id, ...notes.map((n) => n.id)]) : [];
+      return { inv, ctx, seller, notes, events };
     },
   });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [buyerEdit, setBuyerEdit] = useState<Record<string, any> | null>(null);
   const [sellerEdit, setSellerEdit] = useState<Record<string, any> | null>(null);
   const [preview, setPreview] = useState<string>("");
-
-  const inv = q.data?.inv ?? null;
-  useEffect(() => { if (inv) buildA4Html(inv).then(setPreview); else setPreview(""); }, [inv]);
+  const [noteKind, setNoteKind] = useState<"credit" | "debit" | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   if (!open) return null;
+  const inv = q.data?.inv ?? null;
   const ctx = q.data?.ctx;
   const seller = q.data?.seller;
+  const notes = q.data?.notes ?? [];
   const type = ctx ? decideType(ctx.buyer, ctx.isBusiness) : "simplified";
   const draft = ctx ? computeFromSale(ctx.sale as any) : null;
   const buyerMissing = ctx && ctx.isBusiness ? missingForStandard(ctx.buyer) : [];
   const sellerMissing = seller ? missingForSeller(seller) : [];
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
 
+  async function submit(id: string) {
+    setBusy(id);
+    try {
+      const r = await finalize({ data: { id } });
+      toast.message(STATUS_LABEL[r.status] ?? r.status);
+    } catch (e) { showActionError(e); } finally { setBusy(null); refresh(); }
+  }
   async function issue() {
-    setBusy(true);
-    try { await issueInvoiceForSale(saleId, type); toast.success("Invoice issued and locked"); await qc.invalidateQueries({ queryKey: key }); }
-    catch (e) { showActionError(e); } finally { setBusy(false); }
+    setBusy("issue");
+    try { const r = await issueInvoiceForSale(saleId, type); toast.success(`Invoice ${r.invoice_number} issued`); await submit(r.id); }
+    catch (e) { showActionError(e); setBusy(null); }
   }
   async function saveBuyer() {
     if (!ctx?.sale.customer_id || !buyerEdit) return;
     const { error } = await (supabase as any).from("pos_customers").update(buyerEdit).eq("id", ctx.sale.customer_id);
     if (error) return showActionError(error);
-    toast.success("Customer details saved"); setBuyerEdit(null); qc.invalidateQueries({ queryKey: key });
+    toast.success("Customer details saved"); setBuyerEdit(null); refresh();
   }
   async function saveSeller() {
     if (!sellerEdit) return;
     const { error } = await (supabase as any).from("zatca_seller_profile").update({ ...sellerEdit, updated_at: new Date().toISOString() }).eq("id", 1);
     if (error) return showActionError(error);
-    toast.success("Business details saved"); setSellerEdit(null); qc.invalidateQueries({ queryKey: key });
+    toast.success("Business details saved"); setSellerEdit(null); refresh();
   }
-  const print = async (fmtKind: "a4" | "88", r: ZatcaInvoiceRecord) => {
-    const html = fmtKind === "a4" ? await buildA4Html(r) : await build88Html(r);
-    printHtml(html);
+  const a4 = async (r: ZatcaInvoiceRecord, mode: "view" | "print") => {
+    const html = await buildA4Html(r, r.doc_type !== "invoice" ? inv?.invoice_number : undefined);
+    if (mode === "print") printHtml(html); else setPreview(html);
   };
+  const am80 = async () => {
+    const d = await buildAm80DataFromSaleId(saleId);
+    if (d) openInvoiceAm80(d); else toast.error("Could not open 80mm by AM");
+  };
+
+  const DocActions = ({ r }: { r: ZatcaInvoiceRecord }) => (
+    <div className="grid grid-cols-2 gap-2">
+      <Button size="sm" variant="outline" onClick={() => a4(r, "view")}><Eye className="mr-1 h-4 w-4" /> View A4</Button>
+      <Button size="sm" onClick={() => a4(r, "print")}><FileText className="mr-1 h-4 w-4" /> Print A4</Button>
+      <Button size="sm" variant="outline" onClick={() => downloadXml(r)}><FileCode2 className="mr-1 h-4 w-4" /> ZATCA XML</Button>
+      {!["cleared", "reported", "warning"].includes(r.zatca_status) && (
+        <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => submit(r.id)}>
+          {busy === r.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1 h-4 w-4" />} Generate / Submit
+        </Button>
+      )}
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -83,20 +138,61 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
         ) : inv ? (
           <div className="space-y-3">
             <div className="rounded-2xl border bg-muted/40 p-4">
-              <div className="text-xs text-muted-foreground">{inv.invoice_type === "standard" ? "Standard Tax Invoice (B2B)" : "Simplified Tax Invoice (B2C)"}</div>
+              <div className="text-xs text-muted-foreground">{DOC_LABEL(inv)} {inv.invoice_type === "standard" ? "(B2B)" : "(B2C)"}</div>
               <div className="text-lg font-bold">{inv.invoice_number}</div>
               <div className="text-2xl font-extrabold">SAR {fmt(inv.totals.total)}</div>
-              <div className="text-xs text-muted-foreground">VAT SAR {fmt(inv.totals.vat)} · Issued {new Date(inv.issued_at).toLocaleString()}</div>
-              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400">
-                <AlertTriangle className="h-3 w-3" /> {STATUS_LABEL[inv.zatca_status] ?? inv.zatca_status}
+              <div className="text-xs text-muted-foreground">VAT SAR {fmt(inv.totals.vat)} · {new Date(inv.issued_at).toLocaleString()}</div>
+              <div className="mt-2"><ZatcaStatusPill status={inv.zatca_status} /></div>
+              {!!inv.validation?.errors?.length && <ul className="mt-2 list-disc pl-4 text-xs text-destructive">{inv.validation.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+              {inv.zatca_status === "integration_not_configured" && <p className="mt-2 text-xs text-muted-foreground">The electronic file and hash are saved. It will be sent once the ZATCA connection is set up in Settings.</p>}
+            </div>
+            <DocActions r={inv} />
+            <Button size="sm" variant="secondary" className="w-full" onClick={am80}><Printer className="mr-1 h-4 w-4" /> View / Print 80mm by AM</Button>
+
+            {preview && (
+              <div className="space-y-1">
+                <iframe title="A4 preview" srcDoc={preview} className="h-96 w-full rounded-xl border bg-background" />
+                <Button size="sm" variant="ghost" className="w-full" onClick={() => setPreview("")}>Close preview</Button>
+              </div>
+            )}
+
+            <div className="rounded-xl border p-3">
+              <div className="mb-2 text-sm font-semibold">Related documents</div>
+              {notes.length === 0 ? <p className="text-xs text-muted-foreground">No credit or debit notes yet.</p> : (
+                <div className="space-y-2">
+                  {notes.map((n) => (
+                    <div key={n.id} className="rounded-lg border p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div><div className="text-sm font-semibold">{n.invoice_number}</div><div className="text-xs text-muted-foreground">{DOC_LABEL(n)} · {new Date(n.issued_at).toLocaleDateString()} · {n.note_reason}</div></div>
+                        <div className="text-right text-sm font-bold">{n.doc_type === "credit" ? "−" : "+"}SAR {fmt(n.totals.total)}</div>
+                      </div>
+                      <div className="mt-1"><ZatcaStatusPill status={n.zatca_status} /></div>
+                      <div className="mt-2"><DocActions r={n} /></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Button size="sm" variant="outline" onClick={() => setNoteKind("credit")}><MinusCircle className="mr-1 h-4 w-4" /> Credit Note</Button>
+                <Button size="sm" variant="outline" onClick={() => setNoteKind("debit")}><PlusCircle className="mr-1 h-4 w-4" /> Debit Note</Button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button onClick={() => print("a4", inv)}><FileText className="mr-1 h-4 w-4" /> A4 ZATCA</Button>
-              <Button variant="outline" onClick={() => print("88", inv)}><Printer className="mr-1 h-4 w-4" /> 88mm ZATCA</Button>
+
+            <div className="rounded-xl border p-3">
+              <button className="w-full text-left text-sm font-semibold" onClick={() => setShowHistory((v) => !v)}>Submission history ({q.data?.events.length ?? 0})</button>
+              {showHistory && (
+                <div className="mt-2 space-y-1">
+                  {(q.data?.events ?? []).map((e: any) => (
+                    <div key={e.id} className="text-xs"><span className="text-muted-foreground">{new Date(e.created_at).toLocaleString()}</span> · {e.event} · <b>{STATUS_LABEL[e.status] ?? e.status}</b>
+                      {e.detail?.validation?.errorMessages?.length ? <div className="text-destructive">{e.detail.validation.errorMessages.map((m: any) => m.message).join("; ")}</div> : null}
+                      {e.detail?.errors?.length ? <div className="text-destructive">{e.detail.errors.join("; ")}</div> : null}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            {preview && <iframe title="A4 preview" srcDoc={preview} className="h-80 w-full rounded-xl border bg-background" />}
-            <p className="text-xs text-muted-foreground">This invoice is locked. To correct it, a credit or debit note will be needed.</p>
+            <p className="text-xs text-muted-foreground">Issued documents are locked. Corrections are made with credit or debit notes.</p>
+            {noteKind && <ZatcaNoteDialog original={inv} notes={notes} kind={noteKind} onClose={() => setNoteKind(null)} onIssued={(id) => { setNoteKind(null); submit(id); }} />}
           </div>
         ) : (
           <div className="space-y-3">
@@ -105,11 +201,8 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
               <div className="text-lg font-bold">{type === "standard" ? "Standard Tax Invoice (B2B)" : "Simplified Tax Invoice (B2C)"}</div>
               {draft && <div className="mt-1 text-sm">Taxable SAR {fmt(draft.totals.taxable)} · VAT SAR {fmt(draft.totals.vat)} · <b>Total SAR {fmt(draft.totals.total)}</b></div>}
             </div>
-
             {sellerMissing.length > 0 && <Warn text={`Your business details are missing: ${sellerMissing.join(", ")}`} />}
-            {ctx.isBusiness && buyerMissing.length > 0 && (
-              <Warn text={`This is a business customer, but these are missing for a Standard invoice: ${buyerMissing.join(", ")}. Until filled in, it will be issued as Simplified.`} />
-            )}
+            {ctx.isBusiness && buyerMissing.length > 0 && <Warn text={`Business customer, but missing for a Standard invoice: ${buyerMissing.join(", ")}. Until filled in, it will be Simplified.`} />}
 
             {ctx.sale.customer_id && (
               <div className="rounded-xl border p-3">
@@ -144,10 +237,11 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
               )}
             </div>
 
-            <Button className="w-full" disabled={busy || sellerMissing.length > 0} onClick={issue}>
+            <Button className="w-full" disabled={!!busy || sellerMissing.length > 0} onClick={issue}>
               {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-1 h-4 w-4" />} Issue invoice
             </Button>
-            <p className="text-xs text-muted-foreground">After issuing, the invoice gets a permanent number and can't be changed. Sending to ZATCA will be added once your business is registered on FATOORA.</p>
+            <Button size="sm" variant="secondary" className="w-full" onClick={am80}><Printer className="mr-1 h-4 w-4" /> View / Print 80mm by AM</Button>
+            <p className="text-xs text-muted-foreground">After issuing, the invoice gets a permanent number and can't be changed.</p>
           </div>
         )}
       </DialogContent>
@@ -156,5 +250,5 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
 }
 
 function Warn({ text }: { text: string }) {
-  return <div className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />{text}</div>;
+  return <div className="flex gap-2 rounded-xl border bg-muted p-3 text-xs"><AlertTriangle className="h-4 w-4 shrink-0" />{text}</div>;
 }
