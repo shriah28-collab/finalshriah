@@ -19,11 +19,12 @@ export type Role = { id: string; name: string; description: string | null; icon:
 export type Assign = { id: string; userId: string; roleId: string; status: string; allShops: boolean; scope: Scope; shopIds: string[]; cashierIds: string[] };
 export type Scope = "specific" | "all_view" | "hide";
 export type U = { id: string; name: string; contact: string | null; mobile: string | null; disabled: boolean; isAdmin: boolean; assigns: Assign[] };
-export type Data = { users: U[]; shops: Shop[]; cashiers: Cashier[]; roles: Role[] };
+export type Emp = { id: string; name: string; userId: string | null; shopName: string | null };
+export type Data = { users: U[]; shops: Shop[]; cashiers: Cashier[]; roles: Role[]; employees: Emp[] };
 export const chk = (r: any) => { if (r?.error) throw r.error; return r; };
 
 export async function loadRbaAdmin(): Promise<Data> {
-  const [profiles, legacy, roles, rp, ur, ss, cs, shops, cashiers] = await Promise.all([
+  const [profiles, legacy, roles, rp, ur, ss, cs, shops, cashiers, emps] = await Promise.all([
     db.from("profiles").select("id,full_name,username,email,mobile,is_disabled"),
     db.from("user_roles").select("user_id,role"),
     db.from("rba_roles").select("id,name,description,icon,status").order("name"),
@@ -33,6 +34,7 @@ export async function loadRbaAdmin(): Promise<Data> {
     db.from("rba_role_cashier_scope").select("user_role_id,cashier_id"),
     db.from("shops").select("id,name").eq("is_deleted", false).order("name"),
     db.from("cashiers").select("id,name,shop_id").eq("is_deleted", false).order("name"),
+    db.from("employees").select("id,name,user_id,shop_name").eq("is_deleted", false).order("name"),
   ]);
   for (const r of [profiles, roles, rp, ur, ss, cs, shops, cashiers]) chk(r);
   const admins = new Set((legacy.data ?? []).filter((r: any) => r.role === "admin" || r.role === "super_admin").map((r: any) => r.user_id));
@@ -51,7 +53,8 @@ export async function loadRbaAdmin(): Promise<Data> {
     mobile: p.mobile ?? null, disabled: !!p.is_disabled, isAdmin: admins.has(p.id),
     assigns: assigns.filter((a) => a.userId === p.id),
   })).sort((a: U, b: U) => a.name.localeCompare(b.name));
-  return { users, shops: shops.data, cashiers: cashiers.data, roles: rolesOut };
+  return { users, shops: shops.data, cashiers: cashiers.data, roles: rolesOut,
+    employees: (emps.data ?? []).map((e: any) => ({ id: e.id, name: e.name, userId: e.user_id ?? null, shopName: e.shop_name ?? null })) };
 }
 
 export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }: { user: U; data: Data; onClose: () => void; refresh: () => void; onEffective: () => void }) {
@@ -254,3 +257,14 @@ export function EffectiveDialog({ user, data, onClose }: { user: U; data: Data; 
   );
 }
 
+
+/** Final keys from active assignments of active roles (union). */
+export function effectiveKeys(user: U, data: Data) {
+  const keys = new Set<string>();
+  for (const a of user.assigns) {
+    const r = data.roles.find((x) => x.id === a.roleId);
+    if (a.status !== "active" || !r || r.status !== "active") continue;
+    r.keys.forEach((k) => { if (!(a.scope === "hide" && k.startsWith("shop."))) keys.add(k); });
+  }
+  return keys;
+}
