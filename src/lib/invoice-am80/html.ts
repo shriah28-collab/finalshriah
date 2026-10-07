@@ -9,6 +9,8 @@ import { zatcaV2TlvBase64, toIsoTimestamp } from "@/lib/invoice-v2/zatca-qr";
 import type { InvoiceV2Data } from "@/lib/invoice-v2/types";
 import { INVOICE_V2_COMPANY, type InvoiceV2Company } from "@/lib/invoice-v2/types";
 import { amountInWordsSAR } from "./words";
+import { computeFromSale } from "@/lib/zatca/engine";
+import { fetchSharedInvoiceSettings, fetchProductInfo, colOn, sellerAddress, type SharedInvoiceSettings } from "@/lib/invoice-shared-settings";
 
 // --- Layout constants ---------------------------------------------------
 // 80mm @ 96dpi ≈ 302px. We render at exactly 302 CSS px so the printed
@@ -50,23 +52,51 @@ function splitNameAr(raw: string): { en: string; ar?: string } {
 
 export async function buildInvoiceAm80Node(
   data: InvoiceV2Data,
-  company: InvoiceV2Company = INVOICE_V2_COMPANY,
+  companyOverride?: InvoiceV2Company,
+  settingsOverride?: { st: SharedInvoiceSettings; seller: any },
 ): Promise<{ node: HTMLDivElement; widthPx: number; heightPx: number; qrDataUrl: string }> {
+  // Shared Invoice Settings (same source as the A4 invoice).
+  let shared = settingsOverride ?? null;
+  if (!shared) { try { shared = await fetchSharedInvoiceSettings(); } catch { shared = null; } }
+  const st = shared?.st;
+  const sel = shared?.seller;
+  const company: InvoiceV2Company & { nameAr?: string; email?: string; website?: string } = companyOverride ?? (sel ? {
+    name: sel.legal_name || INVOICE_V2_COMPANY.name,
+    nameAr: sel.legal_name_ar || undefined,
+    vatNumber: sel.vat_number || INVOICE_V2_COMPANY.vatNumber,
+    crNumber: sel.cr_number || "",
+    address: sellerAddress(sel) || INVOICE_V2_COMPANY.address,
+    phone: sel.phone || "",
+    email: sel.email || "",
+    website: sel.website || "",
+    logoDataUrl: sel.logo_url || undefined,
+  } : INVOICE_V2_COMPANY);
+  const fields = st?.am80_fields ?? [];
+  const showF = (k: string) => (st ? colOn(fields, k) : k !== "sku" && k !== "vat");
+
+  // One calculation engine (same as A4 + XML): halala-exact totals.
+  const calc = computeFromSale({
+    items: data.items.map((it) => ({ name: it.name, qty: it.qty, price: it.price, free_qty: it.freeQty ?? 0 })),
+    total: data.total, paid_amount: data.paidAmount ?? 0,
+  });
+  const T = { taxable: calc.totals.taxable / 100, vat: calc.totals.vat / 100, total: calc.totals.total / 100 };
+  const info = showF("sku") ? await fetchProductInfo(data.items.map((i) => i.productId)).catch(() => new Map()) : new Map();
+
   const iso = toIsoTimestamp(data.timestamp);
   const payload = zatcaV2TlvBase64({
     sellerName: company.name,
     vatNumber: company.vatNumber,
     isoTimestamp: iso,
-    totalInclVat: money(data.total),
-    vatAmount: money(data.vat),
+    totalInclVat: money(T.total),
+    vatAmount: money(T.vat),
   });
   const qrDataUrl = await qrPng(payload);
 
   // Customer / numbers ----------------------------------------------------
-  const subtotal = Math.max(0, data.subtotal - data.vat);
+  const subtotal = T.taxable;
   const prev = data.previousDue ?? 0;
   const paid = data.paidAmount ?? 0;
-  const newDue = data.newDue ?? Math.max(0, prev + data.total - paid);
+  const newDue = data.newDue ?? Math.max(0, prev + T.total - paid);
 
   // Items HTML ------------------------------------------------------------
   // Two-row product layout:
@@ -75,8 +105,10 @@ export async function buildInvoiceAm80Node(
   //   ROW 2: blank Item cell + QTY (center) + RATE (right) + TOTAL (right)
   //          aligned under the header columns.
   const itemsHtml = data.items
-    .map((it) => {
+    .map((it, idx) => {
       const { en, ar } = splitNameAr(it.name);
+      const ln = calc.lines[idx];
+      const sku = it.productId ? info.get(it.productId)?.sku : undefined;
       const fQty = Math.min(Math.max(0, Number(it.freeQty) || 0), Number(it.qty) || 0);
       const total = (it.qty - fQty) * it.price;
       const rQty = Number(it.returnedQty ?? 0);
@@ -85,6 +117,7 @@ export async function buildInvoiceAm80Node(
         <div class="am-item">
           <div class="am-item-name">${escapeHtml(en || "—")}</div>
           ${ar ? `<div class="am-item-name-ar">${escapeHtml(ar)}</div>` : ""}
+          ${showF("sku") && sku ? `<div style="font-size:10px;padding:1px 0 0 2px;">SKU: ${escapeHtml(sku)}</div>` : ""}
           <table class="am-item-row">
             <colgroup>
               <col style="width:46%"><col style="width:16%"><col style="width:18%"><col style="width:20%">
@@ -92,10 +125,11 @@ export async function buildInvoiceAm80Node(
             <tbody><tr>
               <td></td>
               <td class="num c qty-col">${Number(it.qty).toFixed(2)}</td>
-              <td class="num r rate-col">${money(it.price)}</td>
+              <td class="num r rate-col">${showF("unit_price") ? money(it.price) : ""}</td>
               <td class="num r b total-col">${money(total)}</td>
             </tr></tbody>
           </table>
+          ${showF("vat") && ln ? `<div style="font-size:10px;padding:1px 0 0 2px;">VAT ${ln.vat_rate}%: ${money(ln.vat / 100)}</div>` : ""}
           ${fQty > 0 ? `<div style="font-size:10px;color:#047857;font-weight:700;padding:2px 0 0 2px;">Qty ${+it.qty.toFixed(2)} · FREE ${+fQty.toFixed(2)} · Chargeable ${+(it.qty - fQty).toFixed(2)}</div>` : ""}
           ${rQty > 0 ? `<div style="font-size:10px;color:#b45309;font-weight:600;padding:2px 0 0 2px;">Returned: ${rQty.toFixed(2)} · Net Sold: ${netQty.toFixed(2)}</div>` : ""}
         </div>
@@ -104,7 +138,31 @@ export async function buildInvoiceAm80Node(
     })
     .join("");
 
-  const words = amountInWordsSAR(data.total);
+  const words = amountInWordsSAR(T.total);
+  const showBal = st ? st.show_old_balance : true;
+  const showOut = st ? st.show_total_outstanding : true;
+  const balanceHtml = showBal && (prev || paid || (newDue && newDue !== T.total)) ? `
+<hr class="am-divider-dashed" />
+<table class="am-summary">
+  <tbody>
+    <tr><td class="l">${escapeHtml(st?.old_balance_label || "Old Balance")} <span class="ar">الرصيد السابق</span></td><td class="r">SAR ${money(prev)}</td></tr>
+    <tr><td class="l">Current Invoice <span class="ar">الفاتورة الحالية</span></td><td class="r">SAR ${money(T.total)}</td></tr>
+    ${paid ? `<tr><td class="l">Received <span class="ar">المبلغ المستلم</span></td><td class="r">SAR ${money(paid)}</td></tr>` : ""}
+    ${showOut ? `<tr><td class="l b">${escapeHtml(st?.outstanding_label || "New Balance")} <span class="ar">الرصيد الجديد</span></td><td class="r b">SAR ${money(newDue)}</td></tr>` : ""}
+  </tbody>
+</table>` : "";
+  const fl = (on: boolean | undefined, v: string | null | undefined, label: string) => on && v ? `<div class="visit">${label}${escapeHtml(v).replace(/\n/g, "<br/>")}</div>` : "";
+  const extraFooter = !st || !st.show_footer ? "" : [
+    st.footer_text ? `<div class="visit" style="margin-top:3px;">${escapeHtml(st.footer_text).replace(/\n/g, "<br/>")}</div>` : "",
+    fl(st.footer_show_phone, company.phone, "Phone: "),
+    fl(st.footer_show_email, (company as any).email, "Email: "),
+    fl(st.footer_show_website, (company as any).website, ""),
+    fl(st.footer_show_instructions, st.payment_instructions, "Payment: "),
+    st.footer_show_bank && (st.bank_name || st.iban) ? `<div class="visit">${escapeHtml([st.bank_name, st.bank_account_name, st.iban && "IBAN " + st.iban].filter(Boolean).join(" · "))}</div>` : "",
+    fl(st.footer_show_terms, st.default_terms, "Terms: "),
+    st.footer_show_signature ? `<div class="visit" style="margin-top:14px;border-top:1px dashed #000;padding-top:2px;">Signature / التوقيع</div>` : "",
+    st.footer_show_stamp ? `<div class="visit" style="margin-top:14px;border-top:1px dashed #000;padding-top:2px;">Stamp / الختم</div>` : "",
+  ].join("");
 
   // Root node -------------------------------------------------------------
   const node = document.createElement("div");
@@ -233,12 +291,12 @@ export async function buildInvoiceAm80Node(
 <!-- HEADER -->
 <div class="am-header">
   ${company.logoDataUrl ? `<img src="${company.logoDataUrl}" alt="logo" style="max-width:120px;max-height:60px;margin-bottom:2px;" />` : ""}
-  <div class="company-ar ar">${escapeHtml(company.name)}</div>
+  <div class="company-ar ar">${escapeHtml((company as any).nameAr || company.name)}</div>
   <div class="company-en">${escapeHtml(company.name)}</div>
-  <div class="addr ar">${escapeHtml(company.address)}</div>
   <div class="addr">${escapeHtml(company.address)}</div>
-  <div class="addr">Mobile / <span class="ar">رقم الجوال</span>: ${escapeHtml(company.phone)}</div>
+  ${company.phone ? `<div class="addr">Mobile / <span class="ar">رقم الجوال</span>: ${escapeHtml(company.phone)}</div>` : ""}
   <div class="addr">VAT / <span class="ar">الرقم الضريبي</span>: ${escapeHtml(company.vatNumber)}</div>
+  ${company.crNumber ? `<div class="addr">CR / <span class="ar">السجل التجاري</span>: ${escapeHtml(company.crNumber)}</div>` : ""}
 </div>
 
 <hr class="am-divider" />
@@ -286,7 +344,7 @@ export async function buildInvoiceAm80Node(
   <tbody><tr>
     <td class="l">Item<br/><span class="ar" style="font-size:10px;">الصنف</span></td>
     <td class="c qty-col">QTY<br/><span class="ar" style="font-size:10px;">الكمية</span></td>
-    <td class="r rate-col">RATE<br/><span class="ar" style="font-size:10px;">السعر</span></td>
+    <td class="r rate-col">${showF("unit_price") ? `RATE<br/><span class="ar" style="font-size:10px;">السعر</span>` : ""}</td>
     <td class="r total-col">TOTAL<br/><span class="ar" style="font-size:10px;">الإجمالي</span></td>
   </tr></tbody>
 </table>
@@ -297,22 +355,13 @@ ${itemsHtml || `<div class="am-title">No items / لا توجد أصناف</div><
 <table class="am-summary">
   <tbody>
     <tr><td class="l">Subtotal <span class="ar">المجموع الفرعي</span></td><td class="r">SAR ${money(subtotal)}</td></tr>
-    <tr><td class="l">VAT 15% <span class="ar">ضريبة القيمة المضافة ١٥٪</span></td><td class="r">SAR ${money(data.vat)}</td></tr>
-    <tr class="grand"><td class="l">Grand Total <span class="ar">الإجمالي النهائي</span></td><td class="r">SAR ${money(data.total)}</td></tr>
+    <tr><td class="l">VAT 15% <span class="ar">ضريبة القيمة المضافة ١٥٪</span></td><td class="r">SAR ${money(T.vat)}</td></tr>
+    <tr class="grand"><td class="l">Grand Total <span class="ar">الإجمالي النهائي</span></td><td class="r">SAR ${money(T.total)}</td></tr>
   </tbody>
 </table>
 
-<!-- BALANCE -->
-${(prev || paid || (newDue && newDue !== data.total)) ? `
-<hr class="am-divider-dashed" />
-<table class="am-summary">
-  <tbody>
-    <tr><td class="l">Old Balance <span class="ar">الرصيد السابق</span></td><td class="r">SAR ${money(prev)}</td></tr>
-    <tr><td class="l">Received <span class="ar">المبلغ المستلم</span></td><td class="r">SAR ${money(paid)}</td></tr>
-    <tr><td class="l b">New Balance <span class="ar">الرصيد الجديد</span></td><td class="r b">SAR ${money(newDue)}</td></tr>
-  </tbody>
-</table>
-` : ""}
+<!-- BALANCE (account information only — not part of the tax invoice total) -->
+${balanceHtml}
 
 <hr class="am-divider-dashed" />
 <div class="am-words">
@@ -335,6 +384,7 @@ ${(prev || paid || (newDue && newDue !== data.total)) ? `
   <div class="ty-ar ar">شكراً لكم</div>
   <div class="visit">Visit Again</div>
   <div class="visit-ar ar">نتمنى زيارتكم مرة أخرى</div>
+  ${extraFooter}
 </div>
 `;
 
