@@ -7881,6 +7881,15 @@ export type Database = {
         Args: { _action: string; _doc: string; _info?: Json }
         Returns: undefined
       }
+      vault_rba_doc_ok: {
+        Args: {
+          _created_by: string
+          _key: string
+          _ownable?: boolean
+          _shop: string
+        }
+        Returns: boolean
+      }
       vault_row_visible: {
         Args: {
           _created_by: string

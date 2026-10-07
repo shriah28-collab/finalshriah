@@ -8,7 +8,7 @@ export const ACTION_LABEL: Record<string, string> = {
   view: "View", create: "Create", edit: "Edit", delete: "Delete", share: "Share", print: "Print",
   download: "Download", upload: "Upload", import: "Import", export: "Export", approve: "Approve", reject: "Reject",
   restore: "Restore", manage: "Manage", configure: "Configure", view_cost: "View Cost", view_profit: "View Profit",
-  view_sensitive: "View Sensitive Data",
+  view_sensitive: "View Sensitive Data", view_details: "View Full Details", replace: "Replace",
   view_own: "View Own", view_assigned: "View Assigned Cashiers", view_all: "All View",
   edit_own: "Edit Own", edit_assigned: "Edit Assigned Cashiers", edit_all: "Edit All Shop Entries",
   delete_own: "Delete Own", delete_assigned: "Delete Assigned Cashiers", delete_all: "Delete All Shop Entries",
@@ -50,8 +50,9 @@ export const RBA_PAGES: RbaPage[] = [
     { key: "more_menu", label: "3-Dot Menu", actions: ["view", ...MORE_MENU_ITEMS] },
   ] },
   { key: "important_papers", label: "Important Papers", pageKey: "company-vault", features: [
-    { key: "", label: "Documents", actions: ["create", "edit", "delete", "share", "download", "view_sensitive"] },
-    { key: "", label: "Transactions & setup", actions: ["transactions_view", "transactions_create", "transactions_edit", "categories_manage", "folders_manage"] },
+    { key: "documents", label: "Documents", actions: ["view", "view_own", "view_details", "create", "edit", "edit_own", "delete", "delete_own", "share", "download"], viewOnly: ["view", "view_details"] },
+    { key: "attachment", label: "File / Attachment", actions: ["upload", "replace"], viewOnly: [] },
+    { key: "", label: "Sensitive, transactions & setup", actions: ["view_sensitive", "transactions_view", "transactions_create", "transactions_edit", "categories_manage", "folders_manage"], viewOnly: [] },
   ] },
   { key: "price_compare", label: "Price Compare", pageKey: "price-compare", features: [
     { key: "", label: "Products & prices", actions: ["create", "edit", "delete", "export"] },
@@ -118,6 +119,7 @@ export const ALL_KEYS = [...new Set(RBA_PAGES.flatMap(pageKeys))];
 export const PAGE_VIEW_KEY: Partial<Record<PageKey, string>> = Object.fromEntries(RBA_PAGES.map((p) => [p.pageKey, pageViewKey(p)]));
 
 export const isShopKey = (k: string) => k.startsWith("shop.");
+export const isPaperKey = (k: string) => k.startsWith("important_papers.documents.") || k.startsWith("important_papers.attachment.");
 export const hasAnyShopPerm = (keys: Set<string>) => [...keys].some(isShopKey);
 
 /** Rows for the rba_permissions table (synced by admins). */

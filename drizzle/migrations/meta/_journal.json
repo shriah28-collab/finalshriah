@@ -190,6 +190,13 @@
       "when": 1791368818988,
       "tag": "0026_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1791369981275,
+      "tag": "0027_rba_important_papers_detail",
+      "breakpoints": true
     }
   ]
 }
