@@ -1,0 +1,2 @@
+ALTER TABLE public.employee_wallets DROP CONSTRAINT IF EXISTS employee_wallets_employee_id_fkey;
+ALTER TABLE public.employee_wallets ADD CONSTRAINT employee_wallets_employee_id_fkey FOREIGN KEY (employee_id) REFERENCES public.employees(id) ON DELETE CASCADE;
