@@ -144,13 +144,8 @@ function ShopPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   // Rules By Ahsan action checks (always true for users on the old system).
-  const SEC: Record<string, string> = { sale: "sales", purchase: "purchase", expense: "expense", withdraw: "withdraw" };
-  const canKind = (k: string, sid: string) => access.canShop(`shop.${SEC[k] ?? k}.create`, sid);
-  const canEntry = (e: any, act: "edit" | "delete") => {
-    if (!e) return false;
-    if (e.entry_type === "sale") return access.canShop(`shop.sales.${act}_all`, e.shop_id) || (e.created_by === user?.id && access.canShop(`shop.sales.${act}_own`, e.shop_id));
-    return access.canShop(`shop.${SEC[e.entry_type] ?? e.entry_type}.${act}`, e.shop_id);
-  };
+  const canKind = (k: string, sid: string) => access.canShop(`shop.${k}.create`, sid);
+  const canEntry = (e: any, act: "edit" | "delete" | "share" | "print") => !!e && access.canShop(`shop.${e.entry_type}.${act}`, e.shop_id);
   const runScan = useServerFn(scanDocument);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -726,7 +721,10 @@ function ShopPage() {
     if (!(await confirm({ title: "Move entry to Recycle Bin?", description: "Linked transactions will be reversed. You can restore this from the Recycle Bin.", confirmText: "Move to Bin", icon: "recycle", tone: "warning" }))) return;
     const existing = (qc.getQueryData<any[]>(["shop_entries"]) || qc.getQueryData<any[]>(["shop_entries", "all"]) || []).find((e: any) => e.id === id);
     const { softDelete } = await import("@/lib/soft-delete");
-    const { error } = await softDelete("shop_entries", id);
+    // Rules By Ahsan users delete through their own permission (checked by the database).
+    const { error } = access.rbaActive
+      ? await (supabase as any).from("shop_entries").update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id }).eq("id", id).eq("is_deleted", false)
+      : await softDelete("shop_entries", id);
     if (error) toast.error(error.message);
     else {
       toast.success("Moved to Recycle Bin");
@@ -1454,6 +1452,7 @@ function ShopPage() {
           onViewScan={openScanViewer}
           canEdit={canEntry(detail, "edit")}
           canDelete={canEntry(detail, "delete")}
+          canShare={canEntry(detail, "share")}
         />
       )}
 
@@ -2267,7 +2266,7 @@ const ShopEntryRow = memo(function ShopEntryRow({
 });
 
 function EntryDetail({
-  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true,
+  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true, canShare = true,
 }: {
   entry: any | null;
   shops: Shop[];
@@ -2277,6 +2276,7 @@ function EntryDetail({
   onDelete: (id: string) => void;
   canEdit?: boolean;
   canDelete?: boolean;
+  canShare?: boolean;
   onViewScan: (scanId: string) => void;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
@@ -2413,13 +2413,13 @@ function EntryDetail({
         <DialogFooter className="gap-2 sm:!justify-between">
           {entryId ? <EditHistoryButton entityType="shop_entries" entityId={entryId} variant="outline" label="History" /> : <span />}
           <div className="flex flex-wrap gap-2">
-            <Button
+            {canShare !== false && <Button
               variant="outline"
               onClick={() => entry && shareShopEntryAsImage(entry, shop?.name, cashier?.name)}
               disabled={!hasEntry}
             >
               <Share2 className="mr-1 h-4 w-4" /> Share as Image
-            </Button>
+            </Button>}
             {canEdit && <Button variant="outline" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
               <Pencil className="mr-1 h-4 w-4" /> Edit
             </Button>}
