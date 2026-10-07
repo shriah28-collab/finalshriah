@@ -473,7 +473,7 @@ function RolesTab({ data, refresh }: { data: Data; refresh: () => void }) {
     catch (e) { showActionError(e, "Could not update role"); }
   };
   const remove = async (r: Role) => {
-    if (!(await confirm({ title: `Delete role "${r.name}"?`, description: `${r.users} assigned user${r.users === 1 ? "" : "s"} will lose this role. Users and business data are not deleted.`, confirmText: "Delete Role", tone: "destructive" } as any))) return;
+    if (!(await confirm({ title: `Delete role "${r.name}"?`, description: `${r.users} assigned user${r.users === 1 ? "" : "s"} will lose this role. Users and business data are not deleted.`, confirmText: "Delete Role", tone: "danger" } as any))) return;
     try { chk(await db.from("rba_roles").delete().eq("id", r.id)); toast.success("Role deleted"); refresh(); }
     catch (e) { showActionError(e, "Could not delete role"); }
   };
