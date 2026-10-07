@@ -212,7 +212,9 @@ function InvoiceSettingsPage() {
   const lastOk = (s: string) => last.find((x: any) => x.zatca_status === s)?.submitted_at;
 
   async function openPreview(kind: "normal" | "long" | "arabic", mode: "view" | "print") {
-    const html = await buildA4Html(sampleRecord(seller, st!, kind) as any, undefined, undefined, { st: st as any, balance: { previous: 500, current: 0, outstanding: 0 } });
+    const rec = sampleRecord(seller, st!, kind);
+    const cur = rec.totals.total / 100;
+    const html = await buildA4Html(rec as any, undefined, undefined, { st: st as any, balance: { previous: 500, current: cur, outstanding: 500 + cur } });
     if (mode === "print") printHtml(html); else { setPreview(html); }
   }
   async function previewAm80() {
