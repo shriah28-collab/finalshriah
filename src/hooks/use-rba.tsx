@@ -2,9 +2,25 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 
+export type RbaAssignment = { id: string; roleId: string; roleName: string; allShops: boolean; keys: Set<string>; shopIds: string[]; cashierIds: string[] };
 /** Current user's Rules By Ahsan state. `enabled` = Rules By Ahsan controls this user. */
-export type RbaSelf = { enabled: boolean; keys: Set<string>; shopIds: string[] };
-const EMPTY: RbaSelf = { enabled: false, keys: new Set(), shopIds: [] };
+export type RbaSelf = { enabled: boolean; keys: Set<string>; shopIds: string[]; allShops: boolean; assignments: RbaAssignment[] };
+const EMPTY: RbaSelf = { enabled: false, keys: new Set(), shopIds: [], allShops: false, assignments: [] };
+
+export function parseAccess(raw: any): RbaSelf {
+  if (!raw?.controlled) return EMPTY;
+  const assignments: RbaAssignment[] = (raw.assignments ?? []).map((a: any) => ({
+    id: a.id, roleId: a.role_id, roleName: a.role_name, allShops: !!a.all_shops,
+    keys: new Set<string>(a.keys ?? []), shopIds: a.shop_ids ?? [], cashierIds: a.cashier_ids ?? [],
+  }));
+  const keys = new Set<string>(assignments.flatMap((a) => [...a.keys]));
+  const shopAssign = assignments.filter((a) => [...a.keys].some((k) => k.startsWith("shop.")));
+  return {
+    enabled: true, keys, assignments,
+    allShops: shopAssign.some((a) => a.allShops),
+    shopIds: [...new Set(shopAssign.flatMap((a) => a.shopIds))],
+  };
+}
 
 export function useRbaSelf() {
   const { user } = useAuth();
@@ -14,16 +30,26 @@ export function useRbaSelf() {
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     queryFn: async () => {
-      const db = supabase as any;
-      const uid = user!.id;
-      const { data: st } = await db.from("rba_user_settings").select("enabled,access_disabled").eq("user_id", uid).maybeSingle();
-      if (!st?.enabled || st.access_disabled) return EMPTY;
-      const [{ data: p }, { data: s }] = await Promise.all([
-        db.from("rba_user_permissions").select("permission_key").eq("user_id", uid).eq("allowed", true),
-        db.from("rba_user_shops").select("shop_id").eq("user_id", uid),
-      ]);
-      return { enabled: true, keys: new Set((p ?? []).map((r: any) => r.permission_key)), shopIds: (s ?? []).map((r: any) => r.shop_id) };
+      const { data, error } = await (supabase as any).rpc("rba_access_of", { _uid: user!.id });
+      if (error) return EMPTY;
+      return parseAccess(data);
     },
   });
   return { data: q.data, isLoading: q.isLoading && !!user };
+}
+
+/** Scoped check: does any assignment grant `key` inside this shop (and cashier, if given)? */
+export function scopedCan(a: RbaAssignment[], key: string, shopId?: string | null, cashierId?: string | null) {
+  return a.some((x) => x.keys.has(key)
+    && (shopId === undefined || (!!shopId && (x.allShops || x.shopIds.includes(shopId))))
+    && (cashierId === undefined || !x.cashierIds.length || (!!cashierId && x.cashierIds.includes(cashierId))));
+}
+
+/** Own / assigned-cashier / all-shop check for an existing shop entry. */
+export function entryCan(a: RbaAssignment[], uid: string | undefined, section: string, verb: "view" | "edit" | "delete", e: { shop_id: string; cashier_id?: string | null; created_by?: string | null }) {
+  return a.some((x) => (x.allShops || x.shopIds.includes(e.shop_id)) && (
+    x.keys.has(`shop.${section}.${verb}_all`)
+    || (x.keys.has(`shop.${section}.${verb}_own`) && !!uid && e.created_by === uid)
+    || (x.keys.has(`shop.${section}.${verb}_assigned`) && !!e.cashier_id && (!x.cashierIds.length || x.cashierIds.includes(e.cashier_id)))
+  ));
 }
