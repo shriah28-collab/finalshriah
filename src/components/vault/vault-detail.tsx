@@ -88,7 +88,7 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, fav, onFa
         {can("share") && <Button variant="outline" className="rounded-[16px]" onClick={() => shareVersion(doc, sel)}><Share2 className="mr-1 h-4 w-4" />Share</Button>}
         <Button variant="outline" className="rounded-[16px]" onClick={onDetails}><Eye className="mr-1 h-4 w-4" />Details</Button>
         <Button variant="outline" className="rounded-[16px]" onClick={onFav}><Star className={cn("mr-1 h-4 w-4", fav && "fill-warning text-warning")} />{fav ? "Unpin" : "Favorite"}</Button>
-        {can("edit_documents") && <Button variant="outline" className="rounded-[16px]" onClick={onReplace}><FileUp className="mr-1 h-4 w-4" />Replace</Button>}
+        {can("replace_attachment") && <Button variant="outline" className="rounded-[16px]" onClick={onReplace}><FileUp className="mr-1 h-4 w-4" />Replace</Button>}
         <Button variant="outline" className="rounded-[16px]" onClick={() => setShowVers((s) => !s)}><History className="mr-1 h-4 w-4" />Versions ({versions.length})</Button>
       </div>
     </div>
@@ -190,7 +190,7 @@ export function DocumentDetailSheet({ doc, data, can, isAdmin, onClose, on }: {
             <QuickBtn icon={Star} label={fav ? "Unpin" : "Favorite"} onClick={on.fav} active={fav} />
             {can("edit_documents") && <QuickBtn icon={Pencil} label="Edit" onClick={on.edit} />}
             {can("edit_documents") && <QuickBtn icon={RefreshCcw} label="Renew" onClick={on.renew} />}
-            {can("edit_documents") && <QuickBtn icon={FileUp} label="Replace" onClick={on.replace} />}
+            {can("replace_attachment") && <QuickBtn icon={FileUp} label="Replace" onClick={on.replace} />}
             {can("add_transactions") && <QuickBtn icon={Receipt} label="Add Txn" onClick={on.addTxn} />}
           </div>
 
@@ -292,7 +292,7 @@ export function DocumentDetailSheet({ doc, data, can, isAdmin, onClose, on }: {
                   <div className="mt-2 flex gap-2">
                     <SmallBtn icon={Eye} onClick={on.preview}>Preview</SmallBtn>
                     {current.file_path && can("download") && <SmallBtn icon={Download} onClick={() => downloadVersion(doc, current)}>Download</SmallBtn>}
-                    {can("edit_documents") && <SmallBtn icon={FileUp} onClick={on.replace}>Replace</SmallBtn>}
+                    {can("replace_attachment") && <SmallBtn icon={FileUp} onClick={on.replace}>Replace</SmallBtn>}
                   </div>
                 </div>
               )}

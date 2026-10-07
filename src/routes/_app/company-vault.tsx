@@ -215,6 +215,10 @@ function CompanyVaultPage() {
     );
   };
 
+  const openDetail = (d: VaultDoc) => {
+    if (can("view_details", d)) openDetail(d);
+    else toast.error("You don't have permission to perform this action.");
+  };
   const docMenu = (d: VaultDoc) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -222,17 +226,15 @@ function CompanyVaultPage() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuItem onClick={() => setPreviewId(d.id)}><Eye className="mr-2 h-4 w-4" />Preview</DropdownMenuItem>
-        {can("download") && <DropdownMenuItem onClick={() => downloadVersion(d, currentVersion(d.id))}><Download className="mr-2 h-4 w-4" />Download</DropdownMenuItem>}
-        {can("share") && <DropdownMenuItem onClick={() => shareVersion(d, currentVersion(d.id))}><Share2 className="mr-2 h-4 w-4" />Share</DropdownMenuItem>}
-        {can("edit_documents") && <DropdownMenuItem onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
-        {can("edit_documents") && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-2 h-4 w-4" />Renew</DropdownMenuItem>}
-        {can("edit_documents") && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "replace" })}><FileUp className="mr-2 h-4 w-4" />Replace</DropdownMenuItem>}
+        {can("download", d) && <DropdownMenuItem onClick={() => downloadVersion(d, currentVersion(d.id))}><Download className="mr-2 h-4 w-4" />Download</DropdownMenuItem>}
+        {can("share", d) && <DropdownMenuItem onClick={() => shareVersion(d, currentVersion(d.id))}><Share2 className="mr-2 h-4 w-4" />Share</DropdownMenuItem>}
+        {can("edit_documents", d) && <DropdownMenuItem onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
+        {can("edit_documents", d) && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-2 h-4 w-4" />Renew</DropdownMenuItem>}
+        {can("replace_attachment", d) && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "replace" })}><FileUp className="mr-2 h-4 w-4" />Replace</DropdownMenuItem>}
         {can("add_transactions") && <DropdownMenuItem onClick={() => setTxnDlg({ open: true, txn: null, docId: d.id })}><Receipt className="mr-2 h-4 w-4" />Add Transaction</DropdownMenuItem>}
-        {can("delete_documents") && <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => toggleArchive(d)}>{d.is_archived ? <><ArchiveRestore className="mr-2 h-4 w-4" />Unarchive</> : <><Archive className="mr-2 h-4 w-4" />Archive</>}</DropdownMenuItem>
-          <DropdownMenuItem className="text-destructive" onClick={() => deleteDoc(d)}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
-        </>}
+        {(can("delete_documents", d) || can("edit_documents", d)) && <DropdownMenuSeparator />}
+        {can("delete_documents", d) && can("edit_documents", d) && <DropdownMenuItem onClick={() => toggleArchive(d)}>{d.is_archived ? <><ArchiveRestore className="mr-2 h-4 w-4" />Unarchive</> : <><Archive className="mr-2 h-4 w-4" />Archive</>}</DropdownMenuItem>}
+        {can("delete_documents", d) && <DropdownMenuItem className="text-destructive" onClick={() => deleteDoc(d)}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -322,7 +324,7 @@ function CompanyVaultPage() {
               {attention.filter((a) => !q || a.doc.name.toLowerCase().includes(q.toLowerCase())).map((a) => {
                 const danger = a.days !== null && a.days < 0;
                 return (
-                  <div key={a.key} onClick={() => setDetailId(a.doc.id)} className={cn("flex cursor-pointer items-center gap-3 rounded-[20px] border bg-card p-3.5 shadow-sm", danger ? "border-destructive/40" : "border-border/60")}>
+                  <div key={a.key} onClick={() => openDetail(a.doc)} className={cn("flex cursor-pointer items-center gap-3 rounded-[20px] border bg-card p-3.5 shadow-sm", danger ? "border-destructive/40" : "border-border/60")}>
                     <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px]", danger ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning-foreground dark:text-warning")}><AlertTriangle className="h-4 w-4" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{a.doc.name}</p>
@@ -331,11 +333,11 @@ function CompanyVaultPage() {
                     </div>
                     <Button size="sm" variant={danger ? "destructive" : "outline"} className="shrink-0 rounded-full" onClick={(e) => {
                       e.stopPropagation();
-                      if (a.action === "renew") { if (can("edit_documents")) setRenew({ doc: a.doc, mode: "renew" }); else setDetailId(a.doc.id); }
-                      else if (a.action === "update") { if (can("edit_documents")) setRenew({ doc: a.doc, mode: "renew" }); else setDetailId(a.doc.id); }
-                      else if (a.action === "pay") { if (can("add_transactions")) setTxnDlg({ open: true, txn: null, docId: a.doc.id }); else setDetailId(a.doc.id); }
-                      else if (a.action === "edit") { if (can("edit_documents")) setDocDlg({ open: true, doc: a.doc }); else setDetailId(a.doc.id); }
-                      else setDetailId(a.doc.id);
+                      if (a.action === "renew") { if (can("edit_documents")) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
+                      else if (a.action === "update") { if (can("edit_documents")) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
+                      else if (a.action === "pay") { if (can("add_transactions")) setTxnDlg({ open: true, txn: null, docId: a.doc.id }); else openDetail(a.doc); }
+                      else if (a.action === "edit") { if (can("edit_documents")) setDocDlg({ open: true, doc: a.doc }); else openDetail(a.doc); }
+                      else openDetail(a.doc);
                     }}>
                       {a.action === "renew" ? "Renew" : a.action === "update" ? "Update Document" : a.action === "pay" ? "Pay Fee" : a.action === "edit" ? "Complete" : "Open"}
                     </Button>
@@ -378,7 +380,7 @@ function CompanyVaultPage() {
                 <div key={d.id} className={cn("self-start rounded-[20px] border bg-card shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.99] active:bg-muted/40",
                     selMode && sel.has(d.id) && "!border-primary ring-2 ring-primary/30 bg-primary/[0.04]",
                     s === "expired" ? "border-destructive/50 bg-destructive/[0.03]" : s === "expiring" ? "border-warning/50" : "border-border/60")}>
-                  <div role="button" tabIndex={0} onClick={() => selMode ? toggleSel(d.id) : setDetailId(d.id)} className="flex cursor-pointer gap-3 p-3.5">
+                  <div role="button" tabIndex={0} onClick={() => selMode ? toggleSel(d.id) : openDetail(d)} className="flex cursor-pointer gap-3 p-3.5">
                   {selMode && (
                     <div className={cn("mt-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", sel.has(d.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
                       {sel.has(d.id) && <Check className="h-3.5 w-3.5" />}
@@ -445,7 +447,7 @@ function CompanyVaultPage() {
       <ActionDialog open={!!actDlg.doc} onOpenChange={(o) => !o && setActDlg({ doc: null })} doc={actDlg.doc} action={actDlg.action} data={data} onSaved={refresh} />
       <ManageDialog open={manage} onOpenChange={setManage} data={data} canCats={can("manage_categories")} canFolders={can("manage_folders")} onSaved={refresh} />
 
-      <DocumentDetailSheet doc={detail} data={data} can={can} isAdmin={perm.isAdmin} onClose={() => setDetailId(null)} on={{
+      <DocumentDetailSheet doc={detail} data={data} can={(c) => can(c, detail)} isAdmin={perm.isAdmin} onClose={() => setDetailId(null)} on={{
         preview: () => detail && setPreviewId(detail.id),
         edit: () => detail && setDocDlg({ open: true, doc: detail }),
         renew: () => detail && setRenew({ doc: detail, mode: "renew" }),
@@ -461,8 +463,8 @@ function CompanyVaultPage() {
 
       {preview && (
         <PreviewOverlay doc={preview} version={currentVersion(preview.id)} versions={data.versions.filter((v) => v.document_id === preview.id)}
-          onClose={() => setPreviewId(null)} can={can} fav={data.favorites.has(preview.id)} onFav={() => toggleFav(preview)}
-          onDetails={() => { setDetailId(preview.id); setPreviewId(null); }} onReplace={() => { setRenew({ doc: preview, mode: "replace" }); setPreviewId(null); }} />
+          onClose={() => setPreviewId(null)} can={(c) => can(c, preview)} fav={data.favorites.has(preview.id)} onFav={() => toggleFav(preview)}
+          onDetails={() => { openDetail(preview); setPreviewId(null); }} onReplace={() => { setRenew({ doc: preview, mode: "replace" }); setPreviewId(null); }} />
       )}
 
       <TxnDetail txn={txnView} onClose={() => setTxnView(null)} docName={txnView?.document_id ? docsById.get(txnView.document_id)?.name : undefined}
