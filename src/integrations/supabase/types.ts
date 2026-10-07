@@ -1245,7 +1245,9 @@ export type Database = {
       invoice_settings: {
         Row: {
           a4: Json
+          a4_columns: Json
           allow_partial_credit: boolean
+          am80_fields: Json
           auto_submit: boolean
           bank_account_name: string | null
           bank_name: string | null
@@ -1253,23 +1255,40 @@ export type Database = {
           cn_prefix: string
           credit_reasons: string[]
           debit_reasons: string[]
+          default_format: string
           default_note: string | null
           default_terms: string | null
           dn_prefix: string
           failure_alert: boolean
+          footer_show_bank: boolean
+          footer_show_email: boolean
+          footer_show_instructions: boolean
+          footer_show_phone: boolean
+          footer_show_signature: boolean
+          footer_show_stamp: boolean
+          footer_show_terms: boolean
+          footer_show_website: boolean
+          footer_text: string | null
           iban: string | null
           id: number
           inv_prefix: string
           number_digits: number
+          old_balance_label: string
+          outstanding_label: string
           payment_instructions: string | null
           payment_terms_days: number
+          show_footer: boolean
+          show_old_balance: boolean
+          show_total_outstanding: boolean
           updated_at: string
           updated_by: string | null
           year_in_number: boolean
         }
         Insert: {
           a4?: Json
+          a4_columns?: Json
           allow_partial_credit?: boolean
+          am80_fields?: Json
           auto_submit?: boolean
           bank_account_name?: string | null
           bank_name?: string | null
@@ -1277,23 +1296,40 @@ export type Database = {
           cn_prefix?: string
           credit_reasons?: string[]
           debit_reasons?: string[]
+          default_format?: string
           default_note?: string | null
           default_terms?: string | null
           dn_prefix?: string
           failure_alert?: boolean
+          footer_show_bank?: boolean
+          footer_show_email?: boolean
+          footer_show_instructions?: boolean
+          footer_show_phone?: boolean
+          footer_show_signature?: boolean
+          footer_show_stamp?: boolean
+          footer_show_terms?: boolean
+          footer_show_website?: boolean
+          footer_text?: string | null
           iban?: string | null
           id?: number
           inv_prefix?: string
           number_digits?: number
+          old_balance_label?: string
+          outstanding_label?: string
           payment_instructions?: string | null
           payment_terms_days?: number
+          show_footer?: boolean
+          show_old_balance?: boolean
+          show_total_outstanding?: boolean
           updated_at?: string
           updated_by?: string | null
           year_in_number?: boolean
         }
         Update: {
           a4?: Json
+          a4_columns?: Json
           allow_partial_credit?: boolean
+          am80_fields?: Json
           auto_submit?: boolean
           bank_account_name?: string | null
           bank_name?: string | null
@@ -1301,16 +1337,31 @@ export type Database = {
           cn_prefix?: string
           credit_reasons?: string[]
           debit_reasons?: string[]
+          default_format?: string
           default_note?: string | null
           default_terms?: string | null
           dn_prefix?: string
           failure_alert?: boolean
+          footer_show_bank?: boolean
+          footer_show_email?: boolean
+          footer_show_instructions?: boolean
+          footer_show_phone?: boolean
+          footer_show_signature?: boolean
+          footer_show_stamp?: boolean
+          footer_show_terms?: boolean
+          footer_show_website?: boolean
+          footer_text?: string | null
           iban?: string | null
           id?: number
           inv_prefix?: string
           number_digits?: number
+          old_balance_label?: string
+          outstanding_label?: string
           payment_instructions?: string | null
           payment_terms_days?: number
+          show_footer?: boolean
+          show_old_balance?: boolean
+          show_total_outstanding?: boolean
           updated_at?: string
           updated_by?: string | null
           year_in_number?: boolean
@@ -7123,6 +7174,7 @@ export type Database = {
         }
       }
       bump_failed_login: { Args: { _identifier: string }; Returns: undefined }
+      can_manage_invoice_settings: { Args: { _uid: string }; Returns: boolean }
       can_view_cost: { Args: never; Returns: boolean }
       cancel_public_shop_order: {
         Args: { _customer_mobile: string; _order_id: string }
