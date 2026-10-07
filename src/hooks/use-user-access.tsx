@@ -117,7 +117,7 @@ export function useUserAccess(): UserAccess {
   const canAddPurchase = isAdmin || isManager || isPurchaser;
   const canAddCashIn = isAdmin || isManager || isAccountant;
   const canHandover = isAdmin || isManager || isAccountant || isPurchaser;
-  const hasAllShops = !rbaActive && (isAdmin || isManager);
+  const hasAllShops = rbaActive ? !!rba!.allShops : (isAdmin || isManager);
   const effShopIds = rbaActive ? rba!.shopIds : shopIds;
 
   const canAccessShop = (sid: string | null | undefined) => {
