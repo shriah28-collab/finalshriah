@@ -32,10 +32,21 @@ async function getEmployee(db: any, id: string) {
   return data as { id: string; name: string; mobile: string | null; user_id: string | null };
 }
 
+const LABELS: Record<string, string> = {
+  login_created: "Login Account Created", login_username_changed: "Username Changed",
+  login_password_reset: "Password Reset", login_enabled: "Login Enabled", login_disabled: "Login Disabled",
+  login_linked: "Existing Login Linked", login_unlinked: "Login Unlinked",
+};
+
 async function log(db: any, actor: string, target: string | null, action: string, emp: { id: string; name: string }, extra: Record<string, unknown> = {}) {
   await db.from("rba_audit_logs").insert({
     actor_user_id: actor, target_user_id: target, action_type: action,
     new_value: { employee_id: emp.id, employee_name: emp.name, ...extra },
+  });
+  // Also surface in the app Activity Log (never includes passwords).
+  await db.from("entity_history").insert({
+    entity_type: "employee_login", entity_id: emp.id, action: "update", changed_by: actor,
+    changes: { event: LABELS[action] ?? action, employee: emp.name, ...extra },
   });
 }
 
