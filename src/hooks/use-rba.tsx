@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 
-export type RbaAssignment = { id: string; roleId: string; roleName: string; allShops: boolean; keys: Set<string>; shopIds: string[]; cashierIds: string[] };
+export type RbaAssignment = { id: string; roleId: string; roleName: string; allShops: boolean; keys: Set<string>; shopIds: string[]; cashierIds: string[]; scope: "specific" | "all_view" | "hide" };
 /** Current user's Rules By Ahsan state. `enabled` = Rules By Ahsan controls this user. */
 export type RbaSelf = { enabled: boolean; keys: Set<string>; shopIds: string[]; allShops: boolean; assignments: RbaAssignment[] };
 const EMPTY: RbaSelf = { enabled: false, keys: new Set(), shopIds: [], allShops: false, assignments: [] };
@@ -13,6 +13,7 @@ export function parseAccess(raw: any): RbaSelf {
     id: a.id, roleId: a.role_id, roleName: a.role_name, allShops: !!a.all_shops,
     // All Shop Hide: the assignment gives no shop visibility at all.
     keys: new Set<string>((a.keys ?? []).filter((k: string) => a.shop_scope !== "hide" || !k.startsWith("shop."))), shopIds: a.shop_ids ?? [], cashierIds: a.cashier_ids ?? [],
+    scope: a.shop_scope ?? (a.all_shops ? "all_view" : "specific"),
   }));
   const keys = new Set<string>(assignments.flatMap((a) => [...a.keys]));
   const shopAssign = assignments.filter((a) => [...a.keys].some((k) => k.startsWith("shop.")));
