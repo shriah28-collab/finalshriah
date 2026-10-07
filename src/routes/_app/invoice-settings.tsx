@@ -396,8 +396,8 @@ function InvoiceSettingsPage() {
             <ul className="divide-y">{(S[k] as ColPref[]).map((c, i) => {
               const def = cat.find((x) => x.key === c.key)!;
               return <li key={c.key} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm">
-                <span className="flex items-center gap-2">{def.label}{def.req && <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"><Lock className="h-3 w-3" />Required</span>}</span>
-                <span className="flex items-center gap-1">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">{def.label}{def.req && <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"><Lock className="h-3 w-3" />Required</span>}</span>
+                <span className="flex shrink-0 items-center gap-1">
                   {k === "a4_columns" && <><Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" onClick={() => moveCol(k, i, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
                   <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move down" onClick={() => moveCol(k, i, 1)}><ArrowDown className="h-3.5 w-3.5" /></Button></>}
                   <Switch checked={c.on} disabled={!!def.req} onCheckedChange={(v) => toggleCol(k, c.key, v)} />
