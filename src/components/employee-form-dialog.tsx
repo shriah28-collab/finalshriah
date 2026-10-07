@@ -15,6 +15,12 @@ import {
 import { Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmployeeRoleAccess } from "@/components/rba/employee-role-access";
+import { Switch } from "@/components/ui/switch";
+import { useServerFn } from "@tanstack/react-start";
+import { EmployeeLoginCard, PasswordInput, validatePasswordPair } from "@/components/employee-login-account";
+import {
+  listUnlinkedLogins, checkLoginUsername, createEmployeeLogin, linkEmployeeLogin,
+} from "@/lib/employee-login.functions";
 
 export type EmployeeRow = {
   id: string;
@@ -81,23 +87,59 @@ export function EmployeeFormDialog({
     },
   });
 
+  const listUnlinked = useServerFn(listUnlinkedLogins);
+  const checkFn = useServerFn(checkLoginUsername);
+  const createLoginFn = useServerFn(createEmployeeLogin);
+  const linkFn = useServerFn(linkEmployeeLogin);
+
+  const existingUserId = employee?.user_id ?? null;
+  const [allowLogin, setAllowLogin] = useState(false);
+  const [loginMode, setLoginMode] = useState<"create" | "link">("create");
+  const [username, setUsername] = useState("");
+  const [pw, setPw] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [usernameState, setUsernameState] = useState<"idle" | "checking" | "ok" | "taken">("idle");
+  const [loginErr, setLoginErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setAllowLogin(!!employee?.user_id);
+      setLoginMode("create"); setUsername(""); setPw(""); setPwConfirm("");
+      setUsernameState("idle"); setLoginErr(null);
+    }
+  }, [open, employee]);
+
   const { data: profiles = [] } = useQuery({
-    queryKey: ["profiles-for-employee-link"],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("profiles")
-        .select("id, full_name, email")
-        .order("full_name");
-      if (error) throw error;
-      return (data ?? []) as { id: string; full_name: string | null; email: string | null }[];
-    },
+    queryKey: ["unlinked-logins"],
+    enabled: open && allowLogin && !existingUserId && loginMode === "link",
+    queryFn: async () => (await listUnlinked()).users,
   });
 
+  const normUser = username.trim().toLowerCase();
+  const checkUsername = async () => {
+    if (normUser.length < 2) return false;
+    setUsernameState("checking");
+    try {
+      const r = await checkFn({ data: { username: normUser } });
+      setUsernameState(r.available ? "ok" : "taken");
+      return r.available;
+    } catch (e: any) { setUsernameState("idle"); setLoginErr(e.message); return false; }
+  };
+
+  const wantsCreate = allowLogin && !existingUserId && loginMode === "create";
+  const wantsLink = allowLogin && !existingUserId && loginMode === "link";
 
   const save = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Not signed in");
       if (!name.trim()) throw new Error("Name is required");
+      if (wantsCreate) {
+        if (!/^[a-z0-9._-]{2,60}$/.test(normUser)) throw new Error("Username: 2–60 letters, numbers, dot, dash or underscore");
+        const pv = validatePasswordPair(pw, pwConfirm);
+        if (pv) throw new Error(pv);
+        if (!(await checkUsername())) throw new Error("This username is already taken");
+      }
+      if (wantsLink && !userId) throw new Error("Select a login user to link");
       let url = keepUrl;
       if (file) {
         const ext = file.name.split(".").pop();
@@ -116,23 +158,32 @@ export function EmployeeFormDialog({
         notes: notes.trim() || null,
         monthly_salary: Number(monthlySalary) || 0,
         attachment_url: url,
-        user_id: userId || null,
       };
 
+      let empId = employee?.id ?? "";
       if (editing && employee) {
         const { error } = await (supabase as any).from("employees").update(payload).eq("id", employee.id);
         if (error) throw error;
       } else {
-        const { error } = await (supabase as any).from("employees").insert({ ...payload, created_by: user.id });
+        const { data, error } = await (supabase as any).from("employees").insert({ ...payload, created_by: user.id }).select("id").single();
         if (error) throw error;
+        empId = data.id;
+      }
+      if (wantsCreate) {
+        try { await createLoginFn({ data: { employee_id: empId, username: normUser, password: pw } }); }
+        catch (e: any) { throw new Error(`Employee saved, but login was not created: ${e.message}`); }
+      } else if (wantsLink) {
+        await linkFn({ data: { employee_id: empId, user_id: userId } });
       }
     },
     onSuccess: () => {
       toast.success(editing ? "Employee updated" : "Employee added");
       qc.invalidateQueries({ queryKey: ["employees"] });
+      qc.invalidateQueries({ queryKey: ["employee"] });
+      qc.invalidateQueries({ queryKey: ["employee-login"] });
       onOpenChange(false);
     },
-    onError: (e: any) => toast.error(e.message || "Failed to save"),
+    onError: (e: any) => { setLoginErr(null); toast.error(e.message || "Failed to save"); qc.invalidateQueries({ queryKey: ["employees"] }); },
   });
 
   return (
@@ -186,25 +237,77 @@ export function EmployeeFormDialog({
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Linked Login (for Employee Expense)</Label>
-            <Select value={userId || "none"} onValueChange={(v) => setUserId(v === "none" ? "" : v)}>
-              <SelectTrigger><SelectValue placeholder="Select login user" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">— Not linked —</SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.full_name || p.email || p.id.slice(0, 8)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-[10px] text-muted-foreground">
-              Link this employee to a login user so they can submit their own Employee Expenses.
-            </p>
+          <div className="space-y-2.5 rounded-xl border border-border/60 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <Label className="text-sm">Employee Login Account</Label>
+                <p className="text-[10px] text-muted-foreground">
+                  {existingUserId ? "This employee can sign in to the app." : "Allow App Login to create the employee's sign-in."}
+                </p>
+              </div>
+              {!existingUserId && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-muted-foreground">Allow App Login</span>
+                  <Switch checked={allowLogin} onCheckedChange={setAllowLogin} />
+                </div>
+              )}
+            </div>
+
+            {existingUserId && employee ? (
+              <EmployeeLoginCard employeeId={employee.id} userId={existingUserId} />
+            ) : allowLogin ? (
+              <div className="space-y-2.5">
+                <div className="flex gap-1 rounded-lg bg-muted/50 p-1 text-xs">
+                  {(["create", "link"] as const).map((m) => (
+                    <button key={m} type="button" onClick={() => setLoginMode(m)}
+                      className={`flex-1 rounded-md px-2 py-1.5 ${loginMode === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}>
+                      {m === "create" ? "Create New Login" : "Link Existing Login User"}
+                    </button>
+                  ))}
+                </div>
+                {loginMode === "create" ? (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label>Login Username</Label>
+                      <Input value={username} placeholder="e.g. wsuperv" maxLength={60} autoComplete="off"
+                        onChange={(e) => { setUsername(e.target.value.replace(/\s/g, "")); setUsernameState("idle"); }}
+                        onBlur={() => { if (normUser.length >= 2) void checkUsername(); }} />
+                      <p className={`text-[10px] ${usernameState === "taken" ? "text-destructive" : usernameState === "ok" ? "text-primary" : "text-muted-foreground"}`}>
+                        {usernameState === "taken" ? "This username is already taken."
+                          : usernameState === "ok" ? "Username is available."
+                          : usernameState === "checking" ? "Checking availability…"
+                          : "This username will be used by the employee to sign in."}
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5"><Label>Password</Label><PasswordInput value={pw} onChange={setPw} /></div>
+                      <div className="space-y-1.5"><Label>Confirm Password</Label><PasswordInput value={pwConfirm} onChange={setPwConfirm} /></div>
+                    </div>
+                    {pw && pwConfirm && validatePasswordPair(pw, pwConfirm) && (
+                      <p className="text-[10px] text-destructive">{validatePasswordPair(pw, pwConfirm)}</p>
+                    )}
+                  </>
+                ) : (
+                  <Select value={userId || "none"} onValueChange={(v) => setUserId(v === "none" ? "" : v)}>
+                    <SelectTrigger><SelectValue placeholder="Select login user" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">— Select login user —</SelectItem>
+                      {profiles.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.full_name || p.username || p.email || p.id.slice(0, 8)}{p.username ? ` · ${p.username}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                {loginErr && <p className="text-[10px] text-destructive">{loginErr}</p>}
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">Status: No Login Account</p>
+            )}
           </div>
 
-          <EmployeeRoleAccess userId={userId || null} />
+          <EmployeeRoleAccess userId={existingUserId || (wantsLink ? userId || null : null)} />
 
 
 
