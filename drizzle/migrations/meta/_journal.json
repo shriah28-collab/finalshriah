@@ -148,6 +148,13 @@
       "when": 1791359032400,
       "tag": "0020_rba_phase1_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791360612477,
+      "tag": "0021_rba_direct_user_permissions",
+      "breakpoints": true
     }
   ]
 }
