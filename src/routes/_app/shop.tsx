@@ -138,9 +138,18 @@ const LAST_SHOP_KEY = "shop_last_shop_v1";
 function ShopPage() {
   useHighlightRecord();
   const { user } = useAuth();
-  const { isAdmin } = useUserAccess();
+  const access = useUserAccess();
+  const { isAdmin } = access;
   const qc = useQueryClient();
   const confirm = useConfirm();
+  // Rules By Ahsan action checks (always true for users on the old system).
+  const SEC: Record<string, string> = { sale: "sales", purchase: "purchase", expense: "expense", withdraw: "withdraw" };
+  const canKind = (k: string, sid: string) => access.canShop(`shop.${SEC[k] ?? k}.create`, sid);
+  const canEntry = (e: any, act: "edit" | "delete") => {
+    if (!e) return false;
+    if (e.entry_type === "sale") return access.canShop(`shop.sales.${act}_all`, e.shop_id) || (e.created_by === user?.id && access.canShop(`shop.sales.${act}_own`, e.shop_id));
+    return access.canShop(`shop.${SEC[e.entry_type] ?? e.entry_type}.${act}`, e.shop_id);
+  };
   const runScan = useServerFn(scanDocument);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -658,6 +667,7 @@ function ShopPage() {
     e.preventDefault();
     if (!user) return toast.error("Not signed in");
     if (!shopId) return toast.error("Select a shop");
+    if (!editing && !canKind(kind, shopId)) return showActionError(new Error("Permission denied: you are not allowed to create this entry for this shop"));
 
     if (kind === "sale" && num(pos) + num(cashSale) + num(bankSale) + num(creditSale) <= 0)
       return toast.error("Enter sale amounts");
@@ -1434,6 +1444,8 @@ function ShopPage() {
           onEdit={loadEditing}
           onDelete={remove}
           onViewScan={openScanViewer}
+          canEdit={canEntry(detail, "edit")}
+          canDelete={canEntry(detail, "delete")}
         />
       )}
 
@@ -1543,14 +1555,14 @@ function ShopPage() {
           {simpleMode ? (
             <div className="grid grid-cols-2 gap-2">
               <KindTab active={kind === "sale"} onClick={() => setKind("sale")} icon={Banknote} label="Cash In" />
-              <KindTab active={kind === "expense"} onClick={() => setKind("expense")} icon={FileText} label="Expense" />
+              {canKind("expense", shopId) && <KindTab active={kind === "expense"} onClick={() => setKind("expense")} icon={FileText} label="Expense" />}
             </div>
           ) : (
-            <div className="grid grid-cols-4 gap-2">
-              <KindTab active={kind === "sale"} onClick={() => setKind("sale")} icon={ShoppingCart} label="Sale" />
-              <KindTab active={kind === "purchase"} onClick={() => setKind("purchase")} icon={Package} label="Purchase" />
-              <KindTab active={kind === "expense"} onClick={() => setKind("expense")} icon={FileText} label="Expense" />
-              <KindTab active={kind === "withdraw"} onClick={() => setKind("withdraw")} icon={Banknote} label="Withdraw" />
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(0,1fr))] grid-flow-col gap-2">
+              {canKind("sale", shopId) && <KindTab active={kind === "sale"} onClick={() => setKind("sale")} icon={ShoppingCart} label="Sale" />}
+              {canKind("purchase", shopId) && <KindTab active={kind === "purchase"} onClick={() => setKind("purchase")} icon={Package} label="Purchase" />}
+              {canKind("expense", shopId) && <KindTab active={kind === "expense"} onClick={() => setKind("expense")} icon={FileText} label="Expense" />}
+              {canKind("withdraw", shopId) && <KindTab active={kind === "withdraw"} onClick={() => setKind("withdraw")} icon={Banknote} label="Withdraw" />}
             </div>
           )}
 
@@ -2247,7 +2259,7 @@ const ShopEntryRow = memo(function ShopEntryRow({
 });
 
 function EntryDetail({
-  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan,
+  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true,
 }: {
   entry: any | null;
   shops: Shop[];
@@ -2255,6 +2267,8 @@ function EntryDetail({
   onClose: () => void;
   onEdit: (e: any) => void;
   onDelete: (id: string) => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
   onViewScan: (scanId: string) => void;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
@@ -2398,12 +2412,12 @@ function EntryDetail({
             >
               <Share2 className="mr-1 h-4 w-4" /> Share as Image
             </Button>
-            <Button variant="outline" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
+            {canEdit && <Button variant="outline" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
               <Pencil className="mr-1 h-4 w-4" /> Edit
-            </Button>
-            <Button variant="destructive" onClick={() => entryId && onDelete(entryId)} disabled={!entryId}>
+            </Button>}
+            {canDelete && <Button variant="destructive" onClick={() => entryId && onDelete(entryId)} disabled={!entryId}>
               <Trash2 className="mr-1 h-4 w-4" /> Delete
-            </Button>
+            </Button>}
           </div>
         </DialogFooter>
 
