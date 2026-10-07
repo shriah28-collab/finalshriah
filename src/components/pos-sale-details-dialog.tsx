@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Pencil, Loader2, History, Save, X, Trash2, Plus, Minus, Search, Package, FileText, Printer, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { openInvoiceAm80 } from "@/lib/invoice-am80/share";
+import { ZatcaInvoiceDialog } from "@/components/zatca-invoice-dialog";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { PosCustomerPicker } from "@/components/pos-customer-picker";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
@@ -49,6 +50,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const qc = useQueryClient();
   const sd = useSalesDeliveryPermissions();
   const [editing, setEditing] = useState(false);
+  const [zatcaOpen, setZatcaOpen] = useState(false);
   const [draft, setDraft] = useState<Sale | null>(null);
   const [productSearch, setProductSearch] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -567,9 +569,15 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               >
                 <Printer className="mr-1 h-4 w-4" /> 80mm by AM
               </Button>
+              {saleId && (
+                <Button size="sm" variant="outline" onClick={() => setZatcaOpen(true)}>
+                  <FileText className="mr-1 h-4 w-4" /> ZATCA
+                </Button>
+              )}
             </>
           )}
         </div>
+        {saleId && zatcaOpen && <ZatcaInvoiceDialog saleId={saleId} open={zatcaOpen} onOpenChange={setZatcaOpen} />}
       </DialogContent>
     </Dialog>
   );
