@@ -57,7 +57,7 @@ export async function buildInvoiceAm80Node(
 ): Promise<{ node: HTMLDivElement; widthPx: number; heightPx: number; qrDataUrl: string }> {
   // Shared Invoice Settings (same source as the A4 invoice).
   let shared = settingsOverride ?? null;
-  if (!shared) { try { shared = await fetchSharedInvoiceSettings(); } catch { shared = null; } }
+  if (!shared) { try { shared = await fetchSharedInvoiceSettings(); } catch (e) { console.warn("[AM80] shared settings unavailable, using defaults", e); shared = null; } }
   const st = shared?.st;
   const sel = shared?.seller;
   const company: InvoiceV2Company & { nameAr?: string; email?: string; website?: string } = companyOverride ?? (sel ? {

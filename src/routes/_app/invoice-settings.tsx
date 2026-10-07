@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -53,19 +53,26 @@ const SELLER_OPT: [string, string][] = [
 type Level = "ok" | "warn" | "error" | "info";
 function Badge({ level, children }: { level: Level; children: React.ReactNode }) {
   const Icon = level === "ok" ? CheckCircle2 : level === "error" ? XCircle : level === "warn" ? AlertTriangle : Info;
-  return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", level === "ok" ? "bg-primary/15 text-primary" : level === "error" ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")}><Icon className="h-3 w-3" />{children}</span>;
+  return <span className={cn("inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium break-words text-start", level === "ok" ? "bg-primary/15 text-primary" : level === "error" ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")}><Icon className="h-3 w-3 shrink-0" /><span className="min-w-0">{children}</span></span>;
 }
 const Tag = ({ t }: { t: "zatca" | "std" | "opt" | "display" }) => (
-  <span className="ms-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t === "zatca" ? "Required for ZATCA" : t === "std" ? "Required for Standard invoice" : t === "opt" ? "Optional" : "Display only"}</span>
+  <span className="ms-1 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t === "zatca" ? "Required for ZATCA" : t === "std" ? "Required for Standard invoice" : t === "opt" ? "Optional" : "Display only"}</span>
 );
 function Card({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
-  return <section className="rounded-2xl border bg-card p-4"><h2 className="font-semibold">{title}</h2>{desc && <p className="mb-3 text-xs text-muted-foreground">{desc}</p>}<div className={desc ? "" : "mt-3"}>{children}</div></section>;
+  return <section className="min-w-0 max-w-full overflow-hidden rounded-2xl border bg-card p-3 sm:p-4 [overflow-wrap:anywhere]"><h2 className="font-semibold">{title}</h2>{desc && <p className="mb-3 text-xs text-muted-foreground">{desc}</p>}<div className={cn("min-w-0", desc ? "" : "mt-3")}>{children}</div></section>;
 }
 function Row({ label, tag, children }: { label: string; tag?: "zatca" | "std" | "opt" | "display"; children: React.ReactNode }) {
-  return <label className="block text-xs text-muted-foreground">{label}{tag && <Tag t={tag} />}<div className="mt-1 text-sm text-foreground">{children}</div></label>;
+  return <label className="block min-w-0 text-xs text-muted-foreground">{label}{tag && <Tag t={tag} />}<div className="mt-1 min-w-0 text-sm text-foreground">{children}</div></label>;
 }
 function Toggle({ label, checked, onChange, tag = "display" }: { label: string; checked: boolean; onChange: (v: boolean) => void; tag?: any }) {
-  return <div className="flex items-center justify-between gap-3 py-2 text-sm"><span>{label}<Tag t={tag} /></span><Switch checked={checked} onCheckedChange={onChange} /></div>;
+  return <div className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0 flex-1">{label}<Tag t={tag} /></span><Switch className="shrink-0" checked={checked} onCheckedChange={onChange} /></div>;
+}
+/** Order-independent serialization for dirty checks (ignores bookkeeping fields). */
+const IGNORE = new Set(["updated_at", "updated_by", "created_at"]);
+function stable(v: any): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).filter((k) => !IGNORE.has(k) && v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
 }
 
 function sampleRecord(seller: any, st: InvoiceSettings, kind: "normal" | "long" | "arabic"): ZatcaInvoiceRecord {
@@ -110,22 +117,31 @@ function InvoiceSettingsPage() {
   const [preview, setPreview] = useState("");
   const [newReason, setNewReason] = useState({ credit: "", debit: "" });
 
+  // Last confirmed-saved snapshots (normalized). Dirty = draft differs from these.
+  const [savedSt, setSavedSt] = useState<string | null>(null);
+  const [savedSeller, setSavedSeller] = useState<string | null>(null);
+  const [savedObj, setSavedObj] = useState<{ st: any; seller: any } | null>(null);
+  const normSt = (raw: any) => ({ ...raw, a4_columns: normalizeCols(raw?.a4_columns, A4_COLUMNS), am80_fields: normalizeCols(raw?.am80_fields, AM80_FIELDS) });
   useEffect(() => {
+    // Initialize once from loaded data; loading is never treated as a change.
     if (q.data && !st) {
-      const x: any = { ...q.data.st, a4_columns: normalizeCols((q.data.st as any).a4_columns, A4_COLUMNS), am80_fields: normalizeCols((q.data.st as any).am80_fields, AM80_FIELDS) };
-      (q.data as any).st = x; setSt(x); setSeller(q.data.seller as any);
+      const x: any = normSt(q.data.st);
+      setSt(x); setSeller(q.data.seller as any);
+      setSavedSt(stable(x)); setSavedSeller(stable(q.data.seller)); setSavedObj({ st: x, seller: q.data.seller });
     }
   }, [q.data, st]);
-  const dirtySt = !!st && !!q.data && JSON.stringify(st) !== JSON.stringify(q.data.st);
-  const dirtySeller = !!seller && !!q.data && JSON.stringify(seller) !== JSON.stringify(q.data.seller);
+  const dirtySt = !!st && savedSt !== null && stable(st) !== savedSt;
+  const dirtySeller = !!seller && savedSeller !== null && stable(seller) !== savedSeller;
   const dirty = dirtySt || dirtySeller;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
 
   useBlocker({
     shouldBlockFn: async ({ current, next }) => {
-      if (!dirty || current.pathname === next.pathname) return false;
+      if (!dirtyRef.current || current.pathname === next.pathname) return false;
       return !(await confirm({ title: "Discard unsaved changes?", description: "Your invoice setting changes have not been saved.", confirmText: "Discard Changes" }));
     },
-    enableBeforeUnload: () => dirty,
+    enableBeforeUnload: () => dirtyRef.current,
   });
   const goBack = () => {
     const s = window.history.state as { __TSR_index?: number } | null;
@@ -171,24 +187,29 @@ function InvoiceSettingsPage() {
     if (numberingChanged && !(await confirm({ title: "Change invoice numbering?", description: "Only future documents will use the new format. Issued documents keep their numbers.", confirmText: "Save numbering" }))) return;
     setSaving(true);
     try {
+      // Each part updates its "last saved" snapshot only after the database confirms it.
       if (dirtySt) {
         const { updated_at, updated_by, id, ...rest } = st as any;
-        const { error } = await (supabase as any).from("invoice_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1);
+        const { data, error } = await (supabase as any).from("invoice_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1).select("*").single();
         if (error) throw error;
+        if (!data) throw new Error("Settings were not saved. Please try again.");
+        const x = normSt(data);
+        setSt(x); setSavedSt(stable(x)); setSavedObj((o) => ({ st: x, seller: o?.seller }));
       }
       if (dirtySeller) {
         const { updated_at, id, ...rest } = seller as any;
-        const { error } = await (supabase as any).from("zatca_seller_profile").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1);
+        const { data, error } = await (supabase as any).from("zatca_seller_profile").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1).select("*").single();
         if (error) throw error;
+        if (!data) throw new Error("Business details were not saved. Please try again.");
+        setSeller(data); setSavedSeller(stable(data)); setSavedObj((o) => ({ st: o?.st, seller: data }));
       }
       invalidateSharedInvoiceSettings();
-      toast.success("Settings saved — new invoices and prints use them now");
-      setSt(null); setSeller(null);
-      await qc.invalidateQueries({ queryKey: ["invoice-settings-page"] });
+      toast.success("Saved — new invoices and prints (A4 and 88mm by AM) use these settings now");
+      qc.invalidateQueries({ queryKey: ["invoice-settings-page"] });
       qc.invalidateQueries({ queryKey: ["invoice-settings"] });
     } catch (e) { showActionError(e); } finally { setSaving(false); }
   }
-  const reset = () => { setSt(q.data!.st); setSeller(q.data!.seller as any); };
+  const reset = () => { if (savedObj) { setSt(savedObj.st); setSeller(savedObj.seller); } };
 
   // ── readiness (computed from real configuration) ──
   const certDays = egs?.certificate_expires_at ? Math.round((new Date(egs.certificate_expires_at).getTime() - Date.now()) / 86400000) : null;
@@ -241,7 +262,7 @@ function InvoiceSettingsPage() {
   const body: Record<Sec, React.ReactNode> = {
     overview: (
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
           {([["Invoice system", "A4 invoice", "ok"], ["ZATCA environment", egs?.environment === "production" ? "Production" : egs?.environment === "simulation" ? "Simulation" : "Sandbox", "info"], ["ZATCA connection", conn[0], conn[1]], ["Business profile", sellerErrors.length ? "Incomplete" : "Complete", sellerErrors.length ? "error" : "ok"], ["A4 template", "Active", "ok"], ["Credit / Debit notes", "Ready", "ok"]] as [string, string, Level][]).map(([l, v, lv]) => (
             <div key={l} className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1"><Badge level={lv}>{v}</Badge></div></div>
           ))}
@@ -257,7 +278,7 @@ function InvoiceSettingsPage() {
           </div>
         </Card>
         <Card title="Invoice system readiness">
-          <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex items-center justify-between gap-2 text-sm"><span>{l}</span><Badge level={lv}>{d}</Badge></li>)}</ul>
+          <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm"><span className="min-w-0">{l}</span><Badge level={lv}>{d}</Badge></li>)}</ul>
         </Card>
       </div>
     ),
@@ -308,7 +329,7 @@ function InvoiceSettingsPage() {
           <p className="text-xs text-muted-foreground">Contact details, footer and product columns are set in Footer & Terms and Invoice Columns (shared with 88mm by AM).</p>
           <h3 className="mt-3 text-sm font-semibold">QR position</h3>
 
-          <div className="flex items-center justify-between py-2 text-sm"><span>QR code position<Tag t="display" /></span>
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0">QR code position<Tag t="display" /></span>
             <div className="flex gap-1">{(["left", "right"] as const).map((p) => <Button key={p} size="sm" variant={st.a4.qr_position === p ? "default" : "outline"} onClick={() => setA4("qr_position", p)}>{p === "left" ? "Left" : "Right"}</Button>)}</div></div>
         </Card>
         <Card title="Long invoices">
@@ -374,9 +395,9 @@ function InvoiceSettingsPage() {
           <Card key={k} title={title} desc={k === "am80_fields" ? "88mm stays a compact stacked receipt; these choose which details show." : "Turn columns on/off and set their order. Hidden columns stay in the invoice data and XML."}>
             <ul className="divide-y">{(S[k] as ColPref[]).map((c, i) => {
               const def = cat.find((x) => x.key === c.key)!;
-              return <li key={c.key} className="flex items-center justify-between gap-2 py-2 text-sm">
-                <span className="flex items-center gap-2">{def.label}{def.req && <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"><Lock className="h-3 w-3" />Required</span>}</span>
-                <span className="flex items-center gap-1">
+              return <li key={c.key} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm">
+                <span className="flex min-w-0 flex-wrap items-center gap-2">{def.label}{def.req && <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"><Lock className="h-3 w-3" />Required</span>}</span>
+                <span className="flex shrink-0 items-center gap-1">
                   {k === "a4_columns" && <><Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" onClick={() => moveCol(k, i, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
                   <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move down" onClick={() => moveCol(k, i, 1)}><ArrowDown className="h-3.5 w-3.5" /></Button></>}
                   <Switch checked={c.on} disabled={!!def.req} onCheckedChange={(v) => toggleCol(k, c.key, v)} />
@@ -462,7 +483,7 @@ function InvoiceSettingsPage() {
     ),
     validation: (
       <Card title="Validation & readiness">
-        <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex items-center justify-between gap-2 text-sm"><span>{l}</span><Badge level={lv}>{lv === "error" ? `Error · ${d}` : lv === "warn" ? `Warning · ${d}` : d}</Badge></li>)}</ul>
+        <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm"><span className="min-w-0">{l}</span><Badge level={lv}>{lv === "error" ? `Error · ${d}` : lv === "warn" ? `Warning · ${d}` : d}</Badge></li>)}</ul>
         {sellerErrors.length > 0 && <ul className="mt-3 list-disc ps-4 text-xs text-destructive">{sellerErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
         {st.failure_alert && last.some((x: any) => ["failed", "rejected"].includes(x.zatca_status)) && <p className="mt-3 text-xs text-destructive">Some recent documents failed or were rejected by ZATCA. Open them from Wholesale sales to see why and retry.</p>}
         <p className="mt-3 text-xs text-muted-foreground">Errors must be fixed before issuing compliant invoices. Warnings can wait but need attention.</p>
@@ -494,7 +515,7 @@ function InvoiceSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl pb-28">
+    <div className="mx-auto w-full max-w-5xl overflow-x-hidden pb-28 [overflow-wrap:anywhere]">
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur">
         <Button size="icon" variant="ghost" onClick={goBack} aria-label="Back"><ArrowLeft className="h-5 w-5" /></Button>
         <div><h1 className="text-base font-semibold leading-tight">Invoice Settings</h1><p className="text-xs text-muted-foreground">Wholesale · A4 / ZATCA invoices</p></div>
@@ -502,7 +523,7 @@ function InvoiceSettingsPage() {
       <div className="flex gap-2 overflow-x-auto px-3 py-2 md:hidden">
         {SECTIONS.map(([k, l]) => <button key={k} onClick={() => setSec(k)} className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs", sec === k ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>{l}</button>)}
       </div>
-      <div className="flex gap-4 px-3 md:pt-3">
+      <div className="flex min-w-0 gap-4 px-3 md:pt-3">
         <nav className="hidden w-52 shrink-0 md:block"><ul className="sticky top-16 space-y-0.5">
           {SECTIONS.map(([k, l]) => <li key={k}><button onClick={() => setSec(k)} className={cn("w-full rounded-lg px-3 py-2 text-start text-sm", sec === k ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted")}>{l}</button></li>)}
         </ul></nav>
@@ -511,7 +532,7 @@ function InvoiceSettingsPage() {
           {preview && (
             <div className="space-y-1">
               <iframe title="A4 preview" srcDoc={preview} className="h-[70vh] w-full rounded-xl border bg-background" />
-              <div className="flex gap-2"><Button size="sm" onClick={() => printHtml(preview)}><Printer className="me-1 h-4 w-4" />Print</Button><Button size="sm" variant="ghost" onClick={() => setPreview("")}>Close preview</Button></div>
+              <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => printHtml(preview)}><Printer className="me-1 h-4 w-4" />Print</Button><Button size="sm" variant="ghost" onClick={() => setPreview("")}>Close preview</Button></div>
             </div>
           )}
         </main>
@@ -519,7 +540,7 @@ function InvoiceSettingsPage() {
       {dirty && (
         <div className="fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-xl items-center justify-between gap-2 rounded-2xl border bg-card p-2 shadow-lg md:bottom-4">
           <span className="ps-2 text-sm">Unsaved changes</span>
-          <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={reset}>Reset</Button><Button size="sm" disabled={saving} onClick={save}>{saving && <Loader2 className="me-1 h-4 w-4 animate-spin" />}Save Changes</Button></div>
+          <div className="flex shrink-0 gap-2"><Button size="sm" variant="ghost" onClick={reset}>Reset</Button><Button size="sm" disabled={saving} onClick={save}>{saving && <Loader2 className="me-1 h-4 w-4 animate-spin" />}Save Changes</Button></div>
         </div>
       )}
     </div>
