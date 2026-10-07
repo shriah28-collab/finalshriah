@@ -148,20 +148,44 @@ export async function loadSaleContext(saleId: string) {
   return { sale, cust, buyer, isBusiness: !!cust?.is_business };
 }
 
+export type InvoiceSettings = {
+  inv_prefix: string; cn_prefix: string; dn_prefix: string; number_digits: number; year_in_number: boolean;
+  a4: Record<string, any>; payment_terms_days: number; payment_instructions: string | null;
+  bank_name: string | null; bank_account_name: string | null; iban: string | null;
+  default_note: string | null; default_terms: string | null;
+  credit_reasons: string[]; debit_reasons: string[]; allow_partial_credit: boolean;
+  auto_submit: boolean; failure_alert: boolean; cert_expiry_warning: boolean;
+};
+export async function fetchInvoiceSettings(): Promise<InvoiceSettings> {
+  const { data, error } = await (supabase as any).from("invoice_settings").select("*").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  return data as InvoiceSettings;
+}
+/** Display snapshot for a new document (presentation only; never affects amounts or XML). */
+export function displaySnapshot(st: InvoiceSettings, seller: ZatcaSeller & { website?: string | null }, issuedAt: string, isInvoice: boolean) {
+  const due = isInvoice && st.payment_terms_days > 0 ? new Date(new Date(issuedAt).getTime() + st.payment_terms_days * 86400000).toISOString().slice(0, 10) : null;
+  return {
+    a4: st.a4, due_date: due, payment_instructions: st.payment_instructions, bank_name: st.bank_name,
+    bank_account_name: st.bank_account_name, iban: st.iban, note: isInvoice ? st.default_note : null, terms: st.default_terms,
+    seller_extra: { phone: seller.phone, email: seller.email, website: seller.website ?? null, logo_url: seller.logo_url },
+  };
+}
+
 async function uid() { return (await supabase.auth.getUser()).data.user?.id; }
 
 /** Issue (lock) the invoice. Number, UUID and ICV are assigned by the database. */
 export async function issueInvoiceForSale(saleId: string, type: "standard" | "simplified") {
   const existing = await fetchInvoiceForSale(saleId);
   if (existing) return existing;
-  const [{ sale, buyer }, seller] = await Promise.all([loadSaleContext(saleId), fetchSeller()]);
+  const [{ sale, buyer }, seller, st] = await Promise.all([loadSaleContext(saleId), fetchSeller(), fetchInvoiceSettings()]);
   const sm = missingForSeller(seller);
   if (sm.length) throw new Error(`Your business details are missing: ${sm.join(", ")}`);
   if (type === "standard") { const bm = missingForStandard(buyer); if (bm.length) throw new Error(`Customer details missing: ${bm.join(", ")}`); }
   const { lines, totals } = computeFromSale(sale as any);
   if (!lines.length) throw new Error("This sale has no items.");
+  const issuedAt = new Date().toISOString();
   const { data, error } = await (supabase as any).from("zatca_invoices").insert({
-    sale_id: saleId, invoice_type: type, doc_type: "invoice", issued_at: new Date().toISOString(),
+    sale_id: saleId, invoice_type: type, doc_type: "invoice", issued_at: issuedAt, display: displaySnapshot(st, seller, issuedAt, true),
     supply_date: (sale.txn_date ?? sale.created_at)?.slice(0, 10), currency: "SAR",
     payment_means: sale.payment_method, seller, buyer, lines, totals, created_by: await uid(),
   }).select("*").single();
@@ -172,8 +196,11 @@ export async function issueInvoiceForSale(saleId: string, type: "standard" | "si
 export async function issueNote(orig: ZatcaInvoiceRecord, kind: "credit" | "debit", input: NoteInput[], reason: string, reasonCode: string) {
   const { lines, totals } = computeNote(orig, input);
   if (!lines.length) throw new Error("Choose at least one line with a quantity or amount.");
+  const [st, seller] = await Promise.all([fetchInvoiceSettings(), fetchSeller()]);
+  const issuedAt = new Date().toISOString();
   const { data, error } = await (supabase as any).from("zatca_invoices").insert({
-    doc_type: kind, original_invoice_id: orig.id, invoice_type: orig.invoice_type, issued_at: new Date().toISOString(),
+    doc_type: kind, original_invoice_id: orig.id, invoice_type: orig.invoice_type, issued_at: issuedAt,
+    display: { ...displaySnapshot(st, seller, issuedAt, false), seller_extra: (orig as any).display?.seller_extra ?? displaySnapshot(st, seller, issuedAt, false).seller_extra },
     supply_date: new Date().toISOString().slice(0, 10), currency: "SAR", payment_means: orig.payment_means,
     seller: orig.seller, buyer: orig.buyer, lines, totals, note_reason: reason, note_reason_code: reasonCode, created_by: await uid(),
   }).select("*").single();

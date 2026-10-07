@@ -1242,6 +1242,81 @@ export type Database = {
           },
         ]
       }
+      invoice_settings: {
+        Row: {
+          a4: Json
+          allow_partial_credit: boolean
+          auto_submit: boolean
+          bank_account_name: string | null
+          bank_name: string | null
+          cert_expiry_warning: boolean
+          cn_prefix: string
+          credit_reasons: string[]
+          debit_reasons: string[]
+          default_note: string | null
+          default_terms: string | null
+          dn_prefix: string
+          failure_alert: boolean
+          iban: string | null
+          id: number
+          inv_prefix: string
+          number_digits: number
+          payment_instructions: string | null
+          payment_terms_days: number
+          updated_at: string
+          updated_by: string | null
+          year_in_number: boolean
+        }
+        Insert: {
+          a4?: Json
+          allow_partial_credit?: boolean
+          auto_submit?: boolean
+          bank_account_name?: string | null
+          bank_name?: string | null
+          cert_expiry_warning?: boolean
+          cn_prefix?: string
+          credit_reasons?: string[]
+          debit_reasons?: string[]
+          default_note?: string | null
+          default_terms?: string | null
+          dn_prefix?: string
+          failure_alert?: boolean
+          iban?: string | null
+          id?: number
+          inv_prefix?: string
+          number_digits?: number
+          payment_instructions?: string | null
+          payment_terms_days?: number
+          updated_at?: string
+          updated_by?: string | null
+          year_in_number?: boolean
+        }
+        Update: {
+          a4?: Json
+          allow_partial_credit?: boolean
+          auto_submit?: boolean
+          bank_account_name?: string | null
+          bank_name?: string | null
+          cert_expiry_warning?: boolean
+          cn_prefix?: string
+          credit_reasons?: string[]
+          debit_reasons?: string[]
+          default_note?: string | null
+          default_terms?: string | null
+          dn_prefix?: string
+          failure_alert?: boolean
+          iban?: string | null
+          id?: number
+          inv_prefix?: string
+          number_digits?: number
+          payment_instructions?: string | null
+          payment_terms_days?: number
+          updated_at?: string
+          updated_by?: string | null
+          year_in_number?: boolean
+        }
+        Relationships: []
+      }
       invoice_v3_templates: {
         Row: {
           blocks: Json
@@ -6558,6 +6633,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           currency: string
+          display: Json | null
           doc_type: string
           environment: string | null
           icv: number
@@ -6589,6 +6665,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          display?: Json | null
           doc_type?: string
           environment?: string | null
           icv?: number
@@ -6620,6 +6697,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           currency?: string
+          display?: Json | null
           doc_type?: string
           environment?: string | null
           icv?: number
@@ -6683,6 +6761,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
           vat_number: string
+          website: string | null
         }
         Insert: {
           additional_address?: string | null
@@ -6703,6 +6782,7 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           vat_number?: string
+          website?: string | null
         }
         Update: {
           additional_address?: string | null
@@ -6723,6 +6803,7 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           vat_number?: string
+          website?: string | null
         }
         Relationships: []
       }
@@ -7126,6 +7207,7 @@ export type Database = {
         Returns: boolean
       }
       has_sales_delivery_role: { Args: { _user: string }; Returns: boolean }
+      invoice_next_numbers: { Args: never; Returns: Json }
       is_month_closed: { Args: { _d: string }; Returns: boolean }
       is_public_shop_order_backorder: {
         Args: { _items: Json }

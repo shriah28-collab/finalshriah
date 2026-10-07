@@ -28,6 +28,7 @@ import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
 import { Route as AppFinanceWorkflowRouteImport } from './routes/_app/finance-workflow'
 import { Route as AppHelpRouteImport } from './routes/_app/help'
+import { Route as AppInvoiceSettingsRouteImport } from './routes/_app/invoice-settings'
 import { Route as AppLowStockRouteImport } from './routes/_app/low-stock'
 import { Route as AppMonthlyClosingRouteImport } from './routes/_app/monthly-closing'
 import { Route as AppMonthlySnapshotRouteImport } from './routes/_app/monthly-snapshot'
@@ -189,6 +190,11 @@ const AppFinanceWorkflowRoute = AppFinanceWorkflowRouteImport.update({
 const AppHelpRoute = AppHelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInvoiceSettingsRoute = AppInvoiceSettingsRouteImport.update({
+  id: '/invoice-settings',
+  path: '/invoice-settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLowStockRoute = AppLowStockRouteImport.update({
@@ -574,6 +580,7 @@ export interface FileRoutesByFullPath {
   '/exports': typeof AppExportsRoute
   '/finance-workflow': typeof AppFinanceWorkflowRoute
   '/help': typeof AppHelpRoute
+  '/invoice-settings': typeof AppInvoiceSettingsRoute
   '/low-stock': typeof AppLowStockRoute
   '/monthly-closing': typeof AppMonthlyClosingRoute
   '/monthly-snapshot': typeof AppMonthlySnapshotRoute
@@ -662,6 +669,7 @@ export interface FileRoutesByTo {
   '/exports': typeof AppExportsRoute
   '/finance-workflow': typeof AppFinanceWorkflowRoute
   '/help': typeof AppHelpRoute
+  '/invoice-settings': typeof AppInvoiceSettingsRoute
   '/low-stock': typeof AppLowStockRoute
   '/monthly-closing': typeof AppMonthlyClosingRoute
   '/monthly-snapshot': typeof AppMonthlySnapshotRoute
@@ -749,6 +757,7 @@ export interface FileRoutesById {
   '/_app/exports': typeof AppExportsRoute
   '/_app/finance-workflow': typeof AppFinanceWorkflowRoute
   '/_app/help': typeof AppHelpRoute
+  '/_app/invoice-settings': typeof AppInvoiceSettingsRoute
   '/_app/low-stock': typeof AppLowStockRoute
   '/_app/monthly-closing': typeof AppMonthlyClosingRoute
   '/_app/monthly-snapshot': typeof AppMonthlySnapshotRoute
@@ -839,6 +848,7 @@ export interface FileRouteTypes {
     | '/exports'
     | '/finance-workflow'
     | '/help'
+    | '/invoice-settings'
     | '/low-stock'
     | '/monthly-closing'
     | '/monthly-snapshot'
@@ -927,6 +937,7 @@ export interface FileRouteTypes {
     | '/exports'
     | '/finance-workflow'
     | '/help'
+    | '/invoice-settings'
     | '/low-stock'
     | '/monthly-closing'
     | '/monthly-snapshot'
@@ -1013,6 +1024,7 @@ export interface FileRouteTypes {
     | '/_app/exports'
     | '/_app/finance-workflow'
     | '/_app/help'
+    | '/_app/invoice-settings'
     | '/_app/low-stock'
     | '/_app/monthly-closing'
     | '/_app/monthly-snapshot'
@@ -1229,6 +1241,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof AppHelpRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/invoice-settings': {
+      id: '/_app/invoice-settings'
+      path: '/invoice-settings'
+      fullPath: '/invoice-settings'
+      preLoaderRoute: typeof AppInvoiceSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/low-stock': {
@@ -1844,6 +1863,7 @@ interface AppRouteChildren {
   AppExportsRoute: typeof AppExportsRoute
   AppFinanceWorkflowRoute: typeof AppFinanceWorkflowRoute
   AppHelpRoute: typeof AppHelpRoute
+  AppInvoiceSettingsRoute: typeof AppInvoiceSettingsRoute
   AppLowStockRoute: typeof AppLowStockRoute
   AppMonthlyClosingRoute: typeof AppMonthlyClosingRoute
   AppMonthlySnapshotRoute: typeof AppMonthlySnapshotRoute
@@ -1886,6 +1906,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExportsRoute: AppExportsRoute,
   AppFinanceWorkflowRoute: AppFinanceWorkflowRoute,
   AppHelpRoute: AppHelpRoute,
+  AppInvoiceSettingsRoute: AppInvoiceSettingsRoute,
   AppLowStockRoute: AppLowStockRoute,
   AppMonthlyClosingRoute: AppMonthlyClosingRoute,
   AppMonthlySnapshotRoute: AppMonthlySnapshotRoute,

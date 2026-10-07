@@ -106,6 +106,13 @@
       "when": 1791342276901,
       "tag": "0014_zatca_notes_integration",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1791344147268,
+      "tag": "0015_invoice_settings",
+      "breakpoints": true
     }
   ]
 }
