@@ -149,7 +149,7 @@ function AppLayout() {
   if (access.loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading workspace…</div>;
 
   const currentKey = pageKeyFromPath(pathname);
-  const routeAllowed = !currentKey || access.hasPage(currentKey);
+  const routeAllowed = access.rbaActive ? !!currentKey && access.hasPage(currentKey) : (!currentKey || access.hasPage(currentKey));
   const canAi = access.hasPage("ai-insights");
   const isSalesmanOnly = access.isSalesman && !access.isAdmin;
 

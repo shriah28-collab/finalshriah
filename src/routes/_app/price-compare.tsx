@@ -1,3 +1,4 @@
+import { useUserAccess } from "@/hooks/use-user-access";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
@@ -78,6 +79,8 @@ export function PriceComparePage() {
 }
 
 function PriceCompareInner() {
+  const pcAccess = useUserAccess();
+  const canDel = pcAccess.can("price_compare.delete"), canEdit = pcAccess.can("price_compare.edit"), canCreate = pcAccess.can("price_compare.create");
   const qc = useQueryClient();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [product, setProduct] = useState<PCProduct | null>(null);
@@ -376,14 +379,14 @@ function PriceCompareInner() {
                             </button>
                           )}
                           <div className="mt-2.5 flex items-center justify-end gap-0.5">
-                            <Button size="icon" variant="ghost" className="h-8 w-8"
+                            {canEdit && <Button size="icon" variant="ghost" className="h-8 w-8"
                               onClick={() => { setEditingRecord(r); setRecordFormOpen(true); }}>
                               <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive"
+                            </Button>}
+                            {canDel && <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive"
                               onClick={() => setConfirmDelRecord(r)}>
                               <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            </Button>}
                           </div>
                         </div>
                       </div>
@@ -413,12 +416,12 @@ function PriceCompareInner() {
         <div className="fixed bottom-5 right-5 z-40 print:hidden flex flex-col items-end gap-2">
           {fabOpen && (
             <div className="flex flex-col items-end gap-2 animate-in fade-in slide-in-from-bottom-2">
-              <FabItem label="Add Price Record" icon={<Plus className="h-4 w-4" />}
-                onClick={() => { setFabOpen(false); setEditingRecord(null); setRecordFormOpen(true); }} />
-              <FabItem label="Edit Product" icon={<Pencil className="h-4 w-4" />}
-                onClick={() => { setFabOpen(false); setProductFormOpen(true); }} />
-              <FabItem label="Delete Product" icon={<Trash2 className="h-4 w-4" />} tone="destructive"
-                onClick={() => { setFabOpen(false); setConfirmDelProduct(true); }} />
+              {canCreate && <FabItem label="Add Price Record" icon={<Plus className="h-4 w-4" />}
+                onClick={() => { setFabOpen(false); setEditingRecord(null); setRecordFormOpen(true); }} />}
+              {canEdit && <FabItem label="Edit Product" icon={<Pencil className="h-4 w-4" />}
+                onClick={() => { setFabOpen(false); setProductFormOpen(true); }} />}
+              {canDel && <FabItem label="Delete Product" icon={<Trash2 className="h-4 w-4" />} tone="destructive"
+                onClick={() => { setFabOpen(false); setConfirmDelProduct(true); }} />}
             </div>
           )}
           <button
