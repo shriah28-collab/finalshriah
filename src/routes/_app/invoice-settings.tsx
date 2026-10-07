@@ -187,24 +187,29 @@ function InvoiceSettingsPage() {
     if (numberingChanged && !(await confirm({ title: "Change invoice numbering?", description: "Only future documents will use the new format. Issued documents keep their numbers.", confirmText: "Save numbering" }))) return;
     setSaving(true);
     try {
+      // Each part updates its "last saved" snapshot only after the database confirms it.
       if (dirtySt) {
         const { updated_at, updated_by, id, ...rest } = st as any;
-        const { error } = await (supabase as any).from("invoice_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1);
+        const { data, error } = await (supabase as any).from("invoice_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1).select("*").single();
         if (error) throw error;
+        if (!data) throw new Error("Settings were not saved. Please try again.");
+        const x = normSt(data);
+        setSt(x); setSavedSt(stable(x)); setSavedObj((o) => ({ st: x, seller: o?.seller }));
       }
       if (dirtySeller) {
         const { updated_at, id, ...rest } = seller as any;
-        const { error } = await (supabase as any).from("zatca_seller_profile").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1);
+        const { data, error } = await (supabase as any).from("zatca_seller_profile").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1).select("*").single();
         if (error) throw error;
+        if (!data) throw new Error("Business details were not saved. Please try again.");
+        setSeller(data); setSavedSeller(stable(data)); setSavedObj((o) => ({ st: o?.st, seller: data }));
       }
       invalidateSharedInvoiceSettings();
-      toast.success("Settings saved — new invoices and prints use them now");
-      setSt(null); setSeller(null);
-      await qc.invalidateQueries({ queryKey: ["invoice-settings-page"] });
+      toast.success("Saved — new invoices and prints (A4 and 88mm by AM) use these settings now");
+      qc.invalidateQueries({ queryKey: ["invoice-settings-page"] });
       qc.invalidateQueries({ queryKey: ["invoice-settings"] });
     } catch (e) { showActionError(e); } finally { setSaving(false); }
   }
-  const reset = () => { setSt(q.data!.st); setSeller(q.data!.seller as any); };
+  const reset = () => { if (savedObj) { setSt(savedObj.st); setSeller(savedObj.seller); } };
 
   // ── readiness (computed from real configuration) ──
   const certDays = egs?.certificate_expires_at ? Math.round((new Date(egs.certificate_expires_at).getTime() - Date.now()) / 86400000) : null;
