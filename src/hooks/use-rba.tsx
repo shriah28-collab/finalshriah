@@ -27,15 +27,17 @@ export function useRbaSelf() {
   const q = useQuery<RbaSelf>({
     queryKey: ["rba-self", user?.id],
     enabled: !!user,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnMount: "always",
     refetchOnWindowFocus: true,
+    retry: 3,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("rba_access_of", { _uid: user!.id });
-      if (error) return EMPTY;
+      if (error) throw error;
       return parseAccess(data);
     },
   });
-  return { data: q.data, isLoading: q.isLoading && !!user };
+  return { data: q.data, isLoading: (q.isLoading || (q.isError && !q.data)) && !!user };
 }
 
 /** Scoped check: does any assignment grant `key` inside this shop (and cashier, if given)? */

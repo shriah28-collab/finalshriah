@@ -117,7 +117,7 @@ function RootComponent() {
         queryClient.clear();
       } else {
         if (event === "SIGNED_IN") void initPushNotifications();
-        queryClient.invalidateQueries({ refetchType: "inactive" });
+        queryClient.invalidateQueries({ refetchType: event === "SIGNED_IN" ? "all" : "inactive" });
       }
       router.invalidate();
     });
