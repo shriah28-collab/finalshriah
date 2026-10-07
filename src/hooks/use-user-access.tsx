@@ -96,7 +96,7 @@ export function useUserAccess(): UserAccess {
   // Rules By Ahsan: when switched on for this (non-admin) user, page access comes only from it.
   const rbaActive = !!rba?.enabled && !isAdmin;
   const allowed: PageKey[] = rbaActive
-    ? (pagesFromKeys(rba!.keys) as PageKey[])
+    ? pagesFromKeys(rba!.keys)
     : computeAllowedPages(roles, grants);
   const isManager = roles.includes("manager");
   const isAccountant = roles.includes("accountant");
@@ -112,10 +112,11 @@ export function useUserAccess(): UserAccess {
   const canAddPurchase = isAdmin || isManager || isPurchaser;
   const canAddCashIn = isAdmin || isManager || isAccountant;
   const canHandover = isAdmin || isManager || isAccountant || isPurchaser;
-  const hasAllShops = rbaActive ? !!rba!.allShops : (isAdmin || isManager);
-  const effShopIds = rbaActive ? rba!.shopIds : shopIds;
+  const hasAllShops = !rbaActive && (isAdmin || isManager);
+  const effShopIds = rbaActive ? [] : shopIds;
 
   const canAccessShop = (sid: string | null | undefined) => {
+    if (rbaActive) return false;
     if (hasAllShops) return true;
     if (!sid) return true; // warehouse-level / unscoped
     return effShopIds.includes(sid);
@@ -157,7 +158,7 @@ export function useUserAccess(): UserAccess {
     hasPage: (k) => isAdmin || allowed.includes(k),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),
-    canShop: (key: string, shopId?: string | null) => !rbaActive || rba!.canShop(key, shopId),
+    canShop: (key: string, shopId?: string | null) => !rbaActive || (!!shopId && false) || rba!.keys.has(key),
     primaryRoute,
   };
 }
