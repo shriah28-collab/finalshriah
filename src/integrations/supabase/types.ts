@@ -1747,19 +1747,28 @@ export type Database = {
         Row: {
           address: string | null
           alias: string | null
+          building_no: string | null
+          city: string | null
+          country: string
+          cr_number: string | null
           created_at: string
           created_by: string | null
           credit_limit: number
           customer_type: string
           deleted_at: string | null
           deleted_by: string | null
+          district: string | null
           id: string
           is_active: boolean
+          is_business: boolean
           is_deleted: boolean
           name: string
+          name_ar: string | null
           notes: string | null
           opening_due: number
           phone: string | null
+          postal_code: string | null
+          street: string | null
           tags: string[]
           updated_at: string
           vat_number: string | null
@@ -1767,19 +1776,28 @@ export type Database = {
         Insert: {
           address?: string | null
           alias?: string | null
+          building_no?: string | null
+          city?: string | null
+          country?: string
+          cr_number?: string | null
           created_at?: string
           created_by?: string | null
           credit_limit?: number
           customer_type?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          district?: string | null
           id?: string
           is_active?: boolean
+          is_business?: boolean
           is_deleted?: boolean
           name: string
+          name_ar?: string | null
           notes?: string | null
           opening_due?: number
           phone?: string | null
+          postal_code?: string | null
+          street?: string | null
           tags?: string[]
           updated_at?: string
           vat_number?: string | null
@@ -1787,19 +1805,28 @@ export type Database = {
         Update: {
           address?: string | null
           alias?: string | null
+          building_no?: string | null
+          city?: string | null
+          country?: string
+          cr_number?: string | null
           created_at?: string
           created_by?: string | null
           credit_limit?: number
           customer_type?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          district?: string | null
           id?: string
           is_active?: boolean
+          is_business?: boolean
           is_deleted?: boolean
           name?: string
+          name_ar?: string | null
           notes?: string | null
           opening_due?: number
           phone?: string | null
+          postal_code?: string | null
+          street?: string | null
           tags?: string[]
           updated_at?: string
           vat_number?: string | null
@@ -6387,6 +6414,165 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      zatca_invoices: {
+        Row: {
+          buyer: Json
+          created_at: string
+          created_by: string | null
+          currency: string
+          doc_type: string
+          icv: number
+          id: string
+          invoice_hash: string | null
+          invoice_number: string
+          invoice_type: string
+          issued_at: string
+          lines: Json
+          original_invoice_id: string | null
+          payment_means: string | null
+          previous_hash: string | null
+          qr_tlv: string | null
+          sale_id: string | null
+          seller: Json
+          signed_xml: string | null
+          supply_date: string | null
+          totals: Json
+          uuid: string
+          zatca_response: Json | null
+          zatca_status: string
+        }
+        Insert: {
+          buyer: Json
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          doc_type?: string
+          icv?: number
+          id?: string
+          invoice_hash?: string | null
+          invoice_number: string
+          invoice_type: string
+          issued_at?: string
+          lines: Json
+          original_invoice_id?: string | null
+          payment_means?: string | null
+          previous_hash?: string | null
+          qr_tlv?: string | null
+          sale_id?: string | null
+          seller: Json
+          signed_xml?: string | null
+          supply_date?: string | null
+          totals: Json
+          uuid?: string
+          zatca_response?: Json | null
+          zatca_status?: string
+        }
+        Update: {
+          buyer?: Json
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          doc_type?: string
+          icv?: number
+          id?: string
+          invoice_hash?: string | null
+          invoice_number?: string
+          invoice_type?: string
+          issued_at?: string
+          lines?: Json
+          original_invoice_id?: string | null
+          payment_means?: string | null
+          previous_hash?: string | null
+          qr_tlv?: string | null
+          sale_id?: string | null
+          seller?: Json
+          signed_xml?: string | null
+          supply_date?: string | null
+          totals?: Json
+          uuid?: string
+          zatca_response?: Json | null
+          zatca_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zatca_invoices_original_invoice_id_fkey"
+            columns: ["original_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "zatca_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zatca_invoices_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "shop_sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zatca_seller_profile: {
+        Row: {
+          additional_address: string | null
+          building_no: string | null
+          city: string | null
+          country: string
+          country_subdivision: string | null
+          cr_number: string | null
+          district: string | null
+          email: string | null
+          id: number
+          legal_name: string
+          legal_name_ar: string
+          logo_url: string | null
+          phone: string | null
+          postal_code: string | null
+          street: string | null
+          updated_at: string
+          updated_by: string | null
+          vat_number: string
+        }
+        Insert: {
+          additional_address?: string | null
+          building_no?: string | null
+          city?: string | null
+          country?: string
+          country_subdivision?: string | null
+          cr_number?: string | null
+          district?: string | null
+          email?: string | null
+          id?: number
+          legal_name?: string
+          legal_name_ar?: string
+          logo_url?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          street?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string
+        }
+        Update: {
+          additional_address?: string | null
+          building_no?: string | null
+          city?: string | null
+          country?: string
+          country_subdivision?: string | null
+          cr_number?: string | null
+          district?: string | null
+          email?: string | null
+          id?: number
+          legal_name?: string
+          legal_name_ar?: string
+          logo_url?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          street?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string
+        }
+        Relationships: []
       }
     }
     Views: {
