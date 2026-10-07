@@ -11,6 +11,8 @@ export type InvoiceV2Line = {
   returnedQty?: number;
   /** Free (non-chargeable) units included in qty. Missing on old invoices = 0. */
   freeQty?: number;
+  /** Product id (display lookups only, e.g. SKU). */
+  productId?: string | null;
 };
 
 export type InvoiceV2Data = {
@@ -39,6 +41,8 @@ export type InvoiceV2Data = {
   previousDue?: number;
   /** New total due AFTER this invoice (customer-level). */
   newDue?: number;
+  /** Sale id — lets the receipt read the customer's ledger balance. */
+  saleId?: string;
 };
 
 export type InvoiceV2Company = {

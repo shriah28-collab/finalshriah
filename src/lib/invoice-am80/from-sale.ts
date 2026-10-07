@@ -48,6 +48,7 @@ export async function buildAm80DataFromSaleId(saleId: string): Promise<InvoiceV2
         price: Number(it.price) || 0,
         freeQty: Number(it.free_qty) || 0,
         returnedQty: rQty > 0 ? rQty : undefined,
+        productId: it.product_id ?? null,
       };
     }),
     subtotal: Number(r.subtotal) || 0,
@@ -56,5 +57,6 @@ export async function buildAm80DataFromSaleId(saleId: string): Promise<InvoiceV2
     paidAmount: Number(r.paid_amount ?? 0),
     previousDue,
     newDue: currentDue,
+    saleId,
   };
 }

@@ -14,7 +14,8 @@ export type PageKey =
   | "price-compare"
   | "salesman"
   | "salesman-management"
-  | "company-vault";
+  | "company-vault"
+  | "invoice-settings";
 
 
 
@@ -41,6 +42,7 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "salesman",         label: "Salesman" },
   { key: "salesman-management", label: "Salesman Management" },
   { key: "company-vault",    label: "Company Vault" },
+  { key: "invoice-settings", label: "Manage Invoice Settings" },
 ];
 
 export type AppRole =
@@ -56,7 +58,7 @@ const ALL_KEYS = ALL_PAGES.map(p => p.key);
 const ROLE_DEFAULTS: Record<AppRole, PageKey[]> = {
   super_admin: ALL_KEYS,
   admin:       ALL_KEYS,
-  manager:     ALL_KEYS,
+  manager:     ALL_KEYS.filter(k => k !== "invoice-settings"),
   accountant:  ["finance-workflow", "reports", "daily-closing", "summary", "price-compare"],
   cashier:     ["shop", "price-compare", "my-expenses"],
   purchaser:   ["finance-workflow", "price-compare", "my-expenses"],

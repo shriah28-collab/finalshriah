@@ -18,6 +18,7 @@ import { buildA4Html, printHtml } from "@/lib/zatca/layouts";
 import { finalizeZatcaDocument } from "@/lib/zatca/zatca.functions";
 import { buildAm80DataFromSaleId } from "@/lib/invoice-am80/from-sale";
 import { openInvoiceAm80 } from "@/lib/invoice-am80/share";
+import { loadA4Live } from "@/lib/invoice-shared-settings";
 import { ZatcaNoteDialog } from "@/components/zatca-note-dialog";
 import { cn } from "@/lib/utils";
 
@@ -108,7 +109,8 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
     toast.success("Business details saved"); setSellerEdit(null); refresh();
   }
   const a4 = async (r: ZatcaInvoiceRecord, mode: "view" | "print") => {
-    const html = await buildA4Html(r, r.doc_type !== "invoice" ? inv?.invoice_number : undefined);
+    const live = await loadA4Live(r.doc_type === "invoice" ? r.sale_id : null).catch(() => undefined);
+    const html = await buildA4Html(r, r.doc_type !== "invoice" ? inv?.invoice_number : undefined, undefined, live);
     if (mode === "print") printHtml(html); else setPreview(html);
   };
   const am80 = async () => {

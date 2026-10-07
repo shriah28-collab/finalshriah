@@ -2,6 +2,16 @@
 // No calculations here — values come only from the stored record. Appearance settings are display-only.
 import QRCode from "qrcode";
 import { fmt, STATUS_LABEL, type ZatcaInvoiceRecord } from "./engine";
+import type { SharedInvoiceSettings, ColPref } from "@/lib/invoice-shared-settings";
+
+/** Live presentation from Shared Invoice Settings. Never changes amounts, QR, XML or legal seller data. */
+export type A4Live = {
+  st: SharedInvoiceSettings;
+  /** Account balance (informational, not part of the tax total). */
+  balance?: { previous: number; current: number; outstanding: number } | null;
+  /** Per line no → product display info. */
+  info?: Map<number, { sku?: string; description?: string }>;
+};
 
 export type A4Display = {
   show_logo?: boolean; show_name_ar?: boolean; show_phone?: boolean; show_email?: boolean; show_website?: boolean;
@@ -38,28 +48,46 @@ function titles(r: ZatcaInvoiceRecord) {
 const addr = (o: any) => [o.building_no, o.street, o.district, o.city, o.postal_code].filter(Boolean).join(", ");
 const dt = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateString("en-GB")} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
 
-export async function buildA4Html(r: ZatcaInvoiceRecord & { display?: DocDisplay | null }, originalNumber?: string, fallback?: DocDisplay) {
+export async function buildA4Html(r: ZatcaInvoiceRecord & { display?: DocDisplay | null }, originalNumber?: string, fallback?: DocDisplay, live?: A4Live) {
   const disp: DocDisplay = (r.display as DocDisplay) ?? fallback ?? { a4: {} };
-  const a = { show_logo: true, show_name_ar: true, show_phone: true, show_email: true, col_unit: true, col_taxable: true, col_vat_pct: true, col_vat: true, qr_position: "left", show_bank: true, show_terms: true, show_instructions: true, ...disp.a4 } as Required<A4Display>;
+  const L = live?.st;
+  const a = { show_logo: true, show_name_ar: true, show_phone: true, show_email: true, col_unit: true, col_taxable: true, col_vat_pct: true, col_vat: true, qr_position: "left", show_bank: true, show_terms: true, show_instructions: true, ...disp.a4,
+    ...(L ? {
+      show_phone: L.footer_show_phone, show_email: L.footer_show_email, show_website: L.footer_show_website,
+      show_bank: L.show_footer && L.footer_show_bank, show_terms: L.show_footer && L.footer_show_terms, show_instructions: L.show_footer && L.footer_show_instructions,
+      show_signature: L.show_footer && L.footer_show_signature, show_stamp: L.show_footer && L.footer_show_stamp,
+      footer_text: L.show_footer ? (L.footer_text ?? "") : "",
+    } : {}) } as Required<A4Display>;
   const [en, ar] = titles(r);
   const qr = await qrUrl(r.qr_tlv);
   const s = r.seller, b = r.buyer, t = r.totals;
   const ex = { ...(s as any), ...(disp.seller_extra ?? {}) };
   const contact = [a.show_phone && ex.phone, a.show_email && ex.email, a.show_website && ex.website].filter(Boolean).map(esc).join(" · ");
   // Name, quantity and line total are always shown; other columns are optional display.
-  const cols: [boolean, string, string, (l: any) => string][] = [
-    [true, "c", "#", (l) => String(l.no)],
-    [true, "", "Item / الصنف", (l) => `${esc(l.name)}${l.free_qty ? `<div class="free">+${l.free_qty} free</div>` : ""}`],
-    [true, "c", "Qty / الكمية", (l) => (l.by_amount ? "—" : String(l.qty - l.free_qty))],
-    [a.col_unit, "r", "Unit price (excl.)", (l) => fmt(l.unit_price_excl)],
-    [a.col_taxable, "r", "Taxable / الخاضع", (l) => fmt(l.net)],
-    [a.col_vat_pct, "c", "VAT %", (l) => `${l.vat_rate}%`],
-    [a.col_vat, "r", "VAT / الضريبة", (l) => fmt(l.vat)],
-    [true, "r b", "Total (incl.) / الإجمالي", (l) => fmt(l.total)],
+  const inf = (l: any) => live?.info?.get(l.no) ?? {};
+  const DEF: Record<string, [string, string, (l: any) => string]> = {
+    no: ["c", "#", (l) => String(l.no)],
+    name: ["", "Item / الصنف", (l) => `${esc(l.name)}${l.free_qty ? `<div class="free">+${l.free_qty} free</div>` : ""}`],
+    sku: ["", "SKU", (l) => esc(inf(l).sku ?? "—")],
+    description: ["", "Description", (l) => esc(inf(l).description ?? "")],
+    qty: ["c", "Qty / الكمية", (l) => (l.by_amount ? "—" : String(l.qty - l.free_qty))],
+    unit: ["c", "Unit", (l) => esc(l.unit ?? "")],
+    unit_price: ["r", "Unit price (excl.)", (l) => fmt(l.unit_price_excl)],
+    discount: ["r", "Discount", () => "0.00"],
+    taxable: ["r", "Taxable / الخاضع", (l) => fmt(l.net)],
+    vat_pct: ["c", "VAT %", (l) => `${l.vat_rate}%`],
+    vat: ["r", "VAT / الضريبة", (l) => fmt(l.vat)],
+    total: ["r b", "Total (incl.) / الإجمالي", (l) => fmt(l.total)],
+  };
+  // Name, quantity and line total are always shown; other columns are optional display.
+  const prefs: ColPref[] = L?.a4_columns ?? [
+    { key: "no", on: true }, { key: "name", on: true }, { key: "qty", on: true }, { key: "unit_price", on: a.col_unit }, { key: "taxable", on: a.col_taxable },
+    { key: "vat_pct", on: a.col_vat_pct }, { key: "vat", on: a.col_vat }, { key: "total", on: true },
   ];
+  const cols: [boolean, string, string, (l: any) => string][] = prefs.filter((p) => DEF[p.key]).map((p) => [p.on || ["name", "qty", "total"].includes(p.key), ...DEF[p.key]]);
   const shown = cols.filter((c) => c[0]);
   const head = shown.map(([, c, h]) => `<th class="${c.split(" ")[0]}">${h}</th>`).join("");
-  const rows = r.lines.map((l) => `<tr>${shown.map(([, c, , f], i) => `<td class="${c}${i === 1 ? " nm" : ""}">${f(l)}</td>`).join("")}</tr>`).join("");
+  const rows = r.lines.map((l) => `<tr>${shown.map(([, c, , f], i) => `<td class="${c}${shown[i][2].startsWith("Item") ? " nm" : ""}">${f(l)}</td>`).join("")}</tr>`).join("");
   const logo = a.show_logo && ex.logo_url ? `<img class="logo" src="${esc(ex.logo_url)}" alt="">` : "";
   const qrBlock = `<div class="qr">${qr ? `<img src="${qr}" alt="QR">` : ""}<div class="st">${esc(STATUS_LABEL[r.zatca_status] ?? r.zatca_status)}${r.validation?.signed ? "" : " · QR without digital signature"}</div></div>`;
   const totals = `<div class="tot box" style="padding:0">
@@ -69,6 +97,12 @@ export async function buildA4Html(r: ZatcaInvoiceRecord & { display?: DocDisplay
       <div class="kv"><span>VAT 15% / ضريبة القيمة المضافة</span><b>${fmt(t.vat)}</b></div>
       <div class="kv g"><span>${r.doc_type === "invoice" ? "Total SAR / الإجمالي" : "Total adjustment SAR / إجمالي التعديل"}</span><span>${fmt(t.total)}</span></div>
       ${r.doc_type === "invoice" ? `<div class="kv"><span>Paid / المدفوع</span><b>${fmt(t.paid)}</b></div><div class="kv"><span>Due / المتبقي</span><b>${fmt(t.due)}</b></div>` : ""}</div>`;
+  const bal = r.doc_type === "invoice" && L?.show_old_balance && live?.balance ? `<div class="box" style="margin-top:4mm;page-break-inside:avoid">
+      <h4>Customer account / حساب العميل</h4>
+      <div class="kv"><span>${esc(L.old_balance_label)} / الرصيد السابق</span><b>${fmt(Math.round(live.balance.previous * 100))}</b></div>
+      <div class="kv"><span>Current Invoice / الفاتورة الحالية</span><b>${fmt(t.total)}</b></div>
+      ${L.show_total_outstanding ? `<div class="kv"><span>${esc(L.outstanding_label)} / إجمالي المستحق</span><b>${fmt(Math.round(live.balance.outstanding * 100))}</b></div>` : ""}
+      <div class="mut" style="margin-top:1mm">Account information only — not part of this tax invoice's taxable amount or VAT.</div></div>` : "";
   const bank = a.show_bank && (disp.bank_name || disp.iban) ? `<div><b>Bank / البنك:</b> ${esc(disp.bank_name)}${disp.bank_account_name ? ` · ${esc(disp.bank_account_name)}` : ""}${disp.iban ? ` · IBAN ${esc(disp.iban)}` : ""}</div>` : "";
   const footer = [
     disp.note ? `<div>${nl(disp.note)}</div>` : "",
@@ -119,6 +153,7 @@ export async function buildA4Html(r: ZatcaInvoiceRecord & { display?: DocDisplay
   </div>
   <table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>
   <div class="end">${a.qr_position === "right" ? totals + qrBlock : qrBlock + totals}</div>
+  ${bal}
   ${footer ? `<div class="foot">${footer}</div>` : ""}${sign}
   </body></html>`;
 }

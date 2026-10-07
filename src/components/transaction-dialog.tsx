@@ -654,8 +654,11 @@ export function TransactionDialog({
           const { shareAm80ImageToCustomer } = await import("@/lib/invoice-am80/share");
           await shareAm80ImageToCustomer(data, r.customer_mobile);
         } else if (action === "print") {
-          const { printAm80 } = await import("@/lib/invoice-am80/share");
-          await printAm80(data);
+          // Generic Print Invoice → follows Invoice Settings → Default Invoice.
+          const [{ printAm80 }, { openDefaultInvoiceForSale }] = await Promise.all([
+            import("@/lib/invoice-am80/share"), import("@/lib/invoice-shared-settings"),
+          ]);
+          await openDefaultInvoiceForSale(r.id, () => printAm80(data));
         }
       } catch (e: any) {
         console.error("[AM80] post-save action failed", e);

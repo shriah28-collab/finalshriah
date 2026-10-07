@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Pencil, Loader2, History, Save, X, Trash2, Plus, Minus, Search, Package, FileText, Printer, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { openInvoiceAm80 } from "@/lib/invoice-am80/share";
+import { getDefaultInvoiceFormat } from "@/lib/invoice-shared-settings";
 import { ZatcaInvoiceDialog } from "@/components/zatca-invoice-dialog";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { PosCustomerPicker } from "@/components/pos-customer-picker";
@@ -290,6 +291,12 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   // Legacy thermal + A4 invoice handlers removed — Wholesale & Sale dialogs now use
   // only 80mm by AM.
 
+  // Generic "Invoice" action — follows Invoice Settings → Default Invoice.
+  async function handleDefaultInvoice() {
+    const f = await getDefaultInvoiceFormat();
+    if (f === "a4" && saleId) setZatcaOpen(true); else await handleInvoiceAm80();
+  }
+
   async function handleInvoiceAm80() {
     const payload = await buildInvoicePayload();
     if (!payload) return;
@@ -306,7 +313,9 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         qty: Number(it.qty) || 0,
         price: Number(it.price) || 0,
         freeQty: Number(it.free_qty) || 0,
+        productId: it.product_id ?? null,
       })),
+      saleId: saleId ?? undefined,
       subtotal: Number(payload.subtotal) || 0,
       vat: Number(payload.tax) || 0,
       total: Number(payload.total) || 0,
@@ -565,13 +574,16 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               <Button
                 size="sm"
                 className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={handleInvoiceAm80}
+                onClick={handleDefaultInvoice}
               >
+                <Printer className="mr-1 h-4 w-4" /> Invoice
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleInvoiceAm80}>
                 <Printer className="mr-1 h-4 w-4" /> 80mm by AM
               </Button>
               {saleId && (
                 <Button size="sm" variant="outline" onClick={() => setZatcaOpen(true)}>
-                  <FileText className="mr-1 h-4 w-4" /> ZATCA
+                  <FileText className="mr-1 h-4 w-4" /> A4 / ZATCA
                 </Button>
               )}
             </>
