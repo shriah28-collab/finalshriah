@@ -87,6 +87,16 @@ export async function getDefaultInvoiceFormat(): Promise<InvoiceFormat> {
   try { return (await fetchSharedInvoiceSettings()).st.default_format === "a4" ? "a4" : "am80"; } catch { return "am80"; }
 }
 
+/**
+ * Generic "Invoice / Print Invoice" entry: opens the default format for a sale.
+ * `am80` is called when the default is 88mm by AM (keeps each caller's own AM80 flow).
+ */
+export async function openDefaultInvoiceForSale(saleId: string, am80: () => Promise<void> | void) {
+  const f = await getDefaultInvoiceFormat();
+  if (f === "a4") window.dispatchEvent(new CustomEvent("lovable:zatca-a4", { detail: { saleId } }));
+  else await am80();
+}
+
 export const sellerAddress = (s: Partial<SharedSeller>) =>
   [s.building_no, s.street, s.district, s.city, s.postal_code].filter(Boolean).join(", ");
 
@@ -105,15 +115,7 @@ export async function fetchSaleAccountBalance(saleId: string): Promise<{ previou
   return { previous, current: Number((s as any).total ?? 0), outstanding };
 }
 
-/** SKU (item_code) lookup for display only. */
-export async function fetchSkus(productIds: (string | null | undefined)[]): Promise<Map<string, string>> {
-  const ids = [...new Set(productIds.filter(Boolean) as string[])];
-  const m = new Map<string, string>();
-  if (!ids.length) return m;
-  const { data } = await (supabase as any).from("shop_products_safe").select("id,item_code,description").in("id", ids);
-  for (const r of data ?? []) if (r.item_code) m.set(r.id, r.item_code);
-  return m;
-}
+/** SKU / description lookup for display only (never changes invoice data). */
 export async function fetchProductInfo(productIds: (string | null | undefined)[]) {
   const ids = [...new Set(productIds.filter(Boolean) as string[])];
   const m = new Map<string, { sku?: string; description?: string }>();

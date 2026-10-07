@@ -16,18 +16,28 @@ import { lazy, Suspense, useEffect, useState } from "react";
 const InvoiceShareHost   = lazy(() => import("@/components/invoice-share-host").then(m => ({ default: m.InvoiceShareHost })));
 const InvoiceA4ShareHost = lazy(() => import("@/components/invoice-a4-share-host").then(m => ({ default: m.InvoiceA4ShareHost })));
 const InvoiceAm80Host    = lazy(() => import("@/components/invoice-am80/host").then(m => ({ default: m.InvoiceAm80Host })));
+const ZatcaInvoiceDialog = lazy(() => import("@/components/zatca-invoice-dialog").then(m => ({ default: m.ZatcaInvoiceDialog })));
 const SalesReturnInvoiceHost = lazy(() => import("@/components/sales-return-invoice/host").then(m => ({ default: m.SalesReturnInvoiceHost })));
 
 const THERMAL_EVENT = "lovable:invoice-share";
 const A4_EVENT      = "lovable:invoice-a4-share";
 const AM80_EVENT    = "lovable:invoice-am80";
 const SRI_EVENT     = "lovable:sales-return-invoice";
+/** Opens the A4 (ZATCA) invoice for a sale: detail = { saleId }. */
+export const ZATCA_A4_EVENT = "lovable:zatca-a4";
 
 export function InvoiceHostsBridge() {
   const [loadThermal, setLoadThermal] = useState(false);
   const [loadA4, setLoadA4]           = useState(false);
   const [loadAm80, setLoadAm80]       = useState(false);
   const [loadSri, setLoadSri]         = useState(false);
+  const [a4SaleId, setA4SaleId]       = useState<string | null>(null);
+
+  useEffect(() => {
+    const h = (e: Event) => { const id = (e as CustomEvent).detail?.saleId; if (id) setA4SaleId(String(id)); };
+    window.addEventListener(ZATCA_A4_EVENT, h);
+    return () => window.removeEventListener(ZATCA_A4_EVENT, h);
+  }, []);
 
   useEffect(() => {
     const armed = { thermal: false, a4: false, am80: false, sri: false };
@@ -67,6 +77,7 @@ export function InvoiceHostsBridge() {
       {loadA4      && <InvoiceA4ShareHost />}
       {loadAm80    && <InvoiceAm80Host />}
       {loadSri     && <SalesReturnInvoiceHost />}
+      {a4SaleId    && <ZatcaInvoiceDialog saleId={a4SaleId} open onOpenChange={(o) => { if (!o) setA4SaleId(null); }} />}
     </Suspense>
   );
 }
