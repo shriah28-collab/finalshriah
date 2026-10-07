@@ -588,7 +588,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
             </>
           ) : (
             <>
-              {rbaAccess.can("wholesale.sales.edit") && <Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
+              {rbaAccess.can("wholesale.sale.edit") && <Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
               <Button size="sm" className="min-w-[7rem] flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={!!invBusy} onClick={handleDefaultInvoice}>
                 {invBusy === "print" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Printer className="mr-1 h-4 w-4" />} Invoice
               </Button>

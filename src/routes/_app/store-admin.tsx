@@ -112,7 +112,17 @@ type Notif = { id: string; title: string; message: string | null; type: string; 
 function StoreAdmin() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { isSalesDelivery } = useUserAccess();
+  const { isSalesDelivery, can: rbaCan } = useUserAccess();
+  // Rules By Ahsan: each Wholesale tab / menu item has its own permission (always true for old-system users).
+  const TAB_KEY: Record<string, string> = {
+    dashboard: "wholesale.dashboard.view", sales: "wholesale.sale.view", purchases: "wholesale.purchase.view",
+    customers: "wholesale.customers.view", payments: "wholesale.payment.view", orders: "wholesale.orders.view",
+    wexpense: "wholesale.expense.view", website: "wholesale.website.view", products: "wholesale.products.view",
+    categories: "wholesale.more_menu.categories", notifications: "wholesale.more_menu.alerts",
+    suppliers: "wholesale.suppliers.view", ads: "wholesale.website.ads_manage",
+  };
+  const tabOk = (t: string) => !TAB_KEY[t] || rbaCan(TAB_KEY[t]);
+  const menuOk = (item: string) => rbaCan("wholesale.more_menu.view") && rbaCan(`wholesale.more_menu.${item}`);
   const sdCost = useSalesDeliveryPermissions();
   const canViewCost = sdCost.can("view_purchase_rate");
   const openPurchase = () => (canViewCost ? setPurchaseOpen(true) : showPermissionWarning("view_purchase_rate"));
@@ -179,43 +189,55 @@ function StoreAdmin() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-56 rounded-2xl p-1.5">
+        {menuOk("categories") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("categories")}>
           <Tag className="me-2 h-4 w-4" /> Category
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("customer_ledger") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("customers")}>
           <Users className="me-2 h-4 w-4" /> Customer Ledger
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("alerts") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("notifications")}>
           <Bell className="me-2 h-4 w-4" /> Alert
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("banner_ads") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/banner-ads" })}>
           <Image className="me-2 h-4 w-4" /> Banner Ads
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("website_banners") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/website-banners" })}>
           <Image className="me-2 h-4 w-4" /> Website Banners
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("website_settings") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/website-settings" })}>
           <Settings2 className="me-2 h-4 w-4" /> Website Settings
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("invoice_settings") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/invoice-settings" })}>
           <Settings2 className="me-2 h-4 w-4" /> Invoice Settings
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("suppliers_menu") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("suppliers")}>
           <Truck className="me-2 h-4 w-4" /> Suppliers
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("stock_count") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/stock-count" })}>
           <ClipboardList className="me-2 h-4 w-4" /> Stock Count
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("import_vyapar") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => setImportOpen(true)}>
           <FileSpreadsheet className="me-2 h-4 w-4" /> Import (Vyapar)
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
         <DropdownMenuSeparator />
+        {menuOk("report_export") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => setReportExportOpen(true)}>
           <FileTextIcon className="me-2 h-4 w-4" /> Export Wholesale Report
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
+        {menuOk("customize_tabs") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => setTabsCustomizerOpen(true)}>
           <Settings2 className="me-2 h-4 w-4" /> Customize Tabs
-        </DropdownMenuItem>
+        </DropdownMenuItem>)}
 
       </DropdownMenuContent>
     </DropdownMenu>
@@ -291,9 +313,9 @@ function StoreAdmin() {
     { value: "wexpense",  label: "W. Expense", icon: ReceiptIcon },
     { value: "website",   label: "Website",   icon: Image },
   ];
-  const BASE_TOP_TABS = isSalesDelivery
+  const BASE_TOP_TABS = (isSalesDelivery
     ? ALL_TOP_TABS.filter((t) => t.value !== "website")
-    : ALL_TOP_TABS;
+    : ALL_TOP_TABS).filter((t) => tabOk(t.value));
   const TOP_TABS = applyTabPrefs(BASE_TOP_TABS, tabPrefs);
   const activeTopTab = TOP_TABS.find((t) => t.value === tab)?.value ?? BASE_TOP_TABS[0]?.value ?? "dashboard";
   const activeColorCls = TAB_COLORS[tabPrefs.activeColor] ?? TAB_COLORS.emerald;
@@ -328,13 +350,16 @@ function StoreAdmin() {
               })}
             </div>
           </div>
-          {!isSalesDelivery && moreMenu}
+          {!isSalesDelivery && rbaCan("wholesale.more_menu.view") && moreMenu}
         </div>
       </div>
 
 
       {/* Active tab content (lazy: only the active one is rendered) */}
-      <>{(tab === "wexpense" && !sdTab.can("allow_expense") ? null : tabContent[tab]) ?? tabContent.dashboard}</>
+      <>{!tabOk(tab) || (tab === "wexpense" && !sdTab.can("allow_expense")) ? (
+        BASE_TOP_TABS.length && tabOk(activeTopTab) && activeTopTab !== tab ? tabContent[activeTopTab] : (
+          <div className="rounded-xl border border-border/60 bg-muted/30 p-6 text-center text-sm text-muted-foreground">You don't have permission to access this page.</div>
+        )) : (tabContent[tab] ?? (tabOk("dashboard") ? tabContent.dashboard : tabContent[activeTopTab] ?? null))}</>
 
 
 
@@ -2842,6 +2867,8 @@ function WebsiteSection({
   onSubChange: (v: "banners" | "ads" | "popups" | "notifications") => void;
   activeBannerCount: number;
 }) {
+  const { can } = useUserAccess();
+  const subOk = (v: string) => can(`wholesale.website.${v}_manage`);
   return (
     <div className="space-y-3">
       <WebsiteOverviewCard activeAds={activeBannerCount} />
@@ -2852,7 +2879,7 @@ function WebsiteSection({
             { v: "ads", label: `Website Ads${activeBannerCount ? ` (${activeBannerCount})` : ""}` },
             { v: "popups", label: "Popup Ads" },
             { v: "notifications", label: "Notifications" },
-          ].map((t) => (
+          ].filter((t) => subOk(t.v)).map((t) => (
             <button
               key={t.v}
               type="button"
@@ -2866,10 +2893,10 @@ function WebsiteSection({
           ))}
         </div>
       </div>
-      {sub === "banners" && <WebsiteBannersManager />}
-      {sub === "ads" && <AdsTab />}
-      {sub === "popups" && <PopupAdsManager />}
-      {sub === "notifications" && <NotificationsTab />}
+      {sub === "banners" && subOk("banners") && <WebsiteBannersManager />}
+      {sub === "ads" && subOk("ads") && <AdsTab />}
+      {sub === "popups" && subOk("popups") && <PopupAdsManager />}
+      {sub === "notifications" && subOk("notifications") && <NotificationsTab />}
     </div>
   );
 }

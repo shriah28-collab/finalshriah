@@ -7735,6 +7735,10 @@ export type Database = {
         Args: { _cashier: string; _key: string; _shop: string; _uid: string }
         Returns: boolean
       }
+      rba_read_ok: {
+        Args: { _created_by: string; _prefix: string }
+        Returns: boolean
+      }
       rba_shop_ok: { Args: { _shop: string; _uid: string }; Returns: boolean }
       rba_ur_cashier_ok: {
         Args: { _cashier: string; _ur: string }
