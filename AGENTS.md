@@ -6,4 +6,4 @@
 - Wholesale expenses live in `wholesale_expenses` and are mirrored into `transactions` (source `wholesale_expense`) by trigger — so cash/bank balances and reports include them without client-side double entry.
 - All client product reads use the `shop_products_safe` view (purchase_price nulled unless `can_view_cost()`); writes still target `shop_products` — direct table reads are blocked for users who may not see cost.
 
-- ZATCA invoices live in zatca_invoices (immutable via trigger, one per sale) with money stored in integer halalas; A4 and 88mm layouts only render the stored record — never recalculate.
+- ZATCA documents (invoices, credit and debit notes) live in zatca_invoices: number/UUID/ICV are assigned by DB trigger, content is immutable, hash/QR are write-once, money is integer halalas; XML, signing and FATOORA calls run only in src/lib/zatca/zatca.functions.ts (private key in zatca_egs_secrets, service role only); A4 renders the stored record and the 88mm option reuses 80mm by AM unchanged — no separate 88mm ZATCA layout.
