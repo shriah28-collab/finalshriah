@@ -278,7 +278,7 @@ function InvoiceSettingsPage() {
           </div>
         </Card>
         <Card title="Invoice system readiness">
-          <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex items-center justify-between gap-2 text-sm"><span>{l}</span><Badge level={lv}>{d}</Badge></li>)}</ul>
+          <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm"><span className="min-w-0">{l}</span><Badge level={lv}>{d}</Badge></li>)}</ul>
         </Card>
       </div>
     ),
@@ -483,7 +483,7 @@ function InvoiceSettingsPage() {
     ),
     validation: (
       <Card title="Validation & readiness">
-        <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex items-center justify-between gap-2 text-sm"><span>{l}</span><Badge level={lv}>{lv === "error" ? `Error · ${d}` : lv === "warn" ? `Warning · ${d}` : d}</Badge></li>)}</ul>
+        <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm"><span className="min-w-0">{l}</span><Badge level={lv}>{lv === "error" ? `Error · ${d}` : lv === "warn" ? `Warning · ${d}` : d}</Badge></li>)}</ul>
         {sellerErrors.length > 0 && <ul className="mt-3 list-disc ps-4 text-xs text-destructive">{sellerErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
         {st.failure_alert && last.some((x: any) => ["failed", "rejected"].includes(x.zatca_status)) && <p className="mt-3 text-xs text-destructive">Some recent documents failed or were rejected by ZATCA. Open them from Wholesale sales to see why and retry.</p>}
         <p className="mt-3 text-xs text-muted-foreground">Errors must be fixed before issuing compliant invoices. Warnings can wait but need attention.</p>
@@ -515,7 +515,7 @@ function InvoiceSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl pb-28">
+    <div className="mx-auto w-full max-w-5xl overflow-x-hidden pb-28 [overflow-wrap:anywhere]">
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur">
         <Button size="icon" variant="ghost" onClick={goBack} aria-label="Back"><ArrowLeft className="h-5 w-5" /></Button>
         <div><h1 className="text-base font-semibold leading-tight">Invoice Settings</h1><p className="text-xs text-muted-foreground">Wholesale · A4 / ZATCA invoices</p></div>
@@ -523,7 +523,7 @@ function InvoiceSettingsPage() {
       <div className="flex gap-2 overflow-x-auto px-3 py-2 md:hidden">
         {SECTIONS.map(([k, l]) => <button key={k} onClick={() => setSec(k)} className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs", sec === k ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>{l}</button>)}
       </div>
-      <div className="flex gap-4 px-3 md:pt-3">
+      <div className="flex min-w-0 gap-4 px-3 md:pt-3">
         <nav className="hidden w-52 shrink-0 md:block"><ul className="sticky top-16 space-y-0.5">
           {SECTIONS.map(([k, l]) => <li key={k}><button onClick={() => setSec(k)} className={cn("w-full rounded-lg px-3 py-2 text-start text-sm", sec === k ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted")}>{l}</button></li>)}
         </ul></nav>
@@ -532,7 +532,7 @@ function InvoiceSettingsPage() {
           {preview && (
             <div className="space-y-1">
               <iframe title="A4 preview" srcDoc={preview} className="h-[70vh] w-full rounded-xl border bg-background" />
-              <div className="flex gap-2"><Button size="sm" onClick={() => printHtml(preview)}><Printer className="me-1 h-4 w-4" />Print</Button><Button size="sm" variant="ghost" onClick={() => setPreview("")}>Close preview</Button></div>
+              <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => printHtml(preview)}><Printer className="me-1 h-4 w-4" />Print</Button><Button size="sm" variant="ghost" onClick={() => setPreview("")}>Close preview</Button></div>
             </div>
           )}
         </main>
@@ -540,7 +540,7 @@ function InvoiceSettingsPage() {
       {dirty && (
         <div className="fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-xl items-center justify-between gap-2 rounded-2xl border bg-card p-2 shadow-lg md:bottom-4">
           <span className="ps-2 text-sm">Unsaved changes</span>
-          <div className="flex gap-2"><Button size="sm" variant="ghost" onClick={reset}>Reset</Button><Button size="sm" disabled={saving} onClick={save}>{saving && <Loader2 className="me-1 h-4 w-4 animate-spin" />}Save Changes</Button></div>
+          <div className="flex shrink-0 gap-2"><Button size="sm" variant="ghost" onClick={reset}>Reset</Button><Button size="sm" disabled={saving} onClick={save}>{saving && <Loader2 className="me-1 h-4 w-4 animate-spin" />}Save Changes</Button></div>
         </div>
       )}
     </div>
