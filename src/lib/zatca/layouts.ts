@@ -1,7 +1,7 @@
 // Human-readable layouts for the SAME ZATCA invoice record: A4 and 88mm.
 // No calculations here — values come only from the stored record.
 import QRCode from "qrcode";
-import { fmt, type ZatcaInvoiceRecord } from "./engine";
+import { fmt, STATUS_LABEL, type ZatcaInvoiceRecord } from "./engine";
 
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -23,7 +23,7 @@ function titles(r: ZatcaInvoiceRecord) {
 const addr = (o: any) => [o.building_no, o.street, o.district, o.city, o.postal_code].filter(Boolean).join(", ");
 const dt = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateString("en-GB")} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
 
-export async function buildA4Html(r: ZatcaInvoiceRecord) {
+export async function buildA4Html(r: ZatcaInvoiceRecord, originalNumber?: string) {
   const [en, ar] = titles(r);
   const qr = await qrUrl(r.qr_tlv);
   const s = r.seller, b = r.buyer, t = r.totals;
@@ -49,6 +49,7 @@ export async function buildA4Html(r: ZatcaInvoiceRecord) {
   <div class="hd"><div><div class="big">${esc(s.legal_name)}</div><div class="mut">${esc(addr(s))}<br>VAT: <b>${esc(s.vat_number)}</b>${s.cr_number ? ` · CR: ${esc(s.cr_number)}` : ""}${s.phone ? ` · ${esc(s.phone)}` : ""}</div></div>
   <div class="ar"><div class="big">${esc(s.legal_name_ar)}</div><div class="mut">الرقم الضريبي: ${esc(s.vat_number)}</div></div></div>
   <div class="ttl">${en}<span>${ar}</span></div>
+  ${r.doc_type !== "invoice" ? `<div class="box" style="margin-bottom:4mm;border-color:#111"><div class="kv"><span>Original invoice / الفاتورة الأصلية</span><b>${esc(originalNumber ?? "")}</b></div><div class="kv"><span>Reason / السبب</span><b>${esc(r.note_reason ?? "")}</b></div></div>` : ""}
   <div class="grid">
     <div class="box"><h4>Invoice / الفاتورة</h4>
       <div class="kv"><span>Number</span><b>${esc(r.invoice_number)}</b></div>
@@ -68,45 +69,14 @@ export async function buildA4Html(r: ZatcaInvoiceRecord) {
   <tbody>${rows}</tbody></table>
   <div class="end"><div>
     <div class="qr">${qr ? `<img src="${qr}" alt="QR">` : ""}</div>
-    <div class="st">${r.zatca_status === "not_submitted" ? "Not yet reported/cleared with ZATCA" : esc(r.zatca_status)}</div></div>
+    <div class="st">${esc(STATUS_LABEL[r.zatca_status] ?? r.zatca_status)}${r.validation?.signed ? "" : " · QR without digital signature"}</div></div>
     <div class="tot box" style="padding:0">
       <div class="kv"><span>Total (excl. VAT) / الإجمالي غير شامل</span><b>${fmt(t.line_net)}</b></div>
       ${t.discount ? `<div class="kv"><span>Discount / خصم</span><b>-${fmt(t.discount)}</b></div>` : ""}
       <div class="kv"><span>Taxable amount / المبلغ الخاضع</span><b>${fmt(t.taxable)}</b></div>
       <div class="kv"><span>VAT 15% / ضريبة القيمة المضافة</span><b>${fmt(t.vat)}</b></div>
-      <div class="kv g"><span>Total SAR / الإجمالي</span><span>${fmt(t.total)}</span></div>
-      <div class="kv"><span>Paid / المدفوع</span><b>${fmt(t.paid)}</b></div>
-      <div class="kv"><span>Due / المتبقي</span><b>${fmt(t.due)}</b></div></div></div>
-  </body></html>`;
-}
-
-export async function build88Html(r: ZatcaInvoiceRecord) {
-  const [en, ar] = titles(r);
-  const qr = await qrUrl(r.qr_tlv);
-  const s = r.seller, b = r.buyer, t = r.totals;
-  const rows = r.lines.map((l) => `<div class="ln"><div class="nm">${l.no}. ${esc(l.name)}</div>
-    <div class="kv"><span>${l.qty - l.free_qty}${l.free_qty ? ` (+${l.free_qty} free)` : ""} × ${fmt(Math.round(l.total / Math.max(1, l.qty - l.free_qty)))}</span><b>${fmt(l.total)}</b></div></div>`).join("");
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(r.invoice_number)}</title><style>
-  @page{size:88mm auto;margin:3mm}*{box-sizing:border-box}
-  body{margin:0;width:82mm;font-family:Arial,"Noto Sans Arabic",sans-serif;font-size:9pt;color:#000}
-  .c{text-align:center}.big{font-size:12pt;font-weight:800}.ar{direction:rtl}.hr{border-top:1px dashed #000;margin:2mm 0}
-  .kv{display:flex;justify-content:space-between;gap:2mm}.ln{padding:1mm 0;border-bottom:1px dotted #999;break-inside:avoid}.nm{font-weight:700;word-break:break-word}
-  .g{font-size:11pt;font-weight:800}img{width:38mm;height:38mm;display:block;margin:2mm auto}
-  </style></head><body>
-  <div class="c"><div class="big">${esc(s.legal_name)}</div><div class="ar">${esc(s.legal_name_ar)}</div>
-  <div>VAT: ${esc(s.vat_number)}</div>${addr(s) ? `<div>${esc(addr(s))}</div>` : ""}</div>
-  <div class="hr"></div><div class="c"><b>${en}</b><div class="ar">${ar}</div></div><div class="hr"></div>
-  <div class="kv"><span>No.</span><b>${esc(r.invoice_number)}</b></div>
-  <div class="kv"><span>Date</span><b>${dt(r.issued_at)}</b></div>
-  <div class="kv"><span>Customer</span><b>${esc(b.name)}</b></div>
-  ${b.vat_number ? `<div class="kv"><span>Cust. VAT</span><b>${esc(b.vat_number)}</b></div>` : ""}
-  <div class="hr"></div>${rows}<div class="hr"></div>
-  <div class="kv"><span>Total excl. VAT</span><b>${fmt(t.line_net)}</b></div>
-  ${t.discount ? `<div class="kv"><span>Discount</span><b>-${fmt(t.discount)}</b></div>` : ""}
-  <div class="kv"><span>VAT 15%</span><b>${fmt(t.vat)}</b></div>
-  <div class="kv g"><span>TOTAL SAR</span><span>${fmt(t.total)}</span></div>
-  <div class="kv"><span>Paid</span><b>${fmt(t.paid)}</b></div><div class="kv"><span>Due</span><b>${fmt(t.due)}</b></div>
-  ${qr ? `<img src="${qr}" alt="QR">` : ""}<div class="c" style="font-size:7.5pt">${esc(r.uuid)}</div>
+      <div class="kv g"><span>${r.doc_type === "invoice" ? "Total SAR / الإجمالي" : "Total adjustment SAR / إجمالي التعديل"}</span><span>${fmt(t.total)}</span></div>
+      ${r.doc_type === "invoice" ? `<div class="kv"><span>Paid / المدفوع</span><b>${fmt(t.paid)}</b></div><div class="kv"><span>Due / المتبقي</span><b>${fmt(t.due)}</b></div>` : ""}</div></div>
   </body></html>`;
 }
 

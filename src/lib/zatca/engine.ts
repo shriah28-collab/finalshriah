@@ -1,8 +1,6 @@
 // ZATCA e-invoice engine (new system). Fully separate from "80mm by AM".
-// All money math is done in integer halalas so lines, VAT, totals, QR and print always reconcile.
+// All money math is done in integer halalas so lines, VAT, totals, XML and print always reconcile.
 import { supabase } from "@/integrations/supabase/client";
-
-export const VAT_RATE_BP = 1500; // 15.00% in basis points
 
 export type ZatcaSeller = {
   legal_name: string; legal_name_ar: string; vat_number: string; cr_number?: string | null;
@@ -19,31 +17,31 @@ export type ZatcaLine = {
   no: number; name: string; unit: string; qty: number; free_qty: number;
   unit_price_excl: number; // halalas
   net: number; vat_category: "S"; vat_rate: number; vat: number; total: number; // halalas
+  ref_line?: number; // for notes: original invoice line no.
+  by_amount?: boolean; // note line adjusts amount only, not quantity
 };
-export type ZatcaTotals = {
-  line_net: number; discount: number; taxable: number; vat: number; total: number;
-  paid: number; due: number; // halalas
-};
+export type ZatcaTotals = { line_net: number; discount: number; taxable: number; vat: number; total: number; paid: number; due: number };
 export type ZatcaInvoiceRecord = {
   id: string; uuid: string; icv: number; invoice_number: string; sale_id: string | null;
   invoice_type: "standard" | "simplified"; doc_type: "invoice" | "credit" | "debit";
+  original_invoice_id?: string | null; note_reason?: string | null;
   issued_at: string; supply_date: string | null; currency: string; payment_means: string | null;
   seller: ZatcaSeller; buyer: ZatcaBuyer; lines: ZatcaLine[]; totals: ZatcaTotals;
-  qr_tlv: string | null; zatca_status: string;
+  qr_tlv: string | null; zatca_status: string; signed_xml?: string | null; invoice_hash?: string | null;
+  validation?: { errors?: string[]; signed?: boolean } | null; zatca_response?: any; created_at?: string;
 };
 
 export const toH = (sar: number) => Math.round((Number(sar) || 0) * 100);
-export const fromH = (h: number) => h / 100;
 export const fmt = (h: number) =>
   new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(h / 100);
-const exclOf = (inclH: number) => Math.round((inclH * 10000) / (10000 + VAT_RATE_BP));
+const exclOf = (inclH: number) => Math.round((inclH * 100) / 115);
+const vatOf = (netH: number) => Math.round((netH * 15) / 100);
 
-/** Saudi VAT number: 15 digits, starts and ends with 3. */
 export const isValidVat = (v?: string | null) => !!v && /^3\d{13}3$/.test(v.trim());
 
 /** Invoice type is decided by the buyer, never by the paper size. */
 export function decideType(b: ZatcaBuyer, isBusiness: boolean): "standard" | "simplified" {
-  return isBusiness && isValidVat(b.vat_number) ? "standard" : "simplified";
+  return isBusiness && missingForStandard(b).length === 0 ? "standard" : "simplified";
 }
 
 export function missingForStandard(b: ZatcaBuyer): string[] {
@@ -56,48 +54,63 @@ export function missingForStandard(b: ZatcaBuyer): string[] {
   if (!b.postal_code?.trim() || !/^\d{5}$/.test(b.postal_code.trim())) m.push("Postal code (5 digits)");
   return m;
 }
-
 export function missingForSeller(s: ZatcaSeller): string[] {
   const m: string[] = [];
-  if (!isValidVat(s.vat_number)) m.push("Seller VAT number");
-  if (!s.legal_name?.trim()) m.push("Seller legal name");
+  if (!isValidVat(s.vat_number)) m.push("VAT number");
+  if (!s.legal_name?.trim()) m.push("Legal name");
   return m;
 }
 
-/** Build lines + totals from a wholesale sale. Item prices are VAT-inclusive; free qty is not charged. */
-export function computeFromSale(sale: { items: any[]; total: number; paid_amount: number }) {
-  const lines: ZatcaLine[] = (sale.items ?? []).map((it: any, i: number) => {
-    const qty = Number(it.qty) || 0;
-    const free = Math.min(qty, Number(it.free_qty) || 0);
-    const charge = qty - free;
-    const unitIncl = toH(it.price);
-    const incl = unitIncl * charge;
-    const net = exclOf(incl);
-    return {
-      no: i + 1, name: String(it.name ?? ""), unit: String(it.unit ?? "PCE"), qty, free_qty: free,
-      unit_price_excl: exclOf(unitIncl), net, vat_category: "S", vat_rate: 15, vat: incl - net, total: incl,
-    };
-  });
+function mkLine(no: number, name: string, unit: string, qty: number, free: number, net: number, ref?: number): ZatcaLine {
+  const charged = Math.max(1, qty - free);
+  const vat = vatOf(net);
+  return { no, name, unit, qty, free_qty: free, unit_price_excl: Math.round(net / charged), net, vat_category: "S", vat_rate: 15, vat, total: net + vat, ...(ref ? { ref_line: ref } : {}) };
+}
+function sumTotals(lines: ZatcaLine[], taxable: number, paid = 0): ZatcaTotals {
   const line_net = lines.reduce((s, l) => s + l.net, 0);
-  const total = toH(sale.total);
-  const taxable = exclOf(total);
-  const vat = total - taxable;
-  const discount = Math.max(0, line_net - taxable);
-  const paid = Math.min(total, toH(sale.paid_amount));
-  return { lines, totals: { line_net, discount, taxable, vat, total, paid, due: total - paid } as ZatcaTotals };
+  if (taxable > line_net) taxable = line_net;
+  const vat = vatOf(taxable);
+  const total = taxable + vat;
+  return { line_net, discount: line_net - taxable, taxable, vat, total, paid: Math.min(paid, total), due: Math.max(0, total - paid) };
 }
 
-// ── QR (TLV). Tags 1–5 now; tags 6–9 (hash, signature, key) are added once ZATCA onboarding is done.
-export function buildTlvBase64(fields: [number, string][]): string {
-  const enc = new TextEncoder();
-  const parts: number[] = [];
-  for (const [tag, value] of fields) {
-    const b = enc.encode(value);
-    parts.push(tag, b.length, ...b);
+/** Lines + totals from a wholesale sale. Item prices are VAT-inclusive; free qty is not charged. */
+export function computeFromSale(sale: { items: any[]; total: number; paid_amount: number }) {
+  const lines = (sale.items ?? []).map((it: any, i: number) => {
+    const qty = Number(it.qty) || 0;
+    const free = Math.min(qty, Number(it.free_qty) || 0);
+    return mkLine(i + 1, String(it.name ?? ""), String(it.unit ?? "PCE"), qty, free, exclOf(toH(it.price) * (qty - free)));
+  });
+  return { lines, totals: sumTotals(lines, exclOf(toH(sale.total)), toH(sale.paid_amount)) };
+}
+
+export type NoteInput = { lineNo: number; qty: number; amountIncl: number }; // amountIncl in halalas (used when qty = 0)
+
+/** Note lines from the original invoice. Credit = qty returned or amount reduced; Debit = extra qty or amount. */
+export function computeNote(orig: ZatcaInvoiceRecord, input: NoteInput[]) {
+  const lines: ZatcaLine[] = [];
+  for (const i of input) {
+    const o = orig.lines.find((l) => l.no === i.lineNo);
+    if (!o) continue;
+    const charged = o.qty - o.free_qty;
+    let net = 0, qty = 0;
+    if (i.qty > 0 && charged > 0) { qty = i.qty; net = Math.round((o.net * i.qty) / charged); }
+    else if (i.amountIncl > 0) { qty = 1; net = exclOf(i.amountIncl); }
+    if (net > 0) lines.push({ ...mkLine(lines.length + 1, o.name, o.unit, qty, 0, net, o.no), ...(i.qty > 0 ? {} : { by_amount: true }) });
   }
-  let bin = "";
-  for (const x of parts) bin += String.fromCharCode(x);
-  return btoa(bin);
+  return { lines, totals: sumTotals(lines, lines.reduce((s, l) => s + l.net, 0)) };
+}
+
+/** Already credited net per original line (to stop over-crediting). */
+export function creditedByLine(notes: ZatcaInvoiceRecord[]) {
+  const m = new Map<number, { qty: number; net: number }>();
+  for (const n of notes) if (n.doc_type === "credit") for (const l of n.lines) {
+    if (!l.ref_line) continue;
+    const c = m.get(l.ref_line) ?? { qty: 0, net: 0 };
+    c.net += l.net; if (!l.by_amount) c.qty += l.qty;
+    m.set(l.ref_line, c);
+  }
+  return m;
 }
 
 export async function fetchSeller(): Promise<ZatcaSeller> {
@@ -105,22 +118,27 @@ export async function fetchSeller(): Promise<ZatcaSeller> {
   if (error) throw error;
   return data as ZatcaSeller;
 }
-
 export async function fetchInvoiceForSale(saleId: string): Promise<ZatcaInvoiceRecord | null> {
-  const { data, error } = await (supabase as any).from("zatca_invoices").select("*")
-    .eq("sale_id", saleId).eq("doc_type", "invoice").maybeSingle();
+  const { data, error } = await (supabase as any).from("zatca_invoices").select("*").eq("sale_id", saleId).eq("doc_type", "invoice").maybeSingle();
   if (error) throw error;
-  return data as ZatcaInvoiceRecord | null;
+  return data;
+}
+export async function fetchNotes(invoiceId: string): Promise<ZatcaInvoiceRecord[]> {
+  const { data, error } = await (supabase as any).from("zatca_invoices").select("*").eq("original_invoice_id", invoiceId).order("icv");
+  if (error) throw error;
+  return data ?? [];
+}
+export async function fetchEvents(ids: string[]) {
+  if (!ids.length) return [];
+  const { data } = await (supabase as any).from("zatca_events").select("*").in("invoice_id", ids).order("created_at", { ascending: false });
+  return data ?? [];
 }
 
 export async function loadSaleContext(saleId: string) {
   const { data: sale, error } = await supabase.from("shop_sales").select("*").eq("id", saleId).maybeSingle();
   if (error || !sale) throw error ?? new Error("Sale not found");
   let cust: any = null;
-  if (sale.customer_id) {
-    const r = await (supabase as any).from("pos_customers").select("*").eq("id", sale.customer_id).maybeSingle();
-    cust = r.data;
-  }
+  if (sale.customer_id) cust = (await (supabase as any).from("pos_customers").select("*").eq("id", sale.customer_id).maybeSingle()).data;
   const buyer: ZatcaBuyer = {
     customer_id: sale.customer_id, name: cust?.name ?? sale.customer_name, name_ar: cust?.name_ar ?? null,
     mobile: cust?.phone ?? sale.customer_mobile, vat_number: cust?.vat_number ?? null, cr_number: cust?.cr_number ?? null,
@@ -130,43 +148,56 @@ export async function loadSaleContext(saleId: string) {
   return { sale, cust, buyer, isBusiness: !!cust?.is_business };
 }
 
-/** Issue (lock) the invoice. Once issued it can never be edited or deleted. */
-export async function issueInvoiceForSale(saleId: string, type: "standard" | "simplified"): Promise<ZatcaInvoiceRecord> {
+async function uid() { return (await supabase.auth.getUser()).data.user?.id; }
+
+/** Issue (lock) the invoice. Number, UUID and ICV are assigned by the database. */
+export async function issueInvoiceForSale(saleId: string, type: "standard" | "simplified") {
   const existing = await fetchInvoiceForSale(saleId);
   if (existing) return existing;
   const [{ sale, buyer }, seller] = await Promise.all([loadSaleContext(saleId), fetchSeller()]);
   const sm = missingForSeller(seller);
-  if (sm.length) throw new Error(`Seller details missing: ${sm.join(", ")}`);
-  if (type === "standard") {
-    const bm = missingForStandard(buyer);
-    if (bm.length) throw new Error(`Customer details missing for a Standard invoice: ${bm.join(", ")}`);
-  }
+  if (sm.length) throw new Error(`Your business details are missing: ${sm.join(", ")}`);
+  if (type === "standard") { const bm = missingForStandard(buyer); if (bm.length) throw new Error(`Customer details missing: ${bm.join(", ")}`); }
   const { lines, totals } = computeFromSale(sale as any);
   if (!lines.length) throw new Error("This sale has no items.");
-  const issuedAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-  const qr = buildTlvBase64([
-    [1, seller.legal_name], [2, seller.vat_number], [3, issuedAt], [4, fmtPlain(totals.total)], [5, fmtPlain(totals.vat)],
-  ]);
-  const { data: u } = await supabase.auth.getUser();
-  const prefix = type === "standard" ? "STD" : "SIM";
   const { data, error } = await (supabase as any).from("zatca_invoices").insert({
-    invoice_number: `${prefix}-${String(sale.invoice_number).padStart(6, "0")}`,
-    sale_id: saleId, invoice_type: type, doc_type: "invoice", issued_at: issuedAt,
+    sale_id: saleId, invoice_type: type, doc_type: "invoice", issued_at: new Date().toISOString(),
     supply_date: (sale.txn_date ?? sale.created_at)?.slice(0, 10), currency: "SAR",
-    payment_means: sale.payment_method, seller, buyer, lines, totals, qr_tlv: qr, created_by: u.user?.id,
+    payment_means: sale.payment_method, seller, buyer, lines, totals, created_by: await uid(),
   }).select("*").single();
-  if (error) {
-    if (String(error.code) === "23505") { const again = await fetchInvoiceForSale(saleId); if (again) return again; }
-    throw error;
-  }
+  if (error) { if (String(error.code) === "23505") { const again = await fetchInvoiceForSale(saleId); if (again) return again; } throw error; }
   return data as ZatcaInvoiceRecord;
 }
 
-const fmtPlain = (h: number) => (h / 100).toFixed(2);
+export async function issueNote(orig: ZatcaInvoiceRecord, kind: "credit" | "debit", input: NoteInput[], reason: string, reasonCode: string) {
+  const { lines, totals } = computeNote(orig, input);
+  if (!lines.length) throw new Error("Choose at least one line with a quantity or amount.");
+  const { data, error } = await (supabase as any).from("zatca_invoices").insert({
+    doc_type: kind, original_invoice_id: orig.id, invoice_type: orig.invoice_type, issued_at: new Date().toISOString(),
+    supply_date: new Date().toISOString().slice(0, 10), currency: "SAR", payment_means: orig.payment_means,
+    seller: orig.seller, buyer: orig.buyer, lines, totals, note_reason: reason, note_reason_code: reasonCode, created_by: await uid(),
+  }).select("*").single();
+  if (error) throw error;
+  return data as ZatcaInvoiceRecord;
+}
 
 export const STATUS_LABEL: Record<string, string> = {
-  not_submitted: "Not sent to ZATCA yet",
+  draft: "Draft",
+  ready_for_validation: "Ready for validation",
+  integration_not_configured: "ZATCA integration not configured",
+  pending_clearance: "Pending clearance",
+  pending_reporting: "Pending reporting",
   cleared: "Cleared by ZATCA",
   reported: "Reported to ZATCA",
+  warning: "Accepted with warnings",
   rejected: "Rejected by ZATCA",
+  failed: "Failed",
+  not_submitted: "ZATCA integration not configured",
+};
+export const STATUS_TONE = (s: string) =>
+  ["cleared", "reported"].includes(s) ? "ok" : ["rejected", "failed"].includes(s) ? "bad" : "warn";
+
+export const DOC_LABEL = (r: Pick<ZatcaInvoiceRecord, "doc_type" | "invoice_type">) => {
+  const s = r.invoice_type === "simplified" ? "Simplified " : "";
+  return r.doc_type === "credit" ? `${s}Credit Note` : r.doc_type === "debit" ? `${s}Debit Note` : `${s}Tax Invoice`;
 };

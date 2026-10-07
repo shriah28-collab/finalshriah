@@ -6415,6 +6415,143 @@ export type Database = {
           },
         ]
       }
+      zatca_egs: {
+        Row: {
+          branch_name: string
+          certificate_expires_at: string | null
+          compliance_checks: Json | null
+          compliance_csid_at: string | null
+          csr_generated_at: string | null
+          egs_name: string
+          egs_serial: string
+          environment: string
+          id: number
+          industry: string
+          invoice_types: string
+          last_error: string | null
+          last_test_at: string | null
+          last_test_ok: boolean | null
+          onboarding_status: string
+          production_csid_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          branch_name?: string
+          certificate_expires_at?: string | null
+          compliance_checks?: Json | null
+          compliance_csid_at?: string | null
+          csr_generated_at?: string | null
+          egs_name?: string
+          egs_serial?: string
+          environment?: string
+          id?: number
+          industry?: string
+          invoice_types?: string
+          last_error?: string | null
+          last_test_at?: string | null
+          last_test_ok?: boolean | null
+          onboarding_status?: string
+          production_csid_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          branch_name?: string
+          certificate_expires_at?: string | null
+          compliance_checks?: Json | null
+          compliance_csid_at?: string | null
+          csr_generated_at?: string | null
+          egs_name?: string
+          egs_serial?: string
+          environment?: string
+          id?: number
+          industry?: string
+          invoice_types?: string
+          last_error?: string | null
+          last_test_at?: string | null
+          last_test_ok?: boolean | null
+          onboarding_status?: string
+          production_csid_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      zatca_egs_secrets: {
+        Row: {
+          compliance_request_id: string | null
+          compliance_secret: string | null
+          compliance_token: string | null
+          csr_b64: string | null
+          id: number
+          private_key_hex: string | null
+          production_secret: string | null
+          production_token: string | null
+          public_key_der_b64: string | null
+          updated_at: string
+        }
+        Insert: {
+          compliance_request_id?: string | null
+          compliance_secret?: string | null
+          compliance_token?: string | null
+          csr_b64?: string | null
+          id?: number
+          private_key_hex?: string | null
+          production_secret?: string | null
+          production_token?: string | null
+          public_key_der_b64?: string | null
+          updated_at?: string
+        }
+        Update: {
+          compliance_request_id?: string | null
+          compliance_secret?: string | null
+          compliance_token?: string | null
+          csr_b64?: string | null
+          id?: number
+          private_key_hex?: string | null
+          production_secret?: string | null
+          production_token?: string | null
+          public_key_der_b64?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      zatca_events: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          detail: Json | null
+          event: string
+          id: string
+          invoice_id: string | null
+          status: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          detail?: Json | null
+          event: string
+          id?: string
+          invoice_id?: string | null
+          status?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          detail?: Json | null
+          event?: string
+          id?: string
+          invoice_id?: string | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zatca_events_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "zatca_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       zatca_invoices: {
         Row: {
           buyer: Json
@@ -6422,13 +6559,16 @@ export type Database = {
           created_by: string | null
           currency: string
           doc_type: string
+          environment: string | null
           icv: number
           id: string
           invoice_hash: string | null
-          invoice_number: string
+          invoice_number: string | null
           invoice_type: string
           issued_at: string
           lines: Json
+          note_reason: string | null
+          note_reason_code: string | null
           original_invoice_id: string | null
           payment_means: string | null
           previous_hash: string | null
@@ -6436,9 +6576,11 @@ export type Database = {
           sale_id: string | null
           seller: Json
           signed_xml: string | null
+          submitted_at: string | null
           supply_date: string | null
           totals: Json
           uuid: string
+          validation: Json | null
           zatca_response: Json | null
           zatca_status: string
         }
@@ -6448,13 +6590,16 @@ export type Database = {
           created_by?: string | null
           currency?: string
           doc_type?: string
+          environment?: string | null
           icv?: number
           id?: string
           invoice_hash?: string | null
-          invoice_number: string
+          invoice_number?: string | null
           invoice_type: string
           issued_at?: string
           lines: Json
+          note_reason?: string | null
+          note_reason_code?: string | null
           original_invoice_id?: string | null
           payment_means?: string | null
           previous_hash?: string | null
@@ -6462,9 +6607,11 @@ export type Database = {
           sale_id?: string | null
           seller: Json
           signed_xml?: string | null
+          submitted_at?: string | null
           supply_date?: string | null
           totals: Json
           uuid?: string
+          validation?: Json | null
           zatca_response?: Json | null
           zatca_status?: string
         }
@@ -6474,13 +6621,16 @@ export type Database = {
           created_by?: string | null
           currency?: string
           doc_type?: string
+          environment?: string | null
           icv?: number
           id?: string
           invoice_hash?: string | null
-          invoice_number?: string
+          invoice_number?: string | null
           invoice_type?: string
           issued_at?: string
           lines?: Json
+          note_reason?: string | null
+          note_reason_code?: string | null
           original_invoice_id?: string | null
           payment_means?: string | null
           previous_hash?: string | null
@@ -6488,9 +6638,11 @@ export type Database = {
           sale_id?: string | null
           seller?: Json
           signed_xml?: string | null
+          submitted_at?: string | null
           supply_date?: string | null
           totals?: Json
           uuid?: string
+          validation?: Json | null
           zatca_response?: Json | null
           zatca_status?: string
         }
