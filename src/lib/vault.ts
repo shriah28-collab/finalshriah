@@ -174,11 +174,19 @@ export function attentionItems(docs: VaultDoc[], actions: VaultAction[], version
 
 // ---------- permissions ----------
 const VAULT_RBA: Record<string, string> = {
-  add_documents: "create", edit_documents: "edit", delete_documents: "delete", view_transactions: "transactions_view",
-  add_transactions: "transactions_create", edit_transactions: "transactions_edit", manage_categories: "categories_manage", manage_folders: "folders_manage",
+  view: "view", view_details: "documents.view_details", add_documents: "documents.create", edit_documents: "documents.edit",
+  delete_documents: "documents.delete", download: "documents.download", share: "documents.share",
+  upload_attachment: "attachment.upload", replace_attachment: "attachment.replace",
+  view_transactions: "transactions_view", add_transactions: "transactions_create", transactions_edit: "transactions_edit",
+  edit_transactions: "transactions_edit", manage_categories: "categories_manage", manage_folders: "folders_manage",
 };
+/** Extra checks that only Rules By Ahsan splits out; old system falls back to its broader capability. */
+const LEGACY_FALLBACK: Record<string, VaultCap> = { view_details: "view", upload_attachment: "add_documents", replace_attachment: "edit_documents" };
+const OWNABLE = new Set(["edit_documents", "delete_documents"]);
+export type VaultCheck = VaultCap | "view_details" | "upload_attachment" | "replace_attachment";
 /** Mirrors the database rba_vault_key() mapping. */
 export const vaultRbaKey = (cap: string) => `important_papers.${VAULT_RBA[cap] ?? cap}`;
+type DocLike = Pick<VaultDoc, "shop_id" | "created_by">;
 export function useVaultPermissions() {
   const { user } = useAuth();
   const q = useQuery({
@@ -196,8 +204,24 @@ export function useVaultPermissions() {
   const roles = q.data?.roles ?? [];
   const isAdmin = roles.includes("admin") || roles.includes("super_admin");
   const rba = useRbaSelf().data;
-  const can = (cap: VaultCap) => isAdmin
-    || (rba?.enabled ? rba.keys.has(vaultRbaKey(cap)) : roles.some((r) => (q.data?.perms[cap] ?? []).includes(r)));
+  /** `doc` given → also checks that document's shop scope and own/all rules (Rules By Ahsan users). */
+  const can = (cap: VaultCheck, doc?: DocLike | null) => {
+    if (isAdmin) return true;
+    if (!rba?.enabled) {
+      const c = LEGACY_FALLBACK[cap] ?? (cap as VaultCap);
+      return roles.some((r) => (q.data?.perms[c] ?? []).includes(r));
+    }
+    const key = vaultRbaKey(cap);
+    const own = OWNABLE.has(cap);
+    const fileAlt = cap === "add_documents" ? vaultRbaKey("upload_attachment") : null;
+    return rba.assignments.some((a) => {
+      const has = a.keys.has(key) || (!!fileAlt && !doc && a.keys.has(fileAlt))
+        || (own && a.keys.has(key + "_own") && (!doc || (!!user && doc.created_by === user.id)));
+      if (!has) return false;
+      if (!doc || !doc.shop_id) return true;
+      return a.scope === "all_view" || (a.scope === "specific" && a.shopIds.includes(doc.shop_id));
+    });
+  };
   return { loading: q.isLoading, isAdmin, can, roles, perms: q.data?.perms ?? {} };
 }
 
