@@ -17,7 +17,8 @@ import { toast } from "sonner";
 import { EmployeeRoleAccess } from "@/components/rba/employee-role-access";
 import { Switch } from "@/components/ui/switch";
 import { useServerFn } from "@tanstack/react-start";
-import { EmployeeLoginCard, PasswordInput, validatePasswordPair } from "@/components/employee-login-account";
+import { PendingRolePicker, type PendingRole } from "@/components/rba/pending-role-picker";
+import { EmployeeLoginCard, PasswordInput } from "@/components/employee-login-account";
 import {
   listUnlinkedLogins, checkLoginUsername, createEmployeeLogin, linkEmployeeLogin,
 } from "@/lib/employee-login.functions";
@@ -97,14 +98,14 @@ export function EmployeeFormDialog({
   const [loginMode, setLoginMode] = useState<"create" | "link">("create");
   const [username, setUsername] = useState("");
   const [pw, setPw] = useState("");
-  const [pwConfirm, setPwConfirm] = useState("");
+  const [pendingRoles, setPendingRoles] = useState<PendingRole[]>([]);
   const [usernameState, setUsernameState] = useState<"idle" | "checking" | "ok" | "taken">("idle");
   const [loginErr, setLoginErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setAllowLogin(!!employee?.user_id);
-      setLoginMode("create"); setUsername(""); setPw(""); setPwConfirm("");
+      setLoginMode("create"); setUsername(""); setPw(""); setPendingRoles([]);
       setUsernameState("idle"); setLoginErr(null);
     }
   }, [open, employee]);
@@ -135,8 +136,7 @@ export function EmployeeFormDialog({
       if (!name.trim()) throw new Error("Name is required");
       if (wantsCreate) {
         if (!/^[a-z0-9._-]{2,60}$/.test(normUser)) throw new Error("Username: 2–60 letters, numbers, dot, dash or underscore");
-        const pv = validatePasswordPair(pw, pwConfirm);
-        if (pv) throw new Error(pv);
+        if (pw.length < 6) throw new Error("Password must be at least 6 characters");
         if (!(await checkUsername())) throw new Error("This username is already taken");
       }
       if (wantsLink && !userId) throw new Error("Select a login user to link");
@@ -170,8 +170,15 @@ export function EmployeeFormDialog({
         empId = data.id;
       }
       if (wantsCreate) {
-        try { await createLoginFn({ data: { employee_id: empId, username: normUser, password: pw } }); }
-        catch (e: any) { throw new Error(`Employee saved, but login was not created: ${e.message}`); }
+        try { await createLoginFn({ data: { employee_id: empId, username: normUser, password: pw, roles: pendingRoles } }); }
+        catch (e: any) {
+          // Roll back a just-created employee so nothing is left half-made.
+          if (!editing) {
+            await (supabase as any).from("employees").delete().eq("id", empId);
+            throw new Error(`Nothing was saved — login could not be created: ${e.message}`);
+          }
+          throw new Error(`Employee details saved, but login was not created: ${e.message}`);
+        }
       } else if (wantsLink) {
         await linkFn({ data: { employee_id: empId, user_id: userId } });
       }
@@ -279,13 +286,8 @@ export function EmployeeFormDialog({
                           : "This username will be used by the employee to sign in."}
                       </p>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5"><Label>Password</Label><PasswordInput value={pw} onChange={setPw} /></div>
-                      <div className="space-y-1.5"><Label>Confirm Password</Label><PasswordInput value={pwConfirm} onChange={setPwConfirm} /></div>
-                    </div>
-                    {pw && pwConfirm && validatePasswordPair(pw, pwConfirm) && (
-                      <p className="text-[10px] text-destructive">{validatePasswordPair(pw, pwConfirm)}</p>
-                    )}
+                    <div className="space-y-1.5"><Label>Password</Label><PasswordInput value={pw} onChange={setPw} /></div>
+                    {pw && pw.length < 6 && <p className="text-[10px] text-destructive">Password must be at least 6 characters</p>}
                   </>
                 ) : (
                   <Select value={userId || "none"} onValueChange={(v) => setUserId(v === "none" ? "" : v)}>
@@ -307,7 +309,9 @@ export function EmployeeFormDialog({
             )}
           </div>
 
-          <EmployeeRoleAccess userId={existingUserId || (wantsLink ? userId || null : null)} />
+          {wantsCreate
+            ? <PendingRolePicker value={pendingRoles} onChange={setPendingRoles} name={name} />
+            : <EmployeeRoleAccess userId={existingUserId || (wantsLink ? userId || null : null)} />}
 
 
 
