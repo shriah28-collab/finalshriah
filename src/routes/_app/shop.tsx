@@ -1452,6 +1452,7 @@ function ShopPage() {
           onViewScan={openScanViewer}
           canEdit={canEntry(detail, "edit")}
           canDelete={canEntry(detail, "delete")}
+          canShare={canEntry(detail, "share")}
         />
       )}
 
@@ -2411,13 +2412,13 @@ function EntryDetail({
         <DialogFooter className="gap-2 sm:!justify-between">
           {entryId ? <EditHistoryButton entityType="shop_entries" entityId={entryId} variant="outline" label="History" /> : <span />}
           <div className="flex flex-wrap gap-2">
-            <Button
+            {canShare !== false && <Button
               variant="outline"
               onClick={() => entry && shareShopEntryAsImage(entry, shop?.name, cashier?.name)}
               disabled={!hasEntry}
             >
               <Share2 className="mr-1 h-4 w-4" /> Share as Image
-            </Button>
+            </Button>}
             {canEdit && <Button variant="outline" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
               <Pencil className="mr-1 h-4 w-4" /> Edit
             </Button>}
