@@ -63,7 +63,8 @@ let cache: { at: number; v: Promise<{ st: SharedInvoiceSettings; seller: SharedS
 
 /** Loads the shared settings + business profile (cached for 30 s; cleared on save). */
 export function fetchSharedInvoiceSettings() {
-  if (cache && Date.now() - cache.at < 30_000) return cache.v;
+  // Short dedupe window only (bursts of builds), so prints always reflect the latest save.
+  if (cache && Date.now() - cache.at < 3_000) return cache.v;
   const v = (async () => {
     const [a, b] = await Promise.all([
       (supabase as any).from("invoice_settings").select("*").eq("id", 1).maybeSingle(),
@@ -77,7 +78,7 @@ export function fetchSharedInvoiceSettings() {
     return { st, seller: b.data as SharedSeller };
   })();
   cache = { at: Date.now(), v };
-  v.catch(() => { cache = null; });
+  v.catch((e) => { cache = null; console.warn("[invoice-settings] could not load shared settings", e); });
   return v;
 }
 export function invalidateSharedInvoiceSettings() { cache = null; }

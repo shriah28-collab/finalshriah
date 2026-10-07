@@ -262,7 +262,7 @@ function InvoiceSettingsPage() {
   const body: Record<Sec, React.ReactNode> = {
     overview: (
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
           {([["Invoice system", "A4 invoice", "ok"], ["ZATCA environment", egs?.environment === "production" ? "Production" : egs?.environment === "simulation" ? "Simulation" : "Sandbox", "info"], ["ZATCA connection", conn[0], conn[1]], ["Business profile", sellerErrors.length ? "Incomplete" : "Complete", sellerErrors.length ? "error" : "ok"], ["A4 template", "Active", "ok"], ["Credit / Debit notes", "Ready", "ok"]] as [string, string, Level][]).map(([l, v, lv]) => (
             <div key={l} className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1"><Badge level={lv}>{v}</Badge></div></div>
           ))}
@@ -329,7 +329,7 @@ function InvoiceSettingsPage() {
           <p className="text-xs text-muted-foreground">Contact details, footer and product columns are set in Footer & Terms and Invoice Columns (shared with 88mm by AM).</p>
           <h3 className="mt-3 text-sm font-semibold">QR position</h3>
 
-          <div className="flex items-center justify-between py-2 text-sm"><span>QR code position<Tag t="display" /></span>
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0">QR code position<Tag t="display" /></span>
             <div className="flex gap-1">{(["left", "right"] as const).map((p) => <Button key={p} size="sm" variant={st.a4.qr_position === p ? "default" : "outline"} onClick={() => setA4("qr_position", p)}>{p === "left" ? "Left" : "Right"}</Button>)}</div></div>
         </Card>
         <Card title="Long invoices">
@@ -395,7 +395,7 @@ function InvoiceSettingsPage() {
           <Card key={k} title={title} desc={k === "am80_fields" ? "88mm stays a compact stacked receipt; these choose which details show." : "Turn columns on/off and set their order. Hidden columns stay in the invoice data and XML."}>
             <ul className="divide-y">{(S[k] as ColPref[]).map((c, i) => {
               const def = cat.find((x) => x.key === c.key)!;
-              return <li key={c.key} className="flex items-center justify-between gap-2 py-2 text-sm">
+              return <li key={c.key} className="flex min-w-0 items-center justify-between gap-2 py-2 text-sm">
                 <span className="flex items-center gap-2">{def.label}{def.req && <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"><Lock className="h-3 w-3" />Required</span>}</span>
                 <span className="flex items-center gap-1">
                   {k === "a4_columns" && <><Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" onClick={() => moveCol(k, i, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
