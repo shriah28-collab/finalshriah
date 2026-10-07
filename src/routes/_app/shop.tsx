@@ -2266,7 +2266,7 @@ const ShopEntryRow = memo(function ShopEntryRow({
 });
 
 function EntryDetail({
-  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true,
+  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true, canShare = true,
 }: {
   entry: any | null;
   shops: Shop[];
@@ -2276,6 +2276,7 @@ function EntryDetail({
   onDelete: (id: string) => void;
   canEdit?: boolean;
   canDelete?: boolean;
+  canShare?: boolean;
   onViewScan: (scanId: string) => void;
 }) {
   const [fullscreen, setFullscreen] = useState(false);

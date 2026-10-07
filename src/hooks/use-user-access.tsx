@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { computeAllowedPages, isReadOnlyRole, type PageKey } from "@/lib/page-access";
 import { useRbaSelf } from "@/hooks/use-rba";
-import { pagesFromKeys } from "@/lib/rba/registry";
+import { hasAnyShopPerm } from "@/lib/rba/registry";
 
 export type UserAccess = {
   roles: string[];
@@ -95,9 +95,11 @@ export function useUserAccess(): UserAccess {
   const isAdmin = isSuperAdmin || roles.includes("admin");
   // Rules By Ahsan: when switched on for this (non-admin) user, page access comes only from it.
   const rbaActive = !!rba?.enabled && !isAdmin;
+  // Phase 1 controls only the Shop page; other pages keep the old access rules.
+  const legacyAllowed = computeAllowedPages(roles, grants);
   const allowed: PageKey[] = rbaActive
-    ? pagesFromKeys(rba!.keys)
-    : computeAllowedPages(roles, grants);
+    ? [...legacyAllowed.filter((k) => k !== "shop"), ...(hasAnyShopPerm(rba!.keys) ? (["shop"] as PageKey[]) : [])]
+    : legacyAllowed;
   const isManager = roles.includes("manager");
   const isAccountant = roles.includes("accountant");
   const isCashier = roles.includes("cashier");
@@ -113,10 +115,10 @@ export function useUserAccess(): UserAccess {
   const canAddCashIn = isAdmin || isManager || isAccountant;
   const canHandover = isAdmin || isManager || isAccountant || isPurchaser;
   const hasAllShops = !rbaActive && (isAdmin || isManager);
-  const effShopIds = rbaActive ? [] : shopIds;
+  const effShopIds = rbaActive ? rba!.shopIds : shopIds;
 
   const canAccessShop = (sid: string | null | undefined) => {
-    if (rbaActive) return false;
+    if (rbaActive) return !!sid && effShopIds.includes(sid);
     if (hasAllShops) return true;
     if (!sid) return true; // warehouse-level / unscoped
     return effShopIds.includes(sid);
@@ -158,7 +160,7 @@ export function useUserAccess(): UserAccess {
     hasPage: (k) => isAdmin || allowed.includes(k),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),
-    canShop: (_key: string, _shopId?: string | null) => !rbaActive,
+    canShop: (key: string, shopId?: string | null) => !rbaActive || (!!shopId && effShopIds.includes(shopId) && rba!.keys.has(key)),
     primaryRoute,
   };
 }
