@@ -145,7 +145,9 @@ function ShopPage() {
   const confirm = useConfirm();
   // Rules By Ahsan action checks (always true for users on the old system).
   const canKind = (k: string, sid: string) => access.canShop(`shop.${k}.create`, sid);
-  const canEntry = (e: any, act: "edit" | "delete" | "share" | "print") => !!e && access.canShop(`shop.${e.entry_type}.${act}`, e.shop_id);
+  const canEntry = (e: any, act: "edit" | "delete" | "share" | "print") => !!e && (act === "edit" || act === "delete"
+    ? access.canShopEntry(act, e)
+    : access.canShop(`shop.${e.entry_type}.${act}`, e.shop_id));
   const runScan = useServerFn(scanDocument);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -343,8 +345,8 @@ function ShopPage() {
   }, [shops, shopId]);
 
   const filteredCashiers = useMemo(
-    () => cashiers.filter((c) => c.shop_id === shopId),
-    [cashiers, shopId],
+    () => cashiers.filter((c) => c.shop_id === shopId && (editing || !access.rbaActive || access.canShop(`shop.${kind}.create`, shopId, c.id))),
+    [cashiers, shopId, kind, editing, access.rbaActive, access.canShop],
   );
   useEffect(() => {
     if (cashierId && !filteredCashiers.some((c) => c.id === cashierId)) setCashierId("");

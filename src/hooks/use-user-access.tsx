@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { computeAllowedPages, isReadOnlyRole, type PageKey } from "@/lib/page-access";
-import { useRbaSelf } from "@/hooks/use-rba";
-import { hasAnyShopPerm } from "@/lib/rba/registry";
+import { useRbaSelf, scopedCan, entryCan } from "@/hooks/use-rba";
+import { ALL_PAGES } from "@/lib/page-access";
+import { PAGE_VIEW_KEY } from "@/lib/rba/registry";
 
 export type UserAccess = {
   roles: string[];
@@ -34,8 +35,10 @@ export type UserAccess = {
   rbaActive: boolean;
   /** Rules By Ahsan action check (always true when the old system applies). */
   can: (key: string) => boolean;
-  /** Rules By Ahsan check for a specific shop (true when the old system applies). */
-  canShop: (key: string, shopId?: string | null) => boolean;
+  /** Rules By Ahsan check for a specific shop / cashier (true when the old system applies). */
+  canShop: (key: string, shopId?: string | null, cashierId?: string | null) => boolean;
+  /** Own / assigned / all check on an existing shop entry (true when the old system applies). */
+  canShopEntry: (verb: "view" | "edit" | "delete", e: any) => boolean;
 };
 
 export function useUserAccess(): UserAccess {
@@ -95,10 +98,10 @@ export function useUserAccess(): UserAccess {
   const isAdmin = isSuperAdmin || roles.includes("admin");
   // Rules By Ahsan: when switched on for this (non-admin) user, page access comes only from it.
   const rbaActive = !!rba?.enabled && !isAdmin;
-  // Phase 1 controls only the Shop page; other pages keep the old access rules.
+  // Rules By Ahsan users: a page opens only when its "View page" permission is granted (default deny).
   const legacyAllowed = computeAllowedPages(roles, grants);
   const allowed: PageKey[] = rbaActive
-    ? [...legacyAllowed.filter((k) => k !== "shop"), ...(hasAnyShopPerm(rba!.keys) ? (["shop"] as PageKey[]) : [])]
+    ? ALL_PAGES.map((p) => p.key).filter((k) => { const vk = PAGE_VIEW_KEY[k]; return !!vk && rba!.keys.has(vk); })
     : legacyAllowed;
   const isManager = roles.includes("manager");
   const isAccountant = roles.includes("accountant");
@@ -114,11 +117,11 @@ export function useUserAccess(): UserAccess {
   const canAddPurchase = isAdmin || isManager || isPurchaser;
   const canAddCashIn = isAdmin || isManager || isAccountant;
   const canHandover = isAdmin || isManager || isAccountant || isPurchaser;
-  const hasAllShops = !rbaActive && (isAdmin || isManager);
+  const hasAllShops = rbaActive ? !!rba!.allShops : (isAdmin || isManager);
   const effShopIds = rbaActive ? rba!.shopIds : shopIds;
 
   const canAccessShop = (sid: string | null | undefined) => {
-    if (rbaActive) return !!sid && effShopIds.includes(sid);
+    if (rbaActive) return !!sid && (rba!.allShops || effShopIds.includes(sid));
     if (hasAllShops) return true;
     if (!sid) return true; // warehouse-level / unscoped
     return effShopIds.includes(sid);
@@ -160,7 +163,9 @@ export function useUserAccess(): UserAccess {
     hasPage: (k) => isAdmin || allowed.includes(k),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),
-    canShop: (key: string, shopId?: string | null) => !rbaActive || (!!shopId && effShopIds.includes(shopId) && rba!.keys.has(key)),
+    canShop: (key: string, shopId?: string | null, cashierId?: string | null) =>
+      !rbaActive || scopedCan(rba!.assignments, key, shopId ?? null, cashierId),
+    canShopEntry: (verb, e) => !rbaActive || (!!e && entryCan(rba!.assignments, user?.id, String(e.entry_type), verb, e)),
     primaryRoute,
   };
 }
