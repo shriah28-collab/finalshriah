@@ -231,6 +231,7 @@ function EditUserDialog({ user, onClose, onSaved }: { user: U; onClose: () => vo
 function RolesTab({ data, refresh }: { data: Data; refresh: () => void }) {
   const confirm = useConfirm();
   const [edit, setEdit] = useState<Role | "new" | null>(null);
+  const [empRole, setEmpRole] = useState<Role | null>(null);
   const duplicate = async (r: Role) => {
     try {
       const { data: me } = await supabase.auth.getUser();
@@ -261,13 +262,14 @@ function RolesTab({ data, refresh }: { data: Data; refresh: () => void }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{r.name}</p>
               {r.description && <p className="line-clamp-2 text-[12px] text-muted-foreground">{r.description}</p>}
-              <p className="mt-1 text-[12px] text-muted-foreground">{r.keys.size} permissions · {r.users} user{r.users === 1 ? "" : "s"}</p>
+              <p className="mt-1 text-[12px] text-muted-foreground">{r.keys.size} permissions · {r.users} user{r.users === 1 ? "" : "s"} · <button className="text-primary underline-offset-2 hover:underline" onClick={() => setEmpRole(r)}>{data.employees.filter((e) => e.userId && data.users.find((u) => u.id === e.userId)?.assigns.some((a) => a.roleId === r.id)).length} employees</button></p>
             </div>
             {r.status === "active" ? <Badge variant="outline">Active</Badge> : <Badge variant="secondary">Disabled</Badge>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="h-8 w-8" aria-label="More"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => setEdit(r)}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setEmpRole(r)}><UserCog className="mr-2 h-4 w-4" />Assigned Employees</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => duplicate(r)}><Copy className="mr-2 h-4 w-4" />Duplicate</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => toggle(r)}>{r.status === "active" ? "Disable" : "Enable"}</DropdownMenuItem>
                 <DropdownMenuItem className="text-destructive" onClick={() => remove(r)}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
@@ -276,6 +278,7 @@ function RolesTab({ data, refresh }: { data: Data; refresh: () => void }) {
           </div>
         </div>
       ))}
+      {empRole && <RoleEmployeesDialog role={empRole} data={data} refresh={refresh} onClose={() => setEmpRole(null)} />}
       {edit && <RoleEditor role={edit === "new" ? null : edit} roles={data.roles} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
     </div>
   );
@@ -382,5 +385,50 @@ function PageSection({ page: p, keys, set, only }: { page: RbaPage; keys: Set<st
         })}
       </AccordionContent>
     </AccordionItem>
+  );
+}
+
+/** Rules By Ahsan → Role → Assigned Employees. Writes the same rba_user_roles rows as Employee → Manage Roles. */
+function RoleEmployeesDialog({ role, data, refresh, onClose }: { role: Role; data: Data; refresh: () => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const scoped = [...role.keys].some((k) => isShopKey(k) || isPaperKey(k));
+  const rows = data.employees.map((e) => {
+    const u = e.userId ? data.users.find((x) => x.id === e.userId) : undefined;
+    return { e, u, a: u?.assigns.find((x) => x.roleId === role.id) };
+  }).filter((r) => r.e.name.toLowerCase().includes(q.toLowerCase()));
+  const count = rows.filter((r) => r.a).length;
+  const toggle = async (userId: string, a?: { id: string }) => {
+    setBusy(userId);
+    try {
+      if (a) chk(await db.from("rba_user_roles").delete().eq("id", a.id));
+      else {
+        const { data: me } = await supabase.auth.getUser();
+        chk(await db.from("rba_user_roles").insert({ user_id: userId, role_id: role.id, status: "active", all_shops: false, shop_scope: "specific", assigned_by: me.user?.id }));
+      }
+      refresh();
+    } catch (e) { showActionError(e, "Could not update assignment"); } finally { setBusy(null); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="border-b border-border/50 px-4 py-3"><DialogTitle>{role.name} · Assigned Employees: {count}</DialogTitle></DialogHeader>
+        <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search employees" />
+          {scoped && <p className="text-[12px] text-muted-foreground">New assignments start with no shops selected. Set the shops from the employee's Manage Roles.</p>}
+          {rows.map(({ e, u, a }) => (
+            <div key={e.id} className="flex items-center gap-2 rounded-xl border border-border/60 px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{e.name}</p>
+                <p className="truncate text-[11px] text-muted-foreground">ID {e.id.slice(0, 8)}{e.shopName ? ` · ${e.shopName}` : ""} · {!u ? "No login" : u.disabled ? "Inactive" : "Active"}{a && a.status !== "active" ? " · assignment off" : ""}</p>
+              </div>
+              {!u ? <Badge variant="outline">Link login</Badge> : u.isAdmin ? <Badge variant="secondary">Admin</Badge>
+                : <Checkbox checked={!!a} disabled={busy === u.id} onCheckedChange={() => toggle(u.id, a)} aria-label={`Assign ${e.name}`} />}
+            </div>
+          ))}
+          {!rows.length && <p className="py-6 text-center text-sm text-muted-foreground">No employees found</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
