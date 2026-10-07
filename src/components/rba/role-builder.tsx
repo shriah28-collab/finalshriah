@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/hooks/use-confirm";
 import { showActionError } from "@/lib/permission-warning";
 import { ALL_PERMISSION_KEYS } from "@/lib/rba/registry";
+import { RBA_TEMPLATES } from "@/lib/rba/templates";
 import { saveRole, type RbaData, type RbaRole } from "@/lib/rba/api";
 import { PermissionTree } from "./permission-tree";
 import { ROLE_COLORS, ROLE_ICONS, RoleIcon } from "./role-visuals";
@@ -107,6 +108,15 @@ export function RoleBuilder({ open, onClose, role, copyOf, data, onSaved }: {
               <Button size="sm" variant="outline" onClick={() => setF({ ...f, perms: new Set() })}>Clear All</Button>
               <Button size="sm" variant="outline" onClick={viewOnly}>View Only</Button>
               <Button size="sm" variant="outline" onClick={() => setF({ ...f, perms: new Set(ALL_PERMISSION_KEYS) })}>Full Access</Button>
+              {!role && (
+                <select value="" onChange={(e) => {
+                  const t = RBA_TEMPLATES.find((x) => x.key === e.target.value);
+                  if (t) setF({ ...f, name: f.name || t.name, description: f.description || t.description, icon: t.icon, perms: new Set(t.perms.filter((k) => ALL_PERMISSION_KEYS.includes(k))) });
+                }} className="h-8 rounded-md border border-border bg-background px-2 text-[12px]">
+                  <option value="">Start from template…</option>
+                  {RBA_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+                </select>
+              )}
               <select value={copyFrom} onChange={(e) => {
                 const id = e.target.value; setCopyFrom(id);
                 if (id) setF({ ...f, perms: new Set(data.rolePerms[id] ?? []) });
