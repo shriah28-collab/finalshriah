@@ -1,5 +1,6 @@
 // Credit / Debit Note workflow against an issued ZATCA invoice. The original is never changed.
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,22 +8,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { showActionError } from "@/lib/permission-warning";
-import { computeNote, creditedByLine, fmt, issueNote, toH, type NoteInput, type ZatcaInvoiceRecord } from "@/lib/zatca/engine";
+import { computeNote, creditedByLine, fetchInvoiceSettings, fmt, issueNote, toH, type NoteInput, type ZatcaInvoiceRecord } from "@/lib/zatca/engine";
 
-const REASONS = {
-  credit: [["returned", "Goods returned"], ["cancel", "Invoice cancellation"], ["price", "Price reduction"], ["correction", "Correction of invoiced amount"], ["other", "Other"]],
-  debit: [["qty", "Additional quantity"], ["price", "Price correction"], ["consideration", "Additional consideration"], ["correction", "Correction of invoiced amount"], ["other", "Other"]],
-} as const;
 
 export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
   original: ZatcaInvoiceRecord; notes: ZatcaInvoiceRecord[]; kind: "credit" | "debit"; onClose: () => void; onIssued: (id: string) => void;
 }) {
+  const stq = useQuery({ queryKey: ["invoice-settings"], queryFn: fetchInvoiceSettings });
+  const list = (kind === "credit" ? stq.data?.credit_reasons : stq.data?.debit_reasons) ?? [];
+  const REASONS = { [kind]: [...list.map((l) => [l, l] as const), ["other", "Other"] as const] } as Record<"credit" | "debit", (readonly [string, string])[]>;
+  const partialOff = kind === "credit" && stq.data?.allow_partial_credit === false;
   const credited = useMemo(() => creditedByLine(notes), [notes]);
   const debitedTotal = notes.filter((n) => n.doc_type === "debit").reduce((s, n) => s + n.totals.total, 0);
   const creditedTotal = notes.filter((n) => n.doc_type === "credit").reduce((s, n) => s + n.totals.total, 0);
   const remaining = original.totals.total + debitedTotal - creditedTotal;
   const [vals, setVals] = useState<Record<number, { qty: string; amt: string }>>({});
-  const [reasonCode, setReasonCode] = useState<string>(REASONS[kind][0][0]);
+  const [reasonCode, setReasonCode] = useState<string>("");
   const [extra, setExtra] = useState("");
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,7 +39,7 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
     }
     if (calc.totals.total > remaining) errors.push(`Credit can't be more than the remaining SAR ${fmt(remaining)}`);
   }
-  const reasonLabel = REASONS[kind].find(([c]) => c === reasonCode)?.[1] ?? "";
+  const reasonLabel = reasonCode === "other" ? "Other" : reasonCode;
   const reason = extra.trim() ? `${reasonLabel}: ${extra.trim()}` : reasonLabel;
   const title = kind === "credit" ? "Credit Note" : "Debit Note";
 
@@ -50,7 +51,7 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
   const setFull = () => {
     const v: Record<number, { qty: string; amt: string }> = {};
     for (const l of original.lines) { const left = l.qty - l.free_qty - (credited.get(l.no)?.qty ?? 0); if (left > 0) v[l.no] = { qty: String(left), amt: "" }; }
-    setVals(v); setReasonCode("cancel");
+    setVals(v);
   };
 
   return (
@@ -65,6 +66,7 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
         {!review ? (
           <div className="space-y-3">
             {kind === "credit" && <Button size="sm" variant="outline" onClick={setFull}>Credit everything remaining</Button>}
+            {partialOff && <p className="text-xs text-muted-foreground">Partial credit is turned off in Invoice Settings — only the full remaining amount can be credited.</p>}
             <div className="space-y-2">
               {original.lines.map((l) => {
                 const left = l.qty - l.free_qty - (credited.get(l.no)?.qty ?? 0);
@@ -73,8 +75,8 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
                     <div className="text-sm font-medium">{l.no}. {l.name}</div>
                     <div className="text-xs text-muted-foreground">Invoiced {l.qty - l.free_qty} × SAR {fmt(Math.round(l.total / Math.max(1, l.qty - l.free_qty)))}{kind === "credit" ? ` · ${left} left to credit` : ""}</div>
                     <div className="mt-1 grid grid-cols-2 gap-2">
-                      <Input inputMode="decimal" placeholder={kind === "credit" ? "Qty returned" : "Extra qty"} value={vals[l.no]?.qty ?? ""} onChange={(e) => setVals({ ...vals, [l.no]: { qty: e.target.value, amt: "" } })} />
-                      <Input inputMode="decimal" placeholder="or amount SAR (incl. VAT)" value={vals[l.no]?.amt ?? ""} onChange={(e) => setVals({ ...vals, [l.no]: { qty: "", amt: e.target.value } })} />
+                      <Input disabled={partialOff} inputMode="decimal" placeholder={kind === "credit" ? "Qty returned" : "Extra qty"} value={vals[l.no]?.qty ?? ""} onChange={(e) => setVals({ ...vals, [l.no]: { qty: e.target.value, amt: "" } })} />
+                      <Input disabled={partialOff} inputMode="decimal" placeholder="or amount SAR (incl. VAT)" value={vals[l.no]?.amt ?? ""} onChange={(e) => setVals({ ...vals, [l.no]: { qty: "", amt: e.target.value } })} />
                     </div>
                   </div>
                 );
@@ -89,7 +91,7 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
             </div>
             <Totals t={calc.totals} />
             {errors.map((e) => <div key={e} className="text-xs text-destructive">{e}</div>)}
-            <Button className="w-full" disabled={!calc.lines.length || errors.length > 0 || (reasonCode === "other" && !extra.trim())} onClick={() => setReview(true)}>Review {title}</Button>
+            <Button className="w-full" disabled={!calc.lines.length || errors.length > 0 || !reasonCode || (reasonCode === "other" && !extra.trim())} onClick={() => setReview(true)}>Review {title}</Button>
           </div>
         ) : (
           <div className="space-y-3">

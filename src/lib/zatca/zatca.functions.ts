@@ -29,6 +29,7 @@ async function processOne(db: any, row: any, userId: string) {
     const { data: o } = await db.from("zatca_invoices").select("invoice_number").eq("id", row.original_invoice_id).maybeSingle();
     originalNumber = o?.invoice_number;
   }
+  const { data: st } = await db.from("invoice_settings").select("auto_submit").eq("id", 1).maybeSingle();
   const production = !!sec?.production_token;
   const token = production ? sec.production_token : null;
   const secret = production ? sec.production_secret : null;
@@ -44,7 +45,7 @@ async function processOne(db: any, row: any, userId: string) {
     await logEvent(db, row.id, "generated", status, { signed: p.signed, errors: p.errors }, userId);
     row = { ...row, invoice_hash: p.invoiceHash, signed_xml: p.xml, zatca_status: status };
   }
-  if (!production || !["pending_clearance", "pending_reporting", "failed"].includes(row.zatca_status) || (row.validation?.errors?.length ?? 0) > 0) return row.zatca_status;
+  if (!production || (!st?.auto_submit && !(row as any).__manual) || !["pending_clearance", "pending_reporting", "failed"].includes(row.zatca_status) || (row.validation?.errors?.length ?? 0) > 0) return row.zatca_status;
 
   const standard = row.invoice_type === "standard";
   const res = await srv.zatcaCall(egs.environment, standard ? "/invoices/clearance/single" : "/invoices/reporting/single",
@@ -65,7 +66,7 @@ async function processOne(db: any, row: any, userId: string) {
 
 export const finalizeZatcaDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid(), manual: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: mine } = await context.supabase.from("zatca_invoices" as any).select("id,icv").eq("id", data.id).maybeSingle();
     if (!mine) throw new Error("Document not found");
@@ -74,7 +75,7 @@ export const finalizeZatcaDocument = createServerFn({ method: "POST" })
     const { data: pending } = await db.from("zatca_invoices").select("*").is("invoice_hash", null).lte("icv", (mine as any).icv).order("icv");
     for (const r of pending ?? []) await processOne(db, r, context.userId);
     const { data: row } = await db.from("zatca_invoices").select("*").eq("id", data.id).single();
-    const status = await processOne(db, row, context.userId);
+    const status = await processOne(db, { ...row, __manual: data.manual === true }, context.userId);
     return { status };
   });
 

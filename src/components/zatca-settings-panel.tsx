@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { showActionError } from "@/lib/permission-warning";
 import { zatcaEgsAction } from "@/lib/zatca/zatca.functions";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const STATUS: Record<string, string> = {
   not_configured: "ZATCA integration not configured",
@@ -23,8 +24,9 @@ const SELLER: [string, string][] = [
   ["building_no", "Building no. (4 digits)"], ["street", "Street"], ["district", "District"], ["city", "City"], ["postal_code", "Postal code (5 digits)"], ["country", "Country"],
 ];
 
-export function ZatcaSettingsPanel() {
+export function ZatcaSettingsPanel({ hideSeller = false }: { hideSeller?: boolean } = {}) {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const act = useServerFn(zatcaEgsAction);
   const q = useQuery({
     queryKey: ["zatca-settings"],
@@ -44,6 +46,9 @@ export function ZatcaSettingsPanel() {
   const s = seller ?? q.data.seller ?? {};
 
   async function run(action: any, extra: any = {}) {
+    if (action === "set_env" && extra.env === "production" && !(await confirm({ title: "Switch to ZATCA Production?", description: "Future eligible invoices and notes will be sent to the real ZATCA Production system and count legally. You'll need a new Production OTP and onboarding.", confirmText: "Switch to Production" }))) return;
+    if (action === "revoke" && !(await confirm({ title: "Revoke the ZATCA connection?", description: "The key and certificates on this system are removed. New invoices won't be sent until you onboard again.", confirmText: "Revoke" }))) return;
+    if (action === "generate_csr" && egs.onboarding_status !== "not_configured" && !(await confirm({ title: "Create a new key and CSR?", description: "The current connection stops working until you complete onboarding again with a new OTP.", confirmText: "Continue" }))) return;
     setBusy(action);
     try {
       const r: any = await act({ data: { action, ...extra } });
@@ -64,7 +69,7 @@ export function ZatcaSettingsPanel() {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border p-4">
+      {!hideSeller && <section className="rounded-2xl border p-4">
         <h3 className="mb-2 font-semibold">Business / taxpayer information</h3>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {SELLER.map(([k, l]) => (
@@ -74,11 +79,13 @@ export function ZatcaSettingsPanel() {
           ))}
         </div>
         {seller && <Button size="sm" className="mt-2" onClick={saveSeller}>Save business details</Button>}
-      </section>
+      </section>}
 
       <section className="rounded-2xl border p-4">
         <h3 className="mb-1 font-semibold">ZATCA connection (EGS unit)</h3>
-        <div className="mb-3 text-sm"><b>{STATUS[egs.onboarding_status] ?? egs.onboarding_status}</b></div>
+        <div className="mb-1 text-sm"><b>{STATUS[egs.onboarding_status] ?? egs.onboarding_status}</b></div>
+        <div className="mb-3 inline-flex rounded-full bg-primary px-3 py-1 text-xs font-semibold uppercase text-primary-foreground">{egs.environment === "production" ? "Production — live" : egs.environment === "simulation" ? "Simulation (test)" : "Sandbox (test)"}</div>
+        {egs.certificate_expires_at && new Date(egs.certificate_expires_at).getTime() - Date.now() < 30 * 86400000 && <div className="mb-2 text-xs text-destructive">The ZATCA certificate expires on {new Date(egs.certificate_expires_at).toLocaleDateString()}. Use Renew to onboard again.</div>}
         <div className="grid grid-cols-2 gap-1 text-xs">
           <span className="text-muted-foreground">Environment</span><span>{egs.environment}</span>
           <span className="text-muted-foreground">EGS unit</span><span>{egs.egs_name} · {egs.branch_name}</span>

@@ -197,6 +197,9 @@ function StoreAdmin() {
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/website-settings" })}>
           <Settings2 className="me-2 h-4 w-4" /> Website Settings
         </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => navigate({ to: "/invoice-settings" })}>
+          <Settings2 className="me-2 h-4 w-4" /> Invoice Settings
+        </DropdownMenuItem>
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("suppliers")}>
           <Truck className="me-2 h-4 w-4" /> Suppliers
         </DropdownMenuItem>

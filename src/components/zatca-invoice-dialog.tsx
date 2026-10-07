@@ -83,10 +83,10 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
   const sellerMissing = seller ? missingForSeller(seller) : [];
   const refresh = () => qc.invalidateQueries({ queryKey: key });
 
-  async function submit(id: string) {
+  async function submit(id: string, manual = false) {
     setBusy(id);
     try {
-      const r = await finalize({ data: { id } });
+      const r = await finalize({ data: { id, manual } });
       toast.message(STATUS_LABEL[r.status] ?? r.status);
     } catch (e) { showActionError(e); } finally { setBusy(null); refresh(); }
   }
@@ -122,7 +122,7 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
       <Button size="sm" onClick={() => a4(r, "print")}><FileText className="mr-1 h-4 w-4" /> Print A4</Button>
       <Button size="sm" variant="outline" onClick={() => downloadXml(r)}><FileCode2 className="mr-1 h-4 w-4" /> ZATCA XML</Button>
       {!["cleared", "reported", "warning"].includes(r.zatca_status) && (
-        <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => submit(r.id)}>
+        <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => submit(r.id, true)}>
           {busy === r.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-1 h-4 w-4" />} Generate / Submit
         </Button>
       )}
