@@ -2573,6 +2573,7 @@ export type Database = {
           assigned_by: string | null
           id: string
           role_id: string
+          shop_scope: string
           status: string
           user_id: string
         }
@@ -2582,6 +2583,7 @@ export type Database = {
           assigned_by?: string | null
           id?: string
           role_id: string
+          shop_scope?: string
           status?: string
           user_id: string
         }
@@ -2591,6 +2593,7 @@ export type Database = {
           assigned_by?: string | null
           id?: string
           role_id?: string
+          shop_scope?: string
           status?: string
           user_id?: string
         }

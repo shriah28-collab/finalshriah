@@ -11,7 +11,8 @@ export function parseAccess(raw: any): RbaSelf {
   if (!raw?.controlled) return EMPTY;
   const assignments: RbaAssignment[] = (raw.assignments ?? []).map((a: any) => ({
     id: a.id, roleId: a.role_id, roleName: a.role_name, allShops: !!a.all_shops,
-    keys: new Set<string>(a.keys ?? []), shopIds: a.shop_ids ?? [], cashierIds: a.cashier_ids ?? [],
+    // All Shop Hide: the assignment gives no shop visibility at all.
+    keys: new Set<string>((a.keys ?? []).filter((k: string) => a.shop_scope !== "hide" || !k.startsWith("shop."))), shopIds: a.shop_ids ?? [], cashierIds: a.cashier_ids ?? [],
   }));
   const keys = new Set<string>(assignments.flatMap((a) => [...a.keys]));
   const shopAssign = assignments.filter((a) => [...a.keys].some((k) => k.startsWith("shop.")));
