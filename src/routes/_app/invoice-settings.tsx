@@ -16,6 +16,8 @@ import { ZatcaSettingsPanel } from "@/components/zatca-settings-panel";
 import { fetchInvoiceSettings, fetchSeller, isValidVat, computeFromSale, displaySnapshot, type InvoiceSettings, type ZatcaInvoiceRecord } from "@/lib/zatca/engine";
 import { buildA4Html, printHtml } from "@/lib/zatca/layouts";
 import { buildXml, INITIAL_PIH } from "@/lib/zatca/xml";
+import { A4_COLUMNS, AM80_FIELDS, normalizeCols, invalidateSharedInvoiceSettings, type ColPref } from "@/lib/invoice-shared-settings";
+import { ArrowUp, ArrowDown, Lock } from "lucide-react";
 
 export const Route = createFileRoute("/_app/invoice-settings")({
   component: InvoiceSettingsPage,
@@ -32,7 +34,7 @@ export const Route = createFileRoute("/_app/invoice-settings")({
 });
 
 const SECTIONS = [
-  ["overview", "Overview"], ["business", "Business Information"], ["numbering", "Invoice Numbering"], ["tax", "VAT & Tax"],
+  ["overview", "Overview"], ["business", "Business Information"], ["footer", "Footer & Terms"], ["balance", "Customer Balance"], ["columns", "Invoice Columns"], ["numbering", "Invoice Numbering"], ["tax", "VAT & Tax"],
   ["a4", "A4 Invoice Design"], ["am80", "88mm Invoice"], ["notes", "Credit & Debit Notes"], ["payments", "Payments & Terms"],
   ["zatca", "ZATCA / FATOORA"], ["automation", "Automation"], ["permissions", "Permissions & Security"],
   ["validation", "Validation & Readiness"], ["tests", "Test & Preview"], ["history", "Settings History"],
@@ -82,7 +84,8 @@ function sampleRecord(seller: any, st: InvoiceSettings, kind: "normal" | "long" 
 }
 
 function InvoiceSettingsPage() {
-  const { isAdmin, loading } = useUserAccess();
+  const { isAdmin, hasPage, loading } = useUserAccess();
+  const canManage = isAdmin || hasPage("invoice-settings" as any);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -107,7 +110,12 @@ function InvoiceSettingsPage() {
   const [preview, setPreview] = useState("");
   const [newReason, setNewReason] = useState({ credit: "", debit: "" });
 
-  useEffect(() => { if (q.data && !st) { setSt(q.data.st); setSeller(q.data.seller as any); } }, [q.data, st]);
+  useEffect(() => {
+    if (q.data && !st) {
+      const x: any = { ...q.data.st, a4_columns: normalizeCols((q.data.st as any).a4_columns, A4_COLUMNS), am80_fields: normalizeCols((q.data.st as any).am80_fields, AM80_FIELDS) };
+      (q.data as any).st = x; setSt(x); setSeller(q.data.seller as any);
+    }
+  }, [q.data, st]);
   const dirtySt = !!st && !!q.data && JSON.stringify(st) !== JSON.stringify(q.data.st);
   const dirtySeller = !!seller && !!q.data && JSON.stringify(seller) !== JSON.stringify(q.data.seller);
   const dirty = dirtySt || dirtySeller;
@@ -139,8 +147,14 @@ function InvoiceSettingsPage() {
     return e;
   }, [seller]);
 
-  if (loading || q.isLoading || !st || !seller || !q.data) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" /></div>;
-  if (!isAdmin) return <div className="p-6 text-sm">Only admins can open Invoice Settings.</div>;
+  if (loading || q.isLoading || !st || !seller || !q.data) return <div className="flex flex-col items-center gap-2 py-20 text-sm text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" />Loading settings…</div>;
+  if (!canManage) return <div className="p-6 text-sm">You don't have permission to manage Invoice Settings. Ask an admin to grant "Manage Invoice Settings" in Team & Access.</div>;
+  const S = st as any;
+  const setK = (k: string, v: any) => setSt({ ...st, [k]: v } as any);
+  const moveCol = (k: "a4_columns" | "am80_fields", i: number, d: -1 | 1) => { const a = [...S[k]] as ColPref[]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setK(k, a); };
+  const toggleCol = (k: "a4_columns" | "am80_fields", key: string, on: boolean) => setK(k, (S[k] as ColPref[]).map((c) => (c.key === key ? { ...c, on } : c)));
+  const emailErr = !!seller.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(seller.email);
+  const labelErr = !S.old_balance_label?.trim() || !S.outstanding_label?.trim() || S.old_balance_label.length > 40 || S.outstanding_label.length > 40;
   const { egs, next, hist, last } = q.data;
   const set = <K extends keyof InvoiceSettings>(k: K, v: InvoiceSettings[K]) => setSt({ ...st, [k]: v });
   const setA4 = (k: string, v: any) => setSt({ ...st, a4: { ...st.a4, [k]: v } });
@@ -151,6 +165,9 @@ function InvoiceSettingsPage() {
 
   async function save() {
     if (prefixErr) return toast.error("Prefixes must be different and use only letters, numbers and dashes.");
+    if (emailErr) return toast.error("Email address is not valid.");
+    if (labelErr) return toast.error("Balance labels are required (max 40 characters).");
+    if ((S.footer_text ?? "").length > 1000) return toast.error("Footer text is too long (max 1000 characters).");
     if (numberingChanged && !(await confirm({ title: "Change invoice numbering?", description: "Only future documents will use the new format. Issued documents keep their numbers.", confirmText: "Save numbering" }))) return;
     setSaving(true);
     try {
@@ -164,7 +181,8 @@ function InvoiceSettingsPage() {
         const { error } = await (supabase as any).from("zatca_seller_profile").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", 1);
         if (error) throw error;
       }
-      toast.success("Saved");
+      invalidateSharedInvoiceSettings();
+      toast.success("Settings saved — new invoices and prints use them now");
       setSt(null); setSeller(null);
       await qc.invalidateQueries({ queryKey: ["invoice-settings-page"] });
       qc.invalidateQueries({ queryKey: ["invoice-settings"] });
@@ -194,8 +212,21 @@ function InvoiceSettingsPage() {
   const lastOk = (s: string) => last.find((x: any) => x.zatca_status === s)?.submitted_at;
 
   async function openPreview(kind: "normal" | "long" | "arabic", mode: "view" | "print") {
-    const html = await buildA4Html(sampleRecord(seller, st!, kind) as any);
+    const html = await buildA4Html(sampleRecord(seller, st!, kind) as any, undefined, undefined, { st: st as any, balance: { previous: 500, current: 0, outstanding: 0 } });
     if (mode === "print") printHtml(html); else { setPreview(html); }
+  }
+  async function previewAm80() {
+    const { buildInvoiceAm80Node } = await import("@/lib/invoice-am80/html");
+    const items = [{ name: "7up Dubba 330ml*18", qty: 2, price: 38 }, { name: "Pepsi 250ml*30", qty: 3, price: 45 }, { name: "Nova Water 330ml*40", qty: 1, price: 19 }];
+    const total = items.reduce((a, i) => a + i.qty * i.price, 0);
+    const { node } = await buildInvoiceAm80Node({
+      invoiceNumber: "TEST-PREVIEW", date: new Date().toLocaleDateString(), timestamp: new Date().toISOString(),
+      customerName: "Test Customer", customerMobile: "0500000000", paymentMethod: "credit", items,
+      subtotal: total, vat: total - total / 1.15, total, paidAmount: 0, previousDue: 500, newDue: 500 + total,
+    }, undefined, { st: st as any, seller });
+    const w = (node as any).__wrapper as HTMLElement | undefined;
+    const html = node.outerHTML; w?.remove();
+    setPreview(`<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#f3f4f6;display:flex;justify-content:center;padding:12px">${html}</body></html>`);
   }
   function testXml() {
     const r = sampleRecord(seller, st!, "normal");
@@ -213,6 +244,16 @@ function InvoiceSettingsPage() {
             <div key={l} className="rounded-xl border p-3"><div className="text-xs text-muted-foreground">{l}</div><div className="mt-1"><Badge level={lv}>{v}</Badge></div></div>
           ))}
         </div>
+        <Card title="Default Invoice" desc="This determines which invoice format opens from the normal Invoice / Print Invoice actions. The other format remains available manually.">
+          <div className="text-xs text-muted-foreground">Current: <b className="text-foreground">{(q.data.st as any).default_format === "a4" ? "A4 Invoice" : "88mm by AM"}</b></div>
+          <div role="radiogroup" className="mt-2 grid gap-2 sm:grid-cols-2">
+            {([["a4", "A4 Invoice"], ["am80", "88mm by AM"]] as const).map(([v, l]) => (
+              <button key={v} role="radio" aria-checked={S.default_format === v} onClick={() => setK("default_format", v)}
+                className={cn("flex items-center gap-2 rounded-xl border p-3 text-start text-sm", S.default_format === v ? "border-primary bg-primary/10" : "bg-card")}>
+                <span className={cn("h-4 w-4 rounded-full border-2", S.default_format === v ? "border-primary bg-primary" : "border-muted-foreground")} />{l}
+              </button>))}
+          </div>
+        </Card>
         <Card title="Invoice system readiness">
           <ul className="space-y-1.5">{checks.map(([l, lv, d]) => <li key={l} className="flex items-center justify-between gap-2 text-sm"><span>{l}</span><Badge level={lv}>{d}</Badge></li>)}</ul>
         </Card>
@@ -224,7 +265,10 @@ function InvoiceSettingsPage() {
         <h3 className="mb-2 text-sm font-semibold">ZATCA required information</h3>
         <div className="grid gap-2 sm:grid-cols-2">{SELLER_REQ.map(([k, l]) => <Row key={k} label={l} tag="zatca"><Input value={seller[k] ?? ""} onChange={(e) => setSeller({ ...seller, [k]: k === "country" ? e.target.value.toUpperCase() : e.target.value })} /></Row>)}</div>
         <h3 className="mb-2 mt-4 text-sm font-semibold">Optional invoice display information</h3>
-        <div className="grid gap-2 sm:grid-cols-2">{SELLER_OPT.map(([k, l]) => <Row key={k} label={l} tag="opt"><Input value={seller[k] ?? ""} onChange={(e) => setSeller({ ...seller, [k]: e.target.value })} /></Row>)}</div>
+        <div className="grid gap-2 sm:grid-cols-2">{SELLER_OPT.map(([k, l]) => <Row key={k} label={l} tag="opt"><Input value={seller[k] ?? ""} className={cn(k === "email" && emailErr && "border-destructive")} onChange={(e) => setSeller({ ...seller, [k]: e.target.value })} /></Row>)}</div>
+        {seller.logo_url && <img src={seller.logo_url} alt="Logo preview" className="mt-2 h-14 rounded border object-contain" />}
+        <p className="mt-2 text-xs text-muted-foreground">Used by both the A4 invoice and 88mm by AM. Already issued A4 tax invoices keep the legal details they were issued with.</p>
+        <div className="mt-2 flex gap-2"><Button size="sm" variant="outline" onClick={() => openPreview("normal", "view")}><Eye className="me-1 h-4 w-4" />Preview A4</Button><Button size="sm" variant="outline" onClick={previewAm80}><Eye className="me-1 h-4 w-4" />Preview 88mm by AM</Button></div>
       </Card>
     ),
     numbering: (
@@ -259,25 +303,11 @@ function InvoiceSettingsPage() {
           <h3 className="text-sm font-semibold">Branding & seller</h3>
           <Toggle label="Show company logo" checked={!!st.a4.show_logo} onChange={(v) => setA4("show_logo", v)} />
           <Toggle label="Show Arabic business name" checked={!!st.a4.show_name_ar} onChange={(v) => setA4("show_name_ar", v)} />
-          <Toggle label="Show phone" checked={!!st.a4.show_phone} onChange={(v) => setA4("show_phone", v)} />
-          <Toggle label="Show email" checked={!!st.a4.show_email} onChange={(v) => setA4("show_email", v)} />
-          <Toggle label="Show website" checked={!!st.a4.show_website} onChange={(v) => setA4("show_website", v)} />
-          <p className="text-xs text-muted-foreground">Legal name, VAT number, address and the document title are always shown.</p>
-          <h3 className="mt-3 text-sm font-semibold">Product table</h3>
-          <p className="text-xs text-muted-foreground">#, product name, quantity and line total are always shown.</p>
-          <Toggle label="Unit price (excl. VAT)" checked={!!st.a4.col_unit} onChange={(v) => setA4("col_unit", v)} />
-          <Toggle label="Taxable amount" checked={!!st.a4.col_taxable} onChange={(v) => setA4("col_taxable", v)} />
-          <Toggle label="VAT %" checked={!!st.a4.col_vat_pct} onChange={(v) => setA4("col_vat_pct", v)} />
-          <Toggle label="VAT amount" checked={!!st.a4.col_vat} onChange={(v) => setA4("col_vat", v)} />
-          <h3 className="mt-3 text-sm font-semibold">QR & footer</h3>
+          <p className="text-xs text-muted-foreground">Contact details, footer and product columns are set in Footer & Terms and Invoice Columns (shared with 88mm by AM).</p>
+          <h3 className="mt-3 text-sm font-semibold">QR position</h3>
+
           <div className="flex items-center justify-between py-2 text-sm"><span>QR code position<Tag t="display" /></span>
             <div className="flex gap-1">{(["left", "right"] as const).map((p) => <Button key={p} size="sm" variant={st.a4.qr_position === p ? "default" : "outline"} onClick={() => setA4("qr_position", p)}>{p === "left" ? "Left" : "Right"}</Button>)}</div></div>
-          <Toggle label="Show payment instructions" checked={!!st.a4.show_instructions} onChange={(v) => setA4("show_instructions", v)} />
-          <Toggle label="Show bank details" checked={!!st.a4.show_bank} onChange={(v) => setA4("show_bank", v)} />
-          <Toggle label="Show terms & conditions" checked={!!st.a4.show_terms} onChange={(v) => setA4("show_terms", v)} />
-          <Toggle label="Signature area" checked={!!st.a4.show_signature} onChange={(v) => setA4("show_signature", v)} />
-          <Toggle label="Stamp area" checked={!!st.a4.show_stamp} onChange={(v) => setA4("show_stamp", v)} />
-          <Row label="Footer text" tag="display"><Textarea value={st.a4.footer_text ?? ""} onChange={(e) => setA4("footer_text", e.target.value)} /></Row>
         </Card>
         <Card title="Long invoices">
           <p className="text-sm">Always on: long invoices continue onto page 2, 3 and so on at normal size, with the table header repeated, "Page X of Y" at the bottom and totals kept together. This can't be turned off.</p>
@@ -286,10 +316,76 @@ function InvoiceSettingsPage() {
       </div>
     ),
     am80: (
-      <Card title="88mm invoice" desc="Current 88mm system: 80mm by AM">
-        <p className="text-sm">The 88mm option on every invoice opens your existing 80mm by AM invoice, exactly as it works today. It has no settings here, and nothing about it is changed by this page.</p>
-        <p className="mt-2 text-xs text-muted-foreground">To open it: Wholesale → a sale → 80mm by AM, or ZATCA → View / Print 80mm by AM.</p>
+      <Card title="88mm by AM" desc="Your existing 88mm by AM receipt — same layout, now reading the shared settings.">
+        <ul className="list-disc space-y-1 ps-4 text-sm">
+          <li>Business name, Arabic name, address, phone, VAT and CR come from Business Information.</li>
+          <li>Footer text, contact lines, bank, terms, signature and stamp come from Footer & Terms.</li>
+          <li>Previous balance / total outstanding follow Customer Balance.</li>
+          <li>Which product details show is set under Invoice Columns → 88mm by AM Fields.</li>
+          <li>Subtotal, VAT and total use the same calculation as the A4 invoice and the ZATCA XML.</li>
+        </ul>
+        <Button size="sm" variant="outline" className="mt-3" onClick={previewAm80}><Eye className="me-1 h-4 w-4" />Preview 88mm by AM</Button>
       </Card>
+    ),
+    footer: (
+      <Card title="Footer & Terms" desc="Shared content. A4 and 88mm by AM each lay it out to fit their size.">
+        <Toggle label="Show footer" checked={!!S.show_footer} onChange={(v) => setK("show_footer", v)} tag="display" />
+        <div className={cn(!S.show_footer && "pointer-events-none opacity-50")}>
+          <Row label="Footer text" tag="display"><Textarea maxLength={1000} value={S.footer_text ?? ""} onChange={(e) => setK("footer_text", e.target.value)} /></Row>
+          <Toggle label="Show phone" checked={!!S.footer_show_phone} onChange={(v) => setK("footer_show_phone", v)} />
+          <Toggle label="Show email" checked={!!S.footer_show_email} onChange={(v) => setK("footer_show_email", v)} />
+          <Toggle label="Show website" checked={!!S.footer_show_website} onChange={(v) => setK("footer_show_website", v)} />
+          <Toggle label="Show payment instructions" checked={!!S.footer_show_instructions} onChange={(v) => setK("footer_show_instructions", v)} />
+          <Toggle label="Show bank information" checked={!!S.footer_show_bank} onChange={(v) => setK("footer_show_bank", v)} />
+          <Toggle label="Show terms & conditions" checked={!!S.footer_show_terms} onChange={(v) => setK("footer_show_terms", v)} />
+          <Toggle label="Signature area" checked={!!S.footer_show_signature} onChange={(v) => setK("footer_show_signature", v)} />
+          <Toggle label="Stamp area" checked={!!S.footer_show_stamp} onChange={(v) => setK("footer_show_stamp", v)} />
+          <div className="mt-2 space-y-2">
+            <Row label="Terms & conditions" tag="opt"><Textarea value={st.default_terms ?? ""} onChange={(e) => set("default_terms", e.target.value)} /></Row>
+            <Row label="Payment instructions" tag="opt"><Textarea value={st.payment_instructions ?? ""} onChange={(e) => set("payment_instructions", e.target.value)} /></Row>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Bank details are under Payments & Terms. Phone / email / website come from Business Information.</p>
+        </div>
+        <div className="mt-3 flex gap-2"><Button size="sm" variant="outline" onClick={() => openPreview("normal", "view")}><Eye className="me-1 h-4 w-4" />Preview A4</Button><Button size="sm" variant="outline" onClick={previewAm80}><Eye className="me-1 h-4 w-4" />Preview 88mm by AM</Button></div>
+      </Card>
+    ),
+    balance: (
+      <Card title="Customer Balance" desc="Previous Balance is shown for account information only and is not included in current invoice VAT/ZATCA totals.">
+        <Toggle label="Show previous balance" checked={!!S.show_old_balance} onChange={(v) => setK("show_old_balance", v)} />
+        <Toggle label="Show total outstanding" checked={!!S.show_total_outstanding} onChange={(v) => setK("show_total_outstanding", v)} />
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <Row label="Balance label"><Input maxLength={40} value={S.old_balance_label ?? ""} onChange={(e) => setK("old_balance_label", e.target.value)} className={cn(!S.old_balance_label?.trim() && "border-destructive")} /></Row>
+          <Row label="Total outstanding label"><Input maxLength={40} value={S.outstanding_label ?? ""} onChange={(e) => setK("outstanding_label", e.target.value)} className={cn(!S.outstanding_label?.trim() && "border-destructive")} /></Row>
+        </div>
+        <div className={cn("mt-3 rounded-xl border bg-muted/40 p-3 font-mono text-sm", !S.show_old_balance && "opacity-50")}>
+          <div className="flex justify-between"><span>{S.old_balance_label}</span><span>SAR 500.00</span></div>
+          <div className="flex justify-between"><span>Current Invoice</span><span>SAR 250.00</span></div>
+          {S.show_total_outstanding && <div className="flex justify-between font-bold"><span>{S.outstanding_label}</span><span>SAR 750.00</span></div>}
+          <div className="mt-2 border-t pt-2 text-xs">Tax invoice total (ZATCA): <b>SAR 250.00</b></div>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">The balance comes from the customer ledger (opening balance, sales, payments, returns and adjustments) — the same figure shown in customer due.</p>
+      </Card>
+    ),
+    columns: (
+      <div className="space-y-3">
+        {([["a4_columns", "A4 Product Columns", A4_COLUMNS], ["am80_fields", "88mm by AM Fields", AM80_FIELDS]] as const).map(([k, title, cat]) => (
+          <Card key={k} title={title} desc={k === "am80_fields" ? "88mm stays a compact stacked receipt; these choose which details show." : "Turn columns on/off and set their order. Hidden columns stay in the invoice data and XML."}>
+            <ul className="divide-y">{(S[k] as ColPref[]).map((c, i) => {
+              const def = cat.find((x) => x.key === c.key)!;
+              return <li key={c.key} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <span className="flex items-center gap-2">{def.label}{def.req && <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"><Lock className="h-3 w-3" />Required</span>}</span>
+                <span className="flex items-center gap-1">
+                  {k === "a4_columns" && <><Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move up" onClick={() => moveCol(k, i, -1)}><ArrowUp className="h-3.5 w-3.5" /></Button>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Move down" onClick={() => moveCol(k, i, 1)}><ArrowDown className="h-3.5 w-3.5" /></Button></>}
+                  <Switch checked={c.on} disabled={!!def.req} onCheckedChange={(v) => toggleCol(k, c.key, v)} />
+                </span>
+              </li>;
+            })}</ul>
+            {k === "a4_columns" && <div className="mt-2 overflow-x-auto rounded-lg border"><table className="w-full text-xs"><thead><tr className="bg-muted">{(S.a4_columns as ColPref[]).filter((c) => c.on).map((c) => <th key={c.key} className="whitespace-nowrap px-2 py-1 text-start">{A4_COLUMNS.find((x) => x.key === c.key)?.label}</th>)}</tr></thead></table></div>}
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => (k === "a4_columns" ? openPreview("normal", "view") : previewAm80())}><Eye className="me-1 h-4 w-4" />Preview</Button>
+          </Card>
+        ))}
+      </div>
     ),
     notes: (
       <Card title="Credit & debit notes" desc={`Numbers: ${numPreview(st.cn_prefix, next?.cn)} / ${numPreview(st.dn_prefix, next?.dn)} (change in Invoice Numbering). Issued notes can't be edited or deleted.`}>
@@ -355,7 +451,7 @@ function InvoiceSettingsPage() {
       <Card title="Permissions & security">
         <ul className="space-y-1 text-sm">
           <li>Issue invoices, print, download XML and create credit/debit notes: staff who can open Wholesale sales.</li>
-          <li>Invoice Settings, business details and the ZATCA connection: admins only.</li>
+          <li>Invoice Settings and business details: admins, and users given "Manage Invoice Settings" in Team & Access. Everyone else only uses the settings when printing.</li>
           <li>Private key and ZATCA secrets: kept on the server, never shown or sent to the browser.</li>
           <li>Issued documents, the counter and the hash chain: can't be edited, reset or deleted by anyone.</li>
         </ul>
@@ -376,6 +472,7 @@ function InvoiceSettingsPage() {
           <Button variant="outline" onClick={() => openPreview("normal", "view")}><Eye className="me-1 h-4 w-4" />Preview A4 invoice</Button>
           <Button variant="outline" onClick={() => openPreview("long", "print")}><Printer className="me-1 h-4 w-4" />Test long invoice (70 lines)</Button>
           <Button variant="outline" onClick={() => openPreview("arabic", "view")}><Eye className="me-1 h-4 w-4" />Test Arabic + English</Button>
+          <Button variant="outline" onClick={previewAm80}><Eye className="me-1 h-4 w-4" />Preview 88mm by AM</Button>
           <Button variant="outline" onClick={testXml}><FileCode2 className="me-1 h-4 w-4" />Download test XML</Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Compliance checks and the connection test are under ZATCA / FATOORA.</p>
@@ -387,7 +484,7 @@ function InvoiceSettingsPage() {
           <ul className="space-y-2">{hist.map((h: any) => {
             const o = h.detail?.old ?? {}, n = h.detail?.new ?? {};
             const changed = Object.keys(n).filter((k) => JSON.stringify(o[k]) !== JSON.stringify(n[k]) && !["updated_by"].includes(k));
-            return <li key={h.id} className="text-xs"><span className="text-muted-foreground">{new Date(h.created_at).toLocaleString()}</span> · <b>{h.event === "settings_changed" ? (h.status === "zatca_egs" ? "ZATCA connection" : h.status === "zatca_seller_profile" ? "Business information" : "Invoice settings") : h.event.replace(/^egs_/, "ZATCA: ").replace(/_/g, " ")}</b>{changed.length ? ` — ${changed.join(", ")}` : h.status && h.event !== "settings_changed" ? ` — ${h.status}` : ""}</li>;
+            return <li key={h.id} className="text-xs"><span className="text-muted-foreground">{new Date(h.created_at).toLocaleString()}</span> · <b>{h.event === "settings_changed" && Array.isArray(h.detail?.summary) && h.detail.summary.length ? h.detail.summary.join(" · ") : h.event === "settings_changed" ? (h.status === "zatca_egs" ? "ZATCA connection" : h.status === "zatca_seller_profile" ? "Business information" : "Invoice settings") : h.event.replace(/^egs_/, "ZATCA: ").replace(/_/g, " ")}</b>{changed.length ? ` — ${changed.join(", ")}` : h.status && h.event !== "settings_changed" ? ` — ${h.status}` : ""}</li>;
           })}</ul>
         )}
       </Card>
