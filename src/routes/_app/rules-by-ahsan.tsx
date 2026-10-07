@@ -448,7 +448,7 @@ function EffectiveDialog({ user, data, onClose }: { user: U; data: Data; onClose
                     {any && p.features.map((f, i) => (
                       <div key={i} className="mt-1.5">
                         <p className="text-[12px] text-muted-foreground">{f.label}</p>
-                        <p className="text-[12px]">{f.actions.map((a) => `${ACTION_LABEL[a] ?? a} ${keys.has(featureKey(p, f, a)) ? "✅" : "❌"}`).join(" · ")}</p>
+                        <p className="text-[12px]">{!featureKeys(p, f).some((k) => keys.has(k)) ? "No Access" : f.actions.map((a) => `${ACTION_LABEL[a] ?? a} ${keys.has(featureKey(p, f, a)) ? "✅" : "❌"}`).join(" · ")}</p>
                       </div>
                     ))}
                   </div>
