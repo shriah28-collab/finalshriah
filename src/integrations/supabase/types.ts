@@ -2428,6 +2428,33 @@ export type Database = {
         }
         Relationships: []
       }
+      rba_user_permissions: {
+        Row: {
+          allowed: boolean
+          id: string
+          permission_key: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          allowed?: boolean
+          id?: string
+          permission_key: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          allowed?: boolean
+          id?: string
+          permission_key?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       rba_user_role_shops: {
         Row: {
           assigned_at: string
@@ -7605,6 +7632,8 @@ export type Database = {
       }
       rba_controlled: { Args: { _uid: string }; Returns: boolean }
       rba_entry_section: { Args: { _t: string }; Returns: string }
+      rba_has: { Args: { _key: string; _uid: string }; Returns: boolean }
+      rba_has_any_shop_perm: { Args: { _uid: string }; Returns: boolean }
       rba_shop_ok: { Args: { _shop: string; _uid: string }; Returns: boolean }
       reapply_stock_count: { Args: { _session_id: string }; Returns: Json }
       refresh_stock_count_progress: {
