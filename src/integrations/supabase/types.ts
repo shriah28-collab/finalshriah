@@ -2428,6 +2428,51 @@ export type Database = {
         }
         Relationships: []
       }
+      rba_user_role_shops: {
+        Row: {
+          assigned_at: string
+          assigned_by: string | null
+          id: string
+          role_id: string
+          shop_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          role_id: string
+          shop_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          role_id?: string
+          shop_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_user_role_shops_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "rba_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rba_user_role_shops_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rba_user_roles: {
         Row: {
           assigned_at: string
@@ -2463,26 +2508,67 @@ export type Database = {
       rba_user_settings: {
         Row: {
           access_disabled: boolean
+          all_shops: boolean
+          designation: string | null
           enabled: boolean
+          notes: string | null
           updated_at: string
           updated_by: string | null
           user_id: string
         }
         Insert: {
           access_disabled?: boolean
+          all_shops?: boolean
+          designation?: string | null
           enabled?: boolean
+          notes?: string | null
           updated_at?: string
           updated_by?: string | null
           user_id: string
         }
         Update: {
           access_disabled?: boolean
+          all_shops?: boolean
+          designation?: string | null
           enabled?: boolean
+          notes?: string | null
           updated_at?: string
           updated_by?: string | null
           user_id?: string
         }
         Relationships: []
+      }
+      rba_user_shops: {
+        Row: {
+          assigned_at: string
+          assigned_by: string | null
+          id: string
+          shop_id: string
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          shop_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          assigned_by?: string | null
+          id?: string
+          shop_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_user_shops_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sale_line_costs: {
         Row: {
@@ -7503,7 +7589,23 @@ export type Database = {
             Returns: string
           }
       rba_allows: { Args: { _key: string; _uid: string }; Returns: boolean }
+      rba_allows_shop: {
+        Args: { _key: string; _shop: string; _uid: string }
+        Returns: boolean
+      }
       rba_can_manage: { Args: never; Returns: boolean }
+      rba_can_read_entry: {
+        Args: {
+          _created_by: string
+          _shop: string
+          _type: string
+          _uid: string
+        }
+        Returns: boolean
+      }
+      rba_controlled: { Args: { _uid: string }; Returns: boolean }
+      rba_entry_section: { Args: { _t: string }; Returns: string }
+      rba_shop_ok: { Args: { _shop: string; _uid: string }; Returns: boolean }
       reapply_stock_count: { Args: { _session_id: string }; Returns: Json }
       refresh_stock_count_progress: {
         Args: { _session_id: string }
