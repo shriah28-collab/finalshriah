@@ -216,7 +216,7 @@ function CompanyVaultPage() {
   };
 
   const openDetail = (d: VaultDoc) => {
-    if (can("view_details", d)) openDetail(d);
+    if (can("view_details", d)) setDetailId(d.id);
     else toast.error("You don't have permission to perform this action.");
   };
   const docMenu = (d: VaultDoc) => (
@@ -333,10 +333,10 @@ function CompanyVaultPage() {
                     </div>
                     <Button size="sm" variant={danger ? "destructive" : "outline"} className="shrink-0 rounded-full" onClick={(e) => {
                       e.stopPropagation();
-                      if (a.action === "renew") { if (can("edit_documents")) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
-                      else if (a.action === "update") { if (can("edit_documents")) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
+                      if (a.action === "renew") { if (can("edit_documents", a.doc)) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
+                      else if (a.action === "update") { if (can("edit_documents", a.doc)) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
                       else if (a.action === "pay") { if (can("add_transactions")) setTxnDlg({ open: true, txn: null, docId: a.doc.id }); else openDetail(a.doc); }
-                      else if (a.action === "edit") { if (can("edit_documents")) setDocDlg({ open: true, doc: a.doc }); else openDetail(a.doc); }
+                      else if (a.action === "edit") { if (can("edit_documents", a.doc)) setDocDlg({ open: true, doc: a.doc }); else openDetail(a.doc); }
                       else openDetail(a.doc);
                     }}>
                       {a.action === "renew" ? "Renew" : a.action === "update" ? "Update Document" : a.action === "pay" ? "Pay Fee" : a.action === "edit" ? "Complete" : "Open"}
