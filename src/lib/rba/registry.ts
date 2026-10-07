@@ -9,7 +9,7 @@ export const ACTION_LABEL: Record<string, string> = {
   download: "Download", upload: "Upload", import: "Import", export: "Export", approve: "Approve", reject: "Reject",
   restore: "Restore", manage: "Manage", configure: "Configure", view_cost: "View Cost", view_profit: "View Profit",
   view_sensitive: "View Sensitive Data",
-  view_own: "View Own", view_assigned: "View Assigned Cashiers", view_all: "View All Shop Entries",
+  view_own: "View Own", view_assigned: "View Assigned Cashiers", view_all: "All View",
   edit_own: "Edit Own", edit_assigned: "Edit Assigned Cashiers", edit_all: "Edit All Shop Entries",
   delete_own: "Delete Own", delete_assigned: "Delete Assigned Cashiers", delete_all: "Delete All Shop Entries",
   transactions_view: "View Transactions", transactions_create: "Add Transactions", transactions_edit: "Edit Transactions",
@@ -19,7 +19,7 @@ export const ACTION_LABEL: Record<string, string> = {
 export type RbaFeature = { key: string; label: string; actions: string[]; viewOnly?: string[] };
 export type RbaPage = { key: string; label: string; pageKey: PageKey; features: RbaFeature[]; shopScoped?: boolean };
 
-const SHOP_ENTRY_ACTIONS = ["view", "view_own", "view_assigned", "view_all", "create", "edit_own", "edit_assigned", "edit_all", "delete_own", "delete_assigned", "delete_all", "share", "print"];
+const SHOP_ENTRY_ACTIONS = ["view_all", "view", "view_own", "view_assigned", "create", "edit_own", "edit_assigned", "edit_all", "delete_own", "delete_assigned", "delete_all", "share", "print"];
 const shopFeature = (key: string, label: string): RbaFeature => ({ key, label, actions: SHOP_ENTRY_ACTIONS, viewOnly: ["view", "view_own"] });
 const crud = ["view", "create", "edit", "delete"];
 
