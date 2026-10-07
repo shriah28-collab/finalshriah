@@ -11,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Pencil, Loader2, History, Save, X, Trash2, Plus, Minus, Search, Package, FileText, Printer, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { openInvoiceV2 } from "@/lib/invoice-v2/share";
 import { openInvoiceAm80 } from "@/lib/invoice-am80/share";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { PosCustomerPicker } from "@/components/pos-customer-picker";
@@ -287,33 +286,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   }
 
   // Legacy thermal + A4 invoice handlers removed — Wholesale & Sale dialogs now use
-  // only Invoice V2 and 80mm by AM.
-
-  async function handleInvoiceV2() {
-    const payload = await buildInvoicePayload();
-    if (!payload) return;
-    openInvoiceV2({
-      invoiceNumber: payload.invoiceNumber,
-      date: payload.date,
-      timestamp: payload.timestamp,
-      customerName: payload.partyName,
-      customerMobile: payload.partyMobile,
-      customerVatNo: payload.partyTaxNo,
-      paymentMethod: payload.paymentMethod,
-      items: payload.items.map((it: any) => ({
-        name: it.name,
-        qty: Number(it.qty) || 0,
-        price: Number(it.price) || 0,
-        freeQty: Number(it.free_qty) || 0,
-      })),
-      subtotal: Number(payload.subtotal) || 0,
-      vat: Number(payload.tax) || 0,
-      total: Number(payload.total) || 0,
-      paidAmount: payload.paidAmount,
-      previousDue: payload.previousDue,
-      newDue: payload.newDue,
-    });
-  }
+  // only 80mm by AM.
 
   async function handleInvoiceAm80() {
     const payload = await buildInvoicePayload();
@@ -593,14 +566,6 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
                 onClick={handleInvoiceAm80}
               >
                 <Printer className="mr-1 h-4 w-4" /> 80mm by AM
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex-1"
-                onClick={handleInvoiceV2}
-              >
-                <FileText className="mr-1 h-4 w-4" /> Invoice V2
               </Button>
             </>
           )}
