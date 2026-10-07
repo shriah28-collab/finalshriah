@@ -158,7 +158,7 @@ export function useUserAccess(): UserAccess {
     hasPage: (k) => isAdmin || allowed.includes(k),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),
-    canShop: (key: string, shopId?: string | null) => !rbaActive || (!!shopId && false) || rba!.keys.has(key),
+    canShop: (_key: string, _shopId?: string | null) => !rbaActive,
     primaryRoute,
   };
 }
