@@ -380,7 +380,7 @@ export function useSalesmanStats(
       "sales_returns", "shop_visits", "salesman_stock_returns",
       "stock_transfers",
     ] as const;
-    const ch = supabase.channel(`salesman-stats-${salesmanId}`);
+    const ch = supabase.channel(`salesman-stats-${salesmanId}-${Math.random().toString(36).slice(2, 8)}`);
     for (const table of tables) {
       ch.on(
         "postgres_changes",
