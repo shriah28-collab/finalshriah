@@ -98,7 +98,14 @@ export const listUnlinkedLogins = createServerFn({ method: "POST" })
 
 export const createEmployeeLogin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ employee_id: z.string().uuid(), username: USERNAME, password: PASSWORD }).parse(i))
+  .inputValidator((i) => z.object({
+    employee_id: z.string().uuid(), username: USERNAME, password: PASSWORD,
+    roles: z.array(z.object({
+      role_id: z.string().uuid(),
+      scope: z.enum(["specific", "all_view", "hide"]),
+      shop_ids: z.array(z.string().uuid()).max(100).default([]),
+    })).max(30).default([]),
+  }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
@@ -123,11 +130,24 @@ export const createEmployeeLogin = createServerFn({ method: "POST" })
       if (!hasRole?.length) await db.from("user_roles").insert({ user_id: uid, role: "staff" });
       const { error: le } = await db.from("employees").update({ user_id: uid }).eq("id", emp.id);
       if (le) throw new Error(le.message);
+      for (const r of data.roles) {
+        const { data: ur, error: re } = await db.from("rba_user_roles").insert({
+          user_id: uid, role_id: r.role_id, status: "active", all_shops: r.scope === "all_view", shop_scope: r.scope, assigned_by: context.userId,
+        }).select("id").single();
+        if (re) throw new Error(`Role assignment failed: ${re.message}`);
+        const ids = r.scope === "specific" ? [...new Set(r.shop_ids)] : [];
+        if (ids.length) {
+          const { error: se } = await db.from("rba_role_shop_scope").insert(ids.map((shop_id) => ({ user_role_id: ur.id, shop_id })));
+          if (se) throw new Error(`Shop scope failed: ${se.message}`);
+        }
+      }
     } catch (e) {
+      await db.from("employees").update({ user_id: null }).eq("id", emp.id);
+      await db.from("rba_user_roles").delete().eq("user_id", uid);
       await db.auth.admin.deleteUser(uid);
       throw e;
     }
-    await log(db, context.userId, uid, "login_created", emp, { username: data.username });
+    await log(db, context.userId, uid, "login_created", emp, { username: data.username, roles: data.roles.length });
     return { user_id: uid };
   });
 
