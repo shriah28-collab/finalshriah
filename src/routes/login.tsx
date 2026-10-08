@@ -50,7 +50,9 @@ function LoginPage() {
     try {
       const login = await loginFn({ data: { identifier: id, password } });
       if (!login.ok || !login.email) {
-        toast.error("Wrong username or password.");
+        toast.error((login as any).reason === "inactive"
+          ? "Your employee account is inactive. Please contact an administrator."
+          : "Wrong username or password.");
         setBusy(false);
         return;
       }
