@@ -8756,6 +8756,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      pm_edit_purchase_v2: {
+        Args: {
+          _amount: number
+          _bank_ref: string
+          _company: string
+          _id: string
+          _invoice_number: string
+          _invoice_path: string
+          _notes: string
+          _payment: string
+          _reason: string
+        }
+        Returns: undefined
+      }
       pm_give_cash: {
         Args: {
           _amount: number
