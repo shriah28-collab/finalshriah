@@ -2419,6 +2419,315 @@ export type Database = {
           },
         ]
       }
+      purchaser_cash_requests: {
+        Row: {
+          amount_halalas: number
+          business_date: string
+          closed_at: string | null
+          closed_by: string | null
+          created_at: string
+          created_by: string
+          id: string
+          idempotency_key: string
+          manager_user_id: string
+          note: string | null
+          purchaser_user_id: string
+          shop_id: string
+          status: string
+        }
+        Insert: {
+          amount_halalas: number
+          business_date: string
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          idempotency_key: string
+          manager_user_id: string
+          note?: string | null
+          purchaser_user_id: string
+          shop_id: string
+          status?: string
+        }
+        Update: {
+          amount_halalas?: number
+          business_date?: string
+          closed_at?: string | null
+          closed_by?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          idempotency_key?: string
+          manager_user_id?: string
+          note?: string | null
+          purchaser_user_id?: string
+          shop_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_cash_requests_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_requests_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_requests_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_requests_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_requests_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchaser_cash_returns: {
+        Row: {
+          amount_halalas: number
+          business_date: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          counted_halalas: number | null
+          created_at: string
+          created_by: string
+          dispute_note: string | null
+          id: string
+          idempotency_key: string
+          ledger_id: string
+          manager_user_id: string
+          note: string | null
+          purchaser_user_id: string
+          reference: string | null
+          replaces_return_id: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shop_id: string
+          status: string
+        }
+        Insert: {
+          amount_halalas: number
+          business_date: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          counted_halalas?: number | null
+          created_at?: string
+          created_by: string
+          dispute_note?: string | null
+          id?: string
+          idempotency_key: string
+          ledger_id: string
+          manager_user_id: string
+          note?: string | null
+          purchaser_user_id: string
+          reference?: string | null
+          replaces_return_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shop_id: string
+          status?: string
+        }
+        Update: {
+          amount_halalas?: number
+          business_date?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          counted_halalas?: number | null
+          created_at?: string
+          created_by?: string
+          dispute_note?: string | null
+          id?: string
+          idempotency_key?: string
+          ledger_id?: string
+          manager_user_id?: string
+          note?: string | null
+          purchaser_user_id?: string
+          reference?: string | null
+          replaces_return_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shop_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_cash_returns_ledger_id_fkey"
+            columns: ["ledger_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_daily_ledgers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_returns_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_returns_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_returns_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_returns_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_returns_replaces_return_id_fkey"
+            columns: ["replaces_return_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_cash_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_returns_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchaser_cash_transfers: {
+        Row: {
+          amount_halalas: number
+          business_date: string
+          cancel_reason: string | null
+          created_at: string
+          created_by: string
+          dispute_reason: string | null
+          id: string
+          idempotency_key: string
+          ledger_id: string
+          manager_user_id: string
+          note: string | null
+          purchaser_user_id: string
+          reference: string | null
+          responded_at: string | null
+          responded_by: string | null
+          shop_id: string
+          status: string
+        }
+        Insert: {
+          amount_halalas: number
+          business_date: string
+          cancel_reason?: string | null
+          created_at?: string
+          created_by: string
+          dispute_reason?: string | null
+          id?: string
+          idempotency_key: string
+          ledger_id: string
+          manager_user_id: string
+          note?: string | null
+          purchaser_user_id: string
+          reference?: string | null
+          responded_at?: string | null
+          responded_by?: string | null
+          shop_id: string
+          status?: string
+        }
+        Update: {
+          amount_halalas?: number
+          business_date?: string
+          cancel_reason?: string | null
+          created_at?: string
+          created_by?: string
+          dispute_reason?: string | null
+          id?: string
+          idempotency_key?: string
+          ledger_id?: string
+          manager_user_id?: string
+          note?: string | null
+          purchaser_user_id?: string
+          reference?: string | null
+          responded_at?: string | null
+          responded_by?: string | null
+          shop_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_cash_transfers_ledger_id_fkey"
+            columns: ["ledger_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_daily_ledgers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_transfers_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_transfers_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_transfers_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_transfers_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_cash_transfers_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       purchaser_companies: {
         Row: {
           code: string | null
@@ -2463,6 +2772,61 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      purchaser_daily_ledgers: {
+        Row: {
+          business_date: string
+          created_at: string
+          created_by: string | null
+          id: string
+          opening_halalas: number
+          purchaser_user_id: string
+          shop_id: string
+          status: string
+        }
+        Insert: {
+          business_date: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          opening_halalas?: number
+          purchaser_user_id: string
+          shop_id: string
+          status?: string
+        }
+        Update: {
+          business_date?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          opening_halalas?: number
+          purchaser_user_id?: string
+          shop_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_daily_ledgers_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_daily_ledgers_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_daily_ledgers_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       purchaser_manager_mappings: {
         Row: {
@@ -2565,6 +2929,153 @@ export type Database = {
           purchaser_confirmation_required?: boolean
           updated_at?: string
           updated_by?: string | null
+        }
+        Relationships: []
+      }
+      purchaser_purchase_entries: {
+        Row: {
+          amount_halalas: number
+          business_date: string
+          company_id: string
+          created_at: string
+          created_by: string
+          id: string
+          idempotency_key: string
+          invoice_number: string | null
+          invoice_path: string | null
+          ledger_id: string
+          notes: string | null
+          purchaser_user_id: string
+          shop_id: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          verification_status: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        Insert: {
+          amount_halalas: number
+          business_date: string
+          company_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          idempotency_key: string
+          invoice_number?: string | null
+          invoice_path?: string | null
+          ledger_id: string
+          notes?: string | null
+          purchaser_user_id: string
+          shop_id: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          verification_status?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount_halalas?: number
+          business_date?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          idempotency_key?: string
+          invoice_number?: string | null
+          invoice_path?: string | null
+          ledger_id?: string
+          notes?: string | null
+          purchaser_user_id?: string
+          shop_id?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          verification_status?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_purchase_entries_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_purchase_entries_ledger_id_fkey"
+            columns: ["ledger_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_daily_ledgers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_purchase_entries_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_purchase_entries_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_purchase_entries_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchaser_transaction_audit_logs: {
+        Row: {
+          action: string
+          actor: string | null
+          created_at: string
+          entity: string
+          entity_id: string
+          id: string
+          new_data: Json | null
+          old_data: Json | null
+          purchaser_user_id: string | null
+          reason: string | null
+          shop_id: string | null
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          created_at?: string
+          entity: string
+          entity_id: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          purchaser_user_id?: string | null
+          reason?: string | null
+          shop_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          created_at?: string
+          entity?: string
+          entity_id?: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          purchaser_user_id?: string | null
+          reason?: string | null
+          shop_id?: string | null
         }
         Relationships: []
       }
@@ -7991,13 +8502,86 @@ export type Database = {
       }
       next_stock_transfer_no: { Args: never; Returns: string }
       pc_can_access: { Args: { _user: string }; Returns: boolean }
+      pm_add_purchase: {
+        Args: {
+          _amount: number
+          _company: string
+          _idem: string
+          _invoice_number: string
+          _invoice_path: string
+          _notes: string
+          _shop: string
+        }
+        Returns: string
+      }
+      pm_audit: {
+        Args: {
+          _action: string
+          _entity: string
+          _id: string
+          _new: Json
+          _old: Json
+          _p: string
+          _reason: string
+          _shop: string
+        }
+        Returns: undefined
+      }
+      pm_balance: {
+        Args: { _date: string; _purchaser: string; _shop: string }
+        Returns: Json
+      }
       pm_can_see_user: {
         Args: { _subject: string; _viewer: string }
         Returns: boolean
       }
+      pm_can_view_ledger: {
+        Args: { _p: string; _shop: string; _uid: string }
+        Returns: boolean
+      }
+      pm_cancel_return: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      pm_cancel_transfer: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      pm_check_overdue: {
+        Args: { _entity: string; _ledger: string; _p: string; _shop: string }
+        Returns: undefined
+      }
+      pm_close_request: {
+        Args: { _id: string; _status: string }
+        Returns: undefined
+      }
+      pm_edit_purchase: {
+        Args: {
+          _amount: number
+          _company: string
+          _id: string
+          _invoice_number: string
+          _invoice_path: string
+          _notes: string
+          _reason: string
+        }
+        Returns: undefined
+      }
+      pm_give_cash: {
+        Args: {
+          _amount: number
+          _idem: string
+          _note: string
+          _purchaser: string
+          _reference: string
+          _shop: string
+        }
+        Returns: string
+      }
       pm_has: { Args: { _key: string; _uid: string }; Returns: boolean }
       pm_has_resp: { Args: { _resp: string; _uid: string }; Returns: boolean }
       pm_is_admin: { Args: { _uid: string }; Returns: boolean }
+      pm_ledger_totals: { Args: { _ledger: string }; Returns: Json }
       pm_list_shops: {
         Args: never
         Returns: {
@@ -8015,10 +8599,58 @@ export type Database = {
           username: string
         }[]
       }
+      pm_lock_ledger: {
+        Args: { _create: boolean; _date: string; _p: string; _shop: string }
+        Returns: string
+      }
       pm_my_access: { Args: never; Returns: Json }
+      pm_overdue_date: {
+        Args: { _date: string; _p: string; _shop: string }
+        Returns: string
+      }
+      pm_purchaser_shop_ok: {
+        Args: { _p: string; _shop: string }
+        Returns: boolean
+      }
+      pm_request_cash: {
+        Args: {
+          _amount: number
+          _idem: string
+          _manager: string
+          _note: string
+          _shop: string
+        }
+        Returns: string
+      }
+      pm_respond_transfer: {
+        Args: { _action: string; _id: string; _reason: string }
+        Returns: undefined
+      }
+      pm_review_return: {
+        Args: { _counted: number; _id: string; _note: string }
+        Returns: string
+      }
+      pm_submit_return: {
+        Args: {
+          _amount: number
+          _date: string
+          _idem: string
+          _manager: string
+          _note: string
+          _reference: string
+          _replaces: string
+          _shop: string
+        }
+        Returns: string
+      }
+      pm_today: { Args: never; Returns: string }
       pm_user_shop_ok: {
         Args: { _shop: string; _user: string }
         Returns: boolean
+      }
+      pm_void_purchase: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
       }
       pos_customer_balance: {
         Args: { _customer_id: string }
