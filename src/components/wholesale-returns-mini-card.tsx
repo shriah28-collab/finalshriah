@@ -40,9 +40,7 @@ export function WholesaleReturnsMiniCard() {
               <Undo2 className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Sales Returns</p>
-            </div>
-            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Sales Returns <FeatureHint id="wh.returns" /></p>
               <p className="text-[11px] text-muted-foreground">Tap to view full history</p>
             </div>
           </div>
