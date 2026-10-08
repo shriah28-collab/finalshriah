@@ -1,0 +1,117 @@
+// New Entry → Purchase: compact fast-entry form. Saves through pm_add_purchase_v2 (server rechecks identity, shop, date lock, permission, cash balance).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Banknote, Camera, ChevronDown, Clock3, FileText, Landmark, Loader2, Lock, Paperclip, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { CompanyPicker } from "@/components/purchaser/company-picker";
+import { EntryModeToggle, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { friendlyLedgerError, uploadInvoice, useBalance, useLedgerRpc } from "@/lib/purchaser/ledger-api";
+import { formatSAR, parseSAR, riyadhToday } from "@/lib/purchaser/money";
+import { cn } from "@/lib/utils";
+
+type Pay = "cash" | "bank" | "due";
+const PAYS: [Pay, string, any][] = [["cash", "Cash", Banknote], ["bank", "Bank", Landmark], ["due", "Due", Clock3]];
+
+const Lbl = ({ children }: { children: React.ReactNode }) => <span className="mb-1 block text-[11px] font-medium text-muted-foreground">{children}</span>;
+const ReadOnly = ({ children }: { children: React.ReactNode }) => <div className="flex h-10 items-center truncate rounded-xl border border-border bg-muted/40 px-3 text-sm font-medium">{children}</div>;
+const sel = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm";
+
+export function NewPurchaseForm({ onDone, onCancel, shop: s0, purchaser: p0 }: { onDone: () => void; onCancel: () => void; shop?: string; purchaser?: string }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc();
+  const isAdmin = !!ctx.acc?.is_admin;
+  const [idem] = useState(() => crypto.randomUUID());
+  const [mode, setMode] = useState<"own" | "for">(isAdmin && p0 && p0 !== ctx.me ? "for" : "own");
+  const [pid, setPid] = useState(isAdmin && p0 && p0 !== ctx.me ? p0 : "");
+  const owner = isAdmin ? (mode === "own" ? ctx.me ?? "" : pid) : ctx.me ?? "";
+  const ownerShops = useMemo(() => isAdmin && mode === "own" ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [], [isAdmin, mode, owner, ctx]);
+  const [shop, setShop] = useState("");
+  useEffect(() => { setShop(s0 && ownerShops.includes(s0) ? s0 : ownerShops.length === 1 ? ownerShops[0] : ""); }, [owner, ownerShops.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [date, setDate] = useState(riyadhToday());
+  const [company, setCompany] = useState<string | null>(null);
+  const [amt, setAmt] = useState("");
+  const [pay, setPay] = useState<Pay>("cash");
+  const [bankRef, setBankRef] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [inv, setInv] = useState(""); const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const camRef = useRef<HTMLInputElement>(null); const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!file || !file.type.startsWith("image/")) { setPreview(null); return; } const u = URL.createObjectURL(file); setPreview(u); return () => URL.revokeObjectURL(u); }, [file]);
+
+  const { data: bal } = useBalance(owner || undefined, shop || undefined, date);
+  const locked = bal?.ledger_status === "locked";
+  const cents = parseSAR(amt);
+  const over = pay === "cash" && !!cents && !!bal && cents > bal.available;
+  const ready = !!owner && !!shop && !!date && !!company && !!cents && !over && !locked;
+  const pickFile = (f?: File | null) => { if (!f) return; if (f.size > 8 * 1024 * 1024) return toast.error("Invoice attachment must be 8 MB or smaller."); setFile(f); };
+
+  const save = async () => {
+    if (busy || !ready) return; setBusy(true);
+    try {
+      const path = file && ctx.me ? await uploadInvoice(ctx.me, file) : null;
+      await rpc("pm_add_purchase_v2", { _purchaser: owner, _shop: shop, _date: date, _company: company, _amount: cents, _payment: pay, _bank_ref: bankRef, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
+      toast.success(`${pay === "cash" ? "Cash" : pay === "bank" ? "Bank" : "Due"} purchase of ${formatSAR(cents)} saved`);
+      onDone();
+    } catch (e) { toast.error(friendlyLedgerError(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-2.5">
+      {isAdmin && <EntryModeToggle mode={mode} onChange={(m) => { setMode(m); setPid(""); }} />}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="min-w-0"><Lbl>{isAdmin && mode === "own" ? "Entry for" : "Purchaser"}</Lbl>
+          {isAdmin && mode === "for"
+            ? <select value={pid} onChange={(e) => setPid(e.target.value)} className={sel}><option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select>
+            : <ReadOnly>{ctx.name(owner)}{isAdmin && <span className="ml-1 shrink-0 rounded-full bg-amber-500/15 px-1.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Own</span>}</ReadOnly>}
+        </label>
+        <label className="min-w-0"><Lbl>Shop</Lbl>
+          {ownerShops.length === 1 ? <ReadOnly>{ctx.shopName(ownerShops[0])}</ReadOnly>
+            : <select value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner} className={sel}><option value="">{owner ? "Select shop" : "Pick purchaser"}</option>{ownerShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>}
+        </label>
+      </div>
+      <label className="block"><Lbl>Purchase date</Lbl><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" /></label>
+      {locked && <p className="flex items-center gap-1.5 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"><Lock className="h-3.5 w-3.5 shrink-0" />This business date has already been closed. New entries are not allowed.</p>}
+      <div><Lbl>Company</Lbl><CompanyPicker value={company} onChange={(id) => setCompany(id)} placeholder="Search company name or code" /></div>
+      <label className="block"><Lbl>Amount</Lbl>
+        <div className={cn("flex h-11 items-center rounded-xl border bg-background px-3 focus-within:ring-2 focus-within:ring-ring", over ? "border-destructive" : "border-border")}>
+          <span className="mr-2 text-sm font-semibold text-muted-foreground">SAR</span>
+          <input inputMode="decimal" value={amt} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ""); if (/^[\d,]*(\.\d{0,2})?$/.test(v)) setAmt(v); }} placeholder="0.00" className="h-full min-w-0 flex-1 bg-transparent text-base font-semibold outline-none" />
+        </div>
+        {pay === "cash" && bal && <span className={cn("mt-1 block text-[11px]", over ? "font-semibold text-destructive" : "text-muted-foreground")}>Available cash on this date: {formatSAR(bal.available)}</span>}
+      </label>
+      <div><Lbl>Payment type</Lbl>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
+          {PAYS.map(([k, l, I]) => <button key={k} type="button" onClick={() => setPay(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition", pay === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}</button>)}
+        </div>
+        {pay !== "cash" && <span className="mt-1 block text-[11px] text-muted-foreground">{pay === "bank" ? "Counts in Total Purchase; not taken from cash in hand." : "Recorded as outstanding due; not taken from cash in hand."}</span>}
+      </div>
+      {pay === "bank" && <Input value={bankRef} onChange={(e) => setBankRef(e.target.value)} placeholder="Bank reference (optional)" className="h-10 rounded-xl" />}
+      <div><Lbl>Invoice attachment (optional)</Lbl>
+        {file ? (
+          <div className="flex items-center gap-2 rounded-xl border border-border p-2">
+            {preview ? <a href={preview} target="_blank" rel="noopener"><img src={preview} alt="Invoice preview" className="h-10 w-10 rounded-lg object-cover" /></a> : <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted"><FileText className="h-4 w-4" /></span>}
+            <span className="min-w-0 flex-1 truncate text-xs">{file.name}</span>
+            <Button type="button" size="sm" variant="ghost" className="h-8 rounded-lg px-2 text-xs" onClick={() => fileRef.current?.click()}>Replace</Button>
+            <button type="button" aria-label="Remove attachment" onClick={() => setFile(null)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="h-10 rounded-xl text-xs" onClick={() => camRef.current?.click()}><Camera className="mr-1.5 h-4 w-4" />Camera</Button>
+            <Button type="button" variant="outline" className="h-10 rounded-xl text-xs" onClick={() => fileRef.current?.click()}><Paperclip className="mr-1.5 h-4 w-4" />Image / PDF</Button>
+          </div>
+        )}
+        <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
+      </div>
+      <button type="button" onClick={() => setMore((m) => !m)} className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><ChevronDown className={cn("h-3.5 w-3.5 transition", more && "rotate-180")} />Invoice no. & notes</button>
+      {more && <div className="space-y-2"><Input value={inv} onChange={(e) => setInv(e.target.value)} placeholder="Invoice number (optional)" className="h-10 rounded-xl" /><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" rows={2} /></div>}
+      <div className="sticky bottom-0 -mx-1 grid grid-cols-[auto_1fr] gap-2 bg-background px-1 pb-[env(safe-area-inset-bottom)] pt-2">
+        <Button type="button" variant="ghost" className="h-11 rounded-xl" onClick={onCancel}>Cancel</Button>
+        <Button type="button" className="h-11 rounded-xl" disabled={!ready || busy} onClick={save}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save Purchase{cents ? ` · ${formatSAR(cents)}` : ""}</Button>
+      </div>
+    </div>
+  );
+}
