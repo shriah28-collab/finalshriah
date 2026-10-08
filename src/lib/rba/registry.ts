@@ -17,7 +17,8 @@ export const ACTION_LABEL: Record<string, string> = {
   banners_manage: "Manage Banners", ads_manage: "Manage Ads", popups_manage: "Manage Popup Ads", notifications_manage: "Manage Notifications",
   categories: "Category", customer_ledger: "Customer Ledger", alerts: "Alert", banner_ads: "Banner Ads", website_banners: "Website Banners",
   website_settings: "Website Settings", invoice_settings: "Invoice Settings", suppliers_menu: "Suppliers", stock_count: "Stock Count",
-  import_vyapar: "Import (Vyapar)", report_export: "Export Wholesale Report", customize_tabs: "Customize Tabs",
+  import_vyapar: "Import (Vyapar)", status: "Activate / Deactivate", deactivate: "Deactivate",
+  view_assigned_purchasers: "View Assigned Purchasers", view_all_purchasers: "View All Authorized Purchasers", report_export: "Export Wholesale Report", customize_tabs: "Customize Tabs",
 };
 
 export type RbaFeature = { key: string; label: string; actions: string[]; viewOnly?: string[] };
@@ -104,6 +105,19 @@ export const RBA_PAGES: RbaPage[] = [
     { key: "stock", label: "Salesman Stock", actions: ["create", "edit"] },
     { key: "stock_requests", label: "Stock Requests", actions: ["edit"] },
     { key: "templates", label: "Notification Templates", actions: ["create", "edit", "delete"] },
+  ] },
+  { key: "purchaser_mgmt", label: "Purchaser Management", pageKey: "purchaser-management", features: [
+    { key: "overview", label: "Overview Tab", actions: ["view"] },
+    { key: "daily", label: "Daily Entries Tab", actions: ["view"] },
+    { key: "verification", label: "Verification Tab", actions: ["view"] },
+    { key: "history", label: "History Tab", actions: ["view"] },
+    { key: "management", label: "Management Tab", actions: ["view"] },
+    { key: "profile", label: "Own Purchaser Profile", actions: ["view_own"] },
+    { key: "purchasers", label: "Purchasers", actions: ["view_assigned_purchasers", "view_all_purchasers"] },
+    { key: "companies", label: "Company Directory", actions: ["view", "create", "edit", "status"] },
+    { key: "assignments", label: "Assignments", actions: ["view", "create", "edit", "deactivate"] },
+    { key: "shop_scope", label: "Shop Scope", actions: ["manage"] },
+    { key: "settings", label: "Module Settings", actions: ["view", "manage"] },
   ] },
   { key: "ai_insights", label: "Ask AI", pageKey: "ai-insights", features: [] },
   { key: "settings", label: "Settings", pageKey: "settings", features: [] },

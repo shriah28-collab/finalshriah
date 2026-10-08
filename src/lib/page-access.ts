@@ -15,7 +15,8 @@ export type PageKey =
   | "salesman"
   | "salesman-management"
   | "company-vault"
-  | "invoice-settings";
+  | "invoice-settings"
+  | "purchaser-management";
 
 
 
@@ -43,6 +44,7 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "salesman-management", label: "Salesman Management" },
   { key: "company-vault",    label: "Company Vault" },
   { key: "invoice-settings", label: "Manage Invoice Settings" },
+  { key: "purchaser-management", label: "Purchaser Management" },
 ];
 
 export type AppRole =
