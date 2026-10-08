@@ -27,6 +27,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Inactive employees are archived: end any session still open on this device.
+  const uid = session?.user?.id;
+  useEffect(() => {
+    if (!uid) return;
+    const check = async () => {
+      const { data } = await (supabase as any).from("employees").select("status").eq("user_id", uid).maybeSingle();
+      if (data?.status === "inactive") {
+        await supabase.auth.signOut();
+        if (typeof window !== "undefined") window.alert("Your employee account is inactive. Please contact an administrator.");
+      }
+    };
+    void check();
+    const t = setInterval(check, 60_000);
+    return () => clearInterval(t);
+  }, [uid]);
+
   return (
     <AuthCtx.Provider
       value={{

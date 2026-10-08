@@ -218,6 +218,13 @@
       "when": 1791416899792,
       "tag": "0030_employee_wallets_fk_cascade",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1791417983639,
+      "tag": "0031_employee_active_status",
+      "breakpoints": true
     }
   ]
 }

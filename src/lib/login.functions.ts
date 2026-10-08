@@ -23,6 +23,13 @@ export const erpPasswordLogin = createServerFn({ method: "POST" })
       return { ok: false as const };
     }
 
+    // Inactive employees are archived: correct credentials still may not sign in.
+    const { data: prof } = await (supabaseAdmin as any).from("profiles").select("id").ilike("email", match.email).maybeSingle();
+    if (prof?.id) {
+      const { data: emp } = await (supabaseAdmin as any).from("employees").select("status").eq("user_id", prof.id).maybeSingle();
+      if (emp?.status === "inactive") return { ok: false as const, reason: "inactive" as const };
+    }
+
     const { data: link, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
       type: "magiclink",
       email: match.email,

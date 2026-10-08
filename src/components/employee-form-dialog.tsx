@@ -20,7 +20,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PendingRolePicker, type PendingRole } from "@/components/rba/pending-role-picker";
 import { EmployeeLoginCard, PasswordInput } from "@/components/employee-login-account";
 import {
-  listUnlinkedLogins, checkLoginUsername, createEmployeeLogin, linkEmployeeLogin,
+  listUnlinkedLogins, checkLoginUsername, createEmployeeLogin, linkEmployeeLogin, setEmployeeStatus,
 } from "@/lib/employee-login.functions";
 
 export type EmployeeRow = {
@@ -33,6 +33,7 @@ export type EmployeeRow = {
   notes: string | null;
   attachment_url: string | null;
   monthly_salary?: number | null;
+  status?: string | null;
   user_id?: string | null;
 };
 
@@ -92,12 +93,14 @@ export function EmployeeFormDialog({
   const checkFn = useServerFn(checkLoginUsername);
   const createLoginFn = useServerFn(createEmployeeLogin);
   const linkFn = useServerFn(linkEmployeeLogin);
+  const statusFn = useServerFn(setEmployeeStatus);
 
   const existingUserId = employee?.user_id ?? null;
   const [allowLogin, setAllowLogin] = useState(false);
   const [loginMode, setLoginMode] = useState<"create" | "link">("create");
   const [username, setUsername] = useState("");
   const [pw, setPw] = useState("");
+  const [active, setActive] = useState(true);
   const [pendingRoles, setPendingRoles] = useState<PendingRole[]>([]);
   const [usernameState, setUsernameState] = useState<"idle" | "checking" | "ok" | "taken">("idle");
   const [loginErr, setLoginErr] = useState<string | null>(null);
@@ -105,7 +108,7 @@ export function EmployeeFormDialog({
   useEffect(() => {
     if (open) {
       setAllowLogin(!!employee?.user_id);
-      setLoginMode("create"); setUsername(""); setPw(""); setPendingRoles([]);
+      setLoginMode("create"); setUsername(""); setPw(""); setPendingRoles([]); setActive((employee?.status ?? "active") !== "inactive");
       setUsernameState("idle"); setLoginErr(null);
     }
   }, [open, employee]);
@@ -182,6 +185,8 @@ export function EmployeeFormDialog({
       } else if (wantsLink) {
         await linkFn({ data: { employee_id: empId, user_id: userId } });
       }
+      const wasActive = (employee?.status ?? "active") !== "inactive";
+      if (active !== wasActive) await statusFn({ data: { employee_id: empId, active } });
     },
     onSuccess: () => {
       toast.success(editing ? "Employee updated" : "Employee added");
@@ -242,6 +247,14 @@ export function EmployeeFormDialog({
             <p className="text-[10px] text-muted-foreground">
               Used in Profit Summary salary calculation. Does not affect the employee ledger.
             </p>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 p-3">
+            <div>
+              <Label className="text-sm">Active Employee</Label>
+              <p className="text-[10px] text-muted-foreground">{active ? "Active — can sign in if login is enabled." : "Inactive — archived, login blocked. Nothing is deleted."}</p>
+            </div>
+            <Switch checked={active} onCheckedChange={setActive} />
           </div>
 
           <div className="space-y-2.5 rounded-xl border border-border/60 p-3">

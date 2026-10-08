@@ -35,7 +35,7 @@ async function getEmployee(db: any, id: string) {
 const LABELS: Record<string, string> = {
   login_created: "Login Account Created", login_username_changed: "Username Changed",
   login_password_reset: "Password Reset", login_enabled: "Login Enabled", login_disabled: "Login Disabled",
-  login_linked: "Existing Login Linked", login_unlinked: "Login Unlinked",
+  login_linked: "Existing Login Linked", employee_activated: "Employee Activated", employee_inactivated: "Employee Inactivated", login_unlinked: "Login Unlinked",
 };
 
 async function log(db: any, actor: string, target: string | null, action: string, emp: { id: string; name: string }, extra: Record<string, unknown> = {}) {
@@ -220,9 +220,37 @@ export const setEmployeeLoginDisabled = createServerFn({ method: "POST" })
     if (!emp.user_id) throw new Error("No login account");
     if (emp.user_id === context.userId && data.disabled) throw new Error("You cannot disable your own login");
     await assertNotSuperAdminTarget(db, context, emp.user_id);
+    const { data: st } = await db.from("employees").select("status").eq("id", emp.id).single();
+    if (!data.disabled && st?.status === "inactive") throw new Error("Activate the employee first — inactive employees cannot log in");
     const { error } = await db.auth.admin.updateUserById(emp.user_id, { ban_duration: data.disabled ? "876000h" : "none" });
     if (error) throw new Error(error.message);
     await db.from("profiles").update({ is_disabled: data.disabled }).eq("id", emp.user_id);
     await log(db, context.userId, emp.user_id, data.disabled ? "login_disabled" : "login_enabled", emp);
+    return { ok: true };
+  });
+
+/** Employee lifecycle: Inactive = archived + login blocked (auth ban). Nothing is deleted. */
+export const setEmployeeStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ employee_id: z.string().uuid(), active: z.boolean() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const emp = await getEmployee(db, data.employee_id);
+    if (emp.user_id) {
+      if (emp.user_id === context.userId && !data.active) throw new Error("You cannot make yourself inactive");
+      await assertNotSuperAdminTarget(db, context, emp.user_id);
+    }
+    const { data: prev } = await db.from("employees").select("status").eq("id", emp.id).single();
+    const { error } = await db.from("employees").update({ status: data.active ? "active" : "inactive" }).eq("id", emp.id);
+    if (error) throw new Error(error.message);
+    if (emp.user_id) {
+      const { data: p } = await db.from("profiles").select("is_disabled").eq("id", emp.user_id).maybeSingle();
+      // Inactive: ban (ends refresh of existing sessions). Active: lift ban unless login itself is disabled.
+      const ban = !data.active ? "876000h" : p?.is_disabled ? null : "none";
+      if (ban) await db.auth.admin.updateUserById(emp.user_id, { ban_duration: ban });
+    }
+    await log(db, context.userId, emp.user_id, data.active ? "employee_activated" : "employee_inactivated", emp,
+      { from: prev?.status ?? null, to: data.active ? "active" : "inactive" });
     return { ok: true };
   });
