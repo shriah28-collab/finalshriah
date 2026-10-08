@@ -8,8 +8,8 @@ import { SARAmount } from "@/components/sar-amount";
 import { computeWalletTotals, type WalletRow } from "@/lib/employee-wallet";
 
 /** Read-only summary of the employee's single wallet (auto-created with the employee). */
-export function EmployeeWalletCard({ employeeId }: { employeeId: string }) {
-  const { data } = useQuery({
+export function useEmployeeWalletSummary(employeeId: string) {
+  return useQuery({
     queryKey: ["employee-wallet-card", employeeId],
     queryFn: async () => {
       const db = supabase as any;
@@ -21,6 +21,10 @@ export function EmployeeWalletCard({ employeeId }: { employeeId: string }) {
       return { wallet: w.data as { id: string; status: string } | null, rows: (rows.data ?? []) as WalletRow[] };
     },
   });
+}
+
+export function EmployeeWalletCard({ employeeId }: { employeeId: string }) {
+  const { data } = useEmployeeWalletSummary(employeeId);
   if (!data) return null;
   const t = computeWalletTotals(data.rows);
   const last = data.rows[0];
