@@ -270,7 +270,7 @@ function TxDetail({ r, onClose, cMap, ledger }: { r: Row | null; onClose: () => 
   );
 }
 
-function ExportDialog({ input, onClose, owner, range, summary, status }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string }) {
+export function ExportDialog({ input, onClose, owner, range, summary, status }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string }) {
   const [phone, setPhone] = useState(""); const [imgs, setImgs] = useState<File[] | null>(null); const [busy, setBusy] = useState(false);
   const blob = useMemo(() => (input ? buildPmPdf(input) : null), [input]);
   const preview = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
