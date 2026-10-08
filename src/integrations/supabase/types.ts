@@ -1016,6 +1016,7 @@ export type Database = {
           notes: string | null
           shop_id: string | null
           shop_name: string | null
+          status: string
           updated_at: string
           user_id: string | null
         }
@@ -1034,6 +1035,7 @@ export type Database = {
           notes?: string | null
           shop_id?: string | null
           shop_name?: string | null
+          status?: string
           updated_at?: string
           user_id?: string | null
         }
@@ -1052,6 +1054,7 @@ export type Database = {
           notes?: string | null
           shop_id?: string | null
           shop_name?: string | null
+          status?: string
           updated_at?: string
           user_id?: string | null
         }
