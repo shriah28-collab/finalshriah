@@ -7,11 +7,11 @@ const sb = supabase as any;
 
 export type TxStatus = "pending" | "confirmed" | "disputed" | "cancelled";
 export type Balance = {
-  opening: number; received: number; pending_received: number; purchases: number; purchase_count: number; returned: number;
+  opening: number; received: number; pending_received: number; purchases: number; cash_purchases: number; bank_purchases: number; due_purchases: number; ledger_status: string | null; purchase_count: number; returned: number;
   pending_return: number; has_dispute: boolean; official: number; available: number; ledger_id: string | null; overdue_date: string | null; today: string;
 };
 export type Transfer = { id: string; ledger_id: string; purchaser_user_id: string; manager_user_id: string; shop_id: string; business_date: string; amount_halalas: number; status: TxStatus; note: string | null; reference: string | null; dispute_reason: string | null; cancel_reason: string | null; created_by: string; created_at: string; responded_at: string | null; owner_type?: "purchaser" | "admin" };
-export type Purchase = { id: string; ledger_id: string; purchaser_user_id: string; shop_id: string; business_date: string; company_id: string; amount_halalas: number; invoice_number: string | null; invoice_path: string | null; notes: string | null; status: "valid" | "voided"; verification_status: "pending" | "verified" | "rejected" | "correction_requested"; verified_by: string | null; verified_at: string | null; verification_note: string | null; admin_override: boolean; void_reason: string | null; created_by: string; created_at: string; updated_at: string; owner_type?: "purchaser" | "admin" };
+export type Purchase = { id: string; ledger_id: string; purchaser_user_id: string; shop_id: string; business_date: string; company_id: string; amount_halalas: number; invoice_number: string | null; invoice_path: string | null; notes: string | null; status: "valid" | "voided"; verification_status: "pending" | "verified" | "rejected" | "correction_requested"; verified_by: string | null; verified_at: string | null; verification_note: string | null; admin_override: boolean; payment_type?: "cash" | "bank" | "due"; bank_reference?: string | null; void_reason: string | null; created_by: string; created_at: string; updated_at: string; owner_type?: "purchaser" | "admin" };
 export type CashReturn = { id: string; ledger_id: string; purchaser_user_id: string; manager_user_id: string; shop_id: string; business_date: string; amount_halalas: number; counted_halalas: number | null; status: TxStatus; note: string | null; reference: string | null; dispute_note: string | null; cancel_reason: string | null; replaces_return_id: string | null; created_by: string; created_at: string; reviewed_at: string | null; owner_type?: "purchaser" | "admin" };
 export type CashRequest = { id: string; purchaser_user_id: string; manager_user_id: string; shop_id: string; business_date: string; amount_halalas: number; note: string | null; status: "open" | "fulfilled" | "declined" | "cancelled"; created_at: string };
 export type AuditRow = { id: string; entity: string; entity_id: string; action: string; old_data: any; new_data: any; reason: string | null; actor: string | null; created_at: string };
@@ -30,7 +30,7 @@ export function useBalance(purchaser?: string, shop?: string, date?: string) {
       const { data, error } = await sb.rpc("pm_balance", { _purchaser: purchaser, _shop: shop, _date: date });
       if (error) throw error;
       const n = (k: string) => Number(data?.[k] ?? 0);
-      return { opening: n("opening"), received: n("received"), pending_received: n("pending_received"), purchases: n("purchases"), purchase_count: n("purchase_count"),
+      return { opening: n("opening"), received: n("received"), pending_received: n("pending_received"), purchases: n("purchases"), cash_purchases: n("cash_purchases"), bank_purchases: n("bank_purchases"), due_purchases: n("due_purchases"), ledger_status: data?.ledger_status ?? null, purchase_count: n("purchase_count"),
         returned: n("returned"), pending_return: n("pending_return"), has_dispute: !!data?.has_dispute, official: n("official"), available: n("available"),
         ledger_id: data?.ledger_id ?? null, overdue_date: data?.overdue_date ?? null, today: data?.today };
     },
@@ -119,10 +119,11 @@ export function useLedgerRpc() {
 }
 
 const MAX_BYTES = 8 * 1024 * 1024;
-const OK_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+export const PM_PAY_LABEL: Record<string, string> = { cash: "Cash Purchase", bank: "Bank Purchase", due: "Due Purchase" };
+const OK_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
 export async function uploadInvoice(me: string, file: File): Promise<string> {
-  if (!OK_TYPES.includes(file.type)) throw new Error("Invoice photo must be JPG, PNG, WEBP or HEIC.");
-  if (file.size > MAX_BYTES) throw new Error("Invoice photo must be 8 MB or smaller.");
+  if (!OK_TYPES.includes(file.type)) throw new Error("Invoice attachment must be JPG, PNG, WEBP, HEIC or PDF.");
+  if (file.size > MAX_BYTES) throw new Error("Invoice attachment must be 8 MB or smaller.");
   const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
   const path = `${me}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from("purchaser-invoices").upload(path, file, { contentType: file.type, upsert: false });

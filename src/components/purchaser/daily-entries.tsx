@@ -11,10 +11,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchaser/api";
 import {
-  STATUS_LABEL, VERIFY_LABEL, friendlyLedgerError, invoiceUrl, useAudit, useBalance, useLedgerEntries, useLedgerRpc, useMyInbox,
+  STATUS_LABEL, VERIFY_LABEL, friendlyLedgerError, invoiceUrl, PM_PAY_LABEL, useAudit, useBalance, useLedgerEntries, useLedgerRpc, useMyInbox,
   type Balance, type CashRequest, type CashReturn, type Purchase, type Transfer,
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
+import { NewPurchaseForm } from "@/components/purchaser/new-purchase-form";
 import { AdminOwnFundDialog, AdminOwnReturnDialog, EntryModeToggle, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 
 export function BalanceCards({ b }: { b?: Balance }) {
@@ -279,7 +280,7 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
               <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}</button>
             ))}
           </div>
-          {tab === "purchase" && <PurchaseDialog embedded open={open} onClose={onClose} shop={shop} purchaser={isAdmin ? purchaser : undefined} />}
+          {tab === "purchase" && open && <NewPurchaseForm onDone={onClose} onCancel={onClose} shop={shop} purchaser={isAdmin ? purchaser : undefined} />}
           {tab === "money" && (
             <div className="space-y-3">
               {isAdmin ? <>
@@ -323,7 +324,7 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
         <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", M.tone)}><M.icon className="h-4 w-4" /></span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{e.who}</span>
-          <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {formatPmTime(e.at)}</span>
+          <span className="block truncate text-[11px] text-muted-foreground">{e.kind === "purchase" ? PM_PAY_LABEL[r.payment_type ?? "cash"] : M.label} · {formatPmTime(e.at)}</span>
           {(r.owner_type === "admin" || ((e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id)) && (
             <span className="mt-1 flex flex-wrap gap-1">
               {r.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span>
@@ -350,13 +351,13 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
             <dt className="text-muted-foreground">Status</dt><dd>{STATUS_LABEL[e.status]}</dd>
             <dt className="text-muted-foreground">Business date</dt><dd>{r.business_date}</dd>
             {r.reference && <><dt className="text-muted-foreground">Reference</dt><dd>{r.reference}</dd></>}
-            {e.kind === "purchase" && <><dt className="text-muted-foreground">Company</dt><dd>{companyName(r.company_id)}</dd><dt className="text-muted-foreground">Invoice no.</dt><dd>{r.invoice_number ?? "—"}</dd><dt className="text-muted-foreground">Verification</dt><dd>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>}
+            {e.kind === "purchase" && <><dt className="text-muted-foreground">Company</dt><dd>{companyName(r.company_id)}</dd><dt className="text-muted-foreground">Payment</dt><dd>{PM_PAY_LABEL[r.payment_type ?? "cash"]}{r.bank_reference ? ` · Ref ${r.bank_reference}` : ""}</dd><dt className="text-muted-foreground">Invoice no.</dt><dd>{r.invoice_number ?? "—"}</dd><dt className="text-muted-foreground">Verification</dt><dd>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>}
             {e.kind === "return" && r.counted_halalas != null && <><dt className="text-muted-foreground">Manager counted</dt><dd>{formatSAR(r.counted_halalas)}</dd><dt className="text-muted-foreground">Difference</dt><dd className={r.counted_halalas !== r.amount_halalas ? "font-bold text-destructive" : ""}>{formatSAR(r.amount_halalas - r.counted_halalas)}</dd></>}
             {e.note && <><dt className="text-muted-foreground">Note</dt><dd>{e.note}</dd></>}
             {(r.dispute_reason || r.dispute_note) && <><dt className="text-muted-foreground">Dispute</dt><dd className="text-destructive">{r.dispute_reason || r.dispute_note}</dd></>}
             {(r.cancel_reason || r.void_reason) && <><dt className="text-muted-foreground">Reason</dt><dd>{r.cancel_reason || r.void_reason}</dd></>}
           </dl>
-          {r.invoice_path && <Button size="sm" variant="outline" className="rounded-lg" onClick={openInvoice}><FileImage className="mr-1 h-3.5 w-3.5" />View invoice photo</Button>}
+          {r.invoice_path && <Button size="sm" variant="outline" className="rounded-lg" onClick={openInvoice}><FileImage className="mr-1 h-3.5 w-3.5" />View invoice attachment</Button>}
           <div className="flex flex-wrap gap-2">
             {e.kind === "transfer" && isMine && r.status === "pending" && <>
               <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: e.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm Received</Button>
