@@ -3019,6 +3019,7 @@ export type Database = {
         Row: {
           admin_override: boolean
           amount_halalas: number
+          bank_reference: string | null
           business_date: string
           company_id: string
           created_at: string
@@ -3030,6 +3031,7 @@ export type Database = {
           ledger_id: string
           notes: string | null
           owner_type: string
+          payment_type: string
           purchaser_user_id: string
           shop_id: string
           status: string
@@ -3046,6 +3048,7 @@ export type Database = {
         Insert: {
           admin_override?: boolean
           amount_halalas: number
+          bank_reference?: string | null
           business_date: string
           company_id: string
           created_at?: string
@@ -3057,6 +3060,7 @@ export type Database = {
           ledger_id: string
           notes?: string | null
           owner_type?: string
+          payment_type?: string
           purchaser_user_id: string
           shop_id: string
           status?: string
@@ -3073,6 +3077,7 @@ export type Database = {
         Update: {
           admin_override?: boolean
           amount_halalas?: number
+          bank_reference?: string | null
           business_date?: string
           company_id?: string
           created_at?: string
@@ -3084,6 +3089,7 @@ export type Database = {
           ledger_id?: string
           notes?: string | null
           owner_type?: string
+          payment_type?: string
           purchaser_user_id?: string
           shop_id?: string
           status?: string
@@ -8620,6 +8626,22 @@ export type Database = {
           _invoice_number: string
           _invoice_path: string
           _notes: string
+          _purchaser: string
+          _shop: string
+        }
+        Returns: string
+      }
+      pm_add_purchase_v2: {
+        Args: {
+          _amount: number
+          _bank_ref: string
+          _company: string
+          _date: string
+          _idem: string
+          _invoice_number: string
+          _invoice_path: string
+          _notes: string
+          _payment: string
           _purchaser: string
           _shop: string
         }
