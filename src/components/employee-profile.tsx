@@ -205,7 +205,7 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "ov
         <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-lg font-semibold text-primary">{employee.name.split(/\s+/).map(s => s[0]).slice(0,2).join("").toUpperCase()}</div>
         <div className="min-w-0 flex-1"><h1 className="break-words text-xl font-bold">{employee.name}</h1><p className="mt-1 text-xs text-muted-foreground">{employeeReference(employee.id)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><EmployeeStatusPill active={employee.status !== "inactive"} /><span className="text-xs text-muted-foreground">{linkedUser?.isAdmin ? "Admin" : assignedRoles[0]?.name ?? employee.shop_name ?? "Employee"}</span></div><p className="mt-2 text-xs text-muted-foreground">{employeeScope(linkedUser, rba.data, employee.shop_name)}</p>{login.data?.username && <p className="mt-1 text-xs text-muted-foreground">Username: {login.data.username}</p>}</div>
       </header>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-2xl border border-border/60 bg-card p-4 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-border/60 py-4 sm:grid-cols-4">
         <ProfileField label="Phone">{employee.mobile}</ProfileField>
         <ProfileField label="Monthly salary"><SARAmount value={employee.monthly_salary} size="sm" bold={false} /></ProfileField>
         <ProfileField label="Wallet balance">{wallet.data ? <SARAmount value={computeWalletTotals(wallet.data.rows).balance} size="sm" /> : "—"}</ProfileField>
@@ -435,7 +435,7 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
           {rows.map((e) => {
             const isDep = e.kind === "deposit";
             return (
-              <div key={e.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-border/50 py-3 text-xs">
+              <div key={e.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/50 py-3 text-xs">
                 <div className={cn(
                   "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
                   isDep ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
@@ -461,17 +461,6 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
                   </p>
                 </div>
                 <SARAmount value={Number(e.amount)} size="sm" className={isDep ? "text-success" : "text-destructive"} />
-                {e.status === "pending" && (
-                  <Button size="icon" variant="ghost" className="h-7 w-7 text-success" title="Verify" onClick={() => verifyMut.mutate(e.id)}>
-                    <ArrowDownCircle className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-                <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setDlgKind(e.kind); setEditExp(e); setExpDlgOpen(true); }}>
-                  <Pencil className="h-3 w-3" />
-                </Button>
-                <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => setDelExp(e)}>
-                  <Trash2 className="h-3 w-3" />
-                </Button>
               </div>
             );
           })}
