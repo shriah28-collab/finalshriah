@@ -1,5 +1,10 @@
 # Roadmap — Delivery & Sales polish
 
+## Employee UI refinement
+- [ ] Refine directory, headcount strip, hidden filters and quick actions
+- [ ] Organize profile, transactions, wallet, access, documents and activity into tabs
+- [ ] Verify phone/desktop layout and preserved employee actions
+
 - [x] Phase 1: top permission warnings, friendly DB error mapping, ⓘ info on every setting
 - [x] Phase 2: Review Cart discount % field with max hint, combined-discount + subtotal DB check, clear totals
 - [x] Phase 3: Free quantity per cart item (DB validation, paid-only totals, returns refund paid units only, invoice details)
