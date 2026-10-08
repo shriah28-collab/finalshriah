@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -233,7 +234,7 @@ function LowStockPage() {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => { setEditing(p); setEditStock(String(p.stock ?? 0)); }}>
-                    <Pencil className="h-3.5 w-3.5" /> Edit stock
+                    <Pencil className="h-3.5 w-3.5" /> Edit stock <FeatureHint id="g:/low-stock|Edit stock" />
                   </Button>
                   <Link to="/store-admin" search={{ tab: "products" } as any}>
                     <Button size="sm" variant="ghost" className="h-8 gap-1.5">

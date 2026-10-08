@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { showPermissionWarning } from "@/lib/permission-warning";
@@ -236,7 +237,7 @@ function StoreAdmin() {
         </DropdownMenuItem>)}
         {menuOk("customize_tabs") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => setTabsCustomizerOpen(true)}>
-          <Settings2 className="me-2 h-4 w-4" /> Customize Tabs
+          <Settings2 className="me-2 h-4 w-4" /> Customize Tabs <FeatureHint id="g:/store-admin|Customize Tabs" className="ml-auto" />
         </DropdownMenuItem>)}
 
       </DropdownMenuContent>
@@ -377,7 +378,7 @@ function StoreAdmin() {
       {/* Recycle Bin sheet */}
       <Sheet open={recycleOpen} onOpenChange={setRecycleOpen}>
         <SheetContent side="right" className="w-full sm:max-w-xl overflow-y-auto">
-          <SheetHeader><SheetTitle>Recycle Bin</SheetTitle></SheetHeader>
+          <SheetHeader><SheetTitle className="flex items-center gap-1">Recycle Bin <FeatureHint id="g:/store-admin|Delete sale" /></SheetTitle></SheetHeader>
           <div className="mt-4"><RecycleBin /></div>
         </SheetContent>
       </Sheet>
@@ -3059,7 +3060,7 @@ function TxnList({ kind, onNew }: { kind: "sale" | "purchase"; onNew: () => void
               onClick={() => navigateRoot({ to: "/sales-return", search: { new: 1 } as any })}
               className="h-10 min-w-0 rounded-xl px-3 text-xs font-semibold sm:text-sm"
             >
-              <Undo2 className="h-4 w-4" /> New Sales Return
+              <Undo2 className="h-4 w-4" /> New Sales Return <FeatureHint id="g:/store-admin|New Sales Return" />
             </Button>
           </div>
         ) : (

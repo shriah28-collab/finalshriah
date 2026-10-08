@@ -3,6 +3,7 @@ import { HelpCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FEATURE_HINTS, type FeatureHintContent } from "@/lib/feature-hints";
+import { findGuideEntry } from "@/lib/page-guides";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,12 +17,23 @@ const listeners = new Set<() => void>();
 function setHint(h: FeatureHintContent | null) { current = h; listeners.forEach(l => l()); }
 function subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
-export function openFeatureHint(id: string) { const h = FEATURE_HINTS[id]; if (h) setHint(h); }
+/** Resolve a hint: a FEATURE_HINTS id, or "g:/route|Entry name" to reuse a Page Guide entry (same source). */
+function resolveHint(id: string): FeatureHintContent | undefined {
+  if (!id.startsWith("g:")) return FEATURE_HINTS[id];
+  const f = findGuideEntry(id.slice(2));
+  if (!f) return undefined;
+  const e = f.entry;
+  const base = e.hint ? FEATURE_HINTS[e.hint] : undefined;
+  const body = base ? base.body : e.text ? [e.text] : [];
+  const after = [e.how, e.data, e.special, e.warnings && `Important: ${e.warnings}`, e.path && `Where: ${e.path}`].filter(Boolean) as string[];
+  return { title: e.name, body, bullets: base?.bullets ?? e.steps, after: [...(base?.after ?? []), ...after], note: e.perm ?? base?.note };
+}
+export function openFeatureHint(id: string) { const h = resolveHint(id); if (h) setHint(h); }
 
 type Props = { id: string; className?: string };
 
 export function FeatureHint({ id, className }: Props) {
-  const data = FEATURE_HINTS[id];
+  const data = resolveHint(id);
   if (!data) return null;
   const stop = (e: React.SyntheticEvent) => { e.stopPropagation(); };
   return (
