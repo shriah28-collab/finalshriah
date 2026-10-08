@@ -1,6 +1,6 @@
 // Purchaser Management — Step 2 ledger. All writes go through SECURITY DEFINER RPCs that lock the ledger row,
 // re-check permissions and balances, and write an audit record. Totals come only from pm_balance.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 const sb = supabase as any;
@@ -148,3 +148,36 @@ export const STATUS_LABEL: Record<string, string> = {
   valid: "Valid", voided: "Voided", open: "Open", fulfilled: "Fulfilled", declined: "Declined",
 };
 export const VERIFY_LABEL: Record<string, string> = { pending: "Pending Verification", verified: "Verified", rejected: "Rejected", correction_requested: "Correction Requested" };
+
+export function useLedgerStatuses(ids: string[]) {
+  return useQueries({ queries: ids.map((id) => ({
+    queryKey: ["pm", "ledger", "status", id], refetchInterval: 15_000,
+    queryFn: async () => { const { data, error } = await sb.rpc("pm_ledger_status", { _ledger: id }); if (error) throw error; return data as any; },
+  })) });
+}
+
+export type Closing = { id: string; ledger_id: string; version: number; purchaser_user_id: string; owner_type: string; shop_id: string; business_date: string; final_balance_halalas: number; totals: any; verification_snapshot: any; note: string | null; closed_by: string; closed_at: string };
+export function useClosings(ledgerId?: string) {
+  return useQuery<Closing[]>({
+    queryKey: ["pm", "ledger", "closings", ledgerId ?? "all"],
+    queryFn: async () => {
+      let x = sb.from("purchaser_ledger_closings").select("*").order("closed_at", { ascending: false }).limit(300);
+      if (ledgerId) x = x.eq("ledger_id", ledgerId);
+      const { data, error } = await x; if (error) throw error; return data ?? [];
+    },
+  });
+}
+
+/** One consistent closing status for a ledger. */
+export function ledgerStatus(l: Ledger, st: any, today: string): { key: string; label: string; tone: "ok" | "warn" | "bad" | "muted" } {
+  if (l.status === "locked") return { key: "locked", label: "Verified & Locked", tone: "ok" };
+  if (st) {
+    const blocked = Number(st.official) !== 0 || Number(st.open_transfers) > 0 || Number(st.open_returns) > 0;
+    if (Number(st.rejected) > 0) return { key: "correction", label: "Correction Required", tone: "bad" };
+    if (l.business_date < today && (blocked || Number(st.unverified) > 0)) return { key: "overdue", label: "Overdue — Closing Required", tone: "bad" };
+    if (Number(st.unverified) > 0) return { key: "pending", label: "Pending Verification", tone: "warn" };
+    if (!blocked) return { key: "ready", label: l.reopened_at ? "Reopened · Ready to Close" : "Ready to Close", tone: "ok" };
+  }
+  if (l.reopened_at) return { key: "reopened", label: "Reopened", tone: "warn" };
+  return { key: "open", label: "Open", tone: "muted" };
+}
