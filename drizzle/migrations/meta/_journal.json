@@ -281,6 +281,13 @@
       "when": 1791491992789,
       "tag": "0039_pm_rba_tab_permissions_shop_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1791492097210,
+      "tag": "0040_pm_has_granular_legacy",
+      "breakpoints": true
     }
   ]
 }
