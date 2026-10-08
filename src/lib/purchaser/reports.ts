@@ -146,19 +146,34 @@ export function buildPmPdf(i: PdfInput): Blob {
 
 export const safeName = (s: string) => s.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
 
-/** Renders PDF pages to PNG files for image sharing (one image per page, full readable size). */
-export async function pdfToImages(blob: Blob, base: string): Promise<File[]> {
-  const pdfjs: any = await import("pdfjs-dist");
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-  const pdf = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
-  const files: File[] = [];
-  for (let p = 1; p <= pdf.numPages; p++) {
-    const page = await pdf.getPage(p); const vp = page.getViewport({ scale: 2 });
-    const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
-    const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+/** Draws the statement as readable PNG pages (about 22 rows per image) for image sharing. */
+export async function statementImages(i: PdfInput, owner: string, range: string, base: string): Promise<File[]> {
+  const per = 22, pages = Math.max(1, Math.ceil(i.body.length / per)), files: File[] = [];
+  const W = 1080, rowH = 64;
+  for (let p = 0; p < pages; p++) {
+    const rows = i.body.slice(p * per, p * per + per);
+    const sumH = p === 0 ? i.summary.length * 40 + 20 : 0;
+    const H = 260 + sumH + (rows.length + 1) * rowH + 80;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d")!; g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#1e293b"; g.fillRect(0, 0, W, 150);
+    g.fillStyle = "#ffffff"; g.font = "bold 40px sans-serif"; g.fillText(i.title, 40, 64);
+    g.font = "26px sans-serif"; g.fillText(`${owner} · ${range}`.slice(0, 70), 40, 110);
+    let y = 200;
+    g.fillStyle = "#0f172a";
+    if (i.status) { g.font = "bold 26px sans-serif"; g.fillStyle = i.status.startsWith("Verified") ? "#15803d" : "#b45309"; g.fillText(i.status, 40, y); y += 40; g.fillStyle = "#0f172a"; }
+    if (p === 0) for (const [k, v] of i.summary) { g.font = "26px sans-serif"; g.fillText(k, 40, y); g.font = "bold 26px sans-serif"; g.textAlign = "right"; g.fillText(v, W - 40, y); g.textAlign = "left"; y += 40; }
+    y += 10; g.fillStyle = "#e2e8f0"; g.fillRect(30, y, W - 60, 2); y += 40;
+    for (const r of rows) {
+      const cells = r.map(String);
+      g.fillStyle = "#0f172a"; g.font = "bold 24px sans-serif"; g.fillText(`${cells[1] ?? ""} · ${cells[2] ?? ""}`.slice(0, 48), 40, y);
+      g.textAlign = "right"; g.fillText(cells.filter((x) => x.startsWith("SAR")).join(" / ") || "", W - 40, y); g.textAlign = "left";
+      g.font = "20px sans-serif"; g.fillStyle = "#64748b"; g.fillText(`${cells[0] ?? ""} · ${cells.slice(3).filter((x) => x && !x.startsWith("SAR")).join(" · ")}`.slice(0, 80), 40, y + 26);
+      y += rowH;
+    }
+    g.font = "20px sans-serif"; g.fillStyle = "#94a3b8"; g.fillText(`Page ${p + 1} of ${pages} · amounts in SAR`, 40, H - 30);
     const b: Blob = await new Promise((res) => c.toBlob((x) => res(x!), "image/png"));
-    files.push(new File([b], `${base}_page${p}.png`, { type: "image/png" }));
+    files.push(new File([b], `${base}_page${p + 1}.png`, { type: "image/png" }));
   }
   return files;
 }
