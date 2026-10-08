@@ -1,3 +1,4 @@
+import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -387,6 +388,7 @@ function AppLayout() {
           </button>
         )}
         <div className="ms-auto flex items-center gap-2">
+          <PageGuideButton />
           <WorkingDatePill />
           <GlobalRefreshButton />
           {isSalesmanOnly ? <SalesmanNotificationBell /> : <NotificationBell />}
@@ -421,6 +423,7 @@ function AppLayout() {
           </Link>
 
           <div className="flex items-center gap-1.5">
+            <PageGuideButton />
             {!isSalesmanOnly && <WorkingDatePill />}
             {!isSalesmanOnly && <GlobalRefreshButton />}
             {isSalesmanOnly ? <SalesmanNotificationBell /> : <NotificationBell />}

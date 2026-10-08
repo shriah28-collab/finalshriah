@@ -14,3 +14,4 @@
 - Employee login accounts are created/linked/reset/disabled only via src/lib/employee-login.functions.ts (admin-checked, ERP password RPC, audit to rba_audit_logs + entity_history); access still comes solely from Rules By Ahsan roles on the linked user — no second permission system.
 
 - Employee directory and detail routes reuse EmployeeProfile and presentation-only helpers; retain employee_entries totals and employee-wallet calculation sources so layout changes never create alternate financial logic.
+- In-app help: tooltips use `FeatureHint` ids from src/lib/feature-hints.ts; header Feature Guides come from src/lib/page-guides/* keyed by route id and may reference hint ids — one documentation source, never changes feature behavior.
