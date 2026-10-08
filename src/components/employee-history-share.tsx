@@ -15,6 +15,9 @@ export type StatementInput = {
   shopName?: string | null;
   mobile?: string | null;
   iqama?: string | null;
+  employeeRef?: string | null;
+  username?: string | null;
+  generatedBy?: string | null;
   totalGiven: number;
   totalReceived: number;
   balance: number;
@@ -173,9 +176,11 @@ export async function buildEmployeeStatementImage(input: StatementInput): Promis
   // Meta lines (stacked, easy to scan)
   ctx.font = "500 12px Inter, system-ui, sans-serif";
   const metaItems: Array<[string, string]> = [];
-  if (input.shopName) metaItems.push(["Shop", input.shopName]);
+  if (input.employeeRef) metaItems.push(["ID", input.employeeRef]);
+  if (input.username) metaItems.push(["Username", input.username]);
+  if (input.shopName && !input.username) metaItems.push(["Shop", input.shopName]);
   if (input.mobile) metaItems.push(["Mobile", input.mobile]);
-  if (input.iqama) metaItems.push(["Iqama", input.iqama]);
+  if (input.iqama && !input.employeeRef) metaItems.push(["Iqama", input.iqama]);
   let my = avY + 46;
   metaItems.forEach(([k, v]) => {
     ctx.fillStyle = C.textMute;
@@ -336,7 +341,7 @@ export async function buildEmployeeStatementImage(input: StatementInput): Promis
   ctx.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(`${company} · ${sid}`, PAD, H - 28);
   ctx.textAlign = "right";
-  ctx.fillText(today, W - PAD, H - 28);
+  ctx.fillText(`Generated ${new Date().toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}${input.generatedBy ? ` · By ${input.generatedBy}` : ""}`, W - PAD, H - 28);
 
   return await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), "image/png", 1.0));
 }
@@ -589,4 +594,19 @@ function normalizeWhatsAppPhone(value?: string | null) {
   if (digits.startsWith("0") && digits.length === 10) return `966${digits.slice(1)}`;
   if (digits.length === 9 && digits.startsWith("5")) return `966${digits}`;
   return digits;
+}
+
+/** Share an already-built statement image. Call directly from the click handler so the browser keeps the tap permission. */
+export async function shareStatementBlobWhatsApp(blob: Blob, input: StatementInput): Promise<WhatsAppShareResult> {
+  const fileName = `${input.employeeName.replace(/\s+/g, "-")}-statement.png`;
+  const file = new File([blob], fileName, { type: "image/png" });
+  const phone = normalizeWhatsAppPhone(input.mobile);
+  const navAny = navigator as any;
+  if (navAny.share && (!navAny.canShare || navAny.canShare({ files: [file] }))) {
+    try { await navAny.share({ files: [file], text: `${input.employeeName} — Transaction Statement` }); return { kind: "shared" }; }
+    catch (err: any) { if (err?.name === "AbortError") return { kind: "cancelled" }; }
+  }
+  downloadStatementImage(blob, fileName);
+  window.open(phone ? `https://wa.me/${phone}` : "https://wa.me/", "_blank", "noopener,noreferrer");
+  return { kind: "fallback-link", phone };
 }
