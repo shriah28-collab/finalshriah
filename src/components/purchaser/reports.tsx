@@ -7,6 +7,7 @@ import { ArrowDownCircle, ArrowUpCircle, ChevronDown, Download, ExternalLink, Fi
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { usePmAccess } from "@/lib/purchaser/api";
 import { FeatureHint } from "@/components/feature-hint";
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchaser/api";
@@ -272,6 +273,9 @@ function TxDetail({ r, onClose, cMap, ledger }: { r: Row | null; onClose: () => 
 
 export function ExportDialog({ input, onClose, owner, range, summary, status }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string }) {
   const [phone, setPhone] = useState(""); const [imgs, setImgs] = useState<File[] | null>(null); const [busy, setBusy] = useState(false);
+  const { data: acc } = usePmAccess();
+  const can = (k: string) => !!acc?.is_admin || !!acc?.keys.includes(k);
+  const canPdf = can("history.export_pdf"), canImg = can("history.export_images"), canShare = can("history.share_statement"), canPrint = can("history.print");
   const blob = useMemo(() => (input ? buildPmPdf(input) : null), [input]);
   const preview = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
   if (!input || !blob) return null;
@@ -297,27 +301,29 @@ export function ExportDialog({ input, onClose, owner, range, summary, status }: 
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-h-[94vh] max-w-lg overflow-y-auto">
         <DialogHeader><DialogTitle>{input.title}</DialogTitle><DialogDescription>{input.body.length} rows · {status} · {input.fileName}</DialogDescription></DialogHeader>
-        <iframe title="PDF preview" src={preview} className="h-[45vh] w-full rounded-xl border border-border bg-muted" />
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => openPdfBlob(blob)}><ExternalLink className="mr-1 h-4 w-4" />Open full</Button>
-          <Button variant="outline" onClick={() => savePdfBlob(blob, input.fileName)}><Download className="mr-1 h-4 w-4" />Download</Button>
-          <Button variant="outline" onClick={() => printPdfBlob(blob)}><Printer className="mr-1 h-4 w-4" />Print</Button>
-          <Button variant="outline" onClick={() => shareFiles([new File([blob], input.fileName, { type: "application/pdf" })], "the PDF")}><Share2 className="mr-1 h-4 w-4" />Share PDF</Button>
-        </div>
-        <div className="space-y-2 rounded-xl bg-muted/40 p-3">
+        {!canPdf && !canImg && !canShare && !canPrint && <p className="rounded-xl bg-muted/50 p-3 text-center text-xs text-muted-foreground">You don't have permission to export, print or share statements.</p>}
+        {canPdf && <iframe title="PDF preview" src={preview} className="h-[45vh] w-full rounded-xl border border-border bg-muted" />}
+        {(canPdf || canPrint || canShare) && <div className="grid grid-cols-2 gap-2">
+          {canPdf && <Button variant="outline" onClick={() => openPdfBlob(blob)}><ExternalLink className="mr-1 h-4 w-4" />Open full</Button>}
+          {canPdf && <Button variant="outline" onClick={() => savePdfBlob(blob, input.fileName)}><Download className="mr-1 h-4 w-4" />Download</Button>}
+          {canPrint && <Button variant="outline" onClick={() => printPdfBlob(blob)}><Printer className="mr-1 h-4 w-4" />Print</Button>}
+          {canShare && <Button variant="outline" onClick={() => shareFiles([new File([blob], input.fileName, { type: "application/pdf" })], "the PDF")}><Share2 className="mr-1 h-4 w-4" />Share PDF</Button>}
+        </div>}
+        {canImg && <div className="space-y-2 rounded-xl bg-muted/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold">Statement images<FeatureHint id="pm.h.images" /></p>
           {!imgs ? <Button variant="outline" size="sm" disabled={busy} onClick={makeImages}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-1 h-4 w-4" />}Prepare images</Button> : <>
             <div className="flex gap-2 overflow-x-auto">{imgs.map((f) => <img key={f.name} src={URL.createObjectURL(f)} alt={f.name} className="h-40 rounded-lg border border-border" />)}</div>
-            <Button size="sm" onClick={() => shareFiles(imgs, "images")}><Share2 className="mr-1 h-4 w-4" />Share {imgs.length} image{imgs.length > 1 ? "s" : ""}</Button>
+            {canShare ? <Button size="sm" onClick={() => shareFiles(imgs, "images")}><Share2 className="mr-1 h-4 w-4" />Share {imgs.length} image{imgs.length > 1 ? "s" : ""}</Button>
+              : <Button size="sm" variant="outline" onClick={() => imgs.forEach((f) => savePdfBlob(f, f.name))}><Download className="mr-1 h-4 w-4" />Save images</Button>}
           </>}
-        </div>
-        <div className="space-y-2 rounded-xl bg-muted/40 p-3">
+        </div>}
+        {canShare && <div className="space-y-2 rounded-xl bg-muted/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold">WhatsApp text summary<FeatureHint id="pm.h.whatsapp" /></p>
           <pre className="whitespace-pre-wrap rounded-lg bg-background p-2 text-[11px]">{text}</pre>
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Recipient number (optional) e.g. 05XXXXXXXX" className="h-10" />
           <Button size="sm" onClick={shareText}><MessageCircle className="mr-1 h-4 w-4" />{normalizeMobile(phone) ? "Open WhatsApp chat" : "Share text"}</Button>
           <p className="text-[10px] text-muted-foreground">WhatsApp links carry text only. To send the PDF or images, use Share PDF / Share images and pick WhatsApp. Nothing is marked as sent.</p>
-        </div>
+        </div>}
       </DialogContent>
     </Dialog>
   );
