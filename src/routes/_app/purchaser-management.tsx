@@ -80,9 +80,9 @@ function PurchaserPage() {
       {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} />}
       {cur === "daily" && <DailyEntriesTab />}
       {cur === "verification" && <Upcoming icon={ClipboardCheck} title="Verification Queue" sections={["Pending Verification", "Verified Entries", "Rejected Entries", "Daily Reconciliation", "Closing Status"]}
-        text="Entry verification, daily reconciliation and Close & Lock will be available after the transaction ledger is enabled." />}
+        text="Recorded entries are visible in Daily Entries with status Pending Verification. Verify, bulk verify, reconciliation and Close & Lock arrive in Step 3." />}
       {cur === "history" && <Upcoming icon={History} title="History" sections={["Closed Days", "Verified Purchases", "Cash Movements"]}
-        text="Closed and locked days will appear here once daily closing is enabled." />}
+        text="Closed and locked days will appear here once daily closing (Step 3) is enabled." />}
       {cur === "management" && <Management keys={keys} />}
     </div>
   );
