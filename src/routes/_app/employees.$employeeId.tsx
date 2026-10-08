@@ -1,6 +1,6 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { EmployeeWalletCard } from "@/components/employee-wallet-card";
-import { EmployeeLoginCard } from "@/components/employee-login-account";
+import { EmployeeLoginCard, EmployeeStatusControl } from "@/components/employee-login-account";
 import { EmployeeRoleAccess } from "@/components/rba/employee-role-access";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -268,6 +268,8 @@ function EmployeeDetail() {
           )}
         </CardContent>
       </Card>
+
+      <EmployeeStatusControl employee={employee as any} />
 
       <EmployeeWalletCard employeeId={employee.id} />
 

@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  getEmployeeLogin, resetEmployeePassword, setEmployeeLoginDisabled, linkEmployeeLogin, changeEmployeeUsername,
+  getEmployeeLogin, resetEmployeePassword, setEmployeeStatus, setEmployeeLoginDisabled, linkEmployeeLogin, changeEmployeeUsername,
 } from "@/lib/employee-login.functions";
 
 export function PasswordInput({ value, onChange, placeholder, autoComplete = "new-password" }: { value: string; onChange: (v: string) => void; placeholder?: string; autoComplete?: string }) {
@@ -150,5 +151,37 @@ function RenameDialog({ employeeId, current, onClose, onSaved }: { employeeId: s
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Active Employee toggle with confirmation. Inactive = archived + login blocked; nothing deleted. */
+export function useEmployeeStatusToggle() {
+  const qc = useQueryClient();
+  const fn = useServerFn(setEmployeeStatus);
+  return async (emp: { id: string; name: string }, active: boolean) => {
+    const msg = active
+      ? `Activate ${emp.name}? They can sign in again with their existing account.`
+      : `Make ${emp.name} inactive?\n\nThis employee will no longer be able to log in, but all Employee data, Wallet history and assigned Roles will be preserved.`;
+    if (!window.confirm(msg)) return false;
+    try {
+      await fn({ data: { employee_id: emp.id, active } });
+      toast.success(active ? "Employee activated" : "Employee made inactive");
+      ["employees", "employee", "employee-login", "rba-admin"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      return true;
+    } catch (e: any) { toast.error(e.message || "Failed"); return false; }
+  };
+}
+
+export function EmployeeStatusControl({ employee }: { employee: { id: string; name: string; status?: string | null } }) {
+  const toggle = useEmployeeStatusToggle();
+  const active = (employee.status ?? "active") !== "inactive";
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card p-3">
+      <div>
+        <p className="text-sm font-medium">Active Employee</p>
+        <p className="text-[11px] text-muted-foreground">{active ? "Can sign in (if login is enabled)." : "Archived — login blocked. All data kept."}</p>
+      </div>
+      <Switch checked={active} onCheckedChange={(v) => void toggle(employee, v)} />
+    </div>
   );
 }
