@@ -1,0 +1,247 @@
+// Step 2 transaction dialogs. Each submit sends one idempotency key so repeated taps never create duplicates;
+// the server re-checks permission, shop scope and balance on every call.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { CompanyPicker } from "@/components/purchaser/company-picker";
+import { useAssignments, usePmAccess, usePmShops, usePmUsers, userLabel, type PmUser } from "@/lib/purchaser/api";
+import { friendlyLedgerError, uploadInvoice, useBalance, useLedgerRpc, useMe, type CashReturn, type Purchase } from "@/lib/purchaser/ledger-api";
+import { formatSAR, parseSAR, riyadhToday } from "@/lib/purchaser/money";
+
+/** Who I am in the module and which people/shops I may act on. */
+export function usePmCtx() {
+  const { data: me } = useMe();
+  const { data: acc } = usePmAccess();
+  const { data: asg } = useAssignments();
+  const { data: users = [] } = usePmUsers();
+  const { data: shops = [] } = usePmShops();
+  return useMemo(() => {
+    const uMap = new Map<string, PmUser>(users.map((u) => [u.id, u]));
+    const sMap = new Map(shops.map((s) => [s.id, s.name]));
+    const purchaserAsg = (asg?.assignments ?? []).filter((a) => a.is_active && a.responsibility === "purchaser");
+    const mine = purchaserAsg.find((a) => a.user_id === me);
+    const mgrMaps = (asg?.managers ?? []).filter((m) => m.is_active);
+    const myManagers = mgrMaps.filter((m) => m.purchaser_user_id === me).map((m) => m.other_user_id);
+    const myPurchasers = purchaserAsg.filter((a) => a.user_id !== me && (acc?.is_admin || mgrMaps.some((m) => m.other_user_id === me && m.purchaser_user_id === a.user_id)));
+    return {
+      me: me ?? null, acc, keys: new Set(acc?.keys ?? []), uMap, sMap, purchaserAsg,
+      myShops: mine?.shop_ids ?? [], myManagers, myPurchasers,
+      name: (id?: string | null) => (id ? userLabel(uMap.get(id)) : "—"),
+      shopName: (id?: string | null) => (id ? sMap.get(id) ?? "Shop" : "—"),
+    };
+  }, [me, acc, asg, users, shops]);
+}
+
+function useIdem(open: boolean) {
+  const [k, setK] = useState(() => crypto.randomUUID());
+  useEffect(() => { if (open) setK(crypto.randomUUID()); }, [open]);
+  return k;
+}
+
+function Shell({ open, onClose, title, desc, children }: { open: boolean; onClose: () => void; title: string; desc?: string; children: ReactNode }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>{title}</DialogTitle>{desc && <DialogDescription>{desc}</DialogDescription>}</DialogHeader>
+        <div className="space-y-3">{children}</div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) => (
+  <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}{hint && <span className="block text-[11px] text-muted-foreground">{hint}</span>}</label>
+);
+const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />;
+
+function AmountInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex h-11 items-center rounded-xl border border-border bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
+      <span className="mr-2 text-sm font-semibold text-muted-foreground">SAR</span>
+      <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" className="h-full flex-1 bg-transparent text-base font-semibold outline-none" />
+    </div>
+  );
+}
+
+function Submit({ busy, disabled, children, onClick, variant }: { busy: boolean; disabled?: boolean; children: ReactNode; onClick: () => void; variant?: "destructive" }) {
+  return <Button className="h-11 w-full rounded-xl" variant={variant} disabled={busy || disabled} onClick={onClick}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{children}</Button>;
+}
+
+function useRun(onDone: () => void) {
+  const [busy, setBusy] = useState(false);
+  return { busy, run: async (fn: () => Promise<unknown>, ok: string) => {
+    if (busy) return; setBusy(true);
+    try { await fn(); toast.success(ok); onDone(); } catch (e) { toast.error(friendlyLedgerError(e)); } finally { setBusy(false); }
+  } };
+}
+
+// ---------- Manager: Give Cash ----------
+export function GiveCashDialog({ open, onClose, purchaser: p0, shop: s0 }: { open: boolean; onClose: () => void; purchaser?: string; shop?: string }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [pid, setPid] = useState(""); const [shop, setShop] = useState(""); const [amt, setAmt] = useState(""); const [note, setNote] = useState(""); const [ref, setRef] = useState(""); const [q, setQ] = useState("");
+  useEffect(() => { if (open) { setPid(p0 ?? ""); setShop(s0 ?? ""); setAmt(""); setNote(""); setRef(""); setQ(""); } }, [open, p0, s0]);
+  const list = ctx.myPurchasers.filter((a) => !q || ctx.name(a.user_id).toLowerCase().includes(q.toLowerCase()));
+  const sel = ctx.myPurchasers.find((a) => a.user_id === pid);
+  const shops = sel?.shop_ids ?? [];
+  useEffect(() => { if (sel && !shops.includes(shop)) setShop(shops.length === 1 ? shops[0] : ""); }, [pid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cents = parseSAR(amt);
+  const { busy, run } = useRun(onClose);
+  return (
+    <Shell open={open} onClose={onClose} title="Give Cash" desc="Hand cash to a Purchaser. It counts toward their balance only after they confirm receipt.">
+      <Field label="Purchaser">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search purchaser" className="mb-1 h-9" />
+        <Select value={pid} onChange={(e) => setPid(e.target.value)}>
+          <option value="">Select purchaser</option>{list.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
+        </Select>
+      </Field>
+      <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)} disabled={!sel}>
+        <option value="">{sel ? "Select shop" : "Choose a purchaser first"}</option>{shops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}
+      </Select></Field>
+      <Field label="Amount"><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Reference (optional)"><Input value={ref} onChange={(e) => setRef(e.target.value)} className="h-11" /></Field>
+      <Field label="Note (optional)"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
+      <Submit busy={busy} disabled={!pid || !shop || !cents} onClick={() => run(() => rpc("pm_give_cash", { _purchaser: pid, _shop: shop, _amount: cents, _note: note, _reference: ref, _idem: idem }), `Sent ${formatSAR(cents)} — waiting for the Purchaser to confirm`)}>
+        Give {cents ? formatSAR(cents) : "Cash"}
+      </Submit>
+    </Shell>
+  );
+}
+
+// ---------- Purchaser: Add / Edit Purchase ----------
+export function PurchaseDialog({ open, onClose, edit, shop: s0 }: { open: boolean; onClose: () => void; edit?: Purchase | null; shop?: string }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [shop, setShop] = useState(""); const [company, setCompany] = useState<string | null>(null); const [amt, setAmt] = useState("");
+  const [inv, setInv] = useState(""); const [notes, setNotes] = useState(""); const [file, setFile] = useState<File | null>(null); const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setShop(edit?.shop_id ?? s0 ?? (ctx.myShops.length === 1 ? ctx.myShops[0] : "")); setCompany(edit?.company_id ?? null);
+    setAmt(edit ? (edit.amount_halalas / 100).toFixed(2) : ""); setInv(edit?.invoice_number ?? ""); setNotes(edit?.notes ?? ""); setFile(null); setReason("");
+  }, [open, edit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: bal } = useBalance(edit?.purchaser_user_id ?? ctx.me ?? undefined, shop || undefined, edit?.business_date ?? riyadhToday());
+  const cents = parseSAR(amt);
+  const limit = (bal?.available ?? 0) + (edit?.amount_halalas ?? 0);
+  const over = !!cents && !!bal && cents > limit;
+  const { busy, run } = useRun(onClose);
+  const save = () => run(async () => {
+    let path = edit?.invoice_path ?? null;
+    if (file && ctx.me) path = await uploadInvoice(ctx.me, file);
+    if (edit) await rpc("pm_edit_purchase", { _id: edit.id, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _reason: reason });
+    else await rpc("pm_add_purchase", { _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
+  }, edit ? "Purchase corrected — original values kept in history" : `Purchase of ${formatSAR(cents)} saved`);
+  return (
+    <Shell open={open} onClose={onClose} title={edit ? "Correct Purchase" : "Add Purchase"} desc={edit ? "Allowed until verification. The original values stay in the audit history." : "The amount is deducted from your available cash as soon as it is saved."}>
+      {!edit && ctx.myShops.length !== 1 && (
+        <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}>
+          <option value="">Select shop</option>{ctx.myShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}
+        </Select></Field>
+      )}
+      <Field label="Company"><CompanyPicker value={company} onChange={(id) => setCompany(id)} placeholder="Search company name or code" /></Field>
+      <Field label="Purchase amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>Available to spend: {formatSAR(limit)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Invoice number (optional)"><Input value={inv} onChange={(e) => setInv(e.target.value)} className="h-11" /></Field>
+      <Field label={edit?.invoice_path ? "Replace invoice photo (optional)" : "Invoice photo (optional)"} hint="JPG, PNG, WEBP or HEIC up to 8 MB.">
+        <Input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="h-11 pt-2" />
+      </Field>
+      <Field label="Notes (optional)"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
+      {edit && <Field label="Reason for correction"><Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-11" /></Field>}
+      <Submit busy={busy} disabled={!shop || !company || !cents || over || (!!edit && !reason.trim())} onClick={save}>{edit ? "Save correction" : `Save ${cents ? formatSAR(cents) : "purchase"}`}</Submit>
+    </Shell>
+  );
+}
+
+// ---------- Purchaser: Return Cash ----------
+export function ReturnCashDialog({ open, onClose, shop: s0, date, replaces }: { open: boolean; onClose: () => void; shop?: string; date?: string; replaces?: CashReturn | null }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [shop, setShop] = useState(""); const [mgr, setMgr] = useState(""); const [amt, setAmt] = useState(""); const [note, setNote] = useState(""); const [ref, setRef] = useState("");
+  const d = replaces?.business_date ?? date ?? riyadhToday();
+  useEffect(() => {
+    if (!open) return;
+    setShop(replaces?.shop_id ?? s0 ?? (ctx.myShops.length === 1 ? ctx.myShops[0] : "")); setMgr(replaces?.manager_user_id ?? (ctx.myManagers.length === 1 ? ctx.myManagers[0] : ""));
+    setAmt(""); setNote(""); setRef("");
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: bal } = useBalance(ctx.me ?? undefined, shop || undefined, d);
+  const returnable = (bal?.available ?? 0) + (replaces?.amount_halalas ?? 0);
+  const cents = parseSAR(amt);
+  const over = !!cents && cents > returnable;
+  const { busy, run } = useRun(onClose);
+  return (
+    <Shell open={open} onClose={onClose} title={replaces ? "Submit Corrected Return" : "Return Cash"} desc="Hand the remaining money back to your Manager. It leaves your official balance only after the Manager confirms.">
+      {replaces && <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">Replaces the disputed return of {formatSAR(replaces.amount_halalas)} (Manager counted {formatSAR(replaces.counted_halalas)}).</p>}
+      {!replaces && ctx.myShops.length !== 1 && (
+        <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}><option value="">Select shop</option>{ctx.myShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>
+      )}
+      <Field label="Receiving Manager"><Select value={mgr} onChange={(e) => setMgr(e.target.value)}>
+        <option value="">{ctx.myManagers.length ? "Select manager" : "No Manager assigned"}</option>{ctx.myManagers.map((m) => <option key={m} value={m}>{ctx.name(m)}</option>)}
+      </Select></Field>
+      <Field label="Return amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>Returnable balance ({d}): {formatSAR(returnable)}</span>}>
+        <AmountInput value={amt} onChange={setAmt} />
+        {bal && returnable > 0 && <button type="button" className="mt-1 text-xs font-semibold text-primary" onClick={() => setAmt((returnable / 100).toFixed(2))}>Return full {formatSAR(returnable)}</button>}
+      </Field>
+      <Field label="Reference (optional)"><Input value={ref} onChange={(e) => setRef(e.target.value)} className="h-11" /></Field>
+      <Field label="Note (optional)"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
+      <Submit busy={busy} disabled={!shop || !mgr || !cents || over} onClick={() => run(() => rpc("pm_submit_return", { _shop: shop, _date: d, _manager: mgr, _amount: cents, _note: note, _reference: ref, _replaces: replaces?.id ?? null, _idem: idem }), "Return submitted — waiting for Manager confirmation")}>
+        Submit return
+      </Submit>
+    </Shell>
+  );
+}
+
+// ---------- Purchaser: Request Cash (never changes balance) ----------
+export function RequestCashDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [shop, setShop] = useState(""); const [mgr, setMgr] = useState(""); const [amt, setAmt] = useState(""); const [note, setNote] = useState("");
+  useEffect(() => { if (open) { setShop(ctx.myShops.length === 1 ? ctx.myShops[0] : ""); setMgr(ctx.myManagers.length === 1 ? ctx.myManagers[0] : ""); setAmt(""); setNote(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cents = parseSAR(amt); const { busy, run } = useRun(onClose);
+  return (
+    <Shell open={open} onClose={onClose} title="Request Cash" desc="Asks your Manager for more cash. This does not change your balance — only a confirmed transfer does.">
+      {ctx.myShops.length !== 1 && <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}><option value="">Select shop</option>{ctx.myShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>}
+      <Field label="Manager"><Select value={mgr} onChange={(e) => setMgr(e.target.value)}><option value="">Select manager</option>{ctx.myManagers.map((m) => <option key={m} value={m}>{ctx.name(m)}</option>)}</Select></Field>
+      <Field label="Amount needed"><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Note (optional)"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
+      <Submit busy={busy} disabled={!shop || !mgr || !cents} onClick={() => run(() => rpc("pm_request_cash", { _shop: shop, _manager: mgr, _amount: cents, _note: note, _idem: idem }), "Request sent to your Manager")}>Send request</Submit>
+    </Shell>
+  );
+}
+
+// ---------- Manager: Confirm / report mismatch on a return ----------
+export function ReviewReturnDialog({ ret, onClose }: { ret: CashReturn | null; onClose: () => void }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc();
+  const [amt, setAmt] = useState(""); const [note, setNote] = useState("");
+  useEffect(() => { if (ret) { setAmt((ret.amount_halalas / 100).toFixed(2)); setNote(""); } }, [ret]);
+  const counted = amt.trim() === "0" || amt.trim() === "0.00" ? 0 : parseSAR(amt);
+  const diff = ret && counted != null ? ret.amount_halalas - counted : 0;
+  const { busy, run } = useRun(onClose);
+  if (!ret) return null;
+  return (
+    <Shell open onClose={onClose} title="Confirm Cash Return" desc={`${ctx.name(ret.purchaser_user_id)} · ${ctx.shopName(ret.shop_id)} · ${ret.business_date}`}>
+      <div className="rounded-xl bg-muted/50 p-3 text-sm">Declared by Purchaser: <b>{formatSAR(ret.amount_halalas)}</b></div>
+      <Field label="Amount you actually counted"><AmountInput value={amt} onChange={setAmt} /></Field>
+      {counted != null && diff !== 0 && (
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          Amount mismatch: {formatSAR(Math.abs(diff))} {diff > 0 ? "short" : "over"}. This will be marked <b>Disputed</b> — nothing is confirmed until the Purchaser submits a corrected return.
+        </div>
+      )}
+      {diff !== 0 && <Field label="Explain the mismatch"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>}
+      <Submit busy={busy} variant={diff !== 0 ? "destructive" : undefined} disabled={counted == null || (diff !== 0 && !note.trim())}
+        onClick={() => run(() => rpc("pm_review_return", { _id: ret.id, _counted: counted, _note: note }), diff === 0 ? "Return confirmed" : "Mismatch reported")}>
+        {diff === 0 ? `Confirm ${formatSAR(ret.amount_halalas)} received` : "Report mismatch"}
+      </Submit>
+    </Shell>
+  );
+}
+
+// ---------- Generic reason prompt (dispute / void / cancel) ----------
+export function ReasonDialog({ state, onClose }: { state: { title: string; desc: string; label: string; required: boolean; action: string; fn: (reason: string) => Promise<unknown>; ok: string } | null; onClose: () => void }) {
+  const [r, setR] = useState(""); useEffect(() => setR(""), [state]);
+  const { busy, run } = useRun(onClose);
+  if (!state) return null;
+  return (
+    <Shell open onClose={onClose} title={state.title} desc={state.desc}>
+      <Field label={state.label}><Textarea value={r} onChange={(e) => setR(e.target.value)} rows={3} /></Field>
+      <Submit busy={busy} variant="destructive" disabled={state.required && !r.trim()} onClick={() => run(() => state.fn(r), state.ok)}>{state.action}</Submit>
+    </Shell>
+  );
+}

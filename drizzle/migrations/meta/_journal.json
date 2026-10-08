@@ -232,6 +232,13 @@
       "when": 1791463225729,
       "tag": "0032_purchaser_management_step1",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1791464488038,
+      "tag": "0033_purchaser_management_step2_ledger",
+      "breakpoints": true
     }
   ]
 }

@@ -64,7 +64,7 @@ export function ModuleSettingsPanel() {
   const rows: [string, string, string][] = [
     ["Accounting Mode", s?.accounting_mode === "daily_cash_return" ? "Mandatory Daily Cash Return" : s?.accounting_mode ?? "—", "All remaining cash must be returned to the Manager before daily closing."],
     ["Opening Balance", s?.opening_balance_zero ? "Zero" : "Carried forward", "Every new business day begins with zero opening balance."],
-    ["Business Timezone", s?.business_timezone ?? "Asia/Dhaka", "Used for the business date shown on this page."],
+    ["Business Timezone", s?.business_timezone ?? "Asia/Riyadh", "Used for the business date shown on this page."],
     ["Purchaser Confirmation", yes(s?.purchaser_confirmation_required), "Purchaser confirms cash received."],
     ["Manager Return Confirmation", yes(s?.manager_return_confirmation_required), "Manager confirms returned cash."],
     ["Entry Verification", yes(s?.entry_verification_required), "A Verifier reviews purchase entries."],
