@@ -75,8 +75,8 @@ export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border/50 px-4 py-3"><DialogTitle>{user.name} · Access</DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
+        <DialogHeader className="border-b border-border/50 px-4 pb-4 pt-8"><DialogTitle>{user.name} · Access</DialogTitle></DialogHeader>
         <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
           {emp && (
             <div className="flex items-center gap-2 text-[12px]">
@@ -100,9 +100,9 @@ export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }
                   {a.scope === "all_view" ? <Badge variant="secondary">ALL SHOP VIEW</Badge> : a.scope === "hide" ? <Badge variant="outline">{shopRole ? "ALL SHOP HIDE" : "Shop Scope: Not Assigned"}</Badge> : a.shopIds.length ? a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>) : <Badge variant="outline">Shop Scope: Not Assigned</Badge>}
                   {a.scope !== "hide" && (a.cashierIds.length ? a.cashierIds.map((id) => <Badge key={id} variant="outline">{cashierName(id)}</Badge>) : <Badge variant="outline">All Cashiers</Badge>)}
                 </div>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(a)}><Pencil className="mr-1 h-3.5 w-3.5" />Scope</Button>
-                  <Button size="sm" variant="outline" onClick={() => remove(a)}><Trash2 className="mr-1 h-3.5 w-3.5" />Remove</Button>
+                <div className="mt-2 flex items-center gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(a)}><Pencil className="mr-1 h-3.5 w-3.5" />Scope</Button>
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(a)}><Trash2 className="mr-1 h-3.5 w-3.5" />Remove</Button>
                 </div>
               </div>
             );
@@ -159,8 +159,8 @@ export function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border/50 px-4 py-3"><DialogTitle>{assign ? "Edit assignment" : "Assign role"}</DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
+        <DialogHeader className="border-b border-border/50 px-4 pb-4 pt-8"><DialogTitle>{assign ? "Edit assignment" : "Assign role"}</DialogTitle></DialogHeader>
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
           <section>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step 1 · Role</p>
@@ -229,8 +229,8 @@ export function EffectiveDialog({ user, data, onClose }: { user: U; data: Data; 
   const cashierName = (id: string) => data.cashiers.find((x) => x.id === id)?.name ?? "Cashier";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-border/50 px-4 py-3"><DialogTitle>{user.name} · Effective Access</DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
+        <DialogHeader className="border-b border-border/50 px-4 pb-4 pt-8"><DialogTitle>{user.name} · Effective Access</DialogTitle></DialogHeader>
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm">
           {user.isAdmin ? <p>Admin — full access to everything.</p> : !user.assigns.length ? <p className="text-muted-foreground">No roles — this user follows the old Roles &amp; Permission system.</p> : (
             <>

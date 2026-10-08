@@ -12,3 +12,5 @@
 
 - Rules By Ahsan is dynamic roles with per-assignment scope: rba_roles + rba_role_permissions (keys from src/lib/rba/registry.ts) say WHAT; rba_user_roles + rba_role_shop_scope/rba_role_cashier_scope say WHERE; a non-admin with an active assignment is controlled (default deny, union of active roles, scope checked per assignment) via rba_controlled/rba_has/rba_has_scoped/rba_entry_ok, user_can_access_shop, vault_can and pc_can_access — role names never drive logic and the legacy user_roles system stays untouched. rba_user_permissions/rba_user_shops/rba_user_settings.enabled are deprecated.
 - Employee login accounts are created/linked/reset/disabled only via src/lib/employee-login.functions.ts (admin-checked, ERP password RPC, audit to rba_audit_logs + entity_history); access still comes solely from Rules By Ahsan roles on the linked user — no second permission system.
+
+- Employee directory and detail routes reuse EmployeeProfile and presentation-only helpers; retain employee_entries totals and employee-wallet calculation sources so layout changes never create alternate financial logic.
