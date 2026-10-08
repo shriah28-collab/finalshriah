@@ -3,7 +3,7 @@ import { EmployeeWalletCard, useEmployeeWalletSummary } from "@/components/emplo
 import { EmployeeLoginCard, useEmployeeLogin, useEmployeeStatusToggle } from "@/components/employee-login-account";
 import { EmployeeRoleAccess, EmployeeManageRoles, useRbaAdminData, rolesOf } from "@/components/rba/employee-role-access";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { EmployeeEntryDialog, type EntryRow } from "@/components/employee-entry-
 import { EmployeeExpenseDialog } from "@/components/employee-expense-dialog";
 import { shareEmployeeEntry } from "@/components/employee-share-card";
 import { EmployeeEntryDetailDialog } from "@/components/employee-entry-detail-dialog";
-import { shareEmployeeStatementWhatsApp, downloadStatementImage, type StatementInput } from "@/components/employee-history-share";
+import { buildEmployeeStatementImage, shareStatementBlobWhatsApp, type StatementInput } from "@/components/employee-history-share";
 import { softDelete } from "@/lib/soft-delete";
 import { sendAuditEmail } from "@/lib/audit-email";
 
@@ -46,7 +46,8 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
   const [tab, setTab] = useState(initialTab === "wallet" ? "wallet" : "transactions");
   const [sheet, setSheet] = useState<null | "info" | "documents" | "activity">(initialTab === "access" ? "info" : initialTab === "documents" ? "documents" : initialTab === "activity" ? "activity" : null);
   const [manageOpen, setManageOpen] = useState(false);
-  const [txnFilter, setTxnFilter] = useState("all");
+  const [txnFilter, setTxnFilter] = useState("given");
+  const [statementBlob, setStatementBlob] = useState<Blob | null>(null);
   const [txnSearch, setTxnSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -94,6 +95,7 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
     },
   });
 
+  const { data: myUsername } = useQuery({ queryKey: ["my-username", user?.id], enabled: !!user?.id, queryFn: async () => { const { data } = await supabase.from("profiles").select("username,full_name").eq("id", user?.id ?? "").maybeSingle(); return (data as any)?.username || (data as any)?.full_name || user?.email || null; } });
   const login = useEmployeeLogin(isAdmin ? employee?.user_id : null);
   const linkedUser = rba.data?.users.find(u => u.id === employee?.user_id);
   const assignedRoles = rba.data ? rolesOf(linkedUser, rba.data) : [];
@@ -151,6 +153,13 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
     onError: (e: any) => toast.error(e.message || "Failed to delete employee"),
   });
 
+  const statementKey = employee ? `${employee.id}|${employee.mobile}|${login.data?.username}|${myUsername}|${entries.slice(0,10).map(e => e.id + e.amount).join(",")}|${totals.balance}` : "";
+  useEffect(() => {
+    if (!employee) return; let alive = true; setStatementBlob(null);
+    const t = setTimeout(() => { void buildEmployeeStatementImage({ employeeName: employee.name, shopName: employee.shop_name, mobile: employee.mobile, iqama: employee.iqama, employeeRef: employeeReference(employee.id), username: login.data?.username ?? null, generatedBy: myUsername ?? null, totalGiven: totals.given, totalReceived: totals.received, balance: totals.balance, entries: entries.slice(0, 10).map(e => ({ id: e.id, entry_type: e.entry_type, amount: Number(e.amount), txn_date: e.txn_date, notes: e.notes })) }).then(b => { if (alive) setStatementBlob(b); }).catch(() => {}); }, 300);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statementKey]);
   const visibleEntries = entries.filter(e => {
     if (txnFilter !== "all" && e.entry_type !== txnFilter) return false;
     const date = e.txn_date.slice(0,10);
@@ -175,17 +184,26 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
   }
 
   const periodTotals = visibleEntries.reduce((t, e) => { if (e.entry_type === "given") t.given += Number(e.amount); else t.received += Number(e.amount); return t; }, { given: 0, received: 0 });
-  const shareStatement = async () => { try { const res = await shareEmployeeStatementWhatsApp(statement); if (res.kind === "fallback-link") toast.message("WhatsApp opened. Image copied — paste it into the chat."); else if (res.kind === "unsupported") toast.message("Sharing not supported on this device.", { action: { label: "Download Image", onClick: () => downloadStatementImage(res.blob, res.fileName) } }); } catch (e: any) { toast.error(e?.message || "Failed to share statement"); } };
+  const shareStatement = async () => {
+    try {
+      const blob = statementBlob ?? await buildEmployeeStatementImage(statement);
+      const res = await shareStatementBlobWhatsApp(blob, statement);
+      if (res.kind === "fallback-link") toast.message("Statement image saved — attach it in the WhatsApp chat.");
+    } catch (e: any) { toast.error(e?.message || "Failed to share statement"); }
+  };
   const sheetCls = "max-w-lg max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none overflow-y-auto";
   const statement: StatementInput = {
     employeeName: employee.name,
     shopName: employee.shop_name,
     mobile: employee.mobile,
     iqama: employee.iqama,
-    totalGiven: periodTotals.given,
-    totalReceived: periodTotals.received,
-    balance: periodTotals.given - periodTotals.received,
-    entries: visibleEntries.map((e) => ({
+    employeeRef: employeeReference(employee.id),
+    username: login.data?.username ?? null,
+    generatedBy: myUsername ?? null,
+    totalGiven: totals.given,
+    totalReceived: totals.received,
+    balance: totals.balance,
+    entries: entries.slice(0, 10).map((e) => ({
       id: e.id,
       entry_type: e.entry_type,
       amount: Number(e.amount),
@@ -216,8 +234,9 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
         <TabsList className="grid h-auto w-full grid-cols-2 rounded-none border-b border-border/60 bg-transparent p-0">{[["transactions","Transactions"],["wallet","Employee Wallet"]].map(([v,l]) => <TabsTrigger key={v} value={v} className="h-11 rounded-none border-b-2 border-transparent text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{l}</TabsTrigger>)}</TabsList>
         <TabsContent value="transactions" className="mt-4 space-y-3">
           <EmployeeMoneyStrip items={[{ label: "Given", value: totals.given, tone: "text-destructive" }, { label: "Received", value: totals.received, tone: "text-success" }, { label: "Outstanding", value: totals.balance }]} />
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2"><Select value={dateFilter} onValueChange={setDateFilter}><SelectTrigger className="h-9 min-w-0 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All dates</SelectItem><SelectItem value="month">This Month</SelectItem><SelectItem value="prev_month">Previous Month</SelectItem><SelectItem value="custom">Custom Date Range</SelectItem></SelectContent></Select><Select value={txnFilter} onValueChange={setTxnFilter}><SelectTrigger className="h-9 min-w-0 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All Transactions</SelectItem><SelectItem value="given">Money Given</SelectItem><SelectItem value="received">Money Received</SelectItem></SelectContent></Select>
-            <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" className="h-9 rounded-lg" aria-label="Add entry"><Plus className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onClick={() => { setEntryType("given"); setEditEntry(null); setEntryOpen(true); }}><ArrowUpCircle className="h-4 w-4" />Money Given</DropdownMenuItem><DropdownMenuItem onClick={() => { setEntryType("received"); setEditEntry(null); setEntryOpen(true); }}><ArrowDownCircle className="h-4 w-4" />Money Received</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div>
+          <div className="grid grid-cols-2 rounded-xl bg-muted p-1">{([["given","Money Given"],["received","Money Received"]] as const).map(([v,l]) => <button key={v} type="button" onClick={() => setTxnFilter(v)} className={cn("h-9 rounded-lg text-sm font-medium transition-colors", txnFilter === v ? "bg-card text-primary shadow-sm" : "text-muted-foreground")}>{l}</button>)}</div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><Select value={dateFilter} onValueChange={setDateFilter}><SelectTrigger className="h-9 min-w-0 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All dates</SelectItem><SelectItem value="month">This Month</SelectItem><SelectItem value="prev_month">Previous Month</SelectItem><SelectItem value="custom">Custom Date Range</SelectItem></SelectContent></Select>
+            <Button size="sm" className="h-9 rounded-lg" onClick={() => { setEntryType(txnFilter === "received" ? "received" : "given"); setEditEntry(null); setEntryOpen(true); }}><Plus className="h-4 w-4" />{txnFilter === "received" ? "Add Received" : "Add Given"}</Button></div>
           {dateFilter === "custom" && <div className="grid grid-cols-2 gap-2"><Input type="date" aria-label="From date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-9 min-w-0" /><Input type="date" aria-label="To date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-9 min-w-0" /></div>}
           <div className="divide-y divide-border/60">{visibleEntries.map(e => { const given = e.entry_type === "given"; return <Button key={e.id} variant="ghost" data-record-id={e.id} className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-none px-0 py-3 text-left" onClick={() => setDetailEntry(e)}><span className="min-w-0"><span className="flex items-center gap-2 text-sm font-semibold">{given ? "Money Given" : "Money Received"}{e.attachment_url && <Paperclip className="h-3 w-3 shrink-0 text-muted-foreground" />}</span><span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">{new Date(e.created_at ?? e.txn_date).toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">{e.notes || `Ref ${e.id.slice(0,8).toUpperCase()}`}</span></span><SARAmount value={given ? -Number(e.amount) : Number(e.amount)} size="sm" showSign className={cn("shrink-0", given ? "text-destructive" : "text-success")} /></Button>; })}</div>
           {!visibleEntries.length && <p className="py-6 text-center text-sm text-muted-foreground">No matching transactions.</p>}
