@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { FeatureHint } from "@/components/feature-hint";
 import { useConfirm } from "@/hooks/use-confirm";
 import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -199,7 +200,7 @@ function WebsiteSettingsPage() {
           <p className="truncate text-xs text-muted-foreground">Manage customer website</p>
         </div>
         <a href="/store" target="_blank" rel="noreferrer">
-          <Button size="sm" variant="ghost" className="h-9 gap-1 rounded-full px-3 text-xs"><Eye className="h-4 w-4" /><span className="hidden sm:inline">Preview</span></Button>
+          <Button size="sm" variant="ghost" className="h-9 gap-1 rounded-full px-3 text-xs"><Eye className="h-4 w-4" /><span className="hidden sm:inline">Preview</span><FeatureHint id="g:/website-settings|Preview" /></Button>
         </a>
       </header>
 
@@ -481,10 +482,10 @@ function WebsiteSettingsPage() {
                 <RefreshCw className="h-4 w-4" /> Sync Products Now
               </Button>
               <Button variant="outline" className="gap-1" onClick={exportSettings}>
-                <Download className="h-4 w-4" /> Export Website Settings
+                <Download className="h-4 w-4" /> Export Website Settings <FeatureHint id="g:/website-settings|Export / Import settings" />
               </Button>
               <Button variant="outline" className="gap-1" onClick={() => fileRef.current?.click()}>
-                <Upload className="h-4 w-4" /> Import Website Settings
+                <Upload className="h-4 w-4" /> Import Website Settings <FeatureHint id="g:/website-settings|Export / Import settings" />
               </Button>
               <input
                 ref={fileRef}

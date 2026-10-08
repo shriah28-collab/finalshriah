@@ -16,6 +16,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ModalHeader, ModalBody, SummaryCard, DetailSection, DetailRow, ModalActions } from "@/components/ui/detail-modal";
 import { cn } from "@/lib/utils";
+import { FeatureHint } from "@/components/feature-hint";
 import { SAR } from "@/lib/format";
 import {
   attentionItems, nextReminder, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, remainingText, useVaultPermissions, vaultSignedUrl,
@@ -282,7 +283,7 @@ function CompanyVaultPage() {
                 <option value="urgent">Most urgent</option><option value="expiry">Expiry date</option><option value="added">Recently added</option>
                 <option value="updated">Recently updated</option><option value="name">Name</option>
               </NSelect>
-              <Button variant="outline" size="icon" className={cn("h-10 w-10 rounded-full", showFilters && "bg-muted")} onClick={() => setShowFilters((s) => !s)} aria-label="Filters"><SlidersHorizontal className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" className={cn("h-10 w-10 rounded-full", showFilters && "bg-muted")} onClick={() => setShowFilters((s) => !s)} aria-label="Filters"><SlidersHorizontal className="h-4 w-4" /></Button><FeatureHint id="g:/company-vault|Filter & sort" />
             </>
           )}
         </div>
@@ -434,7 +435,7 @@ function CompanyVaultPage() {
         <button onClick={() => setAddOpen(true)}
           className="fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition hover:scale-[1.03] active:scale-95 sm:right-8"
           style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
-          <Plus className="h-5 w-5" />Add
+          <Plus className="h-5 w-5" />Add<FeatureHint id="g:/company-vault|+ Add" className="text-primary-foreground/70" />
         </button>
       )}
       <AddVaultDialog open={addOpen} onOpenChange={setAddOpen} data={data} canDoc={can("add_documents")} canTxn={can("add_transactions")}

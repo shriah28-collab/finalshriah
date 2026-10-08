@@ -37,6 +37,7 @@ import {
 import { exportPriceCompareExcel, exportPriceComparePDF, sharePriceCompareWhatsApp } from "@/lib/price-compare/export";
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { FeatureHint } from "@/components/feature-hint";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
 
@@ -198,6 +199,7 @@ function PriceCompareInner() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full"><MoreVertical className="h-5 w-5" /></Button>
             </DropdownMenuTrigger>
+            <FeatureHint id="g:/price-compare|Export & share" />
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 disabled={!product || !history.length}
@@ -304,7 +306,7 @@ function PriceCompareInner() {
                   )}
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Filters
+                  Filters <FeatureHint id="g:/price-compare|Price history" />
                   {activeFilterCount > 0 && (
                     <span className="ml-1 rounded-full bg-primary text-primary-foreground text-[10px] px-1.5 py-0">
                       {activeFilterCount}
@@ -695,7 +697,7 @@ function LandingView({
           </Button>
           <Button onClick={onAdd} className="h-11 rounded-2xl gap-2">
             <Plus className="h-4 w-4" />
-            Add Product
+            Add Product <FeatureHint id="g:/price-compare|Add product / Add price record" className="text-primary-foreground/70" />
           </Button>
         </div>
       </div>
