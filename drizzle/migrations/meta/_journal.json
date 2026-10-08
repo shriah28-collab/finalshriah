@@ -225,6 +225,13 @@
       "when": 1791417983639,
       "tag": "0031_employee_active_status",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1791463225729,
+      "tag": "0032_purchaser_management_step1",
+      "breakpoints": true
     }
   ]
 }
