@@ -17,6 +17,8 @@ import { supabase } from "@/integrations/supabase/client";
 export type EmployeeBalanceRow = {
   id: string;
   name: string;
+  status?: string | null;
+  user_id?: string | null;
   shop_id: string | null;
   shop_name: string | null;
   mobile: string | null;
@@ -30,7 +32,7 @@ export type EmployeeBalanceRow = {
 export async function fetchEmployeeBalances(): Promise<EmployeeBalanceRow[]> {
   const { data: emps, error } = await (supabase as any)
     .from("employees")
-    .select("id, name, shop_id, shop_name, mobile, iqama")
+    .select("id, name, shop_id, shop_name, mobile, iqama, status, user_id")
     .eq("is_deleted", false)
     .order("name");
   if (error) throw error;

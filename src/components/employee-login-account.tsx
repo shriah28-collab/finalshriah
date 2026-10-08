@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { useConfirm } from "@/hooks/use-confirm";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -37,7 +38,7 @@ export function useEmployeeLogin(userId: string | null | undefined) {
   return useQuery({
     queryKey: ["employee-login", userId],
     enabled: !!userId,
-    queryFn: () => fn({ data: { user_id: userId! } }),
+    queryFn: () => { if (!userId) throw new Error("No login linked"); return fn({ data: { user_id: userId } }); },
   });
 }
 
@@ -158,11 +159,12 @@ function RenameDialog({ employeeId, current, onClose, onSaved }: { employeeId: s
 export function useEmployeeStatusToggle() {
   const qc = useQueryClient();
   const fn = useServerFn(setEmployeeStatus);
+  const confirmStatus = useConfirm();
   return async (emp: { id: string; name: string }, active: boolean) => {
     const msg = active
       ? `Activate ${emp.name}? They can sign in again with their existing account.`
       : `Make ${emp.name} inactive?\n\nThis employee will no longer be able to log in, but all Employee data, Wallet history and assigned Roles will be preserved.`;
-    if (!window.confirm(msg)) return false;
+    if (!(await confirmStatus({ title: active ? "Activate employee?" : "Make employee inactive?", description: msg, confirmText: active ? "Activate" : "Make Inactive", tone: active ? "safe" : "warning" }))) return false;
     try {
       await fn({ data: { employee_id: emp.id, active } });
       toast.success(active ? "Employee activated" : "Employee made inactive");

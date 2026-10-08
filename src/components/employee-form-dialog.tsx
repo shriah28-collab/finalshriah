@@ -32,6 +32,7 @@ export type EmployeeRow = {
   iqama: string | null;
   notes: string | null;
   attachment_url: string | null;
+  created_at?: string | null;
   monthly_salary?: number | null;
   status?: string | null;
   user_id?: string | null;

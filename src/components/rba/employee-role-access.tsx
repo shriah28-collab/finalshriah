@@ -54,7 +54,7 @@ export function EmployeeRoleAccess({ userId, compact }: { userId: string | null 
   const [eff, setEff] = useState(false);
   if (!isAdmin) return null;
   const wrap = (c: React.ReactNode) => (
-    <div className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
+    <div className="space-y-4">
       <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /><p className="text-sm font-semibold">Role &amp; Access</p></div>
       {c}
     </div>
@@ -68,7 +68,7 @@ export function EmployeeRoleAccess({ userId, compact }: { userId: string | null 
   return wrap(
     <>
       <div className="flex flex-wrap gap-1">
-        {roles.length ? roles.map((r) => <Badge key={r.id} variant={r.off ? "outline" : "default"}>{r.name}{r.off ? " — Disabled" : ""}</Badge>)
+        {roles.length ? roles.map((r) => <Badge key={r.id} variant={r.off ? "outline" : "secondary"}>{r.name}{r.off ? " — Disabled" : ""}</Badge>)
           : <Badge variant="outline">No Role Assigned</Badge>}
       </div>
       {!roles.length && (
@@ -76,6 +76,7 @@ export function EmployeeRoleAccess({ userId, compact }: { userId: string | null 
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />This employee currently has no access role assigned.
         </p>
       )}
+      <div className="divide-y divide-border/60">{user.assigns.map(a => { const r = roles.find(r => r.id === a.id); return <div key={a.id} className="py-3"><div className="flex items-center justify-between gap-3"><p className="min-w-0 break-words text-sm font-medium">{r?.name}</p><Badge variant="outline" className="shrink-0 rounded-full text-[10px]">{r?.off ? "Disabled" : "Active"}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{a.scope === "all_view" ? "All Shops" : a.scope === "hide" ? "All Shop Hide" : a.shopIds.length ? `${data.shops.find(s => s.id === a.shopIds[0])?.name ?? "Shop"}${a.shopIds.length > 1 ? ` +${a.shopIds.length - 1}` : ""}` : "Shop scope not assigned"} · {a.scope === "hide" ? "No shop visibility" : a.cashierIds.length ? `${a.cashierIds.length} selected cashiers` : a.scope === "specific" && !a.shopIds.length ? "Cashier scope not assigned" : "All Cashiers"}</p></div>; })}</div>
       <p className="text-[12px] text-muted-foreground">Shop scope: <span className="font-medium text-foreground">{shopScopeText(user, data)}</span></p>
       {!compact && roles.length > 0 && (
         <div className="grid grid-cols-4 gap-1.5">
@@ -84,9 +85,9 @@ export function EmployeeRoleAccess({ userId, compact }: { userId: string | null 
           ))}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => setManage(true)}><ShieldCheck className="mr-1 h-3.5 w-3.5" />Manage Roles</Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => setEff(true)}><Eye className="mr-1 h-3.5 w-3.5" />View Full Access</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setEff(true)}><Eye className="mr-1 h-3.5 w-3.5" />View Full Access</Button>
       </div>
       {manage && <ManageAccessDialog user={user} data={data} onClose={() => setManage(false)} refresh={refresh} onEffective={() => { setManage(false); setEff(true); }} />}
       {eff && <EffectiveDialog user={user} data={data} onClose={() => setEff(false)} />}

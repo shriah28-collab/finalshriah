@@ -37,7 +37,7 @@ export function EmployeeEntryDetailDialog({
   if (!entry) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
           <DialogHeader><DialogTitle>Entry</DialogTitle></DialogHeader>
           <p className="py-6 text-center text-sm text-muted-foreground">Entry not available.</p>
         </DialogContent>
@@ -50,7 +50,7 @@ export function EmployeeEntryDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <div className={cn(
@@ -60,12 +60,12 @@ export function EmployeeEntryDetailDialog({
               {isGiven ? <ArrowUpCircle className="h-4 w-4" /> : <ArrowDownCircle className="h-4 w-4" />}
             </div>
             <span>{isGiven ? "Money Given" : "Money Received"}</span>
-            <Badge variant="outline" className="ml-auto text-[10px]">{employeeName}</Badge>
+            <Badge variant="outline" className="ml-auto max-w-28 truncate text-[10px]">{employeeName}</Badge>
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="rounded-2xl border border-border/60 bg-muted/30 p-4 text-center">
+          <div className="py-4 text-center">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Amount</p>
             <SARAmount
               value={Number(entry.amount)}
@@ -77,9 +77,10 @@ export function EmployeeEntryDetailDialog({
           </div>
 
           <div className="space-y-2 rounded-xl border border-border/40 p-3 text-xs">
-            <Row icon={<CalendarDays className="h-3.5 w-3.5" />} label="Date">
-              {new Date(entry.txn_date).toLocaleDateString()}
+            <Row icon={<CalendarDays className="h-3.5 w-3.5" />} label="Date & time">
+              {new Date(entry.txn_date).toLocaleDateString()}{entry.created_at ? ` · ${new Date(entry.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
             </Row>
+            <Row icon={<FileText className="h-3.5 w-3.5" />} label="Reference">{entry.id.slice(0, 8).toUpperCase()}</Row>
             {entry.notes && (
               <Row icon={<FileText className="h-3.5 w-3.5" />} label="Notes">
                 <span className="whitespace-pre-wrap">{entry.notes}</span>
@@ -117,12 +118,12 @@ export function EmployeeEntryDetailDialog({
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Button size="sm" variant="outline" onClick={onShare}>
+            <Button size="sm" variant="ghost" onClick={onShare}>
               <Share2 className="h-3.5 w-3.5" /> Share
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               className="border-success/40 text-success hover:bg-success/10"
               onClick={async () => {
                 await shareToWhatsApp({
@@ -145,13 +146,13 @@ export function EmployeeEntryDetailDialog({
             >
               <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
             </Button>
-            <EditHistoryButton entityType="employee_entries" entityId={entry.id} label="History" variant="outline" />
+            <EditHistoryButton entityType="employee_entries" entityId={entry.id} label="History" variant="ghost" />
             {isAdmin && (
               <>
-                <Button size="sm" variant="outline" onClick={onEdit}>
+                <Button size="sm" variant="ghost" onClick={onEdit}>
                   <Pencil className="h-3.5 w-3.5" /> Edit
                 </Button>
-                <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={onDelete}>
+                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onDelete}>
                   <Trash2 className="h-3.5 w-3.5" /> Delete
                 </Button>
               </>

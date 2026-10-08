@@ -3,6 +3,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { useUserAccess } from "@/hooks/use-user-access";
 
 export const Route = createFileRoute("/")({
+  head: () => ({ meta: [
+    { title: "Workspace — Shriah ERP" }, { name: "description", content: "Your Shriah business workspace." },
+    { property: "og:title", content: "Workspace — Shriah ERP" }, { property: "og:description", content: "Open your permitted Shriah workspace." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: RoleBasedHome,
 });
 
