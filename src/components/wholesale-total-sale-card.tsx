@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -90,7 +91,7 @@ export function WholesaleTotalSaleCard() {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-            Total Sale
+            Total Sale <FeatureHint id="wh.totalSale" />
           </p>
           <p className="mt-1 text-2xl font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400">
             {isFetching ? "…" : fmtSAR(total)}

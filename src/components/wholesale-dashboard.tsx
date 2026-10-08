@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -238,7 +239,7 @@ function FinancialSummaryCard({
           className="flex items-center gap-1 rounded-full bg-background/70 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-background active:scale-95"
         >
           <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin text-primary" : ""}`} />
-          Refresh
+          Refresh <FeatureHint id="wh.refresh" />
         </button>
       </div>
 
@@ -254,7 +255,7 @@ function FinancialSummaryCard({
       </div>
       {d && d.wholesaleExpenses > 0 && (
         <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2 text-[11px]">
-          <span className="text-muted-foreground">Wholesale expenses <b className="tabular-nums text-foreground">{fmt(d.wholesaleExpenses)}</b></span>
+          <span className="text-muted-foreground"><FeatureHint id="wh.expenses" className="mr-1" />Wholesale expenses <b className="tabular-nums text-foreground">{fmt(d.wholesaleExpenses)}</b></span>
           <span className="text-muted-foreground">Net after expense <b className={d.netAfterExpenses >= 0 ? "tabular-nums text-emerald-600" : "tabular-nums text-rose-600"}>{fmt(d.netAfterExpenses)}</b></span>
         </div>
       )}
@@ -336,7 +337,7 @@ function ProfitCard() {
             </div>
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Net Profit · {PERIOD_LABEL[period]}
+                Net Profit · {PERIOD_LABEL[period]} <FeatureHint id="wh.netProfit" />
               </p>
               <p className="truncate text-[18px] font-bold leading-tight tabular-nums text-emerald-600 dark:text-emerald-400">
                 {b ? fmt(b.net) : "—"}
