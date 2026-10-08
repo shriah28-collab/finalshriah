@@ -12,8 +12,9 @@ import { AssignmentsPanel } from "@/components/purchaser/assignments-panel";
 import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/shop-settings-panels";
 import { BalanceCards, DailyEntriesTab, OverdueBanner, PendingInbox } from "@/components/purchaser/daily-entries";
 import { VerificationTab, HistoryTab } from "@/components/purchaser/verification";
-import { AdminRecordReturnDialog, GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
-import { useBalance, useMe } from "@/lib/purchaser/ledger-api";
+import { AdminOwnFundDialog, AdminOwnReturnDialog, AdminRecordReturnDialog, GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
+import { useBalance, useLedgerEntries, useMe } from "@/lib/purchaser/ledger-api";
+import { formatSAR } from "@/lib/purchaser/money";
 import { riyadhToday } from "@/lib/purchaser/money";
 
 export const Route = createFileRoute("/_app/purchaser-management")({
@@ -96,48 +97,66 @@ function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void })
   const { data: companies = [] } = useCompanies(keys.has("companies.view"));
   const [shop, setShop] = useState("");
   const [pid, setPid] = useState("");
+  const { data: me0 } = useMe();
   const uMap = new Map(users.map((u) => [u.id, u]));
   const sMap = new Map(shops.map((s) => [s.id, s.name]));
   const purchasers = (data?.assignments ?? []).filter((a) => a.is_active && a.responsibility === "purchaser" && (!shop || a.shop_ids.includes(shop)));
-  const sel = purchasers.find((p) => p.user_id === pid) ?? purchasers[0];
+  const isAdmin0 = !!acc?.is_admin;
+  const [view, setView] = useState<"mine" | "purchaser" | "all">("mine");
+  const own = isAdmin0 && view === "mine";
+  const sel = purchasers.filter((p) => !isAdmin0 || p.user_id !== me0).find((p) => p.user_id === pid) ?? purchasers.filter((p) => !isAdmin0 || p.user_id !== me0)[0];
   const names = (kind: "managers" | "verifiers") => sel ? (data?.[kind] ?? []).filter((m) => m.is_active && m.purchaser_user_id === sel.user_id).map((m) => userLabel(uMap.get(m.other_user_id))) : [];
   const mgr = names("managers"), ver = names("verifiers");
   const activeCompanies = companies.filter((c) => c.is_active).length;
   const steps = [!!sel, mgr.length > 0, ver.length > 0, !!sel?.shop_ids.length, activeCompanies > 0];
   const done = steps.filter(Boolean).length;
 
-  const { data: me } = useMe();
-  const balShop = sel ? (shop && sel.shop_ids.includes(shop) ? shop : sel.shop_ids[0]) : undefined;
-  const { data: bal } = useBalance(sel?.user_id, balShop, riyadhToday());
-  const [dlg, setDlg] = useState<"" | "give" | "purchase" | "return" | "request" | "admin_return">("");
+  const me = me0;
+  const balShop = own ? (shop || shops[0]?.id) : sel ? (shop && sel.shop_ids.includes(shop) ? shop : sel.shop_ids[0]) : undefined;
+  const balOwner = own ? me ?? undefined : sel?.user_id;
+  const { data: bal } = useBalance(view === "all" ? undefined : balOwner, balShop, riyadhToday());
+  const [dlg, setDlg] = useState<"" | "give" | "purchase" | "return" | "request" | "admin_return" | "own_fund" | "own_return">("");
   const isAdmin = !!acc?.is_admin; const isPur = !!acc?.responsibilities.includes("purchaser");
   const isSelf = sel?.user_id === me;
-  const ACTIONS = ([
+  const ACTIONS = (own ? ([
+    ["own_fund", "My Cash Received", ArrowDownCircle, true],
+    ["purchase", "Add Purchase (My Own)", PackagePlus, true],
+    ["own_return", "Return My Cash", ArrowUpCircle, true],
+  ] as const) : view === "all" ? ([] as const) : ([
     ["give", "Give Cash", ArrowDownCircle, keys.has("cash.give") && !isSelf],
     ["purchase", "Add Purchase", PackagePlus, (keys.has("purchases.create") && isPur) || isAdmin],
     ["return", "Return Cash", ArrowUpCircle, keys.has("returns.create") && isPur],
     ["admin_return", "Receive Cash Return (Admin)", ArrowUpCircle, isAdmin],
     ["request", "Request Cash", ArrowDownCircle, keys.has("cash.request") && isPur],
-  ] as const).filter((x) => x[3]);
+  ] as const)).filter((x) => x[3]);
 
   return (
     <div className="space-y-4">
+      {isAdmin0 && (
+        <div className="flex gap-1 rounded-2xl bg-muted/60 p-1">
+          {([["mine", "My Own Ledger"], ["purchaser", "Select Purchaser"], ["all", "All Purchasers / Summary"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setView(k)} className={cn("flex-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold", view === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <select value={shop} onChange={(e) => { setShop(e.target.value); setPid(""); }} className="h-10 rounded-xl border border-border bg-background px-3 text-sm">
           <option value="">All my shops</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <select value={sel?.user_id ?? ""} onChange={(e) => setPid(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm" disabled={!purchasers.length}>
+        {!own && view !== "all" && <select value={sel?.user_id ?? ""} onChange={(e) => setPid(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm" disabled={!purchasers.length}>
           {!purchasers.length && <option value="">No purchaser available</option>}
-          {purchasers.map((p) => <option key={p.id} value={p.user_id}>{userLabel(uMap.get(p.user_id))}</option>)}
-        </select>
+          {purchasers.filter((p) => !isAdmin0 || p.user_id !== me).map((p) => <option key={p.id} value={p.user_id}>{userLabel(uMap.get(p.user_id))}</option>)}
+        </select>}
       </div>
 
       <PendingInbox />
       <section>
-        <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Today's balance{sel && balShop ? ` · ${userLabel(uMap.get(sel.user_id))} · ${sMap.get(balShop) ?? "Shop"}` : ""} <FeatureHint id="pm.fin" /></p>
-        {sel && balShop ? <><OverdueBanner date={bal?.overdue_date} /><div className="mt-2"><BalanceCards b={bal} /></div></>
+        {view === "all" ? <AllSummary shop={shop} name={(id) => userLabel(uMap.get(id))} me={me} /> : <>
+        <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{own ? `My balance today${balShop ? ` · ${sMap.get(balShop) ?? "Shop"}` : ""}` : "Today's balance"}{!own && sel && balShop ? ` · ${userLabel(uMap.get(sel.user_id))} · ${sMap.get(balShop) ?? "Shop"}` : ""} <FeatureHint id="pm.fin" /></p>
+        {(own ? !!me && !!balShop : sel && balShop) ? <><OverdueBanner date={bal?.overdue_date} /><div className="mt-2"><BalanceCards b={bal} /></div></>
           : <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Choose a Purchaser with an assigned shop to see the live balance.</p>}
-        {bal && <p className="mt-2 text-[11px] text-muted-foreground">Valid purchase entries today: {bal.purchase_count} · all awaiting verification (Step 3).</p>}
+        {bal && <p className="mt-2 text-[11px] text-muted-foreground">Valid purchase entries today: {bal.purchase_count}{bal.ledger_id ? "" : " · no ledger opened yet today"}. Verification and closing status are in the Verification tab.</p>}
+        </>}
       </section>
 
       <section>
@@ -152,7 +171,9 @@ function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void })
         </div>
       </section>
       <GiveCashDialog open={dlg === "give"} onClose={() => setDlg("")} purchaser={sel?.user_id} shop={balShop} />
-      <PurchaseDialog open={dlg === "purchase"} onClose={() => setDlg("")} purchaser={isAdmin ? sel?.user_id : undefined} shop={balShop} />
+      <PurchaseDialog open={dlg === "purchase"} onClose={() => setDlg("")} purchaser={isAdmin ? (own ? me ?? undefined : sel?.user_id) : undefined} shop={balShop} />
+      <AdminOwnFundDialog open={dlg === "own_fund"} onClose={() => setDlg("")} shop={balShop} />
+      <AdminOwnReturnDialog open={dlg === "own_return"} onClose={() => setDlg("")} shop={balShop} />
       <AdminRecordReturnDialog open={dlg === "admin_return"} onClose={() => setDlg("")} purchaser={sel?.user_id} shop={balShop} />
       <ReturnCashDialog open={dlg === "return"} onClose={() => setDlg("")} />
       <RequestCashDialog open={dlg === "request"} onClose={() => setDlg("")} />
@@ -174,6 +195,35 @@ function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void })
         </div>
         {done < steps.length && <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">Setup required: assign a Purchaser with shops, a Manager and a Verifier, and add at least one active company in Management.</p>}
       </section>
+    </div>
+  );
+}
+
+function AllSummary({ shop, name, me }: { shop: string; name: (id: string) => string; me?: string | null }) {
+  const { data, isLoading } = useLedgerEntries({ date: riyadhToday(), shop: shop || undefined });
+  if (isLoading) return <div className="h-24 animate-pulse rounded-2xl bg-muted" />;
+  const rows = new Map<string, { owner: string; admin: boolean; received: number; purchases: number; returned: number; pending: number }>();
+  const get = (id: string, admin: boolean) => { const k = id + (admin ? ":a" : ""); if (!rows.has(k)) rows.set(k, { owner: id, admin, received: 0, purchases: 0, returned: 0, pending: 0 }); return rows.get(k)!; };
+  for (const t of data?.transfers ?? []) if (t.status === "confirmed") get(t.purchaser_user_id, t.owner_type === "admin").received += t.amount_halalas;
+  for (const p of data?.purchases ?? []) if (p.status === "valid") { const r = get(p.purchaser_user_id, p.owner_type === "admin"); r.purchases += p.amount_halalas; if (p.verification_status !== "verified") r.pending++; }
+  for (const x of data?.returns ?? []) if (x.status === "confirmed") get(x.purchaser_user_id, x.owner_type === "admin").returned += x.amount_halalas;
+  const list = [...rows.values()];
+  const tot = list.reduce((a, r) => ({ received: a.received + r.received, purchases: a.purchases + r.purchases, returned: a.returned + r.returned }), { received: 0, purchases: 0, returned: 0 });
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Today — combined summary (each ledger kept separate)</p>
+      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded-xl bg-muted/50 p-2">Received<br /><b>{formatSAR(tot.received)}</b></div>
+        <div className="rounded-xl bg-muted/50 p-2">Purchases<br /><b>{formatSAR(tot.purchases)}</b></div>
+        <div className="rounded-xl bg-muted/50 p-2">Returned<br /><b>{formatSAR(tot.returned)}</b></div>
+      </div>
+      {!list.length && <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">No ledger activity today.</p>}
+      {list.map((r) => (
+        <div key={r.owner + r.admin} className="flex items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs">
+          <span className="min-w-0 flex-1 truncate font-semibold">{name(r.owner)}{r.admin && <span className="ml-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">{r.owner === me ? "My Own Ledger" : "Admin Ledger"}</span>}</span>
+          <span className="text-muted-foreground">Bal <b className="text-foreground">{formatSAR(r.received - r.purchases - r.returned)}</b>{r.pending ? ` · ${r.pending} unverified` : ""}</span>
+        </div>
+      ))}
     </div>
   );
 }
