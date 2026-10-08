@@ -92,6 +92,17 @@ export function useUserAccess(): UserAccess {
     },
   });
 
+  // Purchaser Management: page opens only when the backend says so (admin, RBA key or active assignment).
+  const { data: pmView = false, isLoading: pmLoading } = useQuery({
+    queryKey: ["pm-access", user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await (supabase as any).rpc("pm_my_access");
+      return Array.isArray(data?.keys) && data.keys.includes("view");
+    },
+  });
+
   const isSuperAdmin = roles.includes("super_admin");
   // Treat super_admin as admin everywhere (existing has_role('admin') checks already apply
   // to anyone with the admin row, and super_admins also keep their admin row from the migration).
@@ -100,9 +111,13 @@ export function useUserAccess(): UserAccess {
   const rbaActive = !!rba?.enabled && !isAdmin;
   // Rules By Ahsan users: a page opens only when its "View page" permission is granted (default deny).
   const legacyAllowed = computeAllowedPages(roles, grants);
-  const allowed: PageKey[] = rbaActive
+  const allowedBase: PageKey[] = rbaActive
     ? ALL_PAGES.map((p) => p.key).filter((k) => { const vk = PAGE_VIEW_KEY[k]; return !!vk && rba!.keys.has(vk); })
     : legacyAllowed;
+  const allowed: PageKey[] = [
+    ...allowedBase.filter((k) => k !== "purchaser-management"),
+    ...(pmView ? (["purchaser-management"] as PageKey[]) : []),
+  ];
   const isManager = roles.includes("manager");
   const isAccountant = roles.includes("accountant");
   const isCashier = roles.includes("cashier");
@@ -159,8 +174,8 @@ export function useUserAccess(): UserAccess {
     canVerify, canAddPurchase, canAddCashIn, canHandover,
     allowed,
     shopIds: effShopIds, hasAllShops, canAccessShop,
-    loading: !user || rolesLoading || grantsLoading || shopsLoading || rbaLoading,
-    hasPage: (k) => isAdmin || allowed.includes(k),
+    loading: !user || rolesLoading || grantsLoading || shopsLoading || rbaLoading || pmLoading,
+    hasPage: (k) => (k === "purchaser-management" ? pmView : isAdmin || allowed.includes(k)),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),
     canShop: (key: string, shopId?: string | null, cashierId?: string | null) =>

@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Store, FileBarChart, Settings, Wallet,
   Menu, X, ChevronRight, ChevronLeft, Sparkles, Users, ShieldCheck, LogOut, HardDriveDownload,
   Package, ShoppingCart, ClipboardList, AlertTriangle, ArrowDownCircle, ArrowUpCircle, BookOpen, Workflow, Bell, Home,
-  Globe, CalendarCheck, CalendarRange, TrendingUp, Building2, Lock, PanelLeftClose, PanelLeftOpen, Undo2, Receipt, Truck, FolderLock,
+  Globe, CalendarCheck, CalendarRange, TrendingUp, Building2, Lock, PanelLeftClose, PanelLeftOpen, Undo2, Receipt, Truck, FolderLock, ShoppingBasket,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,6 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Workspace",
     items: [
       { to: "/finance-workflow",  label: "Finance Workflow",  icon: Workflow,      pageKey: "finance-workflow" },
+      { to: "/purchaser-management", label: "Purchaser Management", icon: ShoppingBasket, pageKey: "purchaser-management" },
       { to: "/company-vault",     label: "Company Vault",     icon: FolderLock,    pageKey: "company-vault" },
       { to: "/daily-closing",     label: "Daily Closing",     icon: CalendarCheck, pageKey: "daily-closing" },
       { to: "/monthly-snapshot",  label: "Monthly Snapshot",  icon: CalendarRange, pageKey: "reports" },

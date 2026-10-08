@@ -15,3 +15,4 @@
 
 - Employee directory and detail routes reuse EmployeeProfile and presentation-only helpers; retain employee_entries totals and employee-wallet calculation sources so layout changes never create alternate financial logic.
 - In-app help: tooltips use `FeatureHint` ids from src/lib/feature-hints.ts; header Feature Guides come from src/lib/page-guides/* keyed by route id and may reference hint ids — one documentation source, never changes feature behavior.
+- Purchaser Management access is decided only by `pm_has(uid, key)` (admin, Rules By Ahsan `purchaser_mgmt.*` key, or active `purchaser_assignments` responsibility) and surfaced to the UI via `pm_my_access()`; shop scope on assignments can never exceed existing `user_can_access_shop` — one backend source of truth, no role-name logic.

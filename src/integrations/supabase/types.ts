@@ -2332,6 +2332,304 @@ export type Database = {
         }
         Relationships: []
       }
+      purchaser_assignment_shops: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          created_by: string | null
+          shop_id: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          created_by?: string | null
+          shop_id: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          created_by?: string | null
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_assignment_shops_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_assignment_shops_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchaser_assignments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          notes: string | null
+          responsibility: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          responsibility: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          responsibility?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      purchaser_companies: {
+        Row: {
+          code: string | null
+          code_norm: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          name_norm: string | null
+          phone: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          code?: string | null
+          code_norm?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          name_norm?: string | null
+          phone?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          code?: string | null
+          code_norm?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_norm?: string | null
+          phone?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      purchaser_manager_mappings: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          manager_user_id: string
+          purchaser_user_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          manager_user_id: string
+          purchaser_user_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          manager_user_id?: string
+          purchaser_user_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_manager_mappings_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_manager_mappings_manager_user_id_fkey"
+            columns: ["manager_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_manager_mappings_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_manager_mappings_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      purchaser_module_settings: {
+        Row: {
+          accounting_mode: string
+          business_timezone: string
+          daily_reconciliation_required: boolean
+          entry_verification_required: boolean
+          final_lock_required: boolean
+          id: number
+          manager_return_confirmation_required: boolean
+          opening_balance_zero: boolean
+          purchaser_confirmation_required: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accounting_mode?: string
+          business_timezone?: string
+          daily_reconciliation_required?: boolean
+          entry_verification_required?: boolean
+          final_lock_required?: boolean
+          id?: number
+          manager_return_confirmation_required?: boolean
+          opening_balance_zero?: boolean
+          purchaser_confirmation_required?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accounting_mode?: string
+          business_timezone?: string
+          daily_reconciliation_required?: boolean
+          entry_verification_required?: boolean
+          final_lock_required?: boolean
+          id?: number
+          manager_return_confirmation_required?: boolean
+          opening_balance_zero?: boolean
+          purchaser_confirmation_required?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      purchaser_verifier_mappings: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          purchaser_user_id: string
+          updated_at: string
+          updated_by: string | null
+          verifier_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          purchaser_user_id: string
+          updated_at?: string
+          updated_by?: string | null
+          verifier_user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          purchaser_user_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          verifier_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_verifier_mappings_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_verifier_mappings_purchaser_user_id_fkey"
+            columns: ["purchaser_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "purchaser_verifier_mappings_verifier_user_id_fkey"
+            columns: ["verifier_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_verifier_mappings_verifier_user_id_fkey"
+            columns: ["verifier_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       rba_audit_logs: {
         Row: {
           action_type: string
@@ -7693,6 +7991,35 @@ export type Database = {
       }
       next_stock_transfer_no: { Args: never; Returns: string }
       pc_can_access: { Args: { _user: string }; Returns: boolean }
+      pm_can_see_user: {
+        Args: { _subject: string; _viewer: string }
+        Returns: boolean
+      }
+      pm_has: { Args: { _key: string; _uid: string }; Returns: boolean }
+      pm_has_resp: { Args: { _resp: string; _uid: string }; Returns: boolean }
+      pm_is_admin: { Args: { _uid: string }; Returns: boolean }
+      pm_list_shops: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
+      pm_list_users: {
+        Args: never
+        Returns: {
+          email: string
+          full_name: string
+          id: string
+          is_disabled: boolean
+          username: string
+        }[]
+      }
+      pm_my_access: { Args: never; Returns: Json }
+      pm_user_shop_ok: {
+        Args: { _shop: string; _user: string }
+        Returns: boolean
+      }
       pos_customer_balance: {
         Args: { _customer_id: string }
         Returns: {
