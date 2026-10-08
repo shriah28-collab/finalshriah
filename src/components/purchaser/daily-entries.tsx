@@ -1,8 +1,12 @@
 // Step 2 — live balance cards, pending inbox, Daily Entries timeline and company-wise summary.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { ExportDialog } from "@/components/purchaser/reports";
+import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, PackagePlus, Plus, Search, SlidersHorizontal, Wallet, XCircle,
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, ChevronRight, Download, Lock, PackagePlus, Pencil, Plus, Search, Share2, Trash2, SlidersHorizontal, Wallet, XCircle,
 } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
@@ -119,16 +123,16 @@ const KIND_META: Record<Kind, { label: string; icon: any; tone: string }> = {
   request: { label: "Cash Request", icon: HandCoins, tone: "text-violet-600 bg-violet-500/10" },
 };
 
-type Filters = { date: string; shop: string; pur: string; sub: (typeof SUBS)[number][0]; status: string; sort: string };
+type Filters = { date: string; shop: string; pur: string; sub: (typeof SUBS)[number][0]; status: string; sort: string; pay: string };
 const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highest amount"], ["low", "Lowest amount"]] as const;
 
 export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const ctx = usePmCtx();
   const { data: companies = [] } = useCompanies();
   const cMap = useMemo(() => new Map(companies.map((c) => [c.id, c.name])), [companies]);
-  const defaults: Filters = { date: riyadhToday(), shop: "", pur: "", sub: "all", status: "", sort: "new" };
+  const defaults: Filters = { date: riyadhToday(), shop: "", pur: "", sub: "all", status: "", sort: "new", pay: "" };
   const [f, setF] = useState<Filters>(defaults);
-  const { date, shop, pur, sub, status, sort } = f;
+  const { date, shop, pur, sub, status, sort, pay } = f;
   const [q, setQ] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
@@ -148,16 +152,32 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
     return out
       .filter((e) => sub === "all" || e.kind === sub)
       .filter((e) => !status || e.status === status)
+      .filter((e) => !pay || (e.kind === "purchase" && (e.raw.payment_type ?? "cash") === pay))
       .filter((e) => !term || hay(e).includes(term))
       .sort((a, b) => sort === "new" ? b.at.localeCompare(a.at) : sort === "old" ? a.at.localeCompare(b.at) : sort === "high" ? b.amount - a.amount : a.amount - b.amount);
-  }, [data, sub, status, sort, ctx, cMap, q]);
+  }, [data, sub, status, sort, ctx, cMap, q, pay]);
 
   const shopOpts = [...new Set([...ctx.myShops, ...ctx.myPurchasers.flatMap((a) => a.shop_ids), ...(ctx.acc?.is_admin ? [...ctx.sMap.keys()] : [])])];
   const purOpts = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.myPurchasers;
 
   // Totals come from the same scoped records shown below (confirmed cash, valid purchases).
   const given = (data?.transfers ?? []).filter((t) => t.status === "confirmed").reduce((s, t) => s + t.amount_halalas, 0);
-  const bought = (data?.purchases ?? []).filter((p) => p.status === "valid").reduce((s, p) => s + p.amount_halalas, 0);
+  const sumPay = (t: string) => (data?.purchases ?? []).filter((p) => p.status === "valid" && (p.payment_type ?? "cash") === t).reduce((s, p) => s + p.amount_halalas, 0);
+  const [exp, setExp] = useState<PdfInput | null>(null);
+  const ownerLabel = pur ? ctx.name(pur) : canPickPurchaser ? (ctx.acc?.is_admin ? "All authorized ledgers" : "My purchasers") : ctx.name(ctx.me);
+  const openExport = () => {
+    const rows = entries.filter((x) => x.kind !== "request");
+    const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
+    const pv = cnt("purchase", ["valid"]); const ps = (t: string) => pv.filter((x) => (x.raw.payment_type ?? "cash") === t).reduce((a, x) => a + x.amount, 0);
+    const filters = [shop ? `Shop: ${ctx.shopName(shop)}` : "", pur ? `Purchaser: ${ctx.name(pur)}` : "", sub !== "all" ? `Type: ${SUBS.find((x) => x[0] === sub)?.[1]}` : "", status ? `Status: ${STATUS_LABEL[status]}` : "", pay ? `Payment: ${pay}` : "", q ? `Search: "${q}"` : "", `Sort: ${SORTS.find((x) => x[0] === sort)?.[1]}`].filter(Boolean);
+    setExp({
+      title: "Daily Entries Statement", subtitle: `Business date ${date} · Ledger: ${ownerLabel} · Shop: ${shop ? ctx.shopName(shop) : "All authorized shops"}`, filters,
+      summary: [["Entries", String(rows.length)], ["Cash Received (confirmed)", formatSAR(cnt("transfer", ["confirmed"]).reduce((a, x) => a + x.amount, 0))], ["Cash Purchase", formatSAR(ps("cash"))], ["Bank Purchase", formatSAR(ps("bank"))], ["Due Purchase", formatSAR(ps("due"))], ["Total Purchase", formatSAR(ps("cash") + ps("bank") + ps("due"))], ["Cash Returned (confirmed)", formatSAR(cnt("return", ["confirmed"]).reduce((a, x) => a + x.amount, 0))]],
+      head: ["Time", "Type", "Company / Source", "Payment", "Amount", "Status", "Created by"], rightCols: [4],
+      body: rows.map((x) => [formatPmTime(x.at), KIND_META[x.kind].label, x.who, x.kind === "purchase" ? (x.raw.payment_type ?? "cash").toUpperCase() : "—", formatSAR(x.amount), x.kind === "purchase" && x.status === "valid" ? (x.raw.admin_override ? "Override Verified" : VERIFY_LABEL[x.raw.verification_status]) : STATUS_LABEL[x.status], ctx.name(x.by)]),
+      fileName: `PM_Daily_${safeName(ownerLabel)}_${date}.pdf`,
+    });
+  };
   // Remaining uses the authoritative ledger balance — only when exactly one ledger (owner + shop) is in view.
   const owner = pur || (!canPickPurchaser || ctx.acc?.is_admin ? ctx.me ?? "" : "");
   const isAdminOwn = !pur && !!ctx.acc?.is_admin;
@@ -166,15 +186,11 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const single = !!owner && !!balShop && (!isAdminOwn || !!shop || ownerShops.length === 1);
   const { data: bal } = useBalance(single ? owner : undefined, single ? balShop : undefined, date);
 
-  const activeCount = [date !== riyadhToday(), !!shop, !!pur, sub !== "all", !!status, sort !== "new"].filter(Boolean).length;
+  const activeCount = [date !== riyadhToday(), !!shop, !!pur, sub !== "all", !!status, sort !== "new", !!pay].filter(Boolean).length;
 
   return (
     <div className="space-y-3 pb-24">
-      <div className="grid grid-cols-3 gap-2">
-        <SumCard label="Total Given" icon={ArrowDownCircle} tone="text-emerald-600 bg-emerald-500/10" value={data ? formatSAR(given) : "…"} hint="pm.bal.received" />
-        <SumCard label="Total Purchase" icon={PackagePlus} tone="text-orange-600 bg-orange-500/10" value={data ? formatSAR(bought) : "…"} hint="pm.bal.purchases" />
-        <SumCard label="Remaining" icon={Wallet} tone="text-primary bg-primary/10" strong value={single ? (bal ? formatSAR(bal.official) : "…") : "—"} sub={single ? undefined : "Pick one ledger"} hint="pm.bal.remaining" />
-      </div>
+      <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
       {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
       {nav}
@@ -188,6 +204,8 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
           <SlidersHorizontal className="h-4 w-4" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
         </button>
+        <Button onClick={openExport} disabled={!data} className="h-10 shrink-0 rounded-xl px-3 text-xs font-semibold"><Download className="h-4 w-4 sm:mr-1" /><span className="max-[340px]:hidden">Export</span></Button>
+        <FeatureHint id="pm.d.export" />
       </div>
 
       <PendingInbox />
@@ -204,6 +222,7 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
 
       <CompanySummary purchases={data?.purchases ?? []} companyName={(id) => cMap.get(id) ?? "Company"} date={date} />
 
+      <ExportDialog input={exp} onClose={() => setExp(null)} owner={ownerLabel} range={date} summary={exp?.summary ?? []} status="Filtered daily statement" />
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
 
@@ -245,6 +264,7 @@ function FilterSheet({ open, onClose, value, defaults, onApply, shopOpts, purOpt
           <L label="Shop"><select value={d.shop} onChange={(e) => setD({ ...d, shop: e.target.value })} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select></L>
           {!!purOpts.length && <L label="Purchaser"><select value={d.pur} onChange={(e) => setD({ ...d, pur: e.target.value })} className={sel}><option value="">All purchasers</option>{purOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select></L>}
           <L label="Transaction type"><div className="grid grid-cols-2 gap-1.5">{SUBS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          <L label="Payment type (purchases)"><div className="grid grid-cols-4 gap-1.5">{([["", "All"], ["cash", "Cash"], ["bank", "Bank"], ["due", "Due"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, pay: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.pay === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
           <L label="Status"><select value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option>{["pending", "confirmed", "disputed", "cancelled", "valid", "voided"].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></L>
           <L label="Sort"><div className="grid grid-cols-2 gap-1.5">{SORTS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sort: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sort === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
           <div className="grid grid-cols-3 gap-2 pt-1">
@@ -458,5 +478,105 @@ function CompanySummary({ purchases, companyName, date }: { purchases: Purchase[
         </div>
       ))}
     </section>
+  );
+}
+
+const PAY_TONE: Record<string, string> = { cash: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", bank: "bg-sky-500/10 text-sky-700 dark:text-sky-400", due: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+function PayBadge({ t }: { t?: string | null }) {
+  const k = t ?? "cash";
+  return <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", PAY_TONE[k])}>{PM_PAY_LABEL[k]}</span>;
+}
+
+function SummaryCard({ given, cash, bank, due, remaining, single, returned, today, loaded }: { given?: number; cash: number; bank: number; due: number; remaining?: number; single: boolean; returned?: number; today: boolean; loaded: boolean }) {
+  const v = (n?: number) => (loaded && n !== undefined ? formatSAR(n) : "…");
+  const rows: [string, string, string, boolean?][] = [
+    ["Total Cash Received", v(given), "pm.s.received"], ["Cash Purchase", v(cash), "pm.s.cash"], ["Bank Purchase", v(bank), "pm.s.bank"], ["Due Purchase", v(due), "pm.s.due"], ["Total Purchase", v(cash + bank + due), "pm.s.total", true],
+  ];
+  const neg = (remaining ?? 0) < 0;
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+      <p className="px-3.5 pb-1 pt-3 text-xs font-semibold">{today ? "Today's" : "Day's"} Financial Summary</p>
+      <div className="divide-y divide-border/50 px-3.5">
+        {rows.map(([l, val, h, strong]) => (
+          <div key={l} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+            <span className="flex min-w-0 items-center gap-1 text-muted-foreground">{l}<FeatureHint id={h} /></span>
+            <span className={cn("shrink-0 tabular-nums", strong ? "font-bold text-foreground" : "font-semibold")}>{val}</span>
+          </div>
+        ))}
+      </div>
+      <div className={cn("mt-1 flex items-center justify-between gap-2 px-3.5 py-3", neg ? "bg-destructive/10" : "bg-primary/10")}>
+        <span className="flex items-center gap-1 text-xs font-semibold">Cash Remaining<FeatureHint id="pm.bal.remaining" /></span>
+        <span className="text-right">
+          <span className={cn("block text-xl font-bold tabular-nums", neg ? "text-destructive" : "text-primary")}>{single ? v(remaining) : "—"}</span>
+          {!single ? <span className="text-[10px] text-muted-foreground">Pick one purchaser & shop to see the ledger balance</span> : returned ? <span className="text-[10px] text-muted-foreground">after {formatSAR(returned)} cash returned</span> : null}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const FIELD_LABEL: Record<string, string> = { amount_halalas: "Amount", payment_type: "Payment type", company_id: "Company", invoice_number: "Invoice no.", invoice_path: "Invoice attachment", notes: "Notes", bank_reference: "Bank reference", verification_status: "Verification" };
+function EditHistory({ audit, companyName }: { audit: any[]; companyName: (id: string) => string }) {
+  const ctx = usePmCtx();
+  const [open, setOpen] = useState(true);
+  const fmt = (k: string, v: any) => v == null || v === "" ? "—" : k === "amount_halalas" ? formatSAR(v) : k === "company_id" ? companyName(v) : k === "payment_type" ? PM_PAY_LABEL[v] ?? v : k === "invoice_path" ? "file attached" : k === "verification_status" ? VERIFY_LABEL[v] ?? v : String(v);
+  const edits = audit.filter((a) => /edit|correct/.test(a.action) && a.old_data && a.new_data);
+  return (
+    <section className="rounded-xl border border-border/60">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between px-3 py-2 text-xs font-semibold"><span className="flex items-center gap-1">Edit History<FeatureHint id="pm.d.history" /></span><ChevronDown className={cn("h-4 w-4 transition", open && "rotate-180")} /></button>
+      {open && <div className="space-y-2 border-t border-border/60 p-3">
+        {!edits.length && <p className="text-[11px] text-muted-foreground">No edits have been made to this entry.</p>}
+        {edits.map((a) => {
+          const keys = Object.keys(FIELD_LABEL).filter((k) => k !== "verification_status" && JSON.stringify(a.old_data?.[k] ?? null) !== JSON.stringify(a.new_data?.[k] ?? null) && k in a.new_data);
+          return (
+            <div key={a.id} className="rounded-lg bg-muted/40 p-2">
+              <p className="text-[11px] font-semibold">Edited by {ctx.name(a.actor)} <span className="font-normal text-muted-foreground">· {formatPmTime(a.created_at)}</span></p>
+              {keys.map((k) => <p key={k} className="text-[11px]"><span className="text-muted-foreground">{FIELD_LABEL[k]}:</span> {fmt(k, a.old_data[k])} → <b>{fmt(k, a.new_data[k])}</b></p>)}
+              {a.reason && <p className="text-[11px] text-muted-foreground">Reason: {a.reason}</p>}
+            </div>
+          );
+        })}
+        {!!audit.length && <div className="pt-1"><p className="mb-1 text-[11px] font-semibold">Activity</p>
+          {audit.map((a) => <p key={a.id} className="text-[11px] text-muted-foreground">{formatPmTime(a.created_at)} · {ctx.name(a.actor)} · <b className="text-foreground">{a.action.replaceAll("_", " ")}</b>{a.reason && !/edit/.test(a.action) ? ` · ${a.reason}` : ""}</p>)}
+        </div>}
+      </div>}
+    </section>
+  );
+}
+
+function ShareEntryDialog({ open, onClose, e, companyName }: { open: boolean; onClose: () => void; e: Entry; companyName: (id: string) => string }) {
+  const ctx = usePmCtx(); const r = e.raw;
+  const [busy, setBusy] = useState(false);
+  const rows: [string, string][] = [
+    ["Transaction", KIND_META[e.kind].label], [e.kind === "purchase" ? "Company" : "Source / To", e.kind === "purchase" ? companyName(r.company_id) : e.who], ["Amount", formatSAR(e.amount)],
+    ...(e.kind === "purchase" ? [["Payment type", PM_PAY_LABEL[r.payment_type ?? "cash"]] as [string, string]] : []),
+    ["Business date", r.business_date], ["Ledger owner", ctx.name(e.purchaser)], ["Shop", ctx.shopName(e.shop)],
+    ["Status", e.kind === "purchase" && r.status === "valid" ? (r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]) : STATUS_LABEL[e.status]], ["Reference", e.id.slice(0, 8).toUpperCase()],
+  ];
+  const input: PdfInput = { title: `${KIND_META[e.kind].label} Statement`, subtitle: `${ctx.name(e.purchaser)} · ${ctx.shopName(e.shop)} · ${r.business_date}`, filters: [], summary: rows, head: ["Field", "Value"], body: [], fileName: `PM_${KIND_META[e.kind].label.replace(/\s/g, "_")}_${e.id.slice(0, 8)}.pdf` };
+  const text = [`*${input.title}*`, ...rows.map(([k, v]) => `${k}: ${v}`)].join("\n");
+  const share = async (files: File[] | null) => {
+    if (busy) return; setBusy(true);
+    try {
+      const nav = navigator as any;
+      if (files) {
+        if (nav.share && nav.canShare?.({ files })) { await nav.share({ files, text: input.title }); }
+        else { for (const f of files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); } toast.message("File sharing isn't supported here — the file was downloaded so you can share it manually."); }
+      } else if (nav.share) { await nav.share({ text }); }
+      else { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener"); }
+    } catch (x: any) { if (x?.name !== "AbortError") toast.error(friendlyLedgerError(x)); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle className="flex items-center gap-1">Share Entry<FeatureHint id="pm.d.share" /></DialogTitle></DialogHeader>
+        <div className="grid gap-2">
+          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={() => share([new File([buildPmPdf(input)], input.fileName, { type: "application/pdf" })])}><FileImage className="mr-2 h-4 w-4" />Share as PDF</Button>
+          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={async () => share(await statementImages(input, ctx.name(e.purchaser), r.business_date, input.fileName.replace(/\.pdf$/, "")))}><FileImage className="mr-2 h-4 w-4" />Share as Image</Button>
+          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={() => share(null)}><Share2 className="mr-2 h-4 w-4" />Share Text Summary</Button>
+        </div>
+        <p className="text-[11px] text-muted-foreground">Opens your device's share screen so you can pick WhatsApp or another app and the recipient.</p>
+      </DialogContent>
+    </Dialog>
   );
 }
