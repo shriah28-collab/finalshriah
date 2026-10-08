@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";
@@ -30,7 +31,7 @@ export function EmployeeWalletCard({ employeeId }: { employeeId: string }) {
   const last = data.rows[0];
   return (
     <div className="space-y-1.5">
-      <p className="px-1 text-[10px] uppercase tracking-wider text-muted-foreground">Employee Wallet</p>
+      <p className="px-1 text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">Employee Wallet<FeatureHint id="empd.tab.wallet" /></p>
       <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/20 p-3">
         <Wallet className="h-5 w-5 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
@@ -42,7 +43,7 @@ export function EmployeeWalletCard({ employeeId }: { employeeId: string }) {
             {data.wallet ? `Ref ${data.wallet.id.slice(0, 8).toUpperCase()}` : "No wallet"} · Last: {last ? new Date(last.txn_date).toLocaleDateString() : "No transactions"}
           </p>
         </div>
-        <Button asChild size="sm" variant="outline"><Link to="/employees/expenses">View Wallet</Link></Button>
+        <Button asChild size="sm" variant="outline"><Link to="/employees/expenses">View Wallet</Link></Button><FeatureHint id="empd.w.fullLedger" />
       </div>
     </div>
   );

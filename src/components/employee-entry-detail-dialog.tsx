@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -59,7 +60,7 @@ export function EmployeeEntryDetailDialog({
             )}>
               {isGiven ? <ArrowUpCircle className="h-4 w-4" /> : <ArrowDownCircle className="h-4 w-4" />}
             </div>
-            <span>{isGiven ? "Money Given" : "Money Received"}</span>
+            <span>{isGiven ? "Money Given" : "Money Received"}</span><FeatureHint id="empd.detail" />
             <Badge variant="outline" className="ml-auto max-w-28 truncate text-[10px]">{employeeName}</Badge>
           </DialogTitle>
         </DialogHeader>
