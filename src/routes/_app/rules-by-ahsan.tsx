@@ -241,6 +241,7 @@ function RolesTab({ data, refresh }: { data: Data; refresh: () => void }) {
       while (data.roles.some((x) => x.name === name)) name = `${r.name} (copy ${n++})`;
       const id = chk(await db.from("rba_roles").insert({ name, description: r.description, icon: r.icon, status: "active", created_by: me.user?.id }).select("id").single()).data.id;
       if (r.keys.size) chk(await db.from("rba_role_permissions").insert([...r.keys].map((permission_key) => ({ role_id: id, permission_key }))));
+      await savePmShops(id, { entry: new Set(), verify: new Set() }, await loadPmShops(r.id));
       toast.success("Role duplicated"); refresh();
     } catch (e) { showActionError(e, "Could not duplicate role"); }
   };
