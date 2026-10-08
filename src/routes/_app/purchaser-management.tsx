@@ -61,31 +61,34 @@ function PurchaserPage() {
     );
   }
 
+  const nav = <TabBar tabs={tabs} cur={cur} onPick={setTab} />;
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 px-3 pb-8 sm:px-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ShoppingBasket className="h-5 w-5" /></div>
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-semibold tracking-tight">Purchaser Management</h1>
-          <p className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />Business date: {businessDate(tz)} · {tz}</p>
-        </div>
+    <div className="mx-auto w-full max-w-5xl space-y-3 px-3 pb-8 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
+        <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
       </div>
 
+      {cur !== "daily" && nav}
+      {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} />}
+      {cur === "daily" && <DailyEntriesTab nav={nav} />}
+      {cur === "verification" && <VerificationTab />}
+      {cur === "history" && <HistoryTab />}
+      {cur === "management" && <Management keys={keys} />}
+    </div>
+  );
+}
+
+function TabBar({ tabs, cur, onPick }: { tabs: typeof TABS; cur?: Tab; onPick: (t: Tab) => void }) {
+  return (
       <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
         {tabs.map((t) => (
-          <button key={t.key} onClick={() => setTab(t.key)}
+          <button key={t.key} onClick={() => onPick(t.key)}
             className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition", cur === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>
             <t.icon className="h-3.5 w-3.5" />{t.label}
           </button>
         ))}
       </div>
-
-      {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} />}
-      {cur === "daily" && <DailyEntriesTab />}
-      {cur === "verification" && <VerificationTab />}
-      {cur === "history" && <HistoryTab />}
-      {cur === "management" && <Management keys={keys} />}
-    </div>
   );
 }
 
