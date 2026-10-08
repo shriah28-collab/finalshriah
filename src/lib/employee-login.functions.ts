@@ -249,7 +249,6 @@ export const setEmployeeStatus = createServerFn({ method: "POST" })
       // Inactive: ban (ends refresh of existing sessions). Active: lift ban unless login itself is disabled.
       const ban = !data.active ? "876000h" : p?.is_disabled ? null : "none";
       if (ban) await db.auth.admin.updateUserById(emp.user_id, { ban_duration: ban });
-      if (!data.active) await db.auth.admin.signOut?.(emp.user_id).catch?.(() => {});
     }
     await log(db, context.userId, emp.user_id, data.active ? "employee_activated" : "employee_inactivated", emp,
       { from: prev?.status ?? null, to: data.active ? "active" : "inactive" });
