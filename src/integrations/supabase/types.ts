@@ -2519,6 +2519,7 @@ export type Database = {
           ledger_id: string
           manager_user_id: string
           note: string | null
+          owner_type: string
           purchaser_user_id: string
           reference: string | null
           replaces_return_id: string | null
@@ -2542,6 +2543,7 @@ export type Database = {
           ledger_id: string
           manager_user_id: string
           note?: string | null
+          owner_type?: string
           purchaser_user_id: string
           reference?: string | null
           replaces_return_id?: string | null
@@ -2565,6 +2567,7 @@ export type Database = {
           ledger_id?: string
           manager_user_id?: string
           note?: string | null
+          owner_type?: string
           purchaser_user_id?: string
           reference?: string | null
           replaces_return_id?: string | null
@@ -2638,6 +2641,7 @@ export type Database = {
           ledger_id: string
           manager_user_id: string
           note: string | null
+          owner_type: string
           purchaser_user_id: string
           reference: string | null
           responded_at: string | null
@@ -2657,6 +2661,7 @@ export type Database = {
           ledger_id: string
           manager_user_id: string
           note?: string | null
+          owner_type?: string
           purchaser_user_id: string
           reference?: string | null
           responded_at?: string | null
@@ -2676,6 +2681,7 @@ export type Database = {
           ledger_id?: string
           manager_user_id?: string
           note?: string | null
+          owner_type?: string
           purchaser_user_id?: string
           reference?: string | null
           responded_at?: string | null
@@ -2783,6 +2789,7 @@ export type Database = {
           locked_at: string | null
           locked_by: string | null
           opening_halalas: number
+          owner_type: string
           purchaser_user_id: string
           reopen_reason: string | null
           reopened_at: string | null
@@ -2799,6 +2806,7 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           opening_halalas?: number
+          owner_type?: string
           purchaser_user_id: string
           reopen_reason?: string | null
           reopened_at?: string | null
@@ -2815,6 +2823,7 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           opening_halalas?: number
+          owner_type?: string
           purchaser_user_id?: string
           reopen_reason?: string | null
           reopened_at?: string | null
@@ -2964,6 +2973,7 @@ export type Database = {
           invoice_path: string | null
           ledger_id: string
           notes: string | null
+          owner_type: string
           purchaser_user_id: string
           shop_id: string
           status: string
@@ -2990,6 +3000,7 @@ export type Database = {
           invoice_path?: string | null
           ledger_id: string
           notes?: string | null
+          owner_type?: string
           purchaser_user_id: string
           shop_id: string
           status?: string
@@ -3016,6 +3027,7 @@ export type Database = {
           invoice_path?: string | null
           ledger_id?: string
           notes?: string | null
+          owner_type?: string
           purchaser_user_id?: string
           shop_id?: string
           status?: string
@@ -8560,6 +8572,31 @@ export type Database = {
       pm_admin_confirm_transfer: {
         Args: { _id: string; _reason: string }
         Returns: undefined
+      }
+      pm_admin_own_fund: {
+        Args: {
+          _amount: number
+          _idem: string
+          _reference: string
+          _shop: string
+          _source: string
+        }
+        Returns: string
+      }
+      pm_admin_own_ledger: {
+        Args: { _create: boolean; _date: string; _shop: string }
+        Returns: string
+      }
+      pm_admin_own_return: {
+        Args: {
+          _amount: number
+          _date: string
+          _destination: string
+          _idem: string
+          _reference: string
+          _shop: string
+        }
+        Returns: string
       }
       pm_admin_record_return: {
         Args: {
