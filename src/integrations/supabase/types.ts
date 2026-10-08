@@ -3370,6 +3370,42 @@ export type Database = {
           },
         ]
       }
+      rba_role_pm_shops: {
+        Row: {
+          created_at: string
+          kind: string
+          role_id: string
+          shop_id: string
+        }
+        Insert: {
+          created_at?: string
+          kind: string
+          role_id: string
+          shop_id: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string
+          role_id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rba_role_pm_shops_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "rba_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rba_role_pm_shops_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rba_role_shop_scope: {
         Row: {
           id: string
@@ -8691,6 +8727,7 @@ export type Database = {
         Args: { _action: string; _id: string; _reason: string }
         Returns: string
       }
+      pm_all_keys: { Args: never; Returns: string[] }
       pm_audit: {
         Args: {
           _action: string
@@ -8839,6 +8876,14 @@ export type Database = {
         Args: { _counted: number; _id: string; _note: string }
         Returns: string
       }
+      pm_role_shop_ok: {
+        Args: { _key: string; _kind: string; _shop: string; _uid: string }
+        Returns: boolean
+      }
+      pm_role_shops: {
+        Args: { _key: string; _kind: string; _uid: string }
+        Returns: string[]
+      }
       pm_submit_return: {
         Args: {
           _amount: number
@@ -8853,6 +8898,7 @@ export type Database = {
         Returns: string
       }
       pm_today: { Args: never; Returns: string }
+      pm_typed_create: { Args: { _uid: string }; Returns: boolean }
       pm_user_shop_ok: {
         Args: { _shop: string; _user: string }
         Returns: boolean
