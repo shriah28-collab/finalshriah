@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Search, ChevronRight, Users, FileText, MoreVertical, ShieldCheck, Power, Pencil, Wallet, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SARAmount } from "@/components/sar-amount";
 import { useEmployeeBalances, sumEmployeeOutstanding } from "@/lib/employee-outstanding";
 import { EmployeeFormDialog, type EmployeeRow } from "@/components/employee-form-dialog";
 import { EmployeeBalanceExportDialog } from "@/components/employee-balance-export-dialog";
@@ -31,7 +32,11 @@ export const Route = createFileRoute("/_app/employees/")({
 function EmployeesIndex() {
   const [search, setSearch] = useState("");
   const [shopFilter, setShopFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("active");
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [datePreset, setDatePreset] = useState<"all"|"this_month"|"last_month"|"custom">("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [filterOpen, setFilterOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -66,41 +71,47 @@ function EmployeesIndex() {
     if (shopFilter !== "all" && e.shop_id !== shopFilter && !inf?.user?.assigns.some(a => a.status === "active" && rba.data?.roles.some(r => r.id === a.roleId && r.status === "active") && (a.scope === "all_view" || a.scope === "specific" && a.shopIds.includes(shopFilter)))) return false;
     return !q || [e.name, e.id, employeeReference(e.id), e.mobile, e.iqama, e.shop_name, inf?.username, ...inf?.roles.map(r => r.name) ?? []].some(v => v?.toLowerCase().includes(q));
   }), [employees, info, search, shopFilter, statusFilter, roleFilter, rba.data]);
+  const range = useMemo(() => {
+    const d = new Date(); const ymd = (x: Date) => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+    if (datePreset === "this_month") return { from: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), to: ymd(new Date(d.getFullYear(), d.getMonth()+1, 0)) };
+    if (datePreset === "last_month") return { from: ymd(new Date(d.getFullYear(), d.getMonth()-1, 1)), to: ymd(new Date(d.getFullYear(), d.getMonth(), 0)) };
+    if (datePreset === "custom" && (dateFrom || dateTo)) return { from: dateFrom || null, to: dateTo || null };
+    return null;
+  }, [datePreset, dateFrom, dateTo]);
+  const { data: rangeTotals } = useQuery({ queryKey: ["employee-overview-range", range], enabled: !!range, queryFn: async () => {
+    let q = (supabase as any).from("employee_entries").select("entry_type,amount").eq("is_deleted", false);
+    if (range?.from) q = q.gte("txn_date", range.from); if (range?.to) q = q.lte("txn_date", range.to);
+    const { data, error } = await q; if (error) throw error;
+    return (data ?? []).reduce((t: { g: number; r: number }, e: any) => { if (e.entry_type === "given") t.g += Number(e.amount); else t.r += Number(e.amount); return t; }, { g: 0, r: 0 });
+  } });
   const selected = filtered.find(e => e.id === selectedId) ?? filtered[0];
-  const countFilters = Number(shopFilter !== "all") + Number(statusFilter !== "all") + Number(roleFilter !== "all");
+  const countFilters = Number(shopFilter !== "all") + Number(statusFilter !== "active") + Number(roleFilter !== "all");
   const counts = [
     ["Employees", employees.length], ["Active", employees.filter(e => e.status !== "inactive").length],
     ["Inactive", employees.filter(e => e.status === "inactive").length],
     ...(rba.isAdmin ? [["No Role", employees.filter(e => { const i = info.get(e.id); return !i?.user?.isAdmin && !i?.roles.length; }).length]] : []),
   ];
   return <div className="min-w-0 space-y-6 animate-fade-in">
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-      <div className="min-w-0"><h1 className="text-2xl font-bold">Employees</h1><p className="mt-1 text-xs text-muted-foreground sm:text-sm">Manage employees, access, wallets and activity</p></div>
-      <div className="flex shrink-0 items-center gap-1">
-        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Directory actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setExportOpen(true)}><FileText className="h-4 w-4" />Export PDF</DropdownMenuItem>
-          <DropdownMenuItem asChild><Link to="/employees/expenses"><Wallet className="h-4 w-4" />Employee Wallet</Link></DropdownMenuItem>
-        </DropdownMenuContent></DropdownMenu>
-        <Button onClick={() => setAddOpen(true)} className="rounded-xl px-3 sm:px-4"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Add Employee</span><span className="sm:hidden">Add</span></Button>
-      </div>
+    <header className="flex items-center justify-end gap-1">
+      <Button onClick={() => setAddOpen(true)} className="rounded-xl px-4"><Plus className="h-4 w-4" />Add</Button>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Directory actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setOverviewOpen(true)}><Users className="h-4 w-4" />Employee Overview</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setExportOpen(true)}><FileText className="h-4 w-4" />Export PDF</DropdownMenuItem>
+        <DropdownMenuItem asChild><Link to="/employees/expenses"><Wallet className="h-4 w-4" />Employee Wallet</Link></DropdownMenuItem>
+      </DropdownMenuContent></DropdownMenu>
     </header>
-    <div className="flex divide-x divide-border/60 overflow-x-auto border-y border-border/60 py-4">
-      {counts.map(([label, value]) => <div key={label} className="min-w-24 flex-1 px-4 first:pl-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></div>)}
-    </div>
-    <EmployeeMoneyStrip items={[{ label: "Total Given", value: employees.reduce((s,e) => s + e.total_given, 0), tone: "text-destructive" }, { label: "Total Received", value: employees.reduce((s,e) => s + e.total_received, 0), tone: "text-success" }, { label: "Outstanding", value: sumEmployeeOutstanding(employees) }]} />
     <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(280px,0.38fr)_minmax(0,0.62fr)]">
       <section className="min-w-0 space-y-3">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <div className="relative min-w-0"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search employees" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employees…" className="h-11 rounded-xl bg-card pl-9" maxLength={80} /></div>
           <Button variant="outline" onClick={() => setFilterOpen(true)} className="h-11 rounded-xl px-3"><SlidersHorizontal className="h-4 w-4" /><span className="text-xs">Filter{countFilters ? ` (${countFilters})` : ""}</span></Button>
         </div>
-        <p className="text-xs text-muted-foreground">{filtered.length} employees{countFilters > 0 && <Button variant="link" size="sm" className="h-auto px-2 py-0 text-xs" onClick={() => { setStatusFilter("all"); setRoleFilter("all"); setShopFilter("all"); }}>Clear filters</Button>}</p>
+        <p className="text-xs text-muted-foreground">{filtered.length} employees{countFilters > 0 && <Button variant="link" size="sm" className="h-auto px-2 py-0 text-xs" onClick={() => { setStatusFilter("active"); setRoleFilter("all"); setShopFilter("all"); }}>Clear filters</Button>}</p>
         {isLoading ? <div className="h-48 animate-pulse rounded-2xl bg-muted" /> : !filtered.length ? <div className="py-10 text-center"><Users className="mx-auto mb-3 h-7 w-7 text-muted-foreground" /><p className="text-sm">{employees.length ? "No matching employees" : "No employees yet"}</p></div> : <div className="space-y-2">
           {filtered.map(e => { const inf = info.get(e.id); const primary = inf?.user?.isAdmin ? "Admin" : inf?.roles[0]?.name ?? "No role assigned";
             return <div key={e.id} className={cn("group relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center rounded-2xl border border-border/60 bg-card transition-colors hover:border-primary/30 active:bg-muted/50", selected?.id === e.id && "xl:border-primary/30 xl:bg-primary/5")}>
-              <Link to="/employees/$employeeId" params={{ employeeId: e.id }} onClick={ev => { if (window.matchMedia("(min-width: 1280px)").matches && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); setSelectedId(e.id); } }} className="flex min-w-0 items-start gap-3 p-4">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{e.name.split(/\s+/).map(n => n[0]).slice(0,2).join("")}</span>
-                <div className="min-w-0"><p className="truncate text-sm font-semibold">{e.name}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{employeeReference(e.id)} · {primary}{(inf?.roles.length ?? 0) > 1 ? ` +${(inf?.roles.length ?? 1)-1}` : ""}</p><div className="mt-2 flex min-w-0 items-center gap-2"><EmployeeStatusPill active={e.status !== "inactive"} /><span className="truncate text-[11px] text-muted-foreground">{employeeScope(inf?.user, rba.data, e.shop_name)}</span></div></div>
+              <Link to="/employees/$employeeId" params={{ employeeId: e.id }} onClick={ev => { if (window.matchMedia("(min-width: 1280px)").matches && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); setSelectedId(e.id); } }} className="flex min-w-0 items-center gap-3 px-4 py-3">
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3"><p className="truncate text-sm font-semibold">{e.name}</p><span className="shrink-0 text-right"><span className="block text-[10px] text-muted-foreground">Outstanding</span><SARAmount value={Math.max(0, e.balance)} size="sm" whole className="text-sm" /></span></div>
               </Link>
               <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="mr-1 shrink-0" aria-label={`Actions for ${e.name}`}><MoreVertical className="h-4 w-4 text-muted-foreground" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                 <DropdownMenuItem asChild><Link to="/employees/$employeeId" params={{ employeeId: e.id }}><ChevronRight className="h-4 w-4" />View Details</Link></DropdownMenuItem>
@@ -116,10 +127,17 @@ function EmployeesIndex() {
       <div className="hidden min-w-0 border-l border-border/60 pl-6 xl:block">{selected && <EmployeeProfile key={selected.id} employeeId={selected.id} embedded />}</div>
     </div>
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}><DialogContent className="max-w-md max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none"><DialogHeader><DialogTitle>Filter employees</DialogTitle></DialogHeader><div className="space-y-4">
-      {rba.isAdmin && <><div className="space-y-2"><p className="text-xs font-medium">Employee status</p><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[["all","All Employees"],["active","Active"],["inactive","Inactive"],["no_role","No Role"]].map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-2"><p className="text-xs font-medium">Role</p><Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Any role</SelectItem>{rba.data?.roles.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div></>}
+      <div className="space-y-2"><p className="text-xs font-medium">Employee status</p><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[["active","Active Employees"],["inactive","Inactive Employees"],["all","All Employees"],...(rba.isAdmin ? [["no_role","No Role"]] : [])].map(([v,l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>
+      {rba.isAdmin && <>      <div className="space-y-2"><p className="text-xs font-medium">Role</p><Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Any role</SelectItem>{rba.data?.roles.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div></>}
       <div className="space-y-2"><p className="text-xs font-medium">Shop</p><Select value={shopFilter} onValueChange={setShopFilter}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All shops</SelectItem>{shops.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
-    </div><DialogFooter><Button variant="ghost" onClick={() => { setStatusFilter("all"); setRoleFilter("all"); setShopFilter("all"); }}>Reset</Button><Button onClick={() => setFilterOpen(false)}>Show results</Button></DialogFooter></DialogContent></Dialog>
+    </div><DialogFooter><Button variant="ghost" onClick={() => { setStatusFilter("active"); setRoleFilter("all"); setShopFilter("all"); }}>Reset</Button><Button onClick={() => setFilterOpen(false)}>Show results</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={overviewOpen} onOpenChange={setOverviewOpen}><DialogContent className="max-w-md max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none"><DialogHeader><DialogTitle>Employee Overview</DialogTitle></DialogHeader><div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">{counts.map(([label, value]) => <div key={label} className="rounded-xl border border-border/60 p-3"><p className="text-xs text-muted-foreground">{label === "Employees" ? "Total Employees" : label === "Active" ? "Active Employees" : label === "Inactive" ? "Inactive Employees" : label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}</div>
+      <div className="space-y-2"><p className="text-xs font-medium">Period</p><Select value={datePreset} onValueChange={v => setDatePreset(v as any)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All time</SelectItem><SelectItem value="this_month">This Month</SelectItem><SelectItem value="last_month">Last Month</SelectItem><SelectItem value="custom">Custom Date Range</SelectItem></SelectContent></Select>
+        {datePreset === "custom" && <div className="grid grid-cols-2 gap-2"><Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} aria-label="From date" /><Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} aria-label="To date" /></div>}</div>
+      <EmployeeMoneyStrip items={[{ label: "Total Given", value: range ? rangeTotals?.g ?? 0 : employees.reduce((s,e) => s + e.total_given, 0), tone: "text-destructive" }, { label: "Total Received", value: range ? rangeTotals?.r ?? 0 : employees.reduce((s,e) => s + e.total_received, 0), tone: "text-success" }, { label: "Outstanding", value: sumEmployeeOutstanding(employees) }]} />
+      {range && <p className="text-[11px] text-muted-foreground">Given and Received follow the selected period. Outstanding is always the current balance.</p>}
+    </div></DialogContent></Dialog>
     <EmployeeFormDialog open={addOpen} onOpenChange={setAddOpen} />
     {editId && editEmployee && <EmployeeFormDialog open onOpenChange={v => { if (!v) setEditId(null); }} employee={editEmployee} />}
     {editId && editError && <Dialog open onOpenChange={() => setEditId(null)}><DialogContent><DialogHeader><DialogTitle>Employee unavailable</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">This employee could not be loaded.</p></DialogContent></Dialog>}
