@@ -78,7 +78,7 @@ export function EmployeeRoleAccess({ userId, compact }: { userId: string | null 
       )}
       <div className="divide-y divide-border/60">{user.assigns.map(a => { const r = roles.find(r => r.id === a.id); return <div key={a.id} className="py-3"><div className="flex items-center justify-between gap-3"><p className="min-w-0 break-words text-sm font-medium">{r?.name}</p><Badge variant="outline" className="shrink-0 rounded-full text-[10px]">{r?.off ? "Disabled" : "Active"}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{a.scope === "all_view" ? "All Shops" : a.scope === "hide" ? "All Shop Hide" : a.shopIds.length ? `${data.shops.find(s => s.id === a.shopIds[0])?.name ?? "Shop"}${a.shopIds.length > 1 ? ` +${a.shopIds.length - 1}` : ""}` : "Shop scope not assigned"} · {a.scope === "hide" ? "No shop visibility" : a.cashierIds.length ? `${a.cashierIds.length} selected cashiers` : a.scope === "specific" && !a.shopIds.length ? "Cashier scope not assigned" : "All Cashiers"}</p></div>; })}</div>
       <p className="text-[12px] text-muted-foreground">Shop scope: <span className="font-medium text-foreground">{shopScopeText(user, data)}</span></p>
-      {false && !compact && roles.length > 0 && (
+      {!compact && roles.length > 0 && (
         <div className="grid grid-cols-4 gap-1.5">
           {summary(user, data).map(([l, v]) => (
             <div key={l} className="rounded-lg bg-muted/50 px-2 py-1.5 text-center"><p className="text-sm font-semibold">{v}</p><p className="text-[10px] text-muted-foreground">{l}</p></div>
