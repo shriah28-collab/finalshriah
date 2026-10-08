@@ -361,7 +361,7 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{e.who}</span>
           <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {formatPmTime(e.at)}</span>
-          {(e.kind === "purchase" || r.owner_type === "admin" || ((e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id)) && (
+          {(e.kind === "purchase" || r.owner_type === "admin" || (e.kind === "return" && r.created_by !== r.purchaser_user_id)) && (
             <span className="mt-1 flex flex-wrap gap-1">
               {e.kind === "purchase" && <PayBadge t={r.payment_type} />}
               {r.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span>
