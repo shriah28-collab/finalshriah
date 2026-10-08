@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Wallet } from "lucide-react";

@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, ChevronRight } from "lucide-react";

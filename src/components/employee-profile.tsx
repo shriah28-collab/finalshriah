@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { EmployeeWalletCard, useEmployeeWalletSummary } from "@/components/employee-wallet-card";
 import { EmployeeLoginCard, useEmployeeLogin, useEmployeeStatusToggle } from "@/components/employee-login-account";
