@@ -29,7 +29,7 @@ export function usePmCtx() {
     const myPurchasers = purchaserAsg.filter((a) => a.user_id !== me && (acc?.is_admin || mgrMaps.some((m) => m.other_user_id === me && m.purchaser_user_id === a.user_id)));
     return {
       me: me ?? null, acc, keys: new Set(acc?.keys ?? []), uMap, sMap, purchaserAsg,
-      myShops: mine?.shop_ids ?? [], myManagers, myPurchasers,
+      myShops: mine?.shop_ids ?? [], myManagers, myPurchasers, allShops: shops.map((x) => x.id),
       name: (id?: string | null) => (id ? userLabel(uMap.get(id)) : "—"),
       shopName: (id?: string | null) => (id ? sMap.get(id) ?? "Shop" : "—"),
     };
@@ -116,15 +116,17 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }:
   const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
   const isAdmin = !!ctx.acc?.is_admin;
   const selfIsPurchaser = ctx.purchaserAsg.some((a) => a.user_id === ctx.me);
-  const [pid, setPid] = useState(""); const [pq, setPq] = useState("");
+  const [pid, setPid] = useState(""); const [pq, setPq] = useState(""); const [mode, setMode] = useState<"own" | "for">("own");
   const [shop, setShop] = useState(""); const [company, setCompany] = useState<string | null>(null); const [amt, setAmt] = useState("");
   const [inv, setInv] = useState(""); const [notes, setNotes] = useState(""); const [file, setFile] = useState<File | null>(null); const [reason, setReason] = useState("");
-  const owner = edit?.purchaser_user_id ?? pid;
-  const ownerShops = ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [];
+  const owner = edit?.purchaser_user_id ?? (isAdmin && mode === "own" ? ctx.me ?? "" : pid);
+  const ownMode = !edit && isAdmin && mode === "own";
+  const ownerShops = ownMode ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [];
   useEffect(() => {
     if (!open) return;
-    const p = edit?.purchaser_user_id ?? p0 ?? (selfIsPurchaser ? ctx.me ?? "" : "");
-    const sh = ctx.purchaserAsg.find((a) => a.user_id === p)?.shop_ids ?? [];
+    const m = isAdmin && p0 && p0 !== ctx.me ? "for" : "own"; setMode(m);
+    const p = edit?.purchaser_user_id ?? (isAdmin ? (m === "for" ? p0 ?? "" : "") : p0 ?? (selfIsPurchaser ? ctx.me ?? "" : ""));
+    const sh = isAdmin && m === "own" && !edit ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === p)?.shop_ids ?? [];
     setPid(p); setPq(""); setShop(edit?.shop_id ?? (s0 && sh.includes(s0) ? s0 : sh.length === 1 ? sh[0] : "")); setCompany(edit?.company_id ?? null);
     setAmt(edit ? (edit.amount_halalas / 100).toFixed(2) : ""); setInv(edit?.invoice_number ?? ""); setNotes(edit?.notes ?? ""); setFile(null); setReason("");
   }, [open, edit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -138,17 +140,19 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }:
     let path = edit?.invoice_path ?? null;
     if (file && ctx.me) path = await uploadInvoice(ctx.me, file);
     if (edit) await rpc("pm_edit_purchase", { _id: edit.id, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _reason: reason });
-    else if (onBehalf) await rpc("pm_add_purchase_for", { _purchaser: owner, _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
+    else if (onBehalf || ownMode) await rpc("pm_add_purchase_for", { _purchaser: owner, _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
     else await rpc("pm_add_purchase", { _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
-  }, edit ? "Purchase corrected — sent back for verification; original values kept in history" : `Purchase of ${formatSAR(cents)} saved${onBehalf ? ` for ${ctx.name(owner)}` : ""}`);
+  }, edit ? "Purchase corrected — sent back for verification; original values kept in history" : `Purchase of ${formatSAR(cents)} saved${onBehalf ? ` for ${ctx.name(owner)}` : ownMode ? " in your own ledger" : ""}`);
   const plist = ctx.purchaserAsg.filter((a) => !pq || ctx.name(a.user_id).toLowerCase().includes(pq.toLowerCase()));
   return (
     <Shell open={open} onClose={onClose} title={edit ? "Correct Purchase" : "Add Purchase"} desc={edit ? "Allowed until verification (Admins: any time). The entry returns to Pending Verification and the original values stay in History." : "The amount is deducted from the Purchaser's available cash as soon as it is saved."}>
-      {!edit && isAdmin && (
+      {!edit && isAdmin && <EntryModeToggle mode={mode} onChange={(m) => { setMode(m); setPid(""); setShop(m === "own" && ctx.allShops.length === 1 ? ctx.allShops[0] : ""); }} />}
+      {ownMode && <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400"><b>Admin Own Entry</b> — saved in your own daily ledger and deducted from your own cash only.</p>}
+      {!edit && isAdmin && mode === "for" && (
         <Field label="Purchaser (ledger owner)">
           <Input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search purchaser" className="mb-1 h-9" />
           <Select value={pid} onChange={(e) => { setPid(e.target.value); const sh = ctx.purchaserAsg.find((a) => a.user_id === e.target.value)?.shop_ids ?? []; setShop(sh.length === 1 ? sh[0] : ""); }}>
-            <option value="">Select purchaser</option>{plist.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}{a.user_id === ctx.me ? " (me)" : ""}</option>)}
+            <option value="">Select purchaser</option>{plist.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
           </Select>
         </Field>
       )}
@@ -159,7 +163,7 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }:
         </Select></Field>
       )}
       <Field label="Company"><CompanyPicker value={company} onChange={(id) => setCompany(id)} placeholder="Search company name or code" /></Field>
-      <Field label="Purchase amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>{onBehalf ? `${ctx.name(owner)} — ` : ""}Available to spend: {formatSAR(limit)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Purchase amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>{onBehalf ? `${ctx.name(owner)} — ` : ownMode ? "My own ledger — " : ""}Available to spend: {formatSAR(limit)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
       <Field label="Invoice number (optional)"><Input value={inv} onChange={(e) => setInv(e.target.value)} className="h-11" /></Field>
       <Field label={edit?.invoice_path ? "Replace invoice photo (optional)" : "Invoice photo (optional)"} hint="JPG, PNG, WEBP or HEIC up to 8 MB.">
         <Input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="h-11 pt-2" />
@@ -167,6 +171,58 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }:
       <Field label="Notes (optional)"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
       {edit && <Field label="Reason for correction"><Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-11" /></Field>}
       <Submit busy={busy} disabled={!owner || !shop || !company || !cents || over || (!!edit && !reason.trim())} onClick={save}>{edit ? "Save correction" : `Save ${cents ? formatSAR(cents) : "purchase"}`}</Submit>
+    </Shell>
+  );
+}
+
+export function EntryModeToggle({ mode, onChange }: { mode: "own" | "for"; onChange: (m: "own" | "for") => void }) {
+  return (
+    <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Entry for</span>
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+        {([["own", "My Own Entry"], ["for", "Select Purchaser"]] as const).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => onChange(k)} className={`rounded-lg px-2 py-2 text-xs font-semibold ${mode === k ? "bg-background shadow-sm" : "text-muted-foreground"}`}>{l}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Admin: own ledger — direct cash funding ----------
+export function AdminOwnFundDialog({ open, onClose, shop: s0 }: { open: boolean; onClose: () => void; shop?: string }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [shop, setShop] = useState(""); const [amt, setAmt] = useState(""); const [src, setSrc] = useState(""); const [ref, setRef] = useState("");
+  useEffect(() => { if (open) { setShop(s0 ?? (ctx.allShops.length === 1 ? ctx.allShops[0] : "")); setAmt(""); setSrc(""); setRef(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cents = parseSAR(amt); const { busy, run } = useRun(onClose);
+  return (
+    <Shell open={open} onClose={onClose} title="My Cash Received (Admin)" desc="Records real operating cash you are holding for purchasing today. It is added to your own ledger only and is fully audited.">
+      <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}><option value="">Select shop</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>
+      <Field label="Amount"><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Source of funds (required)" hint="e.g. Admin Direct Cash Funding, Main cash box, Bank withdrawal"><Input value={src} onChange={(e) => setSrc(e.target.value)} className="h-11" /></Field>
+      <Field label="Reference (optional)"><Input value={ref} onChange={(e) => setRef(e.target.value)} className="h-11" /></Field>
+      <Submit busy={busy} disabled={!shop || !cents || !src.trim()} onClick={() => run(() => rpc("pm_admin_own_fund", { _shop: shop, _amount: cents, _source: src, _reference: ref, _idem: idem }), `${formatSAR(cents)} added to your own ledger`)}>Record {cents ? formatSAR(cents) : "cash"}</Submit>
+    </Shell>
+  );
+}
+
+// ---------- Admin: own ledger — return remaining cash ----------
+export function AdminOwnReturnDialog({ open, onClose, shop: s0 }: { open: boolean; onClose: () => void; shop?: string }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [shop, setShop] = useState(""); const [date, setDate] = useState(riyadhToday()); const [amt, setAmt] = useState(""); const [dest, setDest] = useState(""); const [ref, setRef] = useState("");
+  useEffect(() => { if (open) { setShop(s0 ?? (ctx.allShops.length === 1 ? ctx.allShops[0] : "")); setDate(riyadhToday()); setAmt(""); setDest(""); setRef(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: bal } = useBalance(ctx.me ?? undefined, shop || undefined, date);
+  const cents = parseSAR(amt); const over = !!cents && !!bal && cents > bal.available;
+  const { busy, run } = useRun(onClose);
+  return (
+    <Shell open={open} onClose={onClose} title="Return My Cash (Admin)" desc="Record where your remaining cash actually went back to. Confirmed immediately in your own ledger and audited.">
+      <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}><option value="">Select shop</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>
+      <Field label="Business date"><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-11" /></Field>
+      <Field label="Return amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>Returnable balance: {formatSAR(bal.available)}</span>}>
+        <AmountInput value={amt} onChange={setAmt} />
+        {bal && bal.available > 0 && <button type="button" className="mt-1 text-xs font-semibold text-primary" onClick={() => setAmt((bal.available / 100).toFixed(2))}>Return full {formatSAR(bal.available)}</button>}
+      </Field>
+      <Field label="Cash destination (required)" hint="e.g. Main cash box, Bank deposit, Shop counter"><Input value={dest} onChange={(e) => setDest(e.target.value)} className="h-11" /></Field>
+      <Field label="Reference (optional)"><Input value={ref} onChange={(e) => setRef(e.target.value)} className="h-11" /></Field>
+      <Submit busy={busy} disabled={!shop || !cents || over || !dest.trim()} onClick={() => run(() => rpc("pm_admin_own_return", { _shop: shop, _date: date, _amount: cents, _destination: dest, _reference: ref, _idem: idem }), "Return recorded in your own ledger")}>Return {cents ? formatSAR(cents) : "cash"}</Submit>
     </Shell>
   );
 }

@@ -66,7 +66,7 @@ export function VerificationTab() {
               {canVerify && p.verification_status === "pending" && <input type="checkbox" className="mt-1 h-4 w-4" checked={sel.has(p.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(p.id) : n.delete(p.id); setSel(n); }} />}
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-1.5 font-semibold">{cName(p.company_id)} · {formatSAR(p.amount_halalas)}
-                  {p.created_by !== p.purchaser_user_id && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
+                  {p.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span> : p.created_by !== p.purchaser_user_id && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
                   <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-semibold", p.verification_status === "verified" ? "bg-emerald-500/10 text-emerald-700" : p.verification_status === "pending" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive")}>{p.admin_override ? "Admin Override Verified" : VERIFY_LABEL[p.verification_status]}</span>
                 </p>
                 <p className="text-[11px] text-muted-foreground">{ctx.name(p.purchaser_user_id)} · {ctx.shopName(p.shop_id)} · {formatPmTime(p.created_at)}{p.invoice_number ? ` · #${p.invoice_number}` : ""}{p.verification_note ? ` · ${p.verification_note}` : ""}</p>

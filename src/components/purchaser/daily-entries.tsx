@@ -196,7 +196,7 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
         <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", M.tone)}><M.icon className="h-4 w-4" /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2 text-sm font-semibold"><span className="truncate">{e.who}</span>
-            {(e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
+            {r.owner_type === "admin" ? <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span> : (e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
             {e.kind === "purchase" && r.status === "valid" && <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold", r.verification_status === "verified" ? "bg-emerald-500/10 text-emerald-700" : r.verification_status === "pending" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive")}>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}</span>}
           </span>
           <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {ctx.name(e.purchaser)} · {ctx.shopName(e.shop)} · {formatPmTime(e.at)}</span>
