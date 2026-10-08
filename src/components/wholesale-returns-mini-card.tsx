@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,6 +41,8 @@ export function WholesaleReturnsMiniCard() {
             </div>
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Sales Returns</p>
+            </div>
+            <div>
               <p className="text-[11px] text-muted-foreground">Tap to view full history</p>
             </div>
           </div>
