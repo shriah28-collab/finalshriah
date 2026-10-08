@@ -247,7 +247,7 @@ function CashList({ title, rows, kind }: { title: string; rows: (Transfer | Cash
   );
 }
 
-function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: (s: any) => void; returns?: CashReturn[] }) {
+export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: (s: any) => void; returns?: CashReturn[] }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc();
   const { data: st } = useLedgerStatus(l.id);
   const [open, setOpen] = useState(false);
