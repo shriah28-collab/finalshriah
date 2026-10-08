@@ -128,7 +128,7 @@ function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void })
     ["own_return", "Return My Cash", ArrowUpCircle, true],
   ] as const) : view === "all" ? ([] as const) : ([
     ["give", "Give Cash", ArrowDownCircle, keys.has("cash.give") && !isSelf],
-    ["purchase", "Add Purchase", PackagePlus, (keys.has("purchases.create") && isPur) || isAdmin],
+    ["purchase", "Add Purchase", PackagePlus, (keys.has("purchases.create") && isPur) || isAdmin || ["cash", "bank", "due"].some((k) => keys.has(`purchases.create_${k}`))],
     ["return", "Return Cash", ArrowUpCircle, keys.has("returns.create") && isPur],
     ["admin_return", "Receive Cash Return (Admin)", ArrowUpCircle, isAdmin],
     ["request", "Request Cash", ArrowDownCircle, keys.has("cash.request") && isPur],
@@ -246,7 +246,7 @@ function Management({ keys }: { keys: Set<string> }) {
   const subs: { key: string; label: string; show: boolean; hint: string; node: ReactNode }[] = [
     { key: "companies", label: "Companies", show: keys.has("companies.view"), hint: "pm.companies", node: <CompaniesPanel keys={keys} /> },
     { key: "people", label: "People & Assignments", show: keys.has("assignments.view"), hint: "pm.people", node: <AssignmentsPanel keys={keys} /> },
-    { key: "shops", label: "Shop Access", show: keys.has("assignments.view"), hint: "pm.shop", node: <ShopAccessPanel /> },
+    { key: "shops", label: "Shop Access", show: keys.has("assignments.view") || keys.has("shop_scope.view"), hint: "pm.shop", node: <ShopAccessPanel /> },
     { key: "settings", label: "Module Settings", show: keys.has("settings.view"), hint: "pm.settings", node: <ModuleSettingsPanel /> },
   ];
   const visible = subs.filter((s) => s.show);
