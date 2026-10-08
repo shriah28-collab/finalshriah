@@ -111,17 +111,25 @@ export function GiveCashDialog({ open, onClose, purchaser: p0, shop: s0 }: { ope
   );
 }
 
-// ---------- Purchaser: Add / Edit Purchase ----------
-export function PurchaseDialog({ open, onClose, edit, shop: s0 }: { open: boolean; onClose: () => void; edit?: Purchase | null; shop?: string }) {
+// ---------- Purchaser (or Admin on behalf of a Purchaser): Add / Edit Purchase ----------
+export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }: { open: boolean; onClose: () => void; edit?: Purchase | null; shop?: string; purchaser?: string }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const isAdmin = !!ctx.acc?.is_admin;
+  const selfIsPurchaser = ctx.purchaserAsg.some((a) => a.user_id === ctx.me);
+  const [pid, setPid] = useState(""); const [pq, setPq] = useState("");
   const [shop, setShop] = useState(""); const [company, setCompany] = useState<string | null>(null); const [amt, setAmt] = useState("");
   const [inv, setInv] = useState(""); const [notes, setNotes] = useState(""); const [file, setFile] = useState<File | null>(null); const [reason, setReason] = useState("");
+  const owner = edit?.purchaser_user_id ?? pid;
+  const ownerShops = ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [];
   useEffect(() => {
     if (!open) return;
-    setShop(edit?.shop_id ?? s0 ?? (ctx.myShops.length === 1 ? ctx.myShops[0] : "")); setCompany(edit?.company_id ?? null);
+    const p = edit?.purchaser_user_id ?? p0 ?? (selfIsPurchaser ? ctx.me ?? "" : "");
+    const sh = ctx.purchaserAsg.find((a) => a.user_id === p)?.shop_ids ?? [];
+    setPid(p); setPq(""); setShop(edit?.shop_id ?? (s0 && sh.includes(s0) ? s0 : sh.length === 1 ? sh[0] : "")); setCompany(edit?.company_id ?? null);
     setAmt(edit ? (edit.amount_halalas / 100).toFixed(2) : ""); setInv(edit?.invoice_number ?? ""); setNotes(edit?.notes ?? ""); setFile(null); setReason("");
   }, [open, edit]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: bal } = useBalance(edit?.purchaser_user_id ?? ctx.me ?? undefined, shop || undefined, edit?.business_date ?? riyadhToday());
+  const onBehalf = !!owner && owner !== ctx.me;
+  const { data: bal } = useBalance(owner || undefined, shop || undefined, edit?.business_date ?? riyadhToday());
   const cents = parseSAR(amt);
   const limit = (bal?.available ?? 0) + (edit?.amount_halalas ?? 0);
   const over = !!cents && !!bal && cents > limit;
@@ -130,24 +138,58 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0 }: { open: boolea
     let path = edit?.invoice_path ?? null;
     if (file && ctx.me) path = await uploadInvoice(ctx.me, file);
     if (edit) await rpc("pm_edit_purchase", { _id: edit.id, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _reason: reason });
+    else if (onBehalf) await rpc("pm_add_purchase_for", { _purchaser: owner, _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
     else await rpc("pm_add_purchase", { _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
-  }, edit ? "Purchase corrected — original values kept in history" : `Purchase of ${formatSAR(cents)} saved`);
+  }, edit ? "Purchase corrected — sent back for verification; original values kept in history" : `Purchase of ${formatSAR(cents)} saved${onBehalf ? ` for ${ctx.name(owner)}` : ""}`);
+  const plist = ctx.purchaserAsg.filter((a) => !pq || ctx.name(a.user_id).toLowerCase().includes(pq.toLowerCase()));
   return (
-    <Shell open={open} onClose={onClose} title={edit ? "Correct Purchase" : "Add Purchase"} desc={edit ? "Allowed until verification. The original values stay in the audit history." : "The amount is deducted from your available cash as soon as it is saved."}>
-      {!edit && ctx.myShops.length !== 1 && (
-        <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}>
-          <option value="">Select shop</option>{ctx.myShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}
+    <Shell open={open} onClose={onClose} title={edit ? "Correct Purchase" : "Add Purchase"} desc={edit ? "Allowed until verification (Admins: any time). The entry returns to Pending Verification and the original values stay in History." : "The amount is deducted from the Purchaser's available cash as soon as it is saved."}>
+      {!edit && isAdmin && (
+        <Field label="Purchaser (ledger owner)">
+          <Input value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search purchaser" className="mb-1 h-9" />
+          <Select value={pid} onChange={(e) => { setPid(e.target.value); const sh = ctx.purchaserAsg.find((a) => a.user_id === e.target.value)?.shop_ids ?? []; setShop(sh.length === 1 ? sh[0] : ""); }}>
+            <option value="">Select purchaser</option>{plist.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}{a.user_id === ctx.me ? " (me)" : ""}</option>)}
+          </Select>
+        </Field>
+      )}
+      {onBehalf && !edit && <p className="rounded-xl bg-primary/10 px-3 py-2 text-xs text-primary"><b>Admin Action</b> — saved in {ctx.name(owner)}'s ledger and marked "Added by Admin" with you as creator.</p>}
+      {!edit && ownerShops.length !== 1 && (
+        <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner}>
+          <option value="">{owner ? "Select shop" : "Choose a purchaser first"}</option>{ownerShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}
         </Select></Field>
       )}
       <Field label="Company"><CompanyPicker value={company} onChange={(id) => setCompany(id)} placeholder="Search company name or code" /></Field>
-      <Field label="Purchase amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>Available to spend: {formatSAR(limit)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Purchase amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>{onBehalf ? `${ctx.name(owner)} — ` : ""}Available to spend: {formatSAR(limit)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
       <Field label="Invoice number (optional)"><Input value={inv} onChange={(e) => setInv(e.target.value)} className="h-11" /></Field>
       <Field label={edit?.invoice_path ? "Replace invoice photo (optional)" : "Invoice photo (optional)"} hint="JPG, PNG, WEBP or HEIC up to 8 MB.">
         <Input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="h-11 pt-2" />
       </Field>
       <Field label="Notes (optional)"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
       {edit && <Field label="Reason for correction"><Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-11" /></Field>}
-      <Submit busy={busy} disabled={!shop || !company || !cents || over || (!!edit && !reason.trim())} onClick={save}>{edit ? "Save correction" : `Save ${cents ? formatSAR(cents) : "purchase"}`}</Submit>
+      <Submit busy={busy} disabled={!owner || !shop || !company || !cents || over || (!!edit && !reason.trim())} onClick={save}>{edit ? "Save correction" : `Save ${cents ? formatSAR(cents) : "purchase"}`}</Submit>
+    </Shell>
+  );
+}
+
+// ---------- Admin: record a cash return handed directly to the Admin ----------
+export function AdminRecordReturnDialog({ open, onClose, purchaser: p0, shop: s0 }: { open: boolean; onClose: () => void; purchaser?: string; shop?: string }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
+  const [pid, setPid] = useState(""); const [shop, setShop] = useState(""); const [date, setDate] = useState(riyadhToday()); const [amt, setAmt] = useState(""); const [reason, setReason] = useState("");
+  useEffect(() => { if (open) { setPid(p0 && p0 !== ctx.me ? p0 : ""); setShop(s0 ?? ""); setDate(riyadhToday()); setAmt(""); setReason(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shops = ctx.purchaserAsg.find((a) => a.user_id === pid)?.shop_ids ?? [];
+  const { data: bal } = useBalance(pid || undefined, shop || undefined, date);
+  const cents = parseSAR(amt); const over = !!cents && !!bal && cents > bal.available;
+  const { busy, run } = useRun(onClose);
+  return (
+    <Shell open={open} onClose={onClose} title="Record Cash Return (Admin)" desc="Use when a Purchaser hands remaining cash directly to you. It is confirmed immediately and fully audited.">
+      <Field label="Purchaser"><Select value={pid} onChange={(e) => { setPid(e.target.value); setShop(""); }}>
+        <option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
+      </Select></Field>
+      <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)} disabled={!pid}><option value="">Select shop</option>{shops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>
+      <Field label="Business date"><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-11" /></Field>
+      <Field label="Amount received" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>Returnable balance: {formatSAR(bal.available)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
+      <Field label="Reason (required)"><Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-11" /></Field>
+      <Submit busy={busy} disabled={!pid || !shop || !cents || over || !reason.trim()} onClick={() => run(() => rpc("pm_admin_record_return", { _purchaser: pid, _shop: shop, _date: date, _amount: cents, _reason: reason, _idem: idem }), "Return recorded and confirmed")}>Record {cents ? formatSAR(cents) : "return"}</Submit>
     </Shell>
   );
 }
@@ -215,6 +257,7 @@ export function ReviewReturnDialog({ ret, onClose }: { ret: CashReturn | null; o
   const diff = ret && counted != null ? ret.amount_halalas - counted : 0;
   const { busy, run } = useRun(onClose);
   if (!ret) return null;
+  const adminOv = !!ctx.acc?.is_admin && ret.manager_user_id !== ctx.me;
   return (
     <Shell open onClose={onClose} title="Confirm Cash Return" desc={`${ctx.name(ret.purchaser_user_id)} · ${ctx.shopName(ret.shop_id)} · ${ret.business_date}`}>
       <div className="rounded-xl bg-muted/50 p-3 text-sm">Declared by Purchaser: <b>{formatSAR(ret.amount_halalas)}</b></div>
@@ -224,8 +267,9 @@ export function ReviewReturnDialog({ ret, onClose }: { ret: CashReturn | null; o
           Amount mismatch: {formatSAR(Math.abs(diff))} {diff > 0 ? "short" : "over"}. This will be marked <b>Disputed</b> — nothing is confirmed until the Purchaser submits a corrected return.
         </div>
       )}
-      {diff !== 0 && <Field label="Explain the mismatch"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>}
-      <Submit busy={busy} variant={diff !== 0 ? "destructive" : undefined} disabled={counted == null || (diff !== 0 && !note.trim())}
+      {adminOv && <p className="rounded-xl bg-primary/10 px-3 py-2 text-xs text-primary"><b>Admin Override</b> — you are not the receiving Manager. A reason is required and recorded.</p>}
+      {(diff !== 0 || adminOv) && <Field label={diff !== 0 ? "Explain the mismatch" : "Override reason"}><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>}
+      <Submit busy={busy} variant={diff !== 0 ? "destructive" : undefined} disabled={counted == null || ((diff !== 0 || adminOv) && !note.trim())}
         onClick={() => run(() => rpc("pm_review_return", { _id: ret.id, _counted: counted, _note: note }), diff === 0 ? "Return confirmed" : "Mismatch reported")}>
         {diff === 0 ? `Confirm ${formatSAR(ret.amount_halalas)} received` : "Report mismatch"}
       </Submit>

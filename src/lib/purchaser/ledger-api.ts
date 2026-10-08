@@ -11,7 +11,7 @@ export type Balance = {
   pending_return: number; has_dispute: boolean; official: number; available: number; ledger_id: string | null; overdue_date: string | null; today: string;
 };
 export type Transfer = { id: string; purchaser_user_id: string; manager_user_id: string; shop_id: string; business_date: string; amount_halalas: number; status: TxStatus; note: string | null; reference: string | null; dispute_reason: string | null; cancel_reason: string | null; created_by: string; created_at: string; responded_at: string | null };
-export type Purchase = { id: string; purchaser_user_id: string; shop_id: string; business_date: string; company_id: string; amount_halalas: number; invoice_number: string | null; invoice_path: string | null; notes: string | null; status: "valid" | "voided"; verification_status: string; void_reason: string | null; created_by: string; created_at: string; updated_at: string };
+export type Purchase = { id: string; purchaser_user_id: string; shop_id: string; business_date: string; company_id: string; amount_halalas: number; invoice_number: string | null; invoice_path: string | null; notes: string | null; status: "valid" | "voided"; verification_status: "pending" | "verified" | "rejected" | "correction_requested"; verified_by: string | null; verified_at: string | null; verification_note: string | null; admin_override: boolean; void_reason: string | null; created_by: string; created_at: string; updated_at: string };
 export type CashReturn = { id: string; purchaser_user_id: string; manager_user_id: string; shop_id: string; business_date: string; amount_halalas: number; counted_halalas: number | null; status: TxStatus; note: string | null; reference: string | null; dispute_note: string | null; cancel_reason: string | null; replaces_return_id: string | null; created_by: string; created_at: string; reviewed_at: string | null };
 export type CashRequest = { id: string; purchaser_user_id: string; manager_user_id: string; shop_id: string; business_date: string; amount_halalas: number; note: string | null; status: "open" | "fulfilled" | "declined" | "cancelled"; created_at: string };
 export type AuditRow = { id: string; entity: string; entity_id: string; action: string; old_data: any; new_data: any; reason: string | null; actor: string | null; created_at: string };
@@ -83,6 +83,31 @@ export function useAudit(entityId?: string) {
   });
 }
 
+export type Ledger = { id: string; purchaser_user_id: string; shop_id: string; business_date: string; status: "open" | "locked"; locked_by: string | null; locked_at: string | null; reopened_by: string | null; reopened_at: string | null; reopen_reason: string | null; lock_count: number };
+
+export function useLedgers(f: { date?: string; shop?: string; purchaser?: string; status?: string }, enabled = true) {
+  return useQuery<Ledger[]>({
+    queryKey: ["pm", "ledger", "ledgers", f.date ?? "", f.shop ?? "", f.purchaser ?? "", f.status ?? ""], enabled, refetchInterval: 20_000,
+    queryFn: async () => {
+      let x = sb.from("purchaser_daily_ledgers").select("*").order("business_date", { ascending: false }).limit(300);
+      if (f.date) x = x.eq("business_date", f.date);
+      if (f.shop) x = x.eq("shop_id", f.shop);
+      if (f.purchaser) x = x.eq("purchaser_user_id", f.purchaser);
+      if (f.status) x = x.eq("status", f.status);
+      const { data, error } = await x;
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useLedgerStatus(id?: string) {
+  return useQuery<any>({
+    queryKey: ["pm", "ledger", "status", id], enabled: !!id,
+    queryFn: async () => { const { data, error } = await sb.rpc("pm_ledger_status", { _ledger: id }); if (error) throw error; return data; },
+  });
+}
+
 export function useLedgerRpc() {
   const qc = useQueryClient();
   return async (fn: string, args: Record<string, unknown>) => {
@@ -120,5 +145,6 @@ export function friendlyLedgerError(e: any): string {
 
 export const STATUS_LABEL: Record<string, string> = {
   pending: "Pending Confirmation", confirmed: "Confirmed", disputed: "Disputed", cancelled: "Cancelled",
-  valid: "Pending Verification", voided: "Voided", open: "Open", fulfilled: "Fulfilled", declined: "Declined",
+  valid: "Valid", voided: "Voided", open: "Open", fulfilled: "Fulfilled", declined: "Declined",
 };
+export const VERIFY_LABEL: Record<string, string> = { pending: "Pending Verification", verified: "Verified", rejected: "Rejected", correction_requested: "Correction Requested" };
