@@ -11,7 +11,8 @@ import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { AssignmentsPanel } from "@/components/purchaser/assignments-panel";
 import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/shop-settings-panels";
 import { BalanceCards, DailyEntriesTab, OverdueBanner, PendingInbox } from "@/components/purchaser/daily-entries";
-import { GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
+import { VerificationTab, HistoryTab } from "@/components/purchaser/verification";
+import { AdminRecordReturnDialog, GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
 import { useBalance, useMe } from "@/lib/purchaser/ledger-api";
 import { riyadhToday } from "@/lib/purchaser/money";
 
@@ -79,10 +80,8 @@ function PurchaserPage() {
 
       {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} />}
       {cur === "daily" && <DailyEntriesTab />}
-      {cur === "verification" && <Upcoming icon={ClipboardCheck} title="Verification Queue" sections={["Pending Verification", "Verified Entries", "Rejected Entries", "Daily Reconciliation", "Closing Status"]}
-        text="Recorded entries are visible in Daily Entries with status Pending Verification. Verify, bulk verify, reconciliation and Close & Lock arrive in Step 3." />}
-      {cur === "history" && <Upcoming icon={History} title="History" sections={["Closed Days", "Verified Purchases", "Cash Movements"]}
-        text="Closed and locked days will appear here once daily closing (Step 3) is enabled." />}
+      {cur === "verification" && <VerificationTab />}
+      {cur === "history" && <HistoryTab />}
       {cur === "management" && <Management keys={keys} />}
     </div>
   );
@@ -110,13 +109,15 @@ function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void })
   const { data: me } = useMe();
   const balShop = sel ? (shop && sel.shop_ids.includes(shop) ? shop : sel.shop_ids[0]) : undefined;
   const { data: bal } = useBalance(sel?.user_id, balShop, riyadhToday());
-  const [dlg, setDlg] = useState<"" | "give" | "purchase" | "return" | "request">("");
+  const [dlg, setDlg] = useState<"" | "give" | "purchase" | "return" | "request" | "admin_return">("");
+  const isAdmin = !!acc?.is_admin; const isPur = !!acc?.responsibilities.includes("purchaser");
   const isSelf = sel?.user_id === me;
   const ACTIONS = ([
     ["give", "Give Cash", ArrowDownCircle, keys.has("cash.give") && !isSelf],
-    ["purchase", "Add Purchase", PackagePlus, keys.has("purchases.create") && acc?.responsibilities.includes("purchaser")],
-    ["return", "Return Cash", ArrowUpCircle, keys.has("returns.create") && acc?.responsibilities.includes("purchaser")],
-    ["request", "Request Cash", ArrowDownCircle, keys.has("cash.request") && acc?.responsibilities.includes("purchaser")],
+    ["purchase", "Add Purchase", PackagePlus, (keys.has("purchases.create") && isPur) || isAdmin],
+    ["return", "Return Cash", ArrowUpCircle, keys.has("returns.create") && isPur],
+    ["admin_return", "Receive Cash Return (Admin)", ArrowUpCircle, isAdmin],
+    ["request", "Request Cash", ArrowDownCircle, keys.has("cash.request") && isPur],
   ] as const).filter((x) => x[3]);
 
   return (
@@ -151,7 +152,8 @@ function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void })
         </div>
       </section>
       <GiveCashDialog open={dlg === "give"} onClose={() => setDlg("")} purchaser={sel?.user_id} shop={balShop} />
-      <PurchaseDialog open={dlg === "purchase"} onClose={() => setDlg("")} />
+      <PurchaseDialog open={dlg === "purchase"} onClose={() => setDlg("")} purchaser={isAdmin ? sel?.user_id : undefined} shop={balShop} />
+      <AdminRecordReturnDialog open={dlg === "admin_return"} onClose={() => setDlg("")} purchaser={sel?.user_id} shop={balShop} />
       <ReturnCashDialog open={dlg === "return"} onClose={() => setDlg("")} />
       <RequestCashDialog open={dlg === "request"} onClose={() => setDlg("")} />
 
@@ -182,22 +184,6 @@ function Row({ icon: I, label, value }: { icon: any; label: string; value: strin
       <I className="h-4 w-4 text-muted-foreground" />
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={cn("ml-auto truncate text-xs font-semibold", !value && "text-amber-600")}>{value ?? "Not assigned"}</span>
-    </div>
-  );
-}
-
-function Upcoming({ icon: I, title, sections, filters, text }: { icon: any; title: string; sections: string[]; filters?: string[]; text: string }) {
-  return (
-    <div className="space-y-3">
-      <p className="font-semibold">{title}</p>
-      {filters && <div className="flex gap-1.5 overflow-x-auto">{filters.map((f) => <span key={f} className="shrink-0 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground/70">{f}</span>)}</div>}
-      <div className="rounded-2xl border border-dashed border-border p-8 text-center">
-        <I className="mx-auto mb-2 h-9 w-9 text-muted-foreground/50" />
-        <p className="mx-auto max-w-sm text-sm text-muted-foreground">{text}</p>
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {sections.map((s) => <div key={s} className="rounded-xl border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">{s}<span className="block text-[10px]">Coming with the ledger</span></div>)}
-      </div>
     </div>
   );
 }

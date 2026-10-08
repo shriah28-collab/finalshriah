@@ -123,6 +123,8 @@ export const RBA_PAGES: RbaPage[] = [
     { key: "returns", label: "Cash Returns", actions: ["create", "confirm"] },
     { key: "ledger", label: "Daily Ledgers", actions: ["view_all"] },
     { key: "audit", label: "Transaction Audit Log", actions: ["view"] },
+    { key: "verification", label: "Entry Verification", actions: ["verify", "bulk"] },
+    { key: "closing", label: "Daily Closing", actions: ["close", "reopen"] },
   ] },
   { key: "ai_insights", label: "Ask AI", pageKey: "ai-insights", features: [] },
   { key: "settings", label: "Settings", pageKey: "settings", features: [] },
