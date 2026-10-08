@@ -106,8 +106,8 @@ export async function fetchUserShopOk(userId: string, shopIds: string[]): Promis
 
 export const userLabel = (u?: PmUser | null) => (u ? u.full_name || u.username || u.email || "Unnamed user" : "Unknown user");
 
-/** Business date in the module timezone (Asia/Dhaka by default). */
-export function businessDate(tz = "Asia/Dhaka") {
+/** Business date in the module timezone (Asia/Riyadh by default). */
+export function businessDate(tz = "Asia/Riyadh") {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(new Date());
 }
 
