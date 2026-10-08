@@ -228,12 +228,13 @@ function SumCard({ label, value, icon: I, tone, hint, strong, sub }: { label: st
   );
 }
 
+function L({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}</label>; }
+
 function FilterSheet({ open, onClose, value, defaults, onApply, shopOpts, purOpts }: { open: boolean; onClose: () => void; value: Filters; defaults: Filters; onApply: (f: Filters) => void; shopOpts: string[]; purOpts: { id: string; user_id: string }[] }) {
   const ctx = usePmCtx();
   const [d, setD] = useState(value);
   useEffect(() => { if (open) setD(value); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
-  const L = ({ label, children }: { label: string; children: ReactNode }) => <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}</label>;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
