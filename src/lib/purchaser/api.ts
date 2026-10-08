@@ -1,3 +1,4 @@
+import { pmEffective } from "@/lib/rba/registry";
 // Purchaser Management — Step 1 data access. Every read/write is re-checked by RLS + triggers (pm_has).
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,7 +8,9 @@ const sb = supabase as any;
 export type PmResp = "purchaser" | "manager" | "verifier";
 export const RESP_LABEL: Record<PmResp, string> = { purchaser: "Purchaser", manager: "Manager / Cash Provider", verifier: "Verifier" };
 
-export type PmAccess = { is_admin: boolean; responsibilities: PmResp[]; keys: string[] };
+export type PmPay = "cash" | "bank" | "due";
+/** typed_create: Rules By Ahsan Cash/Bank/Due creation governs this user; entry_shops = allowed shops per payment type (role Shop-wise Entry Access). */
+export type PmAccess = { is_admin: boolean; responsibilities: PmResp[]; keys: string[]; typed_create: boolean; entry_shops: Record<PmPay, string[]>; verify_shops: string[] };
 export type PmCompany = { id: string; name: string; code: string | null; phone: string | null; description: string | null; is_active: boolean; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null };
 export type PmUser = { id: string; full_name: string | null; username: string | null; email: string | null; is_disabled: boolean };
 export type PmShop = { id: string; name: string };
@@ -27,7 +30,12 @@ export function usePmAccess() {
     queryFn: async () => {
       const { data, error } = await sb.rpc("pm_my_access");
       if (error) throw error;
-      return { is_admin: !!data?.is_admin, responsibilities: data?.responsibilities ?? [], keys: data?.keys ?? [] };
+      const raw: string[] = data?.keys ?? [];
+      // Dependency rule: a feature key only counts when its tab's View key is also granted (Admin keeps everything).
+      const keys = data?.is_admin ? raw : [...pmEffective(raw, true)];
+      const es = data?.entry_shops ?? {};
+      return { is_admin: !!data?.is_admin, responsibilities: data?.responsibilities ?? [], keys, typed_create: !!data?.typed_create,
+        entry_shops: { cash: es.cash ?? [], bank: es.bank ?? [], due: es.due ?? [] }, verify_shops: data?.verify_shops ?? [] };
     },
   });
 }

@@ -25,13 +25,18 @@ export function NewPurchaseForm({ onDone, onCancel, shop: s0, purchaser: p0 }: {
   const [mode, setMode] = useState<"own" | "for">(isAdmin && p0 && p0 !== ctx.me ? "for" : "own");
   const [pid, setPid] = useState(isAdmin && p0 && p0 !== ctx.me ? p0 : "");
   const owner = isAdmin ? (mode === "own" ? ctx.me ?? "" : pid) : ctx.me ?? "";
-  const ownerShops = useMemo(() => isAdmin && mode === "own" ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [], [isAdmin, mode, owner, ctx]);
+  // Rules By Ahsan typed creation: only granted payment types, and only shops in that type's Shop-wise Entry Access.
+  const typed = !isAdmin && !!ctx.acc?.typed_create;
+  const allowedPays = typed ? PAYS.filter(([k]) => ctx.keys.has(`purchases.create_${k}`)) : PAYS;
+  const [pay, setPay] = useState<Pay>(() => (allowedPays[0]?.[0] ?? "cash") as Pay);
+  const ownerShops = useMemo(() => isAdmin && mode === "own" ? ctx.allShops
+    : typed ? (ctx.acc?.entry_shops?.[pay] ?? [])
+    : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [], [isAdmin, mode, owner, ctx, typed, pay]); // eslint-disable-line react-hooks/exhaustive-deps
   const [shop, setShop] = useState("");
   useEffect(() => { setShop(s0 && ownerShops.includes(s0) ? s0 : ownerShops.length === 1 ? ownerShops[0] : ""); }, [owner, ownerShops.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const [date, setDate] = useState(riyadhToday());
   const [company, setCompany] = useState<string | null>(null);
   const [amt, setAmt] = useState("");
-  const [pay, setPay] = useState<Pay>("cash");
   const [bankRef, setBankRef] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -73,6 +78,8 @@ export function NewPurchaseForm({ onDone, onCancel, shop: s0, purchaser: p0 }: {
         </label>
       </div>
       <label className="block"><Lbl>Purchase date</Lbl><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" /></label>
+      {typed && !allowedPays.length && <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">Your role does not allow creating purchases. Ask an Admin to enable Cash, Bank or Due purchase in Rules By Ahsan.</p>}
+      {typed && !!allowedPays.length && !ownerShops.length && <p className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">No shop is selected in your role's Shop-wise Entry Access for {pay} purchases, so entries can't be saved.</p>}
       {locked && <p className="flex items-center gap-1.5 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"><Lock className="h-3.5 w-3.5 shrink-0" />This business date has already been closed. New entries are not allowed.</p>}
       <div><Lbl>Company</Lbl><CompanyPicker value={company} onChange={(id) => setCompany(id)} placeholder="Search company name or code" /></div>
       <label className="block"><Lbl>Amount</Lbl>
@@ -83,8 +90,8 @@ export function NewPurchaseForm({ onDone, onCancel, shop: s0, purchaser: p0 }: {
         {pay === "cash" && bal && <span className={cn("mt-1 block text-[11px]", over ? "font-semibold text-destructive" : "text-muted-foreground")}>Available cash on this date: {formatSAR(bal.available)}</span>}
       </label>
       <div><Lbl>Payment type</Lbl>
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
-          {PAYS.map(([k, l, I]) => <button key={k} type="button" onClick={() => setPay(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition", pay === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}</button>)}
+        <div className={cn("grid gap-1 rounded-xl bg-muted/60 p-1", allowedPays.length === 3 ? "grid-cols-3" : allowedPays.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+          {allowedPays.map(([k, l, I]) => <button key={k} type="button" onClick={() => setPay(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition", pay === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}</button>)}
         </div>
         {pay !== "cash" && <span className="mt-1 block text-[11px] text-muted-foreground">{pay === "bank" ? "Counts in Total Purchase; not taken from cash in hand." : "Recorded as outstanding due; not taken from cash in hand."}</span>}
       </div>

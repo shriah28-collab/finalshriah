@@ -204,7 +204,7 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
           <SlidersHorizontal className="h-4 w-4" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
         </button>
-        <Button onClick={openExport} disabled={!data} className="h-10 shrink-0 rounded-xl px-3 text-xs font-semibold"><Download className="h-4 w-4 sm:mr-1" /><span className="max-[340px]:hidden">Export</span></Button>
+        <Button onClick={openExport} disabled={!data || !(ctx.acc?.is_admin || ctx.keys.has("history.export_pdf") || ctx.keys.has("history.export_images"))} className="h-10 shrink-0 rounded-xl px-3 text-xs font-semibold"><Download className="h-4 w-4 sm:mr-1" /><span className="max-[340px]:hidden">Export</span></Button>
         <FeatureHint id="pm.d.export" />
       </div>
 
@@ -341,7 +341,7 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
   const isMine = ctx.me === e.purchaser;
   const act = async (fn: string, args: any, ok: string) => { try { await rpc(fn, args); toast.success(ok); } catch (x) { toast.error(friendlyLedgerError(x)); } };
   const isAdm = !!ctx.acc?.is_admin;
-  const canEdit = !locked && e.kind === "purchase" && r.status === "valid" && ((isMine && ctx.keys.has("purchases.edit") && r.verification_status !== "verified") || isAdm);
+  const canEdit = !locked && e.kind === "purchase" && r.status === "valid" && ((isMine && ctx.keys.has("purchases.edit") && r.verification_status !== "verified") || (!isMine && ctx.keys.has("purchases.edit_others") && r.verification_status !== "verified") || isAdm);
   const editWhy = locked ? "Day is locked" : e.kind !== "purchase" ? "Only purchases can be edited; cash entries are corrected by cancel and re-entry." : r.status !== "valid" ? "This entry is voided." : !canEdit ? "You can't edit this entry (verified or no permission)." : "";
   const delAction: any = locked ? null
     : e.kind === "purchase" && r.status === "valid" && ((isMine && ctx.keys.has("purchases.void") && r.verification_status !== "verified") || isAdm)
@@ -431,12 +431,12 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
             </>}
             {e.kind === "request" && isMine && r.status === "open" && <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => act("pm_close_request", { _id: e.id, _status: "cancelled" }, "Request cancelled")}>Cancel request</Button>}
           </div>
-          <EditHistory audit={audit ?? []} companyName={companyName} />
+          {(isAdm || ctx.keys.has("daily.view_edit_history")) && <EditHistory audit={audit ?? []} companyName={companyName} />}
         </div>
         <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <Button variant="outline" className="h-11 rounded-xl" disabled={!canEdit} title={editWhy} onClick={() => setEditP(r)}><Pencil className="mr-1 h-4 w-4" />Edit</Button>
           <Button variant="destructive" className="h-11 rounded-xl" disabled={!delAction} title={delWhy} onClick={() => delAction && setReason(delAction)}><Trash2 className="mr-1 h-4 w-4" />Delete</Button>
-          <Button className="h-11 rounded-xl" onClick={() => setShareOpen(true)}><Share2 className="mr-1 h-4 w-4" />Share</Button>
+          <Button className="h-11 rounded-xl" disabled={!isAdm && !ctx.keys.has("daily.share_entry") && !ctx.keys.has("daily.export_entry")} title="Needs Share Individual Entry permission" onClick={() => setShareOpen(true)}><Share2 className="mr-1 h-4 w-4" />Share</Button>
         </div>
         {(!canEdit || !delAction) && (editWhy || delWhy) && <p className="px-4 pb-3 text-center text-[10px] text-muted-foreground">{locked ? "This day is locked — an Admin must reopen it to change entries." : editWhy || delWhy}</p>}
         </DialogContent>
