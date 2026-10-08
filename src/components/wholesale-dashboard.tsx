@@ -239,9 +239,8 @@ function FinancialSummaryCard({
           className="flex items-center gap-1 rounded-full bg-background/70 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-background active:scale-95"
         >
           <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin text-primary" : ""}`} />
-          Refresh
+          Refresh <FeatureHint id="wh.refresh" />
         </button>
-        <FeatureHint id="wh.refresh" className="self-center" />
       </div>
 
       <div className="grid grid-cols-3 gap-2 px-3 py-3">
