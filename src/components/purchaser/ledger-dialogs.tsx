@@ -42,7 +42,9 @@ function useIdem(open: boolean) {
   return k;
 }
 
-function Shell({ open, onClose, title, desc, children }: { open: boolean; onClose: () => void; title: string; desc?: string; children: ReactNode }) {
+function Shell({ open, onClose, title, desc, children, embedded }: { open: boolean; onClose: () => void; title: string; desc?: string; children: ReactNode; embedded?: boolean }) {
+  // Embedded: render the same form inline (e.g. inside the New Entry sheet) — same fields, same submit logic.
+  if (embedded) return open ? <div className="space-y-3">{desc && <p className="text-[11px] text-muted-foreground">{desc}</p>}{children}</div> : null;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
@@ -80,7 +82,7 @@ function useRun(onDone: () => void) {
 }
 
 // ---------- Manager: Give Cash ----------
-export function GiveCashDialog({ open, onClose, purchaser: p0, shop: s0 }: { open: boolean; onClose: () => void; purchaser?: string; shop?: string }) {
+export function GiveCashDialog({ open, onClose, purchaser: p0, shop: s0 , embedded }: { embedded?: boolean;  open: boolean; onClose: () => void; purchaser?: string; shop?: string }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
   const [pid, setPid] = useState(""); const [shop, setShop] = useState(""); const [amt, setAmt] = useState(""); const [note, setNote] = useState(""); const [ref, setRef] = useState(""); const [q, setQ] = useState("");
   useEffect(() => { if (open) { setPid(p0 ?? ""); setShop(s0 ?? ""); setAmt(""); setNote(""); setRef(""); setQ(""); } }, [open, p0, s0]);
@@ -91,7 +93,7 @@ export function GiveCashDialog({ open, onClose, purchaser: p0, shop: s0 }: { ope
   const cents = parseSAR(amt);
   const { busy, run } = useRun(onClose);
   return (
-    <Shell open={open} onClose={onClose} title="Give Cash" desc="Hand cash to a Purchaser. It counts toward their balance only after they confirm receipt.">
+    <Shell embedded={embedded} open={open} onClose={onClose} title="Give Cash" desc="Hand cash to a Purchaser. It counts toward their balance only after they confirm receipt.">
       <Field label="Purchaser">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search purchaser" className="mb-1 h-9" />
         <Select value={pid} onChange={(e) => setPid(e.target.value)}>
@@ -112,7 +114,7 @@ export function GiveCashDialog({ open, onClose, purchaser: p0, shop: s0 }: { ope
 }
 
 // ---------- Purchaser (or Admin on behalf of a Purchaser): Add / Edit Purchase ----------
-export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }: { open: boolean; onClose: () => void; edit?: Purchase | null; shop?: string; purchaser?: string }) {
+export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 , embedded }: { embedded?: boolean;  open: boolean; onClose: () => void; edit?: Purchase | null; shop?: string; purchaser?: string }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
   const isAdmin = !!ctx.acc?.is_admin;
   const selfIsPurchaser = ctx.purchaserAsg.some((a) => a.user_id === ctx.me);
@@ -145,7 +147,7 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 }:
   }, edit ? "Purchase corrected — sent back for verification; original values kept in history" : `Purchase of ${formatSAR(cents)} saved${onBehalf ? ` for ${ctx.name(owner)}` : ownMode ? " in your own ledger" : ""}`);
   const plist = ctx.purchaserAsg.filter((a) => !pq || ctx.name(a.user_id).toLowerCase().includes(pq.toLowerCase()));
   return (
-    <Shell open={open} onClose={onClose} title={edit ? "Correct Purchase" : "Add Purchase"} desc={edit ? "Allowed until verification (Admins: any time). The entry returns to Pending Verification and the original values stay in History." : "The amount is deducted from the Purchaser's available cash as soon as it is saved."}>
+    <Shell embedded={embedded} open={open} onClose={onClose} title={edit ? "Correct Purchase" : "Add Purchase"} desc={edit ? "Allowed until verification (Admins: any time). The entry returns to Pending Verification and the original values stay in History." : "The amount is deducted from the Purchaser's available cash as soon as it is saved."}>
       {!edit && isAdmin && <EntryModeToggle mode={mode} onChange={(m) => { setMode(m); setPid(""); setShop(m === "own" && ctx.allShops.length === 1 ? ctx.allShops[0] : ""); }} />}
       {ownMode && <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400"><b>Admin Own Entry</b> — saved in your own daily ledger and deducted from your own cash only.</p>}
       {!edit && isAdmin && mode === "for" && (
@@ -188,13 +190,13 @@ export function EntryModeToggle({ mode, onChange }: { mode: "own" | "for"; onCha
 }
 
 // ---------- Admin: own ledger — direct cash funding ----------
-export function AdminOwnFundDialog({ open, onClose, shop: s0 }: { open: boolean; onClose: () => void; shop?: string }) {
+export function AdminOwnFundDialog({ open, onClose, shop: s0 , embedded }: { embedded?: boolean;  open: boolean; onClose: () => void; shop?: string }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
   const [shop, setShop] = useState(""); const [amt, setAmt] = useState(""); const [src, setSrc] = useState(""); const [ref, setRef] = useState("");
   useEffect(() => { if (open) { setShop(s0 ?? (ctx.allShops.length === 1 ? ctx.allShops[0] : "")); setAmt(""); setSrc(""); setRef(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const cents = parseSAR(amt); const { busy, run } = useRun(onClose);
   return (
-    <Shell open={open} onClose={onClose} title="My Cash Received (Admin)" desc="Records real operating cash you are holding for purchasing today. It is added to your own ledger only and is fully audited.">
+    <Shell embedded={embedded} open={open} onClose={onClose} title="My Cash Received (Admin)" desc="Records real operating cash you are holding for purchasing today. It is added to your own ledger only and is fully audited.">
       <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}><option value="">Select shop</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>
       <Field label="Amount"><AmountInput value={amt} onChange={setAmt} /></Field>
       <Field label="Source of funds (required)" hint="e.g. Admin Direct Cash Funding, Main cash box, Bank withdrawal"><Input value={src} onChange={(e) => setSrc(e.target.value)} className="h-11" /></Field>
@@ -288,13 +290,13 @@ export function ReturnCashDialog({ open, onClose, shop: s0, date, replaces }: { 
 }
 
 // ---------- Purchaser: Request Cash (never changes balance) ----------
-export function RequestCashDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function RequestCashDialog({ open, onClose , embedded }: { embedded?: boolean;  open: boolean; onClose: () => void }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc(); const idem = useIdem(open);
   const [shop, setShop] = useState(""); const [mgr, setMgr] = useState(""); const [amt, setAmt] = useState(""); const [note, setNote] = useState("");
   useEffect(() => { if (open) { setShop(ctx.myShops.length === 1 ? ctx.myShops[0] : ""); setMgr(ctx.myManagers.length === 1 ? ctx.myManagers[0] : ""); setAmt(""); setNote(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const cents = parseSAR(amt); const { busy, run } = useRun(onClose);
   return (
-    <Shell open={open} onClose={onClose} title="Request Cash" desc="Asks your Manager for more cash. This does not change your balance — only a confirmed transfer does.">
+    <Shell embedded={embedded} open={open} onClose={onClose} title="Request Cash" desc="Asks your Manager for more cash. This does not change your balance — only a confirmed transfer does.">
       {ctx.myShops.length !== 1 && <Field label="Shop"><Select value={shop} onChange={(e) => setShop(e.target.value)}><option value="">Select shop</option>{ctx.myShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</Select></Field>}
       <Field label="Manager"><Select value={mgr} onChange={(e) => setMgr(e.target.value)}><option value="">Select manager</option>{ctx.myManagers.map((m) => <option key={m} value={m}>{ctx.name(m)}</option>)}</Select></Field>
       <Field label="Amount needed"><AmountInput value={amt} onChange={setAmt} /></Field>
