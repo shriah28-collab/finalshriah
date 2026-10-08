@@ -11,7 +11,8 @@ import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { AssignmentsPanel } from "@/components/purchaser/assignments-panel";
 import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/shop-settings-panels";
 import { BalanceCards, DailyEntriesTab, OverdueBanner, PendingInbox } from "@/components/purchaser/daily-entries";
-import { VerificationTab, HistoryTab } from "@/components/purchaser/verification";
+import { VerificationTab } from "@/components/purchaser/verification";
+import { HistoryTab } from "@/components/purchaser/reports";
 import { AdminOwnFundDialog, AdminOwnReturnDialog, AdminRecordReturnDialog, GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
 import { useBalance, useLedgerEntries, useMe } from "@/lib/purchaser/ledger-api";
 import { formatSAR } from "@/lib/purchaser/money";
@@ -36,7 +37,7 @@ const TABS: { key: Tab; label: string; perm: string; icon: any }[] = [
   { key: "overview", label: "Overview", perm: "overview.view", icon: Wallet },
   { key: "daily", label: "Daily Entries", perm: "daily.view", icon: ClipboardList },
   { key: "verification", label: "Verification", perm: "verification.view", icon: ClipboardCheck },
-  { key: "history", label: "History", perm: "history.view", icon: History },
+  { key: "history", label: "History & Reports", perm: "history.view", icon: History },
   { key: "management", label: "Management", perm: "management.view", icon: Settings2 },
 ];
 
