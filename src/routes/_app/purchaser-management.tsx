@@ -10,6 +10,10 @@ import { businessDate, useAssignments, useCompanies, usePmAccess, usePmSettings,
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { AssignmentsPanel } from "@/components/purchaser/assignments-panel";
 import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/shop-settings-panels";
+import { BalanceCards, DailyEntriesTab, OverdueBanner, PendingInbox } from "@/components/purchaser/daily-entries";
+import { GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
+import { useBalance, useMe } from "@/lib/purchaser/ledger-api";
+import { riyadhToday } from "@/lib/purchaser/money";
 
 export const Route = createFileRoute("/_app/purchaser-management")({
   head: () => ({
@@ -41,7 +45,7 @@ function PurchaserPage() {
   const [tab, setTab] = useState<Tab | null>(null);
   const cur = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]?.key;
   const { data: settings } = usePmSettings(keys.has("view"));
-  const tz = settings?.business_timezone ?? "Asia/Dhaka";
+  const tz = settings?.business_timezone ?? "Asia/Riyadh";
 
   if (isLoading) return <div className="mx-auto max-w-5xl p-6"><div className="h-40 animate-pulse rounded-2xl bg-muted" /></div>;
   if (error || !keys.has("view") || !cur) {
@@ -73,9 +77,8 @@ function PurchaserPage() {
         ))}
       </div>
 
-      {cur === "overview" && <Overview keys={keys} />}
-      {cur === "daily" && <Upcoming icon={ClipboardList} title="Today's Entries" sections={["Money Received", "Purchases", "Cash Returned", "Transaction Timeline"]} filters={["All", "Cash Received", "Purchases", "Cash Returned"]}
-        text="Cash transfers, purchases and cash returns will be available when the transaction ledger is enabled." />}
+      {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} />}
+      {cur === "daily" && <DailyEntriesTab />}
       {cur === "verification" && <Upcoming icon={ClipboardCheck} title="Verification Queue" sections={["Pending Verification", "Verified Entries", "Rejected Entries", "Daily Reconciliation", "Closing Status"]}
         text="Entry verification, daily reconciliation and Close & Lock will be available after the transaction ledger is enabled." />}
       {cur === "history" && <Upcoming icon={History} title="History" sections={["Closed Days", "Verified Purchases", "Cash Movements"]}
@@ -85,7 +88,7 @@ function PurchaserPage() {
   );
 }
 
-function Overview({ keys }: { keys: Set<string> }) {
+function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void }) {
   const { data: acc } = usePmAccess();
   const canSeeSetup = keys.has("assignments.view") || keys.has("purchasers.view_assigned_purchasers") || keys.has("profile.view_own");
   const { data } = useAssignments(canSeeSetup);
@@ -104,9 +107,17 @@ function Overview({ keys }: { keys: Set<string> }) {
   const steps = [!!sel, mgr.length > 0, ver.length > 0, !!sel?.shop_ids.length, activeCompanies > 0];
   const done = steps.filter(Boolean).length;
 
-  const FIN = [["Opening Balance", Wallet], ["Total Cash Received", ArrowDownCircle], ["Total Purchases", PackagePlus], ["Expected Cash Return", ArrowUpCircle], ["Cash Returned", CheckCircle2], ["Remaining Balance", Wallet]] as const;
-  const SMALL = ["Purchase Entries", "Pending Verification", "Verified Entries", "Closing Status"];
-  const ACTIONS = [["Add Purchase", PackagePlus], ["Receive Cash", ArrowDownCircle], ["Return Cash", ArrowUpCircle], ["View Today's Entries", ClipboardList]] as const;
+  const { data: me } = useMe();
+  const balShop = sel ? (shop && sel.shop_ids.includes(shop) ? shop : sel.shop_ids[0]) : undefined;
+  const { data: bal } = useBalance(sel?.user_id, balShop, riyadhToday());
+  const [dlg, setDlg] = useState<"" | "give" | "purchase" | "return" | "request">("");
+  const isSelf = sel?.user_id === me;
+  const ACTIONS = ([
+    ["give", "Give Cash", ArrowDownCircle, keys.has("cash.give") && !isSelf],
+    ["purchase", "Add Purchase", PackagePlus, keys.has("purchases.create") && acc?.responsibilities.includes("purchaser")],
+    ["return", "Return Cash", ArrowUpCircle, keys.has("returns.create") && acc?.responsibilities.includes("purchaser")],
+    ["request", "Request Cash", ArrowDownCircle, keys.has("cash.request") && acc?.responsibilities.includes("purchaser")],
+  ] as const).filter((x) => x[3]);
 
   return (
     <div className="space-y-4">
@@ -120,32 +131,29 @@ function Overview({ keys }: { keys: Set<string> }) {
         </select>
       </div>
 
+      <PendingInbox />
       <section>
-        <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Financial summary <FeatureHint id="pm.fin" /></p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {FIN.map(([l, I]) => (
-            <div key={l} className="rounded-2xl border border-dashed border-border bg-card/50 p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"><I className="h-3.5 w-3.5" />{l}</p>
-              <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-muted-foreground/80"><Clock className="h-3 w-3" />Not yet available</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {SMALL.map((l) => <div key={l} className="rounded-xl border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground">{l}<span className="block font-semibold">Not yet available</span></div>)}
-        </div>
+        <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Today's balance{sel && balShop ? ` · ${userLabel(uMap.get(sel.user_id))} · ${sMap.get(balShop) ?? "Shop"}` : ""} <FeatureHint id="pm.fin" /></p>
+        {sel && balShop ? <><OverdueBanner date={bal?.overdue_date} /><div className="mt-2"><BalanceCards b={bal} /></div></>
+          : <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Choose a Purchaser with an assigned shop to see the live balance.</p>}
+        {bal && <p className="mt-2 text-[11px] text-muted-foreground">Valid purchase entries today: {bal.purchase_count} · all awaiting verification (Step 3).</p>}
       </section>
 
       <section>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick actions</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {ACTIONS.map(([l, I]) => (
-            <div key={l} aria-disabled className="flex items-center gap-2 rounded-2xl border border-border/60 bg-muted/40 p-3 text-xs text-muted-foreground">
-              <I className="h-4 w-4" /><span className="flex-1">{l}</span><Lock className="h-3 w-3" />
-            </div>
+          {ACTIONS.map(([k, l, I]) => (
+            <button key={k} onClick={() => setDlg(k)} className="flex items-center gap-2 rounded-2xl border border-border/60 bg-card p-3 text-left text-xs font-semibold transition active:scale-[0.98] hover:bg-muted">
+              <I className="h-4 w-4 text-primary" /><span className="flex-1">{l}</span>
+            </button>
           ))}
+          <button onClick={onDaily} className="flex items-center gap-2 rounded-2xl border border-border/60 bg-card p-3 text-left text-xs font-semibold hover:bg-muted"><ClipboardList className="h-4 w-4 text-primary" /><span className="flex-1">View Today's Entries</span></button>
         </div>
-        <p className="mt-1 text-[11px] text-muted-foreground">These actions open in the next step, together with the transaction ledger.</p>
       </section>
+      <GiveCashDialog open={dlg === "give"} onClose={() => setDlg("")} purchaser={sel?.user_id} shop={balShop} />
+      <PurchaseDialog open={dlg === "purchase"} onClose={() => setDlg("")} />
+      <ReturnCashDialog open={dlg === "return"} onClose={() => setDlg("")} />
+      <RequestCashDialog open={dlg === "request"} onClose={() => setDlg("")} />
 
       <section className="rounded-2xl border border-border/60 bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
