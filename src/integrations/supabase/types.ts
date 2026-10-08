@@ -2779,8 +2779,14 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          lock_count: number
+          locked_at: string | null
+          locked_by: string | null
           opening_halalas: number
           purchaser_user_id: string
+          reopen_reason: string | null
+          reopened_at: string | null
+          reopened_by: string | null
           shop_id: string
           status: string
         }
@@ -2789,8 +2795,14 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          lock_count?: number
+          locked_at?: string | null
+          locked_by?: string | null
           opening_halalas?: number
           purchaser_user_id: string
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
           shop_id: string
           status?: string
         }
@@ -2799,8 +2811,14 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          lock_count?: number
+          locked_at?: string | null
+          locked_by?: string | null
           opening_halalas?: number
           purchaser_user_id?: string
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
           shop_id?: string
           status?: string
         }
@@ -2934,6 +2952,7 @@ export type Database = {
       }
       purchaser_purchase_entries: {
         Row: {
+          admin_override: boolean
           amount_halalas: number
           business_date: string
           company_id: string
@@ -2950,12 +2969,16 @@ export type Database = {
           status: string
           updated_at: string
           updated_by: string | null
+          verification_note: string | null
           verification_status: string
+          verified_at: string | null
+          verified_by: string | null
           void_reason: string | null
           voided_at: string | null
           voided_by: string | null
         }
         Insert: {
+          admin_override?: boolean
           amount_halalas: number
           business_date: string
           company_id: string
@@ -2972,12 +2995,16 @@ export type Database = {
           status?: string
           updated_at?: string
           updated_by?: string | null
+          verification_note?: string | null
           verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
           void_reason?: string | null
           voided_at?: string | null
           voided_by?: string | null
         }
         Update: {
+          admin_override?: boolean
           amount_halalas?: number
           business_date?: string
           company_id?: string
@@ -2994,7 +3021,10 @@ export type Database = {
           status?: string
           updated_at?: string
           updated_by?: string | null
+          verification_note?: string | null
           verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
           void_reason?: string | null
           voided_at?: string | null
           voided_by?: string | null
@@ -8514,6 +8544,38 @@ export type Database = {
         }
         Returns: string
       }
+      pm_add_purchase_for: {
+        Args: {
+          _amount: number
+          _company: string
+          _idem: string
+          _invoice_number: string
+          _invoice_path: string
+          _notes: string
+          _purchaser: string
+          _shop: string
+        }
+        Returns: string
+      }
+      pm_admin_confirm_transfer: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      pm_admin_record_return: {
+        Args: {
+          _amount: number
+          _date: string
+          _idem: string
+          _purchaser: string
+          _reason: string
+          _shop: string
+        }
+        Returns: string
+      }
+      pm_admin_resolve_return: {
+        Args: { _action: string; _id: string; _reason: string }
+        Returns: string
+      }
       pm_audit: {
         Args: {
           _action: string
@@ -8531,8 +8593,16 @@ export type Database = {
         Args: { _date: string; _purchaser: string; _shop: string }
         Returns: Json
       }
+      pm_bulk_verify: {
+        Args: { _ids: string[]; _override_reason: string }
+        Returns: Json
+      }
       pm_can_see_user: {
         Args: { _subject: string; _viewer: string }
+        Returns: boolean
+      }
+      pm_can_verify: {
+        Args: { _p: string; _shop: string; _uid: string }
         Returns: boolean
       }
       pm_can_view_ledger: {
@@ -8549,6 +8619,10 @@ export type Database = {
       }
       pm_check_overdue: {
         Args: { _entity: string; _ledger: string; _p: string; _shop: string }
+        Returns: undefined
+      }
+      pm_close_day: {
+        Args: { _ledger: string; _note: string }
         Returns: undefined
       }
       pm_close_request: {
@@ -8581,6 +8655,8 @@ export type Database = {
       pm_has: { Args: { _key: string; _uid: string }; Returns: boolean }
       pm_has_resp: { Args: { _resp: string; _uid: string }; Returns: boolean }
       pm_is_admin: { Args: { _uid: string }; Returns: boolean }
+      pm_ledger_close_check: { Args: { _ledger: string }; Returns: Json }
+      pm_ledger_status: { Args: { _ledger: string }; Returns: Json }
       pm_ledger_totals: { Args: { _ledger: string }; Returns: Json }
       pm_list_shops: {
         Args: never
@@ -8611,6 +8687,10 @@ export type Database = {
       pm_purchaser_shop_ok: {
         Args: { _p: string; _shop: string }
         Returns: boolean
+      }
+      pm_reopen_day: {
+        Args: { _ledger: string; _reason: string }
+        Returns: undefined
       }
       pm_request_cash: {
         Args: {
@@ -8647,6 +8727,15 @@ export type Database = {
       pm_user_shop_ok: {
         Args: { _shop: string; _user: string }
         Returns: boolean
+      }
+      pm_verify_one: {
+        Args: {
+          _action: string
+          _id: string
+          _override: boolean
+          _reason: string
+        }
+        Returns: string
       }
       pm_void_purchase: {
         Args: { _id: string; _reason: string }
