@@ -2855,6 +2855,62 @@ export type Database = {
           },
         ]
       }
+      purchaser_ledger_closings: {
+        Row: {
+          business_date: string
+          closed_at: string
+          closed_by: string
+          final_balance_halalas: number
+          id: string
+          ledger_id: string
+          note: string | null
+          owner_type: string
+          purchaser_user_id: string
+          shop_id: string
+          totals: Json
+          verification_snapshot: Json
+          version: number
+        }
+        Insert: {
+          business_date: string
+          closed_at?: string
+          closed_by: string
+          final_balance_halalas: number
+          id?: string
+          ledger_id: string
+          note?: string | null
+          owner_type?: string
+          purchaser_user_id: string
+          shop_id: string
+          totals: Json
+          verification_snapshot: Json
+          version: number
+        }
+        Update: {
+          business_date?: string
+          closed_at?: string
+          closed_by?: string
+          final_balance_halalas?: number
+          id?: string
+          ledger_id?: string
+          note?: string | null
+          owner_type?: string
+          purchaser_user_id?: string
+          shop_id?: string
+          totals?: Json
+          verification_snapshot?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_ledger_closings_ledger_id_fkey"
+            columns: ["ledger_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_daily_ledgers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       purchaser_manager_mappings: {
         Row: {
           created_at: string
