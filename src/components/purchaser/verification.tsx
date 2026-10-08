@@ -320,22 +320,3 @@ export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: 
   );
 }
 
-export function HistoryTab() {
-  const ctx = usePmCtx();
-  const [pur, setPur] = useState(""); const [status, setStatus] = useState("");
-  const [reason, setReason] = useState<any>(null);
-  const { data: ledgers = [], isLoading } = useLedgers({ purchaser: pur || undefined, status: status || undefined });
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:w-[32rem]">
-        <OwnerSelect value={pur} onChange={setPur} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel}><option value="">All days</option><option value="locked">Verified & Locked</option><option value="open">Open / Reopened</option></select>
-      </div>
-      <p className="text-sm font-semibold">Daily ledgers ({ledgers.length}) <span className="text-[11px] font-normal text-muted-foreground">— tap a day for closing versions and full audit history</span></p>
-      {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers yet.</p>
-        : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} />)}
-      <ReasonDialog state={reason} onClose={() => setReason(null)} />
-      {ctx.acc && null}
-    </div>
-  );
-}
