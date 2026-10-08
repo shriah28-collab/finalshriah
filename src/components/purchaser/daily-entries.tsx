@@ -1,20 +1,21 @@
 // Step 2 — live balance cards, pending inbox, Daily Entries timeline and company-wise summary.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, PackagePlus, Search, Wallet, XCircle,
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, PackagePlus, Plus, Search, SlidersHorizontal, Wallet, XCircle,
 } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchaser/api";
 import {
-  STATUS_LABEL, VERIFY_LABEL, friendlyLedgerError, invoiceUrl, useAudit, useLedgerEntries, useLedgerRpc, useMyInbox,
+  STATUS_LABEL, VERIFY_LABEL, friendlyLedgerError, invoiceUrl, useAudit, useBalance, useLedgerEntries, useLedgerRpc, useMyInbox,
   type Balance, type CashRequest, type CashReturn, type Purchase, type Transfer,
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
-import { PurchaseDialog, ReasonDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { AdminOwnFundDialog, AdminOwnReturnDialog, EntryModeToggle, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 
 export function BalanceCards({ b }: { b?: Balance }) {
   const cards: [string, number | undefined, any, string][] = [
@@ -117,60 +118,185 @@ const KIND_META: Record<Kind, { label: string; icon: any; tone: string }> = {
   request: { label: "Cash Request", icon: HandCoins, tone: "text-violet-600 bg-violet-500/10" },
 };
 
-export function DailyEntriesTab() {
+type Filters = { date: string; shop: string; pur: string; sub: (typeof SUBS)[number][0]; status: string; sort: string };
+const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highest amount"], ["low", "Lowest amount"]] as const;
+
+export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const ctx = usePmCtx();
   const { data: companies = [] } = useCompanies();
-  const cMap = new Map(companies.map((c) => [c.id, c.name]));
-  const [date, setDate] = useState(riyadhToday());
-  const [shop, setShop] = useState(""); const [pur, setPur] = useState("");
-  const [sub, setSub] = useState<(typeof SUBS)[number][0]>("all");
-  const [status, setStatus] = useState(""); const [sort, setSort] = useState("new");
+  const cMap = useMemo(() => new Map(companies.map((c) => [c.id, c.name])), [companies]);
+  const defaults: Filters = { date: riyadhToday(), shop: "", pur: "", sub: "all", status: "", sort: "new" };
+  const [f, setF] = useState<Filters>(defaults);
+  const { date, shop, pur, sub, status, sort } = f;
+  const [q, setQ] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const canPickPurchaser = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
   const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: pur || undefined });
 
   const entries: Entry[] = useMemo(() => {
     if (!data) return [];
     const out: Entry[] = [
-      ...data.transfers.map((t: Transfer) => ({ kind: "transfer" as const, id: t.id, amount: t.amount_halalas, status: t.status, who: `From ${ctx.name(t.manager_user_id)}`, at: t.created_at, by: t.created_by, purchaser: t.purchaser_user_id, shop: t.shop_id, note: t.note, raw: t })),
+      ...data.transfers.map((t: Transfer) => ({ kind: "transfer" as const, id: t.id, amount: t.amount_halalas, status: t.status, who: t.owner_type === "admin" ? "Cash Received" : `From ${ctx.name(t.manager_user_id)}`, at: t.created_at, by: t.created_by, purchaser: t.purchaser_user_id, shop: t.shop_id, note: t.note, raw: t })),
       ...data.purchases.map((p: Purchase) => ({ kind: "purchase" as const, id: p.id, amount: p.amount_halalas, status: p.status, who: cMap.get(p.company_id) ?? "Company", at: p.created_at, by: p.created_by, purchaser: p.purchaser_user_id, shop: p.shop_id, note: p.notes, raw: p })),
       ...data.returns.map((r: CashReturn) => ({ kind: "return" as const, id: r.id, amount: r.amount_halalas, status: r.status, who: `To ${ctx.name(r.manager_user_id)}`, at: r.created_at, by: r.created_by, purchaser: r.purchaser_user_id, shop: r.shop_id, note: r.note, raw: r })),
       ...(sub === "all" ? data.requests.map((q: CashRequest) => ({ kind: "request" as const, id: q.id, amount: q.amount_halalas, status: q.status, who: `Asked ${ctx.name(q.manager_user_id)}`, at: q.created_at, by: q.purchaser_user_id, purchaser: q.purchaser_user_id, shop: q.shop_id, note: q.note, raw: q })) : []),
     ];
+    const term = q.trim().toLowerCase();
+    const hay = (e: Entry) => [e.who, e.note, e.raw.reference, e.raw.invoice_number, e.kind === "purchase" ? cMap.get(e.raw.company_id) : null, ctx.name(e.purchaser), e.raw.manager_user_id ? ctx.name(e.raw.manager_user_id) : null, ctx.name(e.by)].filter(Boolean).join(" ").toLowerCase();
     return out
       .filter((e) => sub === "all" || e.kind === sub)
       .filter((e) => !status || e.status === status)
+      .filter((e) => !term || hay(e).includes(term))
       .sort((a, b) => sort === "new" ? b.at.localeCompare(a.at) : sort === "old" ? a.at.localeCompare(b.at) : sort === "high" ? b.amount - a.amount : a.amount - b.amount);
-  }, [data, sub, status, sort, ctx, cMap]);
+  }, [data, sub, status, sort, ctx, cMap, q]);
 
   const shopOpts = [...new Set([...ctx.myShops, ...ctx.myPurchasers.flatMap((a) => a.shop_ids), ...(ctx.acc?.is_admin ? [...ctx.sMap.keys()] : [])])];
   const purOpts = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.myPurchasers;
 
+  // Totals come from the same scoped records shown below (confirmed cash, valid purchases).
+  const given = (data?.transfers ?? []).filter((t) => t.status === "confirmed").reduce((s, t) => s + t.amount_halalas, 0);
+  const bought = (data?.purchases ?? []).filter((p) => p.status === "valid").reduce((s, p) => s + p.amount_halalas, 0);
+  // Remaining uses the authoritative ledger balance — only when exactly one ledger (owner + shop) is in view.
+  const owner = pur || (!canPickPurchaser || ctx.acc?.is_admin ? ctx.me ?? "" : "");
+  const isAdminOwn = !pur && !!ctx.acc?.is_admin;
+  const ownerShops = isAdminOwn ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [];
+  const balShop = shop || (ownerShops.length === 1 ? ownerShops[0] : "");
+  const single = !!owner && !!balShop && (!isAdminOwn || !!shop || ownerShops.length === 1);
+  const { data: bal } = useBalance(single ? owner : undefined, single ? balShop : undefined, date);
+
+  const activeCount = [date !== riyadhToday(), !!shop, !!pur, sub !== "all", !!status, sort !== "new"].filter(Boolean).length;
+
   return (
-    <div className="space-y-4">
-      <PendingInbox />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" />
-        <select value={shop} onChange={(e) => setShop(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-2 text-sm"><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>
-        {canPickPurchaser && <select value={pur} onChange={(e) => setPur(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-2 text-sm"><option value="">All purchasers</option>{purOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select>}
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-2 text-sm">
-          <option value="">Any status</option>{["pending", "confirmed", "disputed", "cancelled", "valid", "voided"].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-        </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-2 text-sm">
-          <option value="new">Newest first</option><option value="old">Oldest first</option><option value="high">Highest amount</option><option value="low">Lowest amount</option>
-        </select>
+    <div className="space-y-3 pb-24">
+      <div className="grid grid-cols-3 gap-2">
+        <SumCard label="Total Given" icon={ArrowDownCircle} tone="text-emerald-600 bg-emerald-500/10" value={data ? formatSAR(given) : "…"} hint="pm.bal.received" />
+        <SumCard label="Total Purchase" icon={PackagePlus} tone="text-orange-600 bg-orange-500/10" value={data ? formatSAR(bought) : "…"} hint="pm.bal.purchases" />
+        <SumCard label="Remaining" icon={Wallet} tone="text-primary bg-primary/10" strong value={single ? (bal ? formatSAR(bal.official) : "…") : "—"} sub={single ? undefined : "Pick one ledger"} hint="pm.bal.remaining" />
       </div>
-      <div className="flex items-center gap-1.5 overflow-x-auto">
-        {SUBS.map(([k, l]) => <button key={k} onClick={() => setSub(k)} className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}
-        <FeatureHint id="pm.daily" />
+      {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
+
+      {nav}
+
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-10 rounded-xl pl-9" />
+        </div>
+        <button onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted">
+          <SlidersHorizontal className="h-4 w-4" />
+          {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
+        </button>
+      </div>
+
+      <PendingInbox />
+
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1 text-sm font-semibold">Recent Entries<FeatureHint id="pm.daily" /></p>
+        <span className="truncate text-[11px] text-muted-foreground">{date === riyadhToday() ? "Today" : date}{entries.length ? ` · ${entries.length}` : ""}</span>
       </div>
 
       {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted" />)}</div>
         : error ? <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Could not load entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>
-        : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries for {date}.</div>
+        : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries {q ? "match your search" : `for ${date}`}.</div>
         : <div className="space-y-2">{entries.map((e) => <EntryCard key={e.kind + e.id} e={e} companyName={(id) => cMap.get(id) ?? "Company"} />)}</div>}
 
       <CompanySummary purchases={data?.purchases ?? []} companyName={(id) => cMap.get(id) ?? "Company"} date={date} />
+
+      <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
+      <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
+
+      <button onClick={() => setNewOpen(true)} aria-label="New entry"
+        className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition active:scale-95 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8">
+        <Plus className="h-6 w-6" />
+      </button>
     </div>
+  );
+}
+
+function SumCard({ label, value, icon: I, tone, hint, strong, sub }: { label: string; value: string; icon: any; tone: string; hint: string; strong?: boolean; sub?: string }) {
+  return (
+    <div className={cn("min-w-0 rounded-2xl border border-border/60 bg-card p-2.5", strong && "border-primary/40 bg-primary/5")}>
+      <div className="flex items-center gap-1.5">
+        <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-lg", tone)}><I className="h-3.5 w-3.5" /></span>
+        <span className="min-w-0 truncate text-[10px] font-medium text-muted-foreground">{label}</span>
+        <span className="ml-auto shrink-0"><FeatureHint id={hint} /></span>
+      </div>
+      <p className="mt-1.5 break-words text-[13px] font-bold leading-tight tabular-nums sm:text-base">{value}</p>
+      {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
+function FilterSheet({ open, onClose, value, defaults, onApply, shopOpts, purOpts }: { open: boolean; onClose: () => void; value: Filters; defaults: Filters; onApply: (f: Filters) => void; shopOpts: string[]; purOpts: { id: string; user_id: string }[] }) {
+  const ctx = usePmCtx();
+  const [d, setD] = useState(value);
+  useEffect(() => { if (open) setD(value); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
+  const L = ({ label, children }: { label: string; children: ReactNode }) => <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}</label>;
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <L label="Business date (Asia/Riyadh)"><Input type="date" value={d.date} max={riyadhToday()} onChange={(e) => setD({ ...d, date: e.target.value || riyadhToday() })} className="h-11 rounded-xl" /></L>
+          <L label="Shop"><select value={d.shop} onChange={(e) => setD({ ...d, shop: e.target.value })} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select></L>
+          {!!purOpts.length && <L label="Purchaser"><select value={d.pur} onChange={(e) => setD({ ...d, pur: e.target.value })} className={sel}><option value="">All purchasers</option>{purOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select></L>}
+          <L label="Transaction type"><div className="grid grid-cols-2 gap-1.5">{SUBS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          <L label="Status"><select value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option>{["pending", "confirmed", "disputed", "cancelled", "valid", "voided"].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></L>
+          <L label="Sort"><div className="grid grid-cols-2 gap-1.5">{SORTS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sort: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sort === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <Button variant="ghost" className="h-11 rounded-xl" onClick={onClose}>Close</Button>
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => { onApply(defaults); onClose(); }}>Reset</Button>
+            <Button className="h-11 rounded-xl" onClick={() => { onApply(d); onClose(); }}>Apply</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** New Entry — Purchase (default) and Money Received, reusing the existing forms and backend actions. */
+function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onClose: () => void; shop?: string; purchaser?: string }) {
+  const ctx = usePmCtx();
+  const isAdmin = !!ctx.acc?.is_admin;
+  const isPur = !!ctx.acc?.responsibilities.includes("purchaser");
+  const [tab, setTab] = useState<"purchase" | "money">("purchase");
+  const [mode, setMode] = useState<"own" | "for">("own");
+  const [ret, setRet] = useState(false);
+  useEffect(() => { if (open) { setTab("purchase"); setMode("own"); } }, [open]);
+  const canGive = ctx.keys.has("cash.give") && ctx.myPurchasers.length > 0;
+  const canRequest = ctx.keys.has("cash.request") && isPur;
+  const canReturn = isAdmin || (ctx.keys.has("returns.create") && isPur);
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+          <DialogHeader><DialogTitle>New Entry</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+            {([["purchase", "Purchase", PackagePlus], ["money", "Money Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
+              <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}</button>
+            ))}
+          </div>
+          {tab === "purchase" && <PurchaseDialog embedded open={open} onClose={onClose} shop={shop} purchaser={isAdmin ? purchaser : undefined} />}
+          {tab === "money" && (
+            <div className="space-y-3">
+              {isAdmin ? <>
+                <EntryModeToggle mode={mode} onChange={setMode} />
+                {mode === "own" ? <AdminOwnFundDialog embedded open onClose={onClose} shop={shop} /> : <GiveCashDialog embedded open onClose={onClose} purchaser={purchaser} shop={shop} />}
+              </> : <>
+                <PendingInbox />
+                {canGive && <GiveCashDialog embedded open onClose={onClose} purchaser={purchaser} shop={shop} />}
+                {!canGive && canRequest && <RequestCashDialog embedded open onClose={onClose} />}
+                {!canGive && !canRequest && <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">Cash you receive is added by your Manager. Confirm or dispute incoming transfers above or in Recent Entries.</p>}
+              </>}
+            </div>
+          )}
+          {canReturn && <button type="button" onClick={() => { onClose(); setRet(true); }} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"><ArrowUpCircle className="h-3.5 w-3.5" />Return Cash instead</button>}
+        </DialogContent>
+      </Dialog>
+      {isAdmin && !isPur ? <AdminOwnReturnDialog open={ret} onClose={() => setRet(false)} shop={shop} /> : <ReturnCashDialog open={ret} onClose={() => setRet(false)} shop={shop} />}
+    </>
   );
 }
 
@@ -192,26 +318,35 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
 
   return (
     <div className="rounded-2xl border border-border/60 bg-card">
-      <button className="flex w-full items-center gap-3 p-3 text-left" onClick={() => setOpen((o) => !o)}>
+      <button className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3 text-left" onClick={() => setOpen((o) => !o)}>
         <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", M.tone)}><M.icon className="h-4 w-4" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 text-sm font-semibold"><span className="truncate">{e.who}</span>
-            {r.owner_type === "admin" ? <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span> : (e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
-            {e.kind === "purchase" && r.status === "valid" && <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold", r.verification_status === "verified" ? "bg-emerald-500/10 text-emerald-700" : r.verification_status === "pending" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive")}>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}</span>}
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{e.who}</span>
+          <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {formatPmTime(e.at)}</span>
+          {(r.owner_type === "admin" || ((e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id)) && (
+            <span className="mt-1 flex flex-wrap gap-1">
+              {r.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span>
+                : <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
+            </span>
+          )}
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="flex flex-col items-end gap-1">
+            <span className={cn("whitespace-nowrap text-sm font-bold tabular-nums", e.kind === "transfer" ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}</span>
+            {e.kind === "purchase" && r.status === "valid"
+              ? <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold", r.verification_status === "verified" ? "bg-emerald-500/10 text-emerald-700" : r.verification_status === "pending" ? "bg-amber-500/10 text-amber-700" : "bg-destructive/10 text-destructive")}>{r.admin_override ? "Override Verified" : VERIFY_LABEL[r.verification_status]}</span>
+              : <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold", statusTone)}>{STATUS_LABEL[e.status]}</span>}
           </span>
-          <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {ctx.name(e.purchaser)} · {ctx.shopName(e.shop)} · {formatPmTime(e.at)}</span>
+          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition", open && "rotate-180")} />
         </span>
-        <span className="text-right">
-          <span className={cn("block text-sm font-bold tabular-nums", e.kind === "purchase" || e.kind === "return" ? "text-foreground" : "text-emerald-700")}>{formatSAR(e.amount)}</span>
-          <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold", statusTone)}>{STATUS_LABEL[e.status]}</span>
-        </span>
-        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition", open && "rotate-180")} />
       </button>
       {open && (
         <div className="space-y-2 border-t border-border/60 p-3 text-xs">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">Created by</dt><dd>{ctx.name(e.by)}{e.by !== e.purchaser && e.kind !== "transfer" && e.kind !== "request" ? " (Admin)" : ""}</dd>
             <dt className="text-muted-foreground">Ledger owner</dt><dd>{ctx.name(e.purchaser)}</dd>
+            <dt className="text-muted-foreground">Shop</dt><dd>{ctx.shopName(e.shop)}</dd>
+            <dt className="text-muted-foreground">Status</dt><dd>{STATUS_LABEL[e.status]}</dd>
             <dt className="text-muted-foreground">Business date</dt><dd>{r.business_date}</dd>
             {r.reference && <><dt className="text-muted-foreground">Reference</dt><dd>{r.reference}</dd></>}
             {e.kind === "purchase" && <><dt className="text-muted-foreground">Company</dt><dd>{companyName(r.company_id)}</dd><dt className="text-muted-foreground">Invoice no.</dt><dd>{r.invoice_number ?? "—"}</dd><dt className="text-muted-foreground">Verification</dt><dd>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>}
