@@ -1,140 +1,341 @@
-// Verification (individual + bulk), daily reconciliation, Close & Lock and Reopen — all enforced by backend functions.
+// Step 3 — verification (individual + bulk), rejection/correction, daily reconciliation, Close & Lock, Reopen and history.
+// Every action is a backend function that re-checks permission, shop scope, ledger lock and eligibility.
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Lock, LockOpen, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, ShieldAlert, ShieldCheck } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchaser/api";
-import { VERIFY_LABEL, friendlyLedgerError, useLedgerEntries, useLedgerRpc, useLedgerStatus, useLedgers, type Ledger, type Purchase } from "@/lib/purchaser/ledger-api";
+import {
+  STATUS_LABEL, VERIFY_LABEL, friendlyLedgerError, invoiceUrl, ledgerStatus, useAudit, useClosings, useLedgerEntries, useLedgerRpc,
+  useLedgerStatus, useLedgerStatuses, useLedgers, type CashReturn, type Ledger, type Purchase, type Transfer,
+} from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
-import { ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { PurchaseDialog, ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+
+const TONE = { ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400", bad: "bg-destructive/10 text-destructive", muted: "bg-muted text-muted-foreground" };
+const Badge = ({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) => <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", TONE[tone])}>{children}</span>;
+const sel = "h-10 rounded-xl border border-border bg-background px-2 text-sm";
+
+function useScope() {
+  const ctx = usePmCtx();
+  const isAdmin = !!ctx.acc?.is_admin;
+  const opts = (isAdmin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me)).filter((a) => !isAdmin || a.user_id !== ctx.me);
+  return { ctx, isAdmin, opts };
+}
+
+function OwnerSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { ctx, isAdmin, opts } = useScope();
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={sel}>
+      <option value="">{isAdmin ? "All authorized purchasers" : "All my purchasers"}</option>
+      {isAdmin && ctx.me && <option value={ctx.me}>My Own Ledger</option>}
+      {opts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
+    </select>
+  );
+}
 
 export function VerificationTab() {
-  const ctx = usePmCtx(); const rpc = useLedgerRpc();
+  const { ctx, isAdmin } = useScope(); const rpc = useLedgerRpc();
   const { data: companies = [] } = useCompanies();
   const cName = (id: string) => companies.find((c) => c.id === id)?.name ?? "Company";
-  const [date, setDate] = useState(riyadhToday()); const [pur, setPur] = useState(""); const [vs, setVs] = useState("pending");
-  const { data, isLoading } = useLedgerEntries({ date, purchaser: pur || undefined });
-  const { data: ledgers = [] } = useLedgers({ date, purchaser: pur || undefined });
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [date, setDate] = useState(riyadhToday()); const [pur, setPur] = useState(isAdmin && ctx.me ? "" : ""); const [shop, setShop] = useState("");
+  const [type, setType] = useState<"all" | "transfer" | "purchase" | "return">("all"); const [vs, setVs] = useState("pending");
+  const { data, isLoading } = useLedgerEntries({ date, purchaser: pur || undefined, shop: shop || undefined });
+  const { data: ledgers = [] } = useLedgers({ date, purchaser: pur || undefined, shop: shop || undefined });
+  const stQ = useLedgerStatuses(ledgers.map((l) => l.id));
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState<any>(null);
-  const isAdmin = !!ctx.acc?.is_admin;
+  const [correct, setCorrect] = useState<Purchase | null>(null);
+  const [busy, setBusy] = useState(false);
   const canVerify = isAdmin || ctx.keys.has("verification.verify");
-  const purOpts = isAdmin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me);
-  const list = useMemo(() => (data?.purchases ?? []).filter((p) => p.status === "valid" && (!vs || p.verification_status === vs)), [data, vs]);
+  const canBulk = isAdmin || ctx.keys.has("verification.bulk");
+  const locked = new Set(ledgers.filter((l) => l.status === "locked").map((l) => l.id));
+
+  const valid = (data?.purchases ?? []).filter((p) => p.status === "valid");
+  const vsMatch = (p: Purchase) => !vs || (vs === "correction" ? ["rejected", "correction_requested"].includes(p.verification_status) : p.verification_status === vs);
+  const list = useMemo(() => valid.filter(vsMatch), [data, vs]); // eslint-disable-line react-hooks/exhaustive-deps
   const own = (p: Purchase) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
-  const eligible = list.filter((p) => p.verification_status === "pending");
+  const eligible = list.filter((p) => p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p)));
+  const pickedRows = list.filter((p) => picked.has(p.id));
+  const pickedSum = pickedRows.reduce((a, p) => a + p.amount_halalas, 0);
+
+  const sum = (k: string) => stQ.reduce((a, q) => a + Number((q.data as any)?.[k] ?? 0), 0);
+  const cards: [string, string, string?][] = [
+    ["Total Entries", String(valid.length)], ["Pending Verification", String(valid.filter((p) => p.verification_status === "pending").length), "pm.v.pending"],
+    ["Verified", String(valid.filter((p) => p.verification_status === "verified").length), "pm.v.verified"], ["Rejected / Correction", String(valid.filter((p) => ["rejected", "correction_requested"].includes(p.verification_status)).length), "pm.v.correction"],
+    ["Cash Received", formatSAR(sum("received"))], ["Total Purchases", formatSAR(sum("purchases"))], ["Cash Returned", formatSAR(sum("returned"))], ["Remaining Balance", formatSAR(sum("official")), "pm.bal.remaining"],
+  ];
 
   const verify = (p: Purchase) => {
     if (own(p)) {
       if (!isAdmin) return toast.error("You cannot verify your own entry.");
-      return setReason({ title: "Admin Override Verification", desc: `This is your own entry (${formatSAR(p.amount_halalas)}, ${cName(p.company_id)}). It will be marked "Admin Override Verified", not as an independent review.`, label: "Override reason", required: true, action: "Verify with override", ok: "Verified (Admin Override)", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: x, _override: true }) });
+      return setReason({ title: "Admin Override Verification", desc: `This is your own entry (${formatSAR(p.amount_halalas)}, ${cName(p.company_id)}). It will be marked "Admin Override Verified", not as an independent review.`, label: "Override reason (required)", required: true, action: "Verify with override", ok: "Verified (Admin Override)", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: x, _override: true }) });
     }
-    rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: null, _override: false }).then(() => toast.success("Entry verified"), (e) => toast.error(friendlyLedgerError(e)));
+    setReason({ title: "Verify Entry", desc: `${cName(p.company_id)} · ${formatSAR(p.amount_halalas)} · ${ctx.name(p.purchaser_user_id)}. Verifying confirms the entry; it does not deduct the amount again.`, label: "Verification note (optional)", required: false, action: "Verify", ok: "Entry verified", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: x || null, _override: false }) });
   };
-  const bulk = (ids: string[]) => {
-    const hasOwn = list.some((p) => ids.includes(p.id) && own(p));
-    const go = (r: string | null) => rpc("pm_bulk_verify", { _ids: ids, _override_reason: r }).then((res: any) => {
-      const sk = res?.skipped ?? [];
-      toast.success(`${res?.verified ?? 0} verified${sk.length ? `, ${sk.length} skipped` : ""}`);
-      if (sk.length) toast.message("Skipped entries", { description: sk.slice(0, 5).map((s: any) => s.reason).join(" · ") });
-      setSel(new Set());
-    });
-    if (hasOwn && isAdmin) setReason({ title: "Bulk Verify (includes your own entries)", desc: "Your own entries will be marked Admin Override Verified. Each entry is still checked individually on the server.", label: "Override reason", required: true, action: `Verify ${ids.length} entries`, ok: "Bulk verification finished", fn: (x: string) => go(x) });
-    else go(null).catch((e: any) => toast.error(friendlyLedgerError(e)));
+  const bulk = (rows: Purchase[]) => {
+    const ids = rows.map((p) => p.id); const total = rows.reduce((a, p) => a + p.amount_halalas, 0);
+    const hasOwn = rows.some(own);
+    const go = async (r: string | null) => {
+      if (busy) return; setBusy(true);
+      try {
+        const res: any = await rpc("pm_bulk_verify", { _ids: ids, _override_reason: r || null });
+        const sk: any[] = res?.skipped ?? [];
+        toast.success(`${res?.verified ?? 0} of ${ids.length} verified${sk.length ? `, ${sk.length} not verified` : ""}`);
+        if (sk.length) toast.message("Not verified", { duration: 12000, description: sk.map((s) => { const p = rows.find((x) => x.id === s.id); return `${p ? `${cName(p.company_id)} ${formatSAR(p.amount_halalas)}` : "Entry"}: ${String(s.reason).replace(/\d+ halalas/, "")}`; }).join("\n") });
+        setPicked(new Set());
+      } finally { setBusy(false); }
+    };
+    setReason({ title: "Bulk Verify", desc: `${ids.length} entries · total ${formatSAR(total)}. Each entry is checked individually on the server; ineligible ones are skipped and listed.${hasOwn ? " Includes your own entries — they will be marked Admin Override Verified." : ""}`,
+      label: hasOwn ? "Override reason (required for your own entries)" : "Note (optional)", required: hasOwn, action: `Verify ${ids.length} entries`, ok: "Bulk verification finished", fn: (x: string) => go(x) });
   };
+
+  const showType = (t: string) => type === "all" || type === t;
+  const tf = (data?.transfers ?? []); const rt = (data?.returns ?? []);
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
-        <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setSel(new Set()); }} className="h-10 rounded-xl" />
-        <select value={pur} onChange={(e) => setPur(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-2 text-sm"><option value="">All purchasers</option>{purOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select>
-        <select value={vs} onChange={(e) => { setVs(e.target.value); setSel(new Set()); }} className="h-10 rounded-xl border border-border bg-background px-2 text-sm"><option value="">Any</option>{Object.entries(VERIFY_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-10 rounded-xl" />
+        <OwnerSelect value={pur} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
+        <select value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>
+        <select value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></select>
+        <select value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="correction">Correction Required</option></select>
       </div>
 
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="flex flex-1 items-center gap-1 text-sm font-semibold">Purchase entries ({list.length})<FeatureHint id="pm.verify" /></p>
-          {canVerify && sel.size > 0 && <Button size="sm" className="rounded-lg" onClick={() => bulk([...sel])}>Bulk Verify ({sel.size})</Button>}
-          {canVerify && eligible.length > 0 && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => bulk(eligible.map((p) => p.id))}>Verify all eligible ({eligible.length})</Button>}
-        </div>
-        {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !list.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No entries for these filters.</p>
-          : list.map((p) => (
-            <div key={p.id} className="flex items-start gap-2 rounded-2xl border border-border/60 bg-card p-3 text-sm">
-              {canVerify && p.verification_status === "pending" && <input type="checkbox" className="mt-1 h-4 w-4" checked={sel.has(p.id)} onChange={(e) => { const n = new Set(sel); e.target.checked ? n.add(p.id) : n.delete(p.id); setSel(n); }} />}
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-1.5 font-semibold">{cName(p.company_id)} · {formatSAR(p.amount_halalas)}
-                  {p.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span> : p.created_by !== p.purchaser_user_id && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
-                  <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-semibold", p.verification_status === "verified" ? "bg-emerald-500/10 text-emerald-700" : p.verification_status === "pending" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive")}>{p.admin_override ? "Admin Override Verified" : VERIFY_LABEL[p.verification_status]}</span>
-                </p>
-                <p className="text-[11px] text-muted-foreground">{ctx.name(p.purchaser_user_id)} · {ctx.shopName(p.shop_id)} · {formatPmTime(p.created_at)}{p.invoice_number ? ` · #${p.invoice_number}` : ""}{p.verification_note ? ` · ${p.verification_note}` : ""}</p>
-                {canVerify && p.verification_status === "pending" && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Button size="sm" className="h-8 rounded-lg" onClick={() => verify(p)}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />{own(p) && isAdmin ? "Verify (override)" : "Verify"}</Button>
-                    <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => setReason({ title: "Request Correction", desc: "The Purchaser (or an Admin) corrects the entry; it then returns to Pending Verification.", label: "What needs correcting?", required: true, action: "Request correction", ok: "Correction requested", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "correction", _reason: x, _override: false }) })}>Request correction</Button>
-                    <Button size="sm" variant="ghost" className="h-8 rounded-lg text-destructive" onClick={() => setReason({ title: "Reject Entry", desc: "Rejected entries stay deducted until corrected or voided, so cash is never restored twice.", label: "Reason", required: true, action: "Reject", ok: "Entry rejected", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
-                  </div>
-                )}
-              </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {cards.map(([l, v, h]) => (
+          <div key={l} className="rounded-2xl border border-border/60 bg-card p-3">
+            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">{l}{h && <FeatureHint id={h} />}</p>
+            <p className="font-display text-base font-semibold">{v}</p>
+          </div>
+        ))}
+      </div>
+
+      {showType("purchase") && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="flex flex-1 items-center gap-1 text-sm font-semibold">Purchase entries ({list.length})<FeatureHint id="pm.verify" /></p>
+            {canBulk && eligible.length > 0 && <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => setPicked(new Set(eligible.map((p) => p.id)))}>Select all eligible ({eligible.length})</Button>}
+            {picked.size > 0 && <Button size="sm" variant="ghost" className="h-8 rounded-lg" onClick={() => setPicked(new Set())}>Clear</Button>}
+          </div>
+          {canBulk && picked.size > 0 && (
+            <div className="sticky top-2 z-10 flex items-center gap-2 rounded-2xl border border-primary/30 bg-primary/10 p-2 pl-3 text-xs">
+              <span className="flex-1 font-semibold text-primary">{picked.size} selected · {formatSAR(pickedSum)}</span>
+              <FeatureHint id="pm.v.bulk" />
+              <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}>Bulk Verify</Button>
             </div>
-          ))}
-      </section>
+          )}
+          {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !list.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No purchase entries for these filters.</p>
+            : list.map((p) => (
+              <PurchaseCard key={p.id} p={p} cName={cName} locked={locked.has(p.ledger_id)} canVerify={canVerify} canBulk={canBulk} own={own(p)} isAdmin={isAdmin}
+                picked={picked.has(p.id)} onPick={(v) => { const n = new Set(picked); v ? n.add(p.id) : n.delete(p.id); setPicked(n); }}
+                onVerify={() => verify(p)} onReason={setReason} onCorrect={() => setCorrect(p)} />
+            ))}
+        </section>
+      )}
+
+      {showType("transfer") && <CashList title="Cash Received" rows={tf} kind="transfer" />}
+      {showType("return") && <CashList title="Cash Returned" rows={rt} kind="return" />}
 
       <section className="space-y-2">
-        <p className="flex items-center gap-1 text-sm font-semibold">Daily reconciliation & closing<FeatureHint id="pm.closing" /></p>
-        {!ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers for {date}.</p> : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} />)}
+        <p className="flex items-center gap-1 text-sm font-semibold">Daily Reconciliation & Closing<FeatureHint id="pm.v.recon" /></p>
+        {!ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers for {date}.</p>
+          : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} returns={rt.filter((r) => r.ledger_id === l.id)} />)}
       </section>
       <ReasonDialog state={reason} onClose={() => setReason(null)} />
+      <PurchaseDialog open={!!correct} onClose={() => setCorrect(null)} edit={correct} />
     </div>
   );
 }
 
-function LedgerRow({ l, onReason }: { l: Ledger; onReason: (s: any) => void }) {
+function PurchaseCard({ p, cName, locked, canVerify, canBulk, own, isAdmin, picked, onPick, onVerify, onReason, onCorrect }: {
+  p: Purchase; cName: (id: string) => string; locked: boolean; canVerify: boolean; canBulk: boolean; own: boolean; isAdmin: boolean; picked: boolean;
+  onPick: (v: boolean) => void; onVerify: () => void; onReason: (s: any) => void; onCorrect: () => void;
+}) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc();
+  const [open, setOpen] = useState(false);
+  const { data: audit = [] } = useAudit(open ? p.id : undefined);
+  const pending = p.verification_status === "pending";
+  const needsFix = ["rejected", "correction_requested"].includes(p.verification_status);
+  const canFix = !locked && (isAdmin || p.purchaser_user_id === ctx.me);
+  const vTone = p.verification_status === "verified" ? (p.admin_override ? "warn" : "ok") : pending ? "muted" : "bad";
+  const openInvoice = async () => { try { window.open(await invoiceUrl(p.invoice_path!), "_blank", "noopener"); } catch (x) { toast.error(friendlyLedgerError(x)); } };
+  return (
+    <div className="rounded-2xl border border-border/60 bg-card p-3 text-sm">
+      <div className="flex items-start gap-2">
+        {canBulk && pending && !locked && (isAdmin || !own) && <input type="checkbox" aria-label="Select entry" className="mt-1 h-4 w-4" checked={picked} onChange={(e) => onPick(e.target.checked)} />}
+        <button className="min-w-0 flex-1 text-left" onClick={() => setOpen((o) => !o)}>
+          <p className="flex flex-wrap items-center gap-1.5 font-semibold">{cName(p.company_id)} · {formatSAR(p.amount_halalas)}
+            {p.owner_type === "admin" ? <Badge tone="warn">Admin Own Entry</Badge> : p.created_by !== p.purchaser_user_id && <Badge tone="muted">Added by Admin</Badge>}
+            <Badge tone={vTone as any}>{p.admin_override && p.verification_status === "verified" ? "Admin Override Verified" : needsFix ? "Correction Required" : VERIFY_LABEL[p.verification_status]}</Badge>
+            {locked && <Badge tone="ok">Locked</Badge>}
+          </p>
+          <p className="text-[11px] text-muted-foreground">{ctx.name(p.purchaser_user_id)} · {ctx.shopName(p.shop_id)} · {p.business_date} {formatPmTime(p.created_at)}{p.invoice_number ? ` · #${p.invoice_number}` : ""}</p>
+          {needsFix && p.verification_note && <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Reason: {p.verification_note}</p>}
+        </button>
+        <ChevronDown className={cn("mt-1 h-4 w-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
+      </div>
+      {open && (
+        <div className="mt-2 space-y-1 rounded-xl bg-muted/40 p-2 text-[11px]">
+          <p>Ledger owner: <b>{ctx.name(p.purchaser_user_id)}</b>{p.owner_type === "admin" ? " (Admin Own Ledger)" : ""} · Created by: <b>{ctx.name(p.created_by)}</b></p>
+          {p.verified_by && <p>{p.verification_status === "verified" ? "Verified" : "Reviewed"} by <b>{ctx.name(p.verified_by)}</b>{p.verified_at ? ` · ${formatPmTime(p.verified_at)}` : ""}{p.verification_note ? ` · "${p.verification_note}"` : ""}</p>}
+          {p.notes && <p>Notes: {p.notes}</p>}
+          {p.invoice_path && <button className="font-semibold text-primary" onClick={openInvoice}>View invoice photo</button>}
+          <AuditList rows={audit} />
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {canVerify && pending && !locked && (!own || isAdmin) && <>
+          <Button size="sm" className="h-8 rounded-lg" onClick={onVerify}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />{own ? "Verify (override)" : "Verify"}</Button>
+          <Button size="sm" variant="ghost" className="h-8 rounded-lg text-destructive" onClick={() => onReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
+        </>}
+        {needsFix && canFix && <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={onCorrect}>Submit correction</Button>}
+      </div>
+    </div>
+  );
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  create: "Created", admin_create: "Created by Admin", admin_own_create: "Admin own entry created", edit: "Correction submitted", admin_edit: "Corrected by Admin",
+  verify: "Verified", admin_override_verify: "Admin Override Verified", reject: "Rejected", correction: "Correction requested", void: "Voided",
+  close_lock: "Day closed & locked", reclose_lock: "Day re-closed & locked", reopen: "Day reopened", admin_own_funding: "Admin direct cash funding", admin_own_return: "Admin own return",
+};
+function AuditList({ rows }: { rows: { id: string; action: string; actor: string | null; created_at: string; reason: string | null; old_data: any; new_data: any }[] }) {
+  const ctx = usePmCtx();
+  if (!rows.length) return null;
+  return (
+    <div className="mt-1 border-t border-border/60 pt-1">
+      <p className="font-semibold">History</p>
+      {rows.map((a) => (
+        <p key={a.id} className="text-muted-foreground">
+          {formatPmTime(a.created_at)} · <b className="text-foreground">{ACTION_LABEL[a.action] ?? a.action.replace(/_/g, " ")}</b> by {ctx.name(a.actor)}
+          {a.old_data?.amount_halalas != null && a.new_data?.amount_halalas != null && a.old_data.amount_halalas !== a.new_data.amount_halalas ? ` · ${formatSAR(a.old_data.amount_halalas)} → ${formatSAR(a.new_data.amount_halalas)}` : ""}
+          {a.reason ? ` · "${a.reason}"` : ""}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function CashList({ title, rows, kind }: { title: string; rows: (Transfer | CashReturn)[]; kind: "transfer" | "return" }) {
+  const ctx = usePmCtx();
+  return (
+    <section className="space-y-2">
+      <p className="text-sm font-semibold">{title} ({rows.length})</p>
+      <p className="text-[11px] text-muted-foreground">Cash movements are verified through their own confirmation: the Purchaser confirms received cash, the Manager counts and confirms returns. Only confirmed movements count in the balance.</p>
+      {!rows.length ? <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">None for these filters.</p>
+        : rows.map((r) => {
+          const ret = kind === "return" ? (r as CashReturn) : null;
+          const tone = r.status === "confirmed" ? "ok" : r.status === "disputed" ? "bad" : r.status === "cancelled" ? "muted" : "warn";
+          return (
+            <div key={r.id} className="rounded-2xl border border-border/60 bg-card p-3 text-sm">
+              <p className="flex flex-wrap items-center gap-1.5 font-semibold">{formatSAR(r.amount_halalas)}
+                {r.owner_type === "admin" && <Badge tone="warn">Admin Own Entry</Badge>}
+                <Badge tone={tone as any}>{STATUS_LABEL[r.status]}</Badge></p>
+              <p className="text-[11px] text-muted-foreground">{ctx.name(r.purchaser_user_id)} · {kind === "transfer" ? "from" : "to"} {ctx.name(r.manager_user_id)} · {ctx.shopName(r.shop_id)} · {formatPmTime(r.created_at)}{r.note ? ` · ${r.note}` : ""}</p>
+              {ret?.status === "disputed" && ret.counted_halalas != null && (
+                <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Declared {formatSAR(ret.amount_halalas)} · counted {formatSAR(ret.counted_halalas)} · difference {formatSAR(ret.amount_halalas - ret.counted_halalas)}{ret.dispute_note ? ` · ${ret.dispute_note}` : ""}</p>
+              )}
+            </div>
+          );
+        })}
+    </section>
+  );
+}
+
+function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: (s: any) => void; returns?: CashReturn[] }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc();
   const { data: st } = useLedgerStatus(l.id);
+  const [open, setOpen] = useState(false);
+  const { data: closings = [] } = useClosings(open ? l.id : undefined);
+  const { data: audit = [] } = useAudit(open ? l.id : undefined);
   const isAdmin = !!ctx.acc?.is_admin;
   const canClose = isAdmin || ctx.keys.has("closing.close");
+  const today = riyadhToday();
+  const status = ledgerStatus(l, st, today);
   const issues: string[] = [];
-  if (st) {
-    if (Number(st.official) !== 0) issues.push(`Remaining balance ${formatSAR(st.official)} must be returned`);
-    if (Number(st.open_transfers) > 0) issues.push(`${st.open_transfers} cash transfer(s) pending/disputed`);
-    if (Number(st.open_returns) > 0) issues.push(`${st.open_returns} cash return(s) pending/disputed`);
-    if (Number(st.unverified) > 0) issues.push(`${st.unverified} purchase(s) not verified`);
+  if (st && l.status !== "locked") {
+    if (Number(st.official) !== 0) issues.push(`Remaining balance ${formatSAR(st.official)} must be returned and confirmed`);
+    if (Number(st.open_transfers) > 0) issues.push(`${st.open_transfers} cash transfer(s) pending or disputed`);
+    if (Number(st.open_returns) > 0) issues.push(`${st.open_returns} cash return(s) pending or disputed`);
+    if (Number(st.rejected) > 0) issues.push(`${st.rejected} entr${Number(st.rejected) === 1 ? "y needs" : "ies need"} correction`);
+    if (Number(st.pending) > 0) issues.push(`${st.pending} purchase(s) not verified`);
+    if (!isAdmin && l.business_date >= today) issues.push("Only past days can be closed (Admins can close today)");
   }
-  const ready = !!st && !issues.length;
+  const ready = !!st && l.status !== "locked" && !issues.length;
+  const disputed = returns.filter((r) => r.status === "disputed");
+  const expected = st ? Number(st.received) - Number(st.purchases) + Number(st.opening ?? 0) : 0;
+  const owner = `${ctx.name(l.purchaser_user_id)}${l.owner_type === "admin" ? " (Admin Own Ledger)" : ""}`;
+  const confirmClose = () => onReason({
+    title: "Confirm & Lock Day",
+    desc: `${owner} · ${ctx.shopName(l.shop_id)} · ${l.business_date}\nCash Received ${formatSAR(st.received)} · Purchases ${formatSAR(st.purchases)} · Cash Returned ${formatSAR(st.returned)} · Final Balance ${formatSAR(st.official)} · Verified entries ${st.verified}${Number(st.override_verified) ? ` (${st.override_verified} Admin Override)` : ""}.\nThe server re-checks every rule before locking. No changes are possible until an Admin reopens the day.`,
+    label: "Closing note (optional)", required: false, action: "Confirm & Lock Day", ok: "Day verified and locked", fn: (x: string) => rpc("pm_close_day", { _ledger: l.id, _note: x }),
+  });
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-3 text-sm">
       <div className="flex items-center gap-2">
         {l.status === "locked" ? <Lock className="h-4 w-4 text-emerald-600" /> : ready ? <ShieldCheck className="h-4 w-4 text-emerald-600" /> : <ShieldAlert className="h-4 w-4 text-amber-600" />}
-        <span className="flex-1 font-semibold">{ctx.name(l.purchaser_user_id)} · {ctx.shopName(l.shop_id)}<span className="block text-[11px] font-normal text-muted-foreground">{l.business_date} · {l.status === "locked" ? `Locked by ${ctx.name(l.locked_by)}` : ready ? "Ready to close" : "Not reconciled"}{l.reopen_reason ? ` · last reopened: ${l.reopen_reason}` : ""}</span></span>
-        {l.status === "open" && canClose && <Button size="sm" className="rounded-lg" disabled={!ready} onClick={() => onReason({ title: "Close & Lock Day", desc: `${ctx.name(l.purchaser_user_id)} · ${l.business_date}. No further changes are possible until an Admin reopens it.`, label: "Note (optional)", required: false, action: "Close & Lock", ok: "Day closed and locked", fn: (x: string) => rpc("pm_close_day", { _ledger: l.id, _note: x }) })}><Lock className="mr-1 h-3.5 w-3.5" />Close Day</Button>}
-        {l.status === "locked" && isAdmin && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => onReason({ title: "Reopen Locked Day", desc: "Allows corrections. Corrected entries need re-verification and the day must be reconciled and locked again.", label: "Reason (required)", required: true, action: "Reopen day", ok: "Day reopened", fn: (x: string) => rpc("pm_reopen_day", { _ledger: l.id, _reason: x }) })}><LockOpen className="mr-1 h-3.5 w-3.5" />Reopen Day</Button>}
+        <button className="min-w-0 flex-1 text-left" onClick={() => setOpen((o) => !o)}>
+          <span className="block truncate font-semibold">{owner} · {ctx.shopName(l.shop_id)}</span>
+          <span className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">{l.business_date} <Badge tone={status.tone}>{status.label}</Badge>{status.key === "ready" && <FeatureHint id="pm.v.ready" />}
+            {l.status === "locked" && l.locked_by && <span>by {ctx.name(l.locked_by)}{l.locked_at ? ` · ${formatPmTime(l.locked_at)}` : ""}</span>}</span>
+        </button>
+        {l.status === "open" && canClose && <Button size="sm" className="rounded-lg" disabled={!ready} onClick={confirmClose}><Lock className="mr-1 h-3.5 w-3.5" />Close & Lock</Button>}
+        {l.status === "locked" && isAdmin && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => onReason({ title: "Reopen Locked Day", desc: "The original closing record stays in history. Corrected entries need re-verification, and the day must be reconciled and closed again.", label: "Reason (required)", required: true, action: "Reopen day", ok: "Day reopened", fn: (x: string) => rpc("pm_reopen_day", { _ledger: l.id, _reason: x }) })}><LockOpen className="mr-1 h-3.5 w-3.5" />Reopen</Button>}
       </div>
+      {l.reopened_at && <p className="mt-1 rounded-lg bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-400">Reopened by Admin {ctx.name(l.reopened_by)} · {formatPmTime(l.reopened_at)}{l.reopen_reason ? ` · "${l.reopen_reason}"` : ""}</p>}
       {st && (
-        <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-muted-foreground sm:grid-cols-4">
-          <span>Received <b className="text-foreground">{formatSAR(st.received)}</b></span><span>Purchases <b className="text-foreground">{formatSAR(st.purchases)}</b></span>
-          <span>Returned <b className="text-foreground">{formatSAR(st.returned)}</b></span><span>Remaining <b className="text-foreground">{formatSAR(st.official)}</b></span>
+        <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-muted-foreground sm:grid-cols-3">
+          <span>Opening <b className="text-foreground">{formatSAR(st.opening ?? 0)}</b></span>
+          <span>Received <b className="text-foreground">{formatSAR(st.received)}</b></span>
+          <span>Purchases <b className="text-foreground">{formatSAR(st.purchases)}</b></span>
+          <span>Expected return <b className="text-foreground">{formatSAR(expected)}</b></span>
+          <span>Returned <b className="text-foreground">{formatSAR(st.returned)}</b></span>
+          <span>Remaining <b className={cn(Number(st.official) !== 0 ? "text-destructive" : "text-foreground")}>{formatSAR(st.official)}</b></span>
+          <span className="col-span-2 sm:col-span-3">Entries: {Number(st.verified) + Number(st.unverified)} · verified {st.verified} · pending {st.pending} · correction {st.rejected} · disputes {Number(st.disputed_returns) + Number(st.disputed_transfers)}</span>
         </div>
       )}
-      {l.status === "open" && issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-[11px] text-amber-700 dark:text-amber-400">{issues.map((i) => <li key={i}>{i}</li>)}</ul>}
+      {(disputed.length > 0 || Number(st?.disputed_returns) > 0) && (
+        <div className="mt-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive">
+          <p className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-3.5 w-3.5" />Cash return discrepancy — closing is blocked</p>
+          {disputed.map((r) => <p key={r.id}>Declared {formatSAR(r.amount_halalas)} by {ctx.name(r.purchaser_user_id)}, counted {formatSAR(r.counted_halalas)} by {ctx.name(r.manager_user_id)} — difference {formatSAR(r.amount_halalas - (r.counted_halalas ?? 0))}{r.dispute_note ? ` · ${r.dispute_note}` : ""}</p>)}
+          <p className="mt-1 text-muted-foreground">Resolve with a corrected return from the Purchaser, or an Admin resolution with a reason. Missing money is never written off automatically.</p>
+        </div>
+      )}
+      {issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-[11px] text-amber-700 dark:text-amber-400">{issues.map((i) => <li key={i}>{i}</li>)}</ul>}
+      {open && (
+        <div className="mt-2 space-y-1 rounded-xl bg-muted/40 p-2 text-[11px]">
+          <p className="font-semibold">Closing history</p>
+          {!closings.length ? <p className="text-muted-foreground">Not closed yet.</p> : closings.map((c) => (
+            <p key={c.id} className="text-muted-foreground">v{c.version} · {formatPmTime(c.closed_at)} by <b className="text-foreground">{ctx.name(c.closed_by)}</b> · received {formatSAR(c.totals?.received)} · purchases {formatSAR(c.totals?.purchases)} · returned {formatSAR(c.totals?.returned)} · final {formatSAR(c.final_balance_halalas)} · {c.verification_snapshot?.verified ?? 0} verified{c.note ? ` · "${c.note}"` : ""}</p>
+          ))}
+          <AuditList rows={audit} />
+        </div>
+      )}
     </div>
   );
 }
 
 export function HistoryTab() {
   const ctx = usePmCtx();
-  const [pur, setPur] = useState("");
+  const [pur, setPur] = useState(""); const [status, setStatus] = useState("");
   const [reason, setReason] = useState<any>(null);
-  const { data: ledgers = [], isLoading } = useLedgers({ purchaser: pur || undefined, status: "locked" });
+  const { data: ledgers = [], isLoading } = useLedgers({ purchaser: pur || undefined, status: status || undefined });
   return (
     <div className="space-y-3">
-      <select value={pur} onChange={(e) => setPur(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background px-2 text-sm sm:w-64"><option value="">All purchasers</option>{ctx.purchaserAsg.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select>
-      <p className="text-sm font-semibold">Closed & locked days</p>
-      {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No locked days yet.</p>
+      <div className="grid grid-cols-2 gap-2 sm:w-[32rem]">
+        <OwnerSelect value={pur} onChange={setPur} />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel}><option value="">All days</option><option value="locked">Verified & Locked</option><option value="open">Open / Reopened</option></select>
+      </div>
+      <p className="text-sm font-semibold">Daily ledgers ({ledgers.length}) <span className="text-[11px] font-normal text-muted-foreground">— tap a day for closing versions and full audit history</span></p>
+      {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers yet.</p>
         : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} />)}
       <ReasonDialog state={reason} onClose={() => setReason(null)} />
+      {ctx.acc && null}
     </div>
   );
 }

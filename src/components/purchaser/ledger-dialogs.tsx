@@ -46,7 +46,7 @@ function Shell({ open, onClose, title, desc, children }: { open: boolean; onClos
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-        <DialogHeader><DialogTitle>{title}</DialogTitle>{desc && <DialogDescription>{desc}</DialogDescription>}</DialogHeader>
+        <DialogHeader><DialogTitle>{title}</DialogTitle>{desc && <DialogDescription className="whitespace-pre-line">{desc}</DialogDescription>}</DialogHeader>
         <div className="space-y-3">{children}</div>
       </DialogContent>
     </Dialog>

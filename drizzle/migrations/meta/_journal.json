@@ -253,6 +253,13 @@
       "when": 1791467995554,
       "tag": "0035_purchaser_admin_own_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1791472450308,
+      "tag": "0036_purchaser_step3_closings",
+      "breakpoints": true
     }
   ]
 }
