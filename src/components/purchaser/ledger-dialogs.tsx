@@ -121,6 +121,7 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 , 
   const [pid, setPid] = useState(""); const [pq, setPq] = useState(""); const [mode, setMode] = useState<"own" | "for">("own");
   const [shop, setShop] = useState(""); const [company, setCompany] = useState<string | null>(null); const [amt, setAmt] = useState("");
   const [inv, setInv] = useState(""); const [notes, setNotes] = useState(""); const [file, setFile] = useState<File | null>(null); const [reason, setReason] = useState("");
+  const [pay, setPay] = useState<"cash" | "bank" | "due">("cash"); const [bankRef, setBankRef] = useState("");
   const owner = edit?.purchaser_user_id ?? (isAdmin && mode === "own" ? ctx.me ?? "" : pid);
   const ownMode = !edit && isAdmin && mode === "own";
   const ownerShops = ownMode ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [];
@@ -130,18 +131,18 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 , 
     const p = edit?.purchaser_user_id ?? (isAdmin ? (m === "for" ? p0 ?? "" : "") : p0 ?? (selfIsPurchaser ? ctx.me ?? "" : ""));
     const sh = isAdmin && m === "own" && !edit ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === p)?.shop_ids ?? [];
     setPid(p); setPq(""); setShop(edit?.shop_id ?? (s0 && sh.includes(s0) ? s0 : sh.length === 1 ? sh[0] : "")); setCompany(edit?.company_id ?? null);
-    setAmt(edit ? (edit.amount_halalas / 100).toFixed(2) : ""); setInv(edit?.invoice_number ?? ""); setNotes(edit?.notes ?? ""); setFile(null); setReason("");
+    setAmt(edit ? (edit.amount_halalas / 100).toFixed(2) : ""); setInv(edit?.invoice_number ?? ""); setNotes(edit?.notes ?? ""); setFile(null); setReason(""); setPay(edit?.payment_type ?? "cash"); setBankRef(edit?.bank_reference ?? "");
   }, [open, edit]); // eslint-disable-line react-hooks/exhaustive-deps
   const onBehalf = !!owner && owner !== ctx.me;
   const { data: bal } = useBalance(owner || undefined, shop || undefined, edit?.business_date ?? riyadhToday());
   const cents = parseSAR(amt);
-  const limit = (bal?.available ?? 0) + (edit?.amount_halalas ?? 0);
-  const over = !!cents && !!bal && cents > limit;
+  const limit = (bal?.available ?? 0) + (edit && (edit.payment_type ?? "cash") === "cash" ? edit.amount_halalas : 0);
+  const over = pay === "cash" && !!cents && !!bal && cents > limit;
   const { busy, run } = useRun(onClose);
   const save = () => run(async () => {
     let path = edit?.invoice_path ?? null;
     if (file && ctx.me) path = await uploadInvoice(ctx.me, file);
-    if (edit) await rpc("pm_edit_purchase", { _id: edit.id, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _reason: reason });
+    if (edit) await rpc("pm_edit_purchase_v2", { _id: edit.id, _company: company, _amount: cents, _payment: pay, _bank_ref: bankRef, _invoice_number: inv, _invoice_path: path, _notes: notes, _reason: reason });
     else if (onBehalf || ownMode) await rpc("pm_add_purchase_for", { _purchaser: owner, _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
     else await rpc("pm_add_purchase", { _shop: shop, _company: company, _amount: cents, _invoice_number: inv, _invoice_path: path, _notes: notes, _idem: idem });
   }, edit ? "Purchase corrected — sent back for verification; original values kept in history" : `Purchase of ${formatSAR(cents)} saved${onBehalf ? ` for ${ctx.name(owner)}` : ownMode ? " in your own ledger" : ""}`);
@@ -166,9 +167,11 @@ export function PurchaseDialog({ open, onClose, edit, shop: s0, purchaser: p0 , 
       )}
       <Field label="Company"><CompanyPicker value={company} onChange={(id) => setCompany(id)} placeholder="Search company name or code" /></Field>
       <Field label="Purchase amount" hint={bal && <span className={over ? "font-semibold text-destructive" : ""}>{onBehalf ? `${ctx.name(owner)} — ` : ownMode ? "My own ledger — " : ""}Available to spend: {formatSAR(limit)}</span>}><AmountInput value={amt} onChange={setAmt} /></Field>
+      {edit && <Field label="Payment type"><div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">{(["cash", "bank", "due"] as const).map((k) => <button key={k} type="button" onClick={() => setPay(k)} className={`rounded-lg py-2 text-xs font-semibold capitalize ${pay === k ? "bg-background shadow-sm" : "text-muted-foreground"}`}>{k}</button>)}</div></Field>}
+      {edit && pay === "bank" && <Field label="Bank reference (optional)"><Input value={bankRef} onChange={(e) => setBankRef(e.target.value)} className="h-11" /></Field>}
       <Field label="Invoice number (optional)"><Input value={inv} onChange={(e) => setInv(e.target.value)} className="h-11" /></Field>
-      <Field label={edit?.invoice_path ? "Replace invoice photo (optional)" : "Invoice photo (optional)"} hint="JPG, PNG, WEBP or HEIC up to 8 MB.">
-        <Input type="file" accept="image/jpeg,image/png,image/webp,image/heic" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="h-11 pt-2" />
+      <Field label={edit?.invoice_path ? "Replace invoice attachment (optional)" : "Invoice attachment (optional)"} hint="JPG, PNG, WEBP, HEIC or PDF up to 8 MB.">
+        <Input type="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="h-11 pt-2" />
       </Field>
       <Field label="Notes (optional)"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
       {edit && <Field label="Reason for correction"><Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-11" /></Field>}

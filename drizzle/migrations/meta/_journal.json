@@ -267,6 +267,13 @@
       "when": 1791483286424,
       "tag": "0037_purchaser_payment_type_backdate",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1791484657534,
+      "tag": "0038_purchaser_edit_payment_type",
+      "breakpoints": true
     }
   ]
 }
