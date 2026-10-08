@@ -252,25 +252,26 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
     <div className={cn("min-w-0 space-y-4 pb-24", !embedded && "animate-fade-in")}>
       <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
         {!embedded ? <Button asChild variant="ghost" size="icon" aria-label="Back to employees" className="-ml-2 text-muted-foreground"><Link to="/employees"><ArrowLeft className="h-4 w-4" /></Link></Button> : <span />}
-        <h1 className="truncate text-lg font-bold">{employee.name}</h1>
+        <h1 className="flex min-w-0 items-center gap-1 text-lg font-bold"><span className="truncate">{employee.name}</span><FeatureHint id="empd.name" /></h1>
         <div className="flex items-center">
-          <Button variant="ghost" size="icon" aria-label="Share statement on WhatsApp" className="text-success" onClick={() => void shareStatement()}><MessageCircle className="h-5 w-5" /></Button>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Employee actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setSheet("info")}><IdCard className="h-4 w-4" />Employee Info</DropdownMenuItem>
-            {isAdmin && <DropdownMenuItem onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" />Edit Employee</DropdownMenuItem>}
-            {isAdmin && employee.user_id && !linkedUser?.isAdmin && <DropdownMenuItem onClick={() => setManageOpen(true)}><ShieldCheck className="h-4 w-4" />Manage Roles &amp; Access</DropdownMenuItem>}
-            <DropdownMenuItem onClick={() => setSheet("documents")}><FileText className="h-4 w-4" />Documents</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void exportStatement()}><Download className="h-4 w-4" />Export Statement</DropdownMenuItem>
-            {isAdmin && <DropdownMenuItem onClick={() => setSheet("activity")}><ChevronRight className="h-4 w-4" />Activity Log</DropdownMenuItem>}
-            {isAdmin && employee.user_id && <DropdownMenuItem onClick={() => setSheet("info")}><ShieldCheck className="h-4 w-4" />Reset Password</DropdownMenuItem>}
-            {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => void toggleStatus(employee, employee.status === "inactive")}><Power className="h-4 w-4" />{employee.status === "inactive" ? "Activate Employee" : "Make Inactive"}</DropdownMenuItem><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDelEmployee(true)}><Trash2 className="h-4 w-4" />Remove Employee</DropdownMenuItem></>}
+          <Button variant="ghost" size="icon" aria-label="Share statement on WhatsApp" className="text-success" onClick={() => void shareStatement()}><MessageCircle className="h-5 w-5" /></Button><FeatureHint id="empd.whatsapp" className="-ml-1 mr-1" />
+          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Employee actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><p className="flex items-center justify-between gap-2 px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Employee menu<FeatureHint id="empd.menu" /></p>
+            <DropdownMenuItem onClick={() => setSheet("info")}><IdCard className="h-4 w-4" />Employee Info<FeatureHint id="empd.info" className="ml-auto" /></DropdownMenuItem>
+            {isAdmin && <DropdownMenuItem onClick={() => setEditOpen(true)}><Pencil className="h-4 w-4" />Edit Employee<FeatureHint id="empd.edit" className="ml-auto" /></DropdownMenuItem>}
+            {isAdmin && employee.user_id && !linkedUser?.isAdmin && <DropdownMenuItem onClick={() => setManageOpen(true)}><ShieldCheck className="h-4 w-4" />Manage Roles &amp; Access<FeatureHint id="empd.roles" className="ml-auto" /></DropdownMenuItem>}
+            <DropdownMenuItem onClick={() => setSheet("documents")}><FileText className="h-4 w-4" />Documents<FeatureHint id="empd.documents" className="ml-auto" /></DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void exportStatement()}><Download className="h-4 w-4" />Export Statement<FeatureHint id="empd.export" className="ml-auto" /></DropdownMenuItem>
+            {isAdmin && <DropdownMenuItem onClick={() => setSheet("activity")}><ChevronRight className="h-4 w-4" />Activity Log<FeatureHint id="empd.activity" className="ml-auto" /></DropdownMenuItem>}
+            {isAdmin && employee.user_id && <DropdownMenuItem onClick={() => setSheet("info")}><ShieldCheck className="h-4 w-4" />Reset Password<FeatureHint id="empd.reset" className="ml-auto" /></DropdownMenuItem>}
+            {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => void toggleStatus(employee, employee.status === "inactive")}><Power className="h-4 w-4" />{employee.status === "inactive" ? "Activate Employee" : "Make Inactive"}<FeatureHint id={employee.status === "inactive" ? "empd.activate" : "empd.inactive"} className="ml-auto" /></DropdownMenuItem><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDelEmployee(true)}><Trash2 className="h-4 w-4" />Remove Employee<FeatureHint id="empd.remove" className="ml-auto" /></DropdownMenuItem></>}
           </DropdownMenuContent></DropdownMenu>
         </div>
       </header>
       <Tabs value={tab} onValueChange={setTab} className="min-w-0">
-        <TabsList className="grid h-auto w-full grid-cols-2 rounded-none border-b border-border/60 bg-transparent p-0">{[["transactions","Transactions"],["wallet","Employee Wallet"]].map(([v,l]) => <TabsTrigger key={v} value={v} className="h-11 rounded-none border-b-2 border-transparent text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{l}</TabsTrigger>)}</TabsList>
+        <TabsList className="grid h-auto w-full grid-cols-2 rounded-none border-b border-border/60 bg-transparent p-0">{[["transactions","Transactions"],["wallet","Employee Wallet"]].map(([v,l]) => <TabsTrigger key={v} value={v} className="h-11 gap-1 rounded-none border-b-2 border-transparent text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{l}<FeatureHint id={v === "wallet" ? "empd.tab.wallet" : "empd.tab.transactions"} /></TabsTrigger>)}</TabsList>
         <TabsContent value="transactions" className="mt-4 space-y-3">
-          <EmployeeMoneyStrip items={[{ label: "Given", value: totals.given, tone: "text-destructive" }, { label: "Received", value: totals.received, tone: "text-success" }, { label: "Outstanding", value: totals.balance }]} />
+          <EmployeeMoneyStrip items={[{ label: "Given", value: totals.given, tone: "text-destructive", hint: "empd.given" }, { label: "Received", value: totals.received, tone: "text-success", hint: "empd.received" }, { label: "Outstanding", value: totals.balance, hint: "empd.outstanding" }]} />
+          <div className="flex items-center justify-end gap-3 text-[10px] text-muted-foreground"><span className="flex items-center gap-0.5">Date<FeatureHint id="empd.date" /></span><span className="flex items-center gap-0.5">Filter<FeatureHint id="empd.filter" /></span><span className="flex items-center gap-0.5">Add<FeatureHint id="empd.add" /></span><span className="flex items-center gap-0.5">Rows<FeatureHint id="empd.row" /></span></div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2"><Select value={dateFilter} onValueChange={setDateFilter}><SelectTrigger className="h-9 min-w-0 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All Dates</SelectItem><SelectItem value="month">This Month</SelectItem><SelectItem value="prev_month">Previous Month</SelectItem><SelectItem value="custom">Custom Date Range</SelectItem></SelectContent></Select>
             <Button size="sm" variant="outline" className="relative h-9 rounded-lg" onClick={() => { setDraft({ type: txnFilter, date: dateFilter, from: dateFrom, to: dateTo }); setFilterOpen(true); }}><SlidersHorizontal className="h-4 w-4" />Filter{(txnFilter !== "all" || dateFilter !== "all") && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-primary" />}</Button>
             <Button size="sm" className="h-9 rounded-lg" onClick={() => { setEntryType(txnFilter === "received" ? "received" : "given"); setEditEntry(null); setEntryOpen(true); }}><Plus className="h-4 w-4" />Add</Button></div>
@@ -287,9 +288,9 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
         {isAdmin && <EmployeeRoleAccess userId={employee.user_id} compact />}
       </div></DialogContent></Dialog>
       <Dialog open={filterOpen} onOpenChange={setFilterOpen}><DialogContent className={sheetCls}><DialogHeader><DialogTitle>Filter transactions</DialogTitle></DialogHeader><div className="space-y-5">
-        {([["Transaction Type", "type", [["all","All Transactions"],["given","Money Given"],["received","Money Received"]]], ["Date", "date", [["all","All Dates"],["month","This Month"],["prev_month","Previous Month"],["custom","Custom Date Range"]]]] as const).map(([title, key, opts]) => <div key={key} className="space-y-2"><p className="text-xs font-semibold">{title}</p><div className="grid gap-1.5">{opts.map(([v,l]) => <button key={v} type="button" onClick={() => setDraft(d => ({ ...d, [key]: v }))} className={cn("flex h-11 items-center gap-3 rounded-xl border px-3 text-left text-sm", draft[key] === v ? "border-primary bg-primary/5 text-primary" : "border-border/60")}><span className={cn("h-4 w-4 rounded-full border-2", draft[key] === v ? "border-primary bg-primary" : "border-muted-foreground/40")} />{l}</button>)}</div></div>)}
+        {([["Transaction Type", "type", [["all","All Transactions"],["given","Money Given"],["received","Money Received"]]], ["Date", "date", [["all","All Dates"],["month","This Month"],["prev_month","Previous Month"],["custom","Custom Date Range"]]]] as const).map(([title, key, opts]) => <div key={key} className="space-y-2"><p className="text-xs font-semibold">{title}</p><div className="grid gap-1.5">{opts.map(([v,l]) => <div key={v} className="relative"><button type="button" onClick={() => setDraft(d => ({ ...d, [key]: v }))} className={cn("flex h-11 items-center gap-3 rounded-xl border px-3 text-left text-sm", draft[key] === v ? "border-primary bg-primary/5 text-primary" : "border-border/60")}><span className={cn("h-4 w-4 rounded-full border-2", draft[key] === v ? "border-primary bg-primary" : "border-muted-foreground/40")} />{l}</button><FeatureHint id={({ all: key === "type" ? "empd.f.all" : "empd.f.alldates", given: "empd.f.given", received: "empd.f.received", month: "empd.f.month", prev_month: "empd.f.prev", custom: "empd.f.custom" } as Record<string, string>)[v]} className="absolute right-3 top-3.5" /></div>)}</div></div>)}
         {draft.date === "custom" && <div className="grid grid-cols-2 gap-2"><Input type="date" aria-label="From" value={draft.from} onChange={e => setDraft(d => ({ ...d, from: e.target.value }))} /><Input type="date" aria-label="To" value={draft.to} onChange={e => setDraft(d => ({ ...d, to: e.target.value }))} /></div>}
-        <div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => setDraft({ type: "all", date: "all", from: "", to: "" })}>Reset</Button><Button onClick={() => { setTxnFilter(draft.type); setDateFilter(draft.date); setDateFrom(draft.from); setDateTo(draft.to); setFilterOpen(false); }}>Apply Filter</Button></div>
+        <div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => setDraft({ type: "all", date: "all", from: "", to: "" })}>Reset<FeatureHint id="empd.f.reset" /></Button><Button onClick={() => { setTxnFilter(draft.type); setDateFilter(draft.date); setDateFrom(draft.from); setDateTo(draft.to); setFilterOpen(false); }}>Apply Filter<FeatureHint id="empd.f.apply" className="text-primary-foreground/70" /></Button></div>
       </div></DialogContent></Dialog>
       <Dialog open={sheet === "documents"} onOpenChange={v => !v && setSheet(null)}><DialogContent className={sheetCls}><DialogHeader><DialogTitle>Documents</DialogTitle></DialogHeader><div className="space-y-2">{employee.attachment_url && <EmployeeDocumentRow url={employee.attachment_url} title="Employee document" subtitle={employee.iqama ? `Iqama ${employee.iqama}` : employee.name} />}{entries.filter(e => e.attachment_url).map(e => <EmployeeDocumentRow key={e.id} url={e.attachment_url ?? ""} title={e.entry_type === "given" ? "Money Given attachment" : "Money Received attachment"} subtitle={new Date(e.txn_date).toLocaleDateString()} />)}{wallet.data?.rows.filter(e => e.attachment_url).map(e => <EmployeeDocumentRow key={e.id} url={e.attachment_url ?? ""} title={e.category || (e.kind === "deposit" ? "Deposit attachment" : "Expense attachment")} subtitle={new Date(e.txn_date).toLocaleDateString()} />)}{!employee.attachment_url && !entries.some(e => e.attachment_url) && !wallet.data?.rows.some(e => e.attachment_url) && <p className="py-6 text-sm text-muted-foreground">No attachments yet.</p>}</div></DialogContent></Dialog>
       <Dialog open={sheet === "activity"} onOpenChange={v => !v && setSheet(null)}><DialogContent className={sheetCls}><DialogHeader><DialogTitle>Activity Log</DialogTitle></DialogHeader>{isAdmin ? <EmployeeActivity employeeId={employee.id} userId={employee.user_id} entryIds={entries.map(e => e.id)} /> : <p className="py-6 text-sm text-muted-foreground">Activity is available to administrators.</p>}</DialogContent></Dialog>
@@ -453,32 +454,32 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
     <div className="space-y-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div>
-          <h3 className="text-sm font-semibold">Employee Wallet</h3>
+          <h3 className="flex items-center gap-1 text-sm font-semibold">Employee Wallet<FeatureHint id="empd.tab.wallet" /></h3>
           <p className="text-[10px] text-muted-foreground">
             Tracking only — does not affect company accounting.
           </p>
         </div>
         <div className="flex gap-1">
           <Button size="sm" variant="outline" onClick={() => openNew("expense")}>
-            <Plus className="h-3.5 w-3.5" /> Expense
+            <Plus className="h-3.5 w-3.5" /> Expense<FeatureHint id="empd.w.addExpense" />
           </Button>
           <Button size="sm" variant="outline" onClick={() => openNew("deposit")}>
-            <Plus className="h-3.5 w-3.5" /> Deposit
+            <Plus className="h-3.5 w-3.5" /> Deposit<FeatureHint id="empd.w.addDeposit" />
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-3 divide-x divide-border/60 border-y border-border/60 py-3">
         <div className="min-w-0 px-2">
-          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Balance</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground flex items-center gap-0.5">Balance<FeatureHint id="empd.w.balance" /></p>
           <SARAmount value={totals.balance} size="sm" className={totals.balance >= 0 ? "text-primary" : "text-destructive"} />
         </div>
         <div className="min-w-0 px-2">
-          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Deposit</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground flex items-center gap-0.5">Deposit<FeatureHint id="empd.w.deposit" /></p>
           <SARAmount value={totals.deposit} size="sm" className="text-success" />
         </div>
         <div className="min-w-0 px-2">
-          <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Expense</p>
+          <p className="text-[9px] uppercase tracking-wider text-muted-foreground flex items-center gap-0.5">Expense<FeatureHint id="empd.w.expense" /></p>
           <SARAmount value={totals.expense} size="sm" className="text-destructive" />
         </div>
       </div>
@@ -487,6 +488,7 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
         <p className="py-4 text-center text-xs text-muted-foreground">No wallet entries yet.</p>
       ) : (
         <div className="space-y-1">
+          <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">Wallet activity<FeatureHint id="empd.w.activity" /></p>
           {rows.map((e) => {
             const isDep = e.kind === "deposit";
             return (

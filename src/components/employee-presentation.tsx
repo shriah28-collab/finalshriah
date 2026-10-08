@@ -25,9 +25,9 @@ export function EmployeeStatusPill({ active }: { active: boolean }) {
 export function ProfileField({ label, children }: { label: string; children?: ReactNode }) {
   return <div className="min-w-0 space-y-1"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words text-sm font-medium">{children || "—"}</dd></div>;
 }
-export function EmployeeMoneyStrip({ items }: { items: { label: string; value: number; tone?: string }[] }) {
+export function EmployeeMoneyStrip({ items }: { items: { label: string; value: number; tone?: string; hint?: string }[] }) {
   return <div className="grid grid-cols-3 divide-x divide-border/60 rounded-2xl border border-border/60 bg-card py-4">
-    {items.map(i => <div key={i.label} className="min-w-0 px-3 sm:px-5"><p className="mb-2 text-[11px] text-muted-foreground">{i.label}</p><SARAmount value={i.value} size="sm" whole className={cn("max-w-full flex-wrap text-base sm:text-lg", i.tone)} /></div>)}
+    {items.map(i => <div key={i.label} className="min-w-0 px-3 sm:px-5"><p className="mb-2 flex items-center gap-1 text-[11px] text-muted-foreground">{i.label}{i.hint && <FeatureHint id={i.hint} />}</p><SARAmount value={i.value} size="sm" whole className={cn("max-w-full flex-wrap text-base sm:text-lg", i.tone)} /></div>)}
   </div>;
 }
 export function EmployeeDocumentRow({ url, title, subtitle }: { url: string; title: string; subtitle?: string }) {
