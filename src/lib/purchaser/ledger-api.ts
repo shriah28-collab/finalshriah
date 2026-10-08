@@ -83,7 +83,7 @@ export function useAudit(entityId?: string) {
   });
 }
 
-export type Ledger = { id: string; purchaser_user_id: string; shop_id: string; business_date: string; status: "open" | "locked"; locked_by: string | null; locked_at: string | null; reopened_by: string | null; reopened_at: string | null; reopen_reason: string | null; lock_count: number };
+export type Ledger = { id: string; purchaser_user_id: string; shop_id: string; business_date: string; status: "open" | "locked"; locked_by: string | null; locked_at: string | null; reopened_by: string | null; reopened_at: string | null; reopen_reason: string | null; lock_count: number; owner_type?: "purchaser" | "admin" };
 
 export function useLedgers(f: { date?: string; shop?: string; purchaser?: string; status?: string }, enabled = true) {
   return useQuery<Ledger[]>({
