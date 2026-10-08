@@ -29,9 +29,8 @@ export function NewPurchaseForm({ onDone, onCancel, shop: s0, purchaser: p0 }: {
   const typed = !isAdmin && !!ctx.acc?.typed_create;
   const allowedPays = typed ? PAYS.filter(([k]) => ctx.keys.has(`purchases.create_${k}`)) : PAYS;
   const [pay, setPay] = useState<Pay>(() => (allowedPays[0]?.[0] ?? "cash") as Pay);
-  const shopIds = (ctx.allShops ?? []) as string[];
   const ownerShops = useMemo(() => isAdmin && mode === "own" ? ctx.allShops
-    : typed ? (ctx.acc?.entry_shops?.[pay] ?? []).filter((s: string) => shopIds.includes(s))
+    : typed ? (ctx.acc?.entry_shops?.[pay] ?? [])
     : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [], [isAdmin, mode, owner, ctx, typed, pay]); // eslint-disable-line react-hooks/exhaustive-deps
   const [shop, setShop] = useState("");
   useEffect(() => { setShop(s0 && ownerShops.includes(s0) ? s0 : ownerShops.length === 1 ? ownerShops[0] : ""); }, [owner, ownerShops.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
