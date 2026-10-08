@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -190,7 +191,7 @@ function BackupCenter() {
             <Package className="h-5 w-5" />
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold">Full ERP Snapshot</p>
+            <p className="flex items-center gap-1 text-sm font-semibold">Full ERP Snapshot <FeatureHint id="g:/backup-center|Full ERP Snapshot" /></p>
             <p className="text-[12px] text-muted-foreground mt-0.5">
               Everything in one ZIP: Excel workbook + per-table CSVs + JSON config + attachment manifest. Migration-ready.
             </p>

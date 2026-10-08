@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -347,7 +348,7 @@ function MonthlyClosingPage() {
           </div>
         ) : (
           <Button className="w-full gap-2" onClick={() => setConfirmClose(true)}>
-            <Lock className="h-4 w-4" /> Close Month
+            <Lock className="h-4 w-4" /> Close Month <FeatureHint id="g:/monthly-closing|Close Month" />
           </Button>
         )}
 

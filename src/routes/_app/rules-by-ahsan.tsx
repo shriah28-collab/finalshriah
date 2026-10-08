@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,7 +102,7 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={s} onChange={(e) => setS(e.target.value)} placeholder="Search users" className="pl-9" />
         </div>
-        <Button onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" />Create User</Button>
+        <Button onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" />Create User</Button> <FeatureHint id="g:/rules-by-ahsan|Create User" />
       </div>
       {list.map((u) => {
         const shopIds = [...new Set(u.assigns.flatMap((a) => a.shopIds))];

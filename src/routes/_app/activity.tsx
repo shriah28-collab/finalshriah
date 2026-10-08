@@ -1,3 +1,4 @@
+import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -589,7 +590,7 @@ function ActivityPage() {
             className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            {clearing ? "Deleting…" : "Delete All Logs"}
+            {clearing ? "Deleting…" : "Delete All Logs"} <FeatureHint id="g:/activity|Delete logs" />
           </Button>
         </div>
       </div>
