@@ -15,6 +15,9 @@ import {
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { PurchaseDialog, ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { DayFinalVerification, DayProgress, useDayVerification } from "@/components/purchaser/day-final-verification";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const TONE = { ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400", bad: "bg-destructive/10 text-destructive", muted: "bg-muted text-muted-foreground" };
 const Badge = ({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) => <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", TONE[tone])}>{children}</span>;
@@ -51,8 +54,12 @@ export function VerificationTab() {
   const [reason, setReason] = useState<any>(null);
   const [correct, setCorrect] = useState<Purchase | null>(null);
   const [busy, setBusy] = useState(false);
-  const canVerify = isAdmin || ctx.keys.has("verification.verify");
+  const canVerify = isAdmin || ctx.keys.has("verification.verify") || ctx.keys.has("verification.verify_purchase");
   const canBulk = isAdmin || ctx.keys.has("verification.bulk");
+  const { data: day } = useDayVerification(shop || undefined, date);
+  const { data: myVerShops = [] } = useQuery<string[]>({ queryKey: ["pm", "ledger", "my-verifier-shops", ctx.me], enabled: !!ctx.me,
+    queryFn: async () => ((await (supabase as any).from("purchaser_shop_verifiers").select("shop_id").eq("user_id", ctx.me).eq("is_active", true)).data ?? []).map((r: any) => r.shop_id) });
+  const shopOpts = [...new Set([...ctx.allShops, ...myVerShops])];
   const locked = new Set(ledgers.filter((l) => l.status === "locked").map((l) => l.id));
 
   const valid = (data?.purchases ?? []).filter((p) => p.status === "valid");
@@ -102,11 +109,12 @@ export function VerificationTab() {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-10 rounded-xl" />
         <OwnerSelect value={pur} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
-        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
+        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
         <PickSelect value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></PickSelect>
         <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="correction">Correction Required</option></PickSelect>
       </div>
 
+      {shop && <DayProgress d={day} />}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cards.map(([l, v, h]) => (
           <div key={l} className="rounded-2xl border border-border/60 bg-card p-3">
@@ -147,6 +155,8 @@ export function VerificationTab() {
         {!ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers for {date}.</p>
           : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} returns={rt.filter((r) => r.ledger_id === l.id)} />)}
       </section>
+      {shop ? <DayFinalVerification shop={shop} shopName={ctx.shopName(shop)} date={date} name={ctx.name} />
+        : <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Select a shop to see its Final Verification for {date}.</p>}
       <ReasonDialog state={reason} onClose={() => setReason(null)} />
       <PurchaseDialog open={!!correct} onClose={() => setCorrect(null)} edit={correct} />
     </div>
