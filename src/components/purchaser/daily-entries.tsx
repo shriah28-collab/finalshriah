@@ -152,7 +152,9 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   const canPickPurchaser = sameShop || ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
   const { data: modes = [] } = useShopLedgerModes();
   // Shared Ledger shop: one ledger for all its purchasers, so never narrow entries to one purchaser.
-  const sharedShop = !!shop && shopModeOn(modes, shop, date).shared;
+  const modeNow = shop ? shopModeOn(modes, shop, date) : undefined;
+  const sharedShop = !!modeNow?.shared;
+  const pendingShared = modeNow?.next?.mode === "shared" ? modeNow.next.effective_from : "";
   const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: sharedShop ? undefined : pur || undefined });
 
   const entries: Entry[] = useMemo(() => {
@@ -246,6 +248,7 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
     <div className="space-y-2 pb-24">
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
       {sharedShop && <p className="rounded-full bg-primary/10 px-3 py-1 text-center text-[11px] font-semibold text-primary">Shared Ledger · one balance for all Purchasers of this shop</p>}
+      {!sharedShop && pendingShared && <p className="rounded-xl bg-accent px-3 py-1.5 text-center text-[11px] font-medium text-accent-foreground">Shared Ledger Pending Activation — starts {pendingShared}. Today's entries stay in separate ledgers.</p>}
       {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
       {nav}

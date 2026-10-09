@@ -47,7 +47,15 @@ export function SharedLedgerPanel({ isAdmin }: { isAdmin: boolean }) {
           return (
             <label key={s.id} className="flex items-center gap-2 py-2">
               <span className="min-w-0 flex-1"><span className="block text-sm">{s.name}</span>
-                <span className="block text-[11px] text-muted-foreground">Share Ledger With All Assigned Purchasers · {m.shared ? "ON" : "OFF"}{m.next && ` → ${m.next.mode === "shared" ? "ON" : "OFF"} from ${m.next.effective_from}`}</span></span>
+                <span className="block text-[11px] text-muted-foreground">Share Ledger With All Assigned Purchasers</span>
+                {m.next ? (
+                  <span className="mt-0.5 block rounded-md bg-accent px-2 py-1 text-[11px] font-medium text-accent-foreground">
+                    {m.next.mode === "shared" ? "Shared Ledger Pending Activation" : "Separate Ledger Pending Activation"} — starts {m.next.effective_from}. Today ({today}) is still {m.shared ? "Shared" : "Separate"} because this shop already has entries today; they are never merged or split.
+                  </span>
+                ) : (
+                  <span className={m.shared ? "block text-[11px] font-semibold text-primary" : "block text-[11px] text-muted-foreground"}>{m.shared ? "Shared Ledger Active" : "Separate Ledgers"}</span>
+                )}
+              </span>
               <Switch checked={want} disabled={!isAdmin} onCheckedChange={(c) => set(s.id, c)} />
             </label>
           );
