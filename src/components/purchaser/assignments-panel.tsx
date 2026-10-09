@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Pencil, Plus, Search, UserCog } from "lucide-react";
 import { toast } from "sonner";
@@ -67,9 +68,9 @@ export function AssignmentsPanel({ keys }: { keys: Set<string> }) {
             {x === "all" ? "All" : x === "purchaser" ? "Purchasers" : x === "manager" ? "Managers" : x === "verifier" ? "Verifiers" : x}
           </button>
         ))}
-        <select value={shop} onChange={(e) => setShop(e.target.value)} className="h-7 shrink-0 rounded-full border border-border bg-background px-2 text-xs">
+        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className="h-7 shrink-0 rounded-full border border-border bg-background px-2 text-xs">
           <option value="">All shops</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        </PickSelect>
       </div>
 
       {isLoading ? <div className="h-32 animate-pulse rounded-2xl bg-muted" />

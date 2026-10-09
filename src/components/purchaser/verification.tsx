@@ -1,6 +1,7 @@
 // Step 3 — verification (individual + bulk), rejection/correction, daily reconciliation, Close & Lock, Reopen and history.
 // Every action is a backend function that re-checks permission, shop scope, ledger lock and eligibility.
 import { useMemo, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, ShieldAlert, ShieldCheck } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
@@ -29,11 +30,11 @@ function useScope() {
 function OwnerSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { ctx, isAdmin, opts } = useScope();
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={sel}>
+    <PickSelect value={value} onChange={(e) => onChange(e.target.value)} className={sel}>
       <option value="">{isAdmin ? "All authorized purchasers" : "All my purchasers"}</option>
       {isAdmin && ctx.me && <option value={ctx.me}>My Own Ledger</option>}
       {opts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
-    </select>
+    </PickSelect>
   );
 }
 
@@ -101,9 +102,9 @@ export function VerificationTab() {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-10 rounded-xl" />
         <OwnerSelect value={pur} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
-        <select value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>
-        <select value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></select>
-        <select value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="correction">Correction Required</option></select>
+        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
+        <PickSelect value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></PickSelect>
+        <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="correction">Correction Required</option></PickSelect>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -1,6 +1,7 @@
 // New Entry → Money Received: self-recorded cash receipt. Saves through pm_self_receive (server rechecks permission
 // "cash.create_own", Shop-wise Entry Access, lock, duplicates and idempotency). Starts as Pending Verification.
 import { useEffect, useMemo, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { Loader2, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -70,21 +71,21 @@ export function MoneyReceivedForm({ onDone, shop: s0, purchaser: p0 }: { onDone:
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0"><Lbl>Received by</Lbl>
           {isAdmin && mode === "for"
-            ? <select value={pid} onChange={(e) => setPid(e.target.value)} className={sel}><option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select>
+            ? <PickSelect value={pid} onChange={(e) => setPid(e.target.value)} className={sel}><option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</PickSelect>
             : <ReadOnly>{ctx.name(owner)}</ReadOnly>}
         </label>
         <label className="min-w-0"><Lbl>Shop</Lbl>
           {shops.length === 1 ? <ReadOnly>{ctx.shopName(shops[0])}</ReadOnly>
-            : <select value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner} className={sel}><option value="">{owner ? "Select shop" : "Pick purchaser"}</option>{shops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>}
+            : <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner} className={sel}><option value="">{owner ? "Select shop" : "Pick purchaser"}</option>{shops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>}
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0"><Lbl>Received date</Lbl><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" /></label>
         <label className="min-w-0"><Lbl>Received from</Lbl>
-          <select value={src} onChange={(e) => { setSrc(e.target.value); setFromUser(""); }} className={sel}><option value="">Select source</option>{SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <PickSelect value={src} onChange={(e) => { setSrc(e.target.value); setFromUser(""); }} className={sel}><option value="">Select source</option>{SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</PickSelect>
         </label>
       </div>
-      {src === "manager" && <label className="block"><Lbl>Manager</Lbl><select value={fromUser} onChange={(e) => setFromUser(e.target.value)} className={sel}><option value="">Select manager</option>{managers.map((id) => <option key={id} value={id}>{ctx.name(id)}</option>)}</select></label>}
+      {src === "manager" && <label className="block"><Lbl>Manager</Lbl><PickSelect value={fromUser} onChange={(e) => setFromUser(e.target.value)} className={sel}><option value="">Select manager</option>{managers.map((id) => <option key={id} value={id}>{ctx.name(id)}</option>)}</PickSelect></label>}
       {src === "other" && <label className="block"><Lbl>Source description</Lbl><Input value={srcNote} onChange={(e) => setSrcNote(e.target.value)} placeholder="Who gave the money?" className="h-10 rounded-xl" /></label>}
       <label className="block"><Lbl>Amount (SAR)</Lbl><Input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className="h-11 rounded-xl text-lg font-semibold tabular-nums" /></label>
       <div className="grid grid-cols-2 gap-2">

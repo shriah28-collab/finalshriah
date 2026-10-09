@@ -1,6 +1,7 @@
 // Step 2 transaction dialogs. Each submit sends one idempotency key so repeated taps never create duplicates;
 // the server re-checks permission, shop scope and balance on every call.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -58,7 +59,7 @@ function Shell({ open, onClose, title, desc, children, embedded }: { open: boole
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) => (
   <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}{hint && <span className="block text-[11px] text-muted-foreground">{hint}</span>}</label>
 );
-const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />;
+const Select = (p: React.ComponentProps<typeof PickSelect>) => <PickSelect {...p} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />;
 
 function AmountInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
