@@ -309,6 +309,13 @@
       "when": 1791517205349,
       "tag": "0043_pm_list_shops_role_shops",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1791522732488,
+      "tag": "0044_migration",
+      "breakpoints": true
     }
   ]
 }
