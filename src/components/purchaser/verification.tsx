@@ -26,54 +26,80 @@ const sel = "h-10 rounded-xl border border-border bg-background px-2 text-sm";
 function useScope() {
   const ctx = usePmCtx();
   const isAdmin = !!ctx.acc?.is_admin;
-  const opts = (isAdmin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me)).filter((a) => !isAdmin || a.user_id !== ctx.me);
-  return { ctx, isAdmin, opts };
+  return { ctx, isAdmin };
 }
 
-function OwnerSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { ctx, isAdmin, opts } = useScope();
+/** Purchaser filter for Verification: everyone whose entries fall in the shops this user may review. */
+function OwnerSelect({ value, onChange, ids }: { value: string; onChange: (v: string) => void; ids: string[] }) {
+  const { ctx, isAdmin } = useScope();
   return (
     <PickSelect value={value} onChange={(e) => onChange(e.target.value)} className={sel}>
-      <option value="">{isAdmin ? "All authorized purchasers" : "All my purchasers"}</option>
+      <option value="">All Authorized Purchasers</option>
       {isAdmin && ctx.me && <option value={ctx.me}>My Own Ledger</option>}
-      {opts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
+      {ids.filter((u) => !isAdmin || u !== ctx.me).map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}
     </PickSelect>
   );
 }
 
-export function VerificationTab() {
+const isSelf = (t: Transfer) => t.entry_method === "self_recorded" && t.status === "confirmed";
+const vOf = (t: Transfer) => t.verification_status ?? "pending";
+
+export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
   const { ctx, isAdmin } = useScope(); const rpc = useLedgerRpc();
   const { data: companies = [] } = useCompanies();
   const cName = (id: string) => companies.find((c) => c.id === id)?.name ?? "Company";
-  const [date, setDate] = useState(riyadhToday()); const [pur, setPur] = useState(isAdmin && ctx.me ? "" : ""); const [shop, setShop] = useState("");
-  const [type, setType] = useState<"all" | "transfer" | "purchase" | "return">("all"); const [vs, setVs] = useState("pending");
-  const { data, isLoading } = useLedgerEntries({ date, purchaser: pur || undefined, shop: shop || undefined });
-  const { data: ledgers = [] } = useLedgers({ date, purchaser: pur || undefined, shop: shop || undefined });
+  // Shops this user may review: Admin = all; otherwise the backend's verification scope (Manage Verifiers + role Verification Access).
+  const review = ctx.acc?.review_shops ?? [];
+  const legacy = !!ctx.acc?.responsibilities?.includes("verifier") || ctx.keys.has("ledger.view_all");
+  const shopOpts = isAdmin ? ctx.allShops : review.length ? review : legacy ? ctx.allShops : [];
+  const [date, setDate] = useState(riyadhToday()); const [pur, setPur] = useState("");
+  const [shop, setShop] = useState(() => (headerShop && shopOpts.includes(headerShop) ? headerShop : ""));
+  useEffect(() => { if (headerShop && shopOpts.includes(headerShop)) setShop(headerShop); }, [headerShop, shopOpts.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [type, setType] = useState<"all" | "transfer" | "purchase" | "return">("all"); const [vs, setVs] = useState("");
+  const scopeShop = (r: { shop_id: string }) => isAdmin || !review.length || review.includes(r.shop_id);
+  const q = useLedgerEntries({ date, purchaser: pur || undefined, shop: shop || undefined }, shopOpts.length > 0);
+  const { data, isLoading, isError, refetch } = q;
+  const { data: allForDay } = useLedgerEntries({ date, shop: shop || undefined }, shopOpts.length > 0);
+  const { data: ledgersRaw = [] } = useLedgers({ date, shop: shop || undefined }, shopOpts.length > 0);
+  // Shared shop ledgers are never split per purchaser — they stay in view whichever purchaser is filtered.
+  const ledgers = ledgersRaw.filter((l: any) => scopeShop(l) && (!pur || l.ledger_mode === "shared" || l.purchaser_user_id === pur));
   const stQ = useLedgerStatuses(ledgers.map((l) => l.id));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState<any>(null);
   const [correct, setCorrect] = useState<Purchase | null>(null);
   const [busy, setBusy] = useState(false);
   const canVerify = isAdmin || ctx.keys.has("verification.verify") || ctx.keys.has("verification.verify_purchase");
+  const canVerifyCash = isAdmin || ctx.keys.has("verification.verify") || ctx.keys.has("verification.verify_cash");
   const canBulk = isAdmin || ctx.keys.has("verification.bulk");
   const { data: day } = useDayVerification(shop || undefined, date);
-  const { data: myVerShops = [] } = useQuery<string[]>({ queryKey: ["pm", "ledger", "my-verifier-shops", ctx.me], enabled: !!ctx.me,
-    queryFn: async () => ((await (supabase as any).from("purchaser_shop_verifiers").select("shop_id").eq("user_id", ctx.me).eq("is_active", true)).data ?? []).map((r: any) => r.shop_id) });
-  const shopOpts = [...new Set([...ctx.allShops, ...myVerShops])];
   const locked = new Set(ledgers.filter((l) => l.status === "locked").map((l) => l.id));
 
-  const valid = (data?.purchases ?? []).filter((p) => p.status === "valid");
-  const vsMatch = (p: Purchase) => !vs || (vs === "correction" ? ["rejected", "correction_requested"].includes(p.verification_status) : p.verification_status === vs);
-  const list = useMemo(() => valid.filter(vsMatch), [data, vs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const own = (p: Purchase) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
+  const purchaserIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const p of allForDay?.purchases ?? []) if (scopeShop(p)) { s.add(p.purchaser_user_id); s.add(p.created_by); }
+    for (const t of allForDay?.transfers ?? []) if (scopeShop(t)) s.add(t.purchaser_user_id);
+    for (const a of ctx.purchaserAsg) if (!shop || a.shop_ids.includes(shop)) s.add(a.user_id);
+    return [...s].filter(Boolean).sort((a, b) => ctx.name(a).localeCompare(ctx.name(b)));
+  }, [allForDay, ctx.purchaserAsg, shop]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const valid = (data?.purchases ?? []).filter((p) => p.status === "valid" && scopeShop(p));
+  const vsMatch = (s: string) => !vs || s === vs;
+  const list = useMemo(() => valid.filter((p) => vsMatch(p.verification_status)), [data, vs, review.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const own = (p: { created_by: string; purchaser_user_id: string }) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
   const eligible = list.filter((p) => p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p)));
   const pickedRows = list.filter((p) => picked.has(p.id));
   const pickedSum = pickedRows.reduce((a, p) => a + p.amount_halalas, 0);
 
+  const showType = (t: string) => type === "all" || type === t;
+  const tfAll = (data?.transfers ?? []).filter(scopeShop); const rt = (data?.returns ?? []).filter(scopeShop);
+  // Status filter narrows lists only. Cards always count every verification-eligible entry in the date/shop/purchaser/type scope
+  // (valid purchases + confirmed self-recorded Money Received — the same rule as Final Verification progress).
+  const tf = vs ? tfAll.filter((t) => isSelf(t) && vsMatch(vOf(t))) : tfAll;
+  const statuses = [...(showType("purchase") ? valid.map((p) => p.verification_status as string) : []), ...(showType("transfer") ? tfAll.filter(isSelf).map(vOf) : [])];
   const sum = (k: string) => stQ.reduce((a, q) => a + Number((q.data as any)?.[k] ?? 0), 0);
   const cards: [string, string, string?][] = [
-    ["Total Entries", String(valid.length)], ["Pending Verification", String(valid.filter((p) => p.verification_status === "pending").length), "pm.v.pending"],
-    ["Verified", String(valid.filter((p) => p.verification_status === "verified").length), "pm.v.verified"], ["Rejected / Correction", String(valid.filter((p) => ["rejected", "correction_requested"].includes(p.verification_status)).length), "pm.v.correction"],
+    ["Total Entries", String(statuses.length)], ["Pending Verification", String(statuses.filter((s) => s === "pending").length), "pm.v.pending"],
+    ["Verified", String(statuses.filter((s) => s === "verified").length), "pm.v.verified"], ["Rejected / Correction", String(statuses.filter((s) => s === "rejected" || s === "correction_requested").length), "pm.v.correction"],
     ["Cash Received", formatSAR(sum("received"))], ["Total Purchases", formatSAR(sum("purchases"))], ["Cash Returned", formatSAR(sum("returned"))], ["Remaining Balance", formatSAR(sum("official")), "pm.bal.remaining"],
   ];
 
