@@ -1,6 +1,6 @@
 // Step 3 — verification (individual + bulk), rejection/correction, daily reconciliation, Close & Lock, Reopen and history.
 // Every action is a backend function that re-checks permission, shop scope, ledger lock and eligibility.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -16,8 +16,6 @@ import {
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { PurchaseDialog, ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 import { DayFinalVerification, DayProgress, useDayVerification } from "@/components/purchaser/day-final-verification";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 
 const TONE = { ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400", bad: "bg-destructive/10 text-destructive", muted: "bg-muted text-muted-foreground" };
 const Badge = ({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) => <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", TONE[tone])}>{children}</span>;
@@ -26,54 +24,80 @@ const sel = "h-10 rounded-xl border border-border bg-background px-2 text-sm";
 function useScope() {
   const ctx = usePmCtx();
   const isAdmin = !!ctx.acc?.is_admin;
-  const opts = (isAdmin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me)).filter((a) => !isAdmin || a.user_id !== ctx.me);
-  return { ctx, isAdmin, opts };
+  return { ctx, isAdmin };
 }
 
-function OwnerSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { ctx, isAdmin, opts } = useScope();
+/** Purchaser filter for Verification: everyone whose entries fall in the shops this user may review. */
+function OwnerSelect({ value, onChange, ids }: { value: string; onChange: (v: string) => void; ids: string[] }) {
+  const { ctx, isAdmin } = useScope();
   return (
     <PickSelect value={value} onChange={(e) => onChange(e.target.value)} className={sel}>
-      <option value="">{isAdmin ? "All authorized purchasers" : "All my purchasers"}</option>
+      <option value="">All Authorized Purchasers</option>
       {isAdmin && ctx.me && <option value={ctx.me}>My Own Ledger</option>}
-      {opts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
+      {ids.filter((u) => !isAdmin || u !== ctx.me).map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}
     </PickSelect>
   );
 }
 
-export function VerificationTab() {
+const isSelf = (t: Transfer) => t.entry_method === "self_recorded" && t.status === "confirmed";
+const vOf = (t: Transfer) => t.verification_status ?? "pending";
+
+export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
   const { ctx, isAdmin } = useScope(); const rpc = useLedgerRpc();
   const { data: companies = [] } = useCompanies();
   const cName = (id: string) => companies.find((c) => c.id === id)?.name ?? "Company";
-  const [date, setDate] = useState(riyadhToday()); const [pur, setPur] = useState(isAdmin && ctx.me ? "" : ""); const [shop, setShop] = useState("");
-  const [type, setType] = useState<"all" | "transfer" | "purchase" | "return">("all"); const [vs, setVs] = useState("pending");
-  const { data, isLoading } = useLedgerEntries({ date, purchaser: pur || undefined, shop: shop || undefined });
-  const { data: ledgers = [] } = useLedgers({ date, purchaser: pur || undefined, shop: shop || undefined });
+  // Shops this user may review: Admin = all; otherwise the backend's verification scope (Manage Verifiers + role Verification Access).
+  const review = ctx.acc?.review_shops ?? [];
+  const legacy = !!ctx.acc?.responsibilities?.includes("verifier") || ctx.keys.has("ledger.view_all");
+  const shopOpts = isAdmin ? ctx.allShops : review.length ? review : legacy ? ctx.allShops : [];
+  const [date, setDate] = useState(riyadhToday()); const [pur, setPur] = useState("");
+  const [shop, setShop] = useState(() => (headerShop && shopOpts.includes(headerShop) ? headerShop : ""));
+  useEffect(() => { if (headerShop && shopOpts.includes(headerShop)) setShop(headerShop); }, [headerShop, shopOpts.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [type, setType] = useState<"all" | "transfer" | "purchase" | "return">("all"); const [vs, setVs] = useState("");
+  const scopeShop = (r: { shop_id: string }) => isAdmin || !review.length || review.includes(r.shop_id);
+  const q = useLedgerEntries({ date, purchaser: pur || undefined, shop: shop || undefined }, shopOpts.length > 0);
+  const { data, isLoading, isError, refetch } = q;
+  const { data: allForDay } = useLedgerEntries({ date, shop: shop || undefined }, shopOpts.length > 0);
+  const { data: ledgersRaw = [] } = useLedgers({ date, shop: shop || undefined }, shopOpts.length > 0);
+  // Shared shop ledgers are never split per purchaser — they stay in view whichever purchaser is filtered.
+  const ledgers = ledgersRaw.filter((l: any) => scopeShop(l) && (!pur || l.ledger_mode === "shared" || l.purchaser_user_id === pur));
   const stQ = useLedgerStatuses(ledgers.map((l) => l.id));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState<any>(null);
   const [correct, setCorrect] = useState<Purchase | null>(null);
   const [busy, setBusy] = useState(false);
   const canVerify = isAdmin || ctx.keys.has("verification.verify") || ctx.keys.has("verification.verify_purchase");
+  const canVerifyCash = isAdmin || ctx.keys.has("verification.verify") || ctx.keys.has("verification.verify_cash");
   const canBulk = isAdmin || ctx.keys.has("verification.bulk");
   const { data: day } = useDayVerification(shop || undefined, date);
-  const { data: myVerShops = [] } = useQuery<string[]>({ queryKey: ["pm", "ledger", "my-verifier-shops", ctx.me], enabled: !!ctx.me,
-    queryFn: async () => ((await (supabase as any).from("purchaser_shop_verifiers").select("shop_id").eq("user_id", ctx.me).eq("is_active", true)).data ?? []).map((r: any) => r.shop_id) });
-  const shopOpts = [...new Set([...ctx.allShops, ...myVerShops])];
   const locked = new Set(ledgers.filter((l) => l.status === "locked").map((l) => l.id));
 
-  const valid = (data?.purchases ?? []).filter((p) => p.status === "valid");
-  const vsMatch = (p: Purchase) => !vs || (vs === "correction" ? ["rejected", "correction_requested"].includes(p.verification_status) : p.verification_status === vs);
-  const list = useMemo(() => valid.filter(vsMatch), [data, vs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const own = (p: Purchase) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
+  const purchaserIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const p of allForDay?.purchases ?? []) if (scopeShop(p)) { s.add(p.purchaser_user_id); s.add(p.created_by); }
+    for (const t of allForDay?.transfers ?? []) if (scopeShop(t)) s.add(t.purchaser_user_id);
+    for (const a of ctx.purchaserAsg) if (!shop || a.shop_ids.includes(shop)) s.add(a.user_id);
+    return [...s].filter(Boolean).sort((a, b) => ctx.name(a).localeCompare(ctx.name(b)));
+  }, [allForDay, ctx.purchaserAsg, shop]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const valid = (data?.purchases ?? []).filter((p) => p.status === "valid" && scopeShop(p));
+  const vsMatch = (s: string) => !vs || s === vs;
+  const list = useMemo(() => valid.filter((p) => vsMatch(p.verification_status)), [data, vs, review.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const own = (p: { created_by: string; purchaser_user_id: string }) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
   const eligible = list.filter((p) => p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p)));
   const pickedRows = list.filter((p) => picked.has(p.id));
   const pickedSum = pickedRows.reduce((a, p) => a + p.amount_halalas, 0);
 
+  const showType = (t: string) => type === "all" || type === t;
+  const tfAll = (data?.transfers ?? []).filter(scopeShop); const rt = (data?.returns ?? []).filter(scopeShop);
+  // Status filter narrows lists only. Cards always count every verification-eligible entry in the date/shop/purchaser/type scope
+  // (valid purchases + confirmed self-recorded Money Received — the same rule as Final Verification progress).
+  const tf = vs ? tfAll.filter((t) => isSelf(t) && vsMatch(vOf(t))) : tfAll;
+  const statuses = [...(showType("purchase") ? valid.map((p) => p.verification_status as string) : []), ...(showType("transfer") ? tfAll.filter(isSelf).map(vOf) : [])];
   const sum = (k: string) => stQ.reduce((a, q) => a + Number((q.data as any)?.[k] ?? 0), 0);
   const cards: [string, string, string?][] = [
-    ["Total Entries", String(valid.length)], ["Pending Verification", String(valid.filter((p) => p.verification_status === "pending").length), "pm.v.pending"],
-    ["Verified", String(valid.filter((p) => p.verification_status === "verified").length), "pm.v.verified"], ["Rejected / Correction", String(valid.filter((p) => ["rejected", "correction_requested"].includes(p.verification_status)).length), "pm.v.correction"],
+    ["Total Entries", String(statuses.length)], ["Pending Verification", String(statuses.filter((s) => s === "pending").length), "pm.v.pending"],
+    ["Verified", String(statuses.filter((s) => s === "verified").length), "pm.v.verified"], ["Rejected / Correction", String(statuses.filter((s) => s === "rejected" || s === "correction_requested").length), "pm.v.correction"],
     ["Cash Received", formatSAR(sum("received"))], ["Total Purchases", formatSAR(sum("purchases"))], ["Cash Returned", formatSAR(sum("returned"))], ["Remaining Balance", formatSAR(sum("official")), "pm.bal.remaining"],
   ];
 
@@ -101,25 +125,31 @@ export function VerificationTab() {
       label: hasOwn ? "Override reason (required for your own entries)" : "Note (optional)", required: hasOwn, action: `Verify ${ids.length} entries`, ok: "Bulk verification finished", fn: (x: string) => go(x) });
   };
 
-  const showType = (t: string) => type === "all" || type === t;
-  const tf = (data?.transfers ?? []); const rt = (data?.returns ?? []);
+  const empty = (msg: string) => <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">{msg}</p>;
+  if (!shopOpts.length) return <div className="space-y-4">{empty("No shops have been assigned to you for verification. Ask an Admin to add you in Manage Verifiers or give your role Shop-wise Verification Access.")}</div>;
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-10 rounded-xl" />
-        <OwnerSelect value={pur} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
-        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
+        <OwnerSelect value={pur} ids={purchaserIds} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
+        <PickSelect value={shop} onChange={(e) => { setShop(e.target.value); setPicked(new Set()); }} className={sel}><option value="">All authorized shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
         <PickSelect value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></PickSelect>
-        <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="correction">Correction Required</option></PickSelect>
+        <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">All Statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="correction_requested">Correction Requested</option><option value="rejected">Rejected</option></PickSelect>
       </div>
 
+      {isError && (
+        <div className="flex items-center gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" /><span className="flex-1">Unable to load verification entries. Please try again.</span>
+          <Button size="sm" variant="outline" className="h-7 rounded-lg" onClick={() => refetch()}>Retry</Button>
+        </div>
+      )}
       {shop && <DayProgress d={day} />}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cards.map(([l, v, h]) => (
           <div key={l} className="rounded-2xl border border-border/60 bg-card p-3">
             <p className="flex items-center gap-1 text-[11px] text-muted-foreground">{l}{h && <FeatureHint id={h} />}</p>
-            <p className="font-display text-base font-semibold">{v}</p>
+            <p className="font-display text-base font-semibold">{isLoading ? "…" : v}</p>
           </div>
         ))}
       </div>
@@ -138,7 +168,7 @@ export function VerificationTab() {
               <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}>Bulk Verify</Button>
             </div>
           )}
-          {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !list.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No purchase entries for these filters.</p>
+          {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : isError ? null : !list.length ? empty("No entries found for the selected date and filters.")
             : list.map((p) => (
               <PurchaseCard key={p.id} p={p} cName={cName} locked={locked.has(p.ledger_id)} canVerify={canVerify} canBulk={canBulk} own={own(p)} isAdmin={isAdmin}
                 picked={picked.has(p.id)} onPick={(v) => { const n = new Set(picked); v ? n.add(p.id) : n.delete(p.id); setPicked(n); }}
@@ -147,7 +177,7 @@ export function VerificationTab() {
         </section>
       )}
 
-      {showType("transfer") && <CashList title="Cash Received" rows={tf} kind="transfer" />}
+      {showType("transfer") && <CashList title="Cash Received" rows={tf} kind="transfer" canVerify={canVerifyCash} locked={locked} onReason={setReason} />}
       {showType("return") && <CashList title="Cash Returned" rows={rt} kind="return" />}
 
       <section className="space-y-2">
@@ -232,8 +262,9 @@ function AuditList({ rows }: { rows: { id: string; action: string; actor: string
   );
 }
 
-function CashList({ title, rows, kind }: { title: string; rows: (Transfer | CashReturn)[]; kind: "transfer" | "return" }) {
-  const ctx = usePmCtx();
+function CashList({ title, rows, kind, canVerify = false, locked, onReason }: { title: string; rows: (Transfer | CashReturn)[]; kind: "transfer" | "return"; canVerify?: boolean; locked?: Set<string>; onReason?: (s: any) => void }) {
+  const ctx = usePmCtx(); const rpc = useLedgerRpc();
+  const isAdmin = !!ctx.acc?.is_admin;
   return (
     <section className="space-y-2">
       <p className="text-sm font-semibold">{title} ({rows.length})</p>
@@ -246,8 +277,19 @@ function CashList({ title, rows, kind }: { title: string; rows: (Transfer | Cash
             <div key={r.id} className="rounded-2xl border border-border/60 bg-card p-3 text-sm">
               <p className="flex flex-wrap items-center gap-1.5 font-semibold">{formatSAR(r.amount_halalas)}
                 {r.owner_type === "admin" && <Badge tone="warn">Admin Own Entry</Badge>}
-                <Badge tone={tone as any}>{STATUS_LABEL[r.status]}</Badge></p>
+                <Badge tone={tone as any}>{STATUS_LABEL[r.status]}</Badge>
+                {kind === "transfer" && isSelf(r as Transfer) && <Badge tone={vOf(r as Transfer) === "verified" ? "ok" : vOf(r as Transfer) === "pending" ? "muted" : "bad"}>{VERIFY_LABEL[vOf(r as Transfer)] ?? "Pending Verification"}</Badge>}</p>
               <p className="text-[11px] text-muted-foreground">{ctx.name(r.purchaser_user_id)} · {kind === "transfer" ? "from" : "to"} {ctx.name(r.manager_user_id)} · {ctx.shopName(r.shop_id)} · {formatPmTime(r.created_at)}{r.note ? ` · ${r.note}` : ""}</p>
+              {kind === "transfer" && isSelf(r as Transfer) && canVerify && onReason && vOf(r as Transfer) === "pending" && !locked?.has(r.ledger_id)
+                && (isAdmin || (ctx.me !== r.created_by && ctx.me !== r.purchaser_user_id)) && (() => {
+                  const self = ctx.me === r.created_by || ctx.me === r.purchaser_user_id;
+                  return (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <Button size="sm" className="h-8 rounded-lg" onClick={() => onReason({ title: self ? "Admin Override Verify" : "Verify Money Received", desc: `${formatSAR(r.amount_halalas)} · ${ctx.name(r.purchaser_user_id)} · ${ctx.shopName(r.shop_id)}. Verifying is review-only; the balance does not change.`, label: self ? "Override reason (required)" : "Note (optional)", required: self, action: "Verify", ok: "Money Received verified", fn: (x: string) => rpc("pm_verify_cash", { _id: r.id, _approve: true, _note: x || null }) })}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify</Button>
+                      <Button size="sm" variant="ghost" className="h-8 rounded-lg text-destructive" onClick={() => onReason({ title: "Reject Money Received", desc: formatSAR(r.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: r.id, _approve: false, _note: x }) })}>Reject</Button>
+                    </div>
+                  );
+                })()}
               {ret?.status === "disputed" && ret.counted_halalas != null && (
                 <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Declared {formatSAR(ret.amount_halalas)} · counted {formatSAR(ret.counted_halalas)} · difference {formatSAR(ret.amount_halalas - ret.counted_halalas)}{ret.dispute_note ? ` · ${ret.dispute_note}` : ""}</p>
               )}

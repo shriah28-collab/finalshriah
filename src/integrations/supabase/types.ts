@@ -9148,6 +9148,10 @@ export type Database = {
         }
         Returns: string
       }
+      pm_verify_scope: {
+        Args: { _shop: string; _uid: string }
+        Returns: boolean
+      }
       pm_void_purchase: {
         Args: { _id: string; _reason: string }
         Returns: undefined
