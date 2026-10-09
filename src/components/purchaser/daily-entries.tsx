@@ -363,31 +363,19 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
   const openInvoice = async () => { try { window.open(await invoiceUrl(r.invoice_path), "_blank", "noopener"); } catch (x) { toast.error(friendlyLedgerError(x)); } };
 
   return (
-    <div className="rounded-2xl border border-border/60 bg-card">
-      <button className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3 text-left" onClick={() => setOpen(true)}>
-        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", M.tone)}><M.icon className="h-4 w-4" /></span>
+    <div className="rounded-xl border border-border/60 bg-card">
+      <button className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
+        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", M.tone)}><M.icon className="h-4 w-4" /></span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{e.who}</span>
-          <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {formatPmTime(e.at)}</span>
-          {(e.kind === "purchase" || r.entry_method === "self_recorded" || r.owner_type === "admin" || (e.kind === "return" && r.created_by !== r.purchaser_user_id)) && (
-            <span className="mt-1 flex flex-wrap gap-1">
-              {e.kind === "purchase" && <PayBadge t={r.payment_type} />}
-              {r.entry_method === "self_recorded" && <span className="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-700 dark:text-sky-400">Self Recorded · {VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}</span>}
-              {r.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span>
-                : (e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
-            </span>
-          )}
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="flex flex-col items-end gap-1">
-            <span className={cn("whitespace-nowrap text-sm font-bold tabular-nums", e.kind === "transfer" ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}</span>
-            {e.kind === "purchase" && r.status === "valid"
-              ? <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold", r.verification_status === "verified" ? "bg-emerald-500/10 text-emerald-700" : r.verification_status === "pending" ? "bg-amber-500/10 text-amber-700" : "bg-destructive/10 text-destructive")}>{r.admin_override ? "Override Verified" : VERIFY_LABEL[r.verification_status]}</span>
-              : <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold", statusTone)}>{STATUS_LABEL[e.status]}</span>}
+          <span className="block truncate text-[13px] font-semibold leading-tight">{e.who}</span>
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 truncate text-[11px] text-muted-foreground">{e.kind === "transfer" ? "Received by " : "By "}{ctx.name(e.kind === "transfer" ? e.purchaser : (r.created_by ?? e.purchaser))}</span>
+            <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.kind === "purchase" ? "Purchase" : e.kind === "transfer" ? "Received" : e.kind === "return" ? "Returned" : M.label}</span>
           </span>
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </span>
+        <span className={cn("whitespace-nowrap text-[13px] font-bold tabular-nums", e.kind === "transfer" ? "text-emerald-700 dark:text-emerald-400" : "text-foreground", ["voided", "cancelled", "declined"].includes(e.status) && "line-through opacity-60")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}</span>
       </button>
+
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b border-border/60 p-4 text-left">
