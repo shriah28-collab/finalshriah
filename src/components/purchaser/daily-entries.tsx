@@ -176,10 +176,9 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const entryExportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin, "entry");
   const ownerLabel = pur ? ctx.name(pur) : canPickPurchaser ? (ctx.acc?.is_admin ? "All authorized ledgers" : "My purchasers") : ctx.name(ctx.me);
   const openExport = (entry?: Entry) => {
-    if (!exportRights.any && !entryExportRights.any) { showPermissionWarning({ message: "Export is restricted. Your role needs Export PDF, Export Images or Export Individual Entry." }); return; }
+    if (entry ? !entryExportRights.any : !exportRights.any) { showPermissionWarning({ message: entry ? "Export is restricted. Your role needs Export Individual Entry, Export PDF or Export Images." : "Filtered export is restricted. Ask an admin to enable Export PDF or Export Images in Rules By Ahsan → Purchaser Management." }); return; }
     const rows = entries.filter((x) => x.kind !== "request" && (!entry || x.id === entry.id && x.kind === entry.kind));
-    if (!rows.length) { toast.message("No matching transactions to export."); return; }
-    if (!entry && !exportRights.any) { setChooseExport(true); return; }
+    if (!rows.length) { toast.message("No transactions found for the selected filters."); return; }
     setExportScope(entry ? "entry" : "statement");
     setChooseExport(false);
     const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
@@ -250,9 +249,7 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
 
-      <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex h-14 items-center justify-end border-t border-border bg-background px-3 md:left-auto md:bottom-0 md:w-20 md:border-0">
-        <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="h-10 w-10 rounded-full shadow-lg"><Plus className="h-5 w-5" /></Button>
-      </div>
+      <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /></Button>
     </div>
   );
 }
