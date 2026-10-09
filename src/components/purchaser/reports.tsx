@@ -1,6 +1,7 @@
 // Step 4 — History & Reports: combined filters, transaction history, company / purchaser reports, daily closings,
 // PDF (preview / download / print / share), statement images and WhatsApp text summary. Read-only; data comes from RLS-protected tables.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { pmExportAccess } from "@/lib/purchaser/export-access";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowDownCircle, ArrowUpCircle, ChevronDown, Download, ExternalLink, FileText, Image as ImageIcon, Loader2, MessageCircle, Paperclip, PackagePlus, Printer, Share2, StickyNote, X } from "lucide-react";
@@ -271,20 +272,29 @@ function TxDetail({ r, onClose, cMap, ledger }: { r: Row | null; onClose: () => 
   );
 }
 
-export function ExportDialog({ input, onClose, owner, range, summary, status }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string }) {
+export function ExportDialog({ input, onClose, owner, range, summary, status, scope = "statement" }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string; scope?: "statement" | "entry" }) {
   const [phone, setPhone] = useState(""); const [imgs, setImgs] = useState<File[] | null>(null); const [busy, setBusy] = useState(false);
-  const { data: acc } = usePmAccess();
-  const can = (k: string) => !!acc?.is_admin || !!acc?.keys.includes(k);
-  const canPdf = can("history.export_pdf"), canImg = can("history.export_images"), canShare = can("history.share_statement"), canPrint = can("history.print");
-  const blob = useMemo(() => (input ? buildPmPdf(input) : null), [input]);
+  const { data: acc, error: accessError } = usePmAccess();
+  const rights = pmExportAccess(acc?.keys ?? [], !!acc?.is_admin, scope);
+  const { pdf: canPdf, images: canImg, share: canShare, print: canPrint } = rights;
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [fileError, setFileError] = useState("");
+  useEffect(() => {
+    setBlob(null); setImgs(null); setFileError("");
+    if (!input || !canPdf) return;
+    try { setBlob(buildPmPdf(input)); } catch (e) { setFileError(friendlyLedgerError(e)); }
+  }, [input, canPdf]);
   const preview = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
-  if (!input || !blob) return null;
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const imagePreviews = useMemo(() => (imgs ?? []).map((file) => ({ file, url: URL.createObjectURL(file) })), [imgs]);
+  useEffect(() => () => imagePreviews.forEach(({ url }) => URL.revokeObjectURL(url)), [imagePreviews]);
+  if (!input) return null;
   const text = [`*${input.title}*`, "", owner, range, "", ...summary.map(([k, v]) => `${k}: ${v}`), "", `Status: ${status}`].join("\n");
   const close = () => { setImgs(null); setPhone(""); URL.revokeObjectURL(preview); onClose(); };
   const shareFiles = async (files: File[], label: string) => {
     const nav = navigator as any;
     if (nav.share && nav.canShare?.({ files })) {
-      try { await nav.share({ files, text: input.title }); return; } catch (e: any) { if (e?.name === "AbortError") return; }
+      try { await nav.share({ files, text: input.title }); return; } catch (e: any) { if (e?.name === "AbortError") return; toast.error(friendlyLedgerError(e)); }
     }
     files.forEach((f) => savePdfBlob(f, f.name));
     toast.message(`Sharing ${label} isn't supported here — saved to your device so you can attach it in WhatsApp manually.`);
@@ -296,25 +306,26 @@ export function ExportDialog({ input, onClose, owner, range, summary, status }: 
     if (nav.share) { try { await nav.share({ text }); return; } catch (e: any) { if (e?.name === "AbortError") return; } }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
-  const makeImages = async () => { setBusy(true); try { setImgs(await statementImages(input, owner, range, input.fileName.replace(/\.pdf$/, ""))); } catch (e) { toast.error(friendlyLedgerError(e)); } finally { setBusy(false); } };
+  const makeImages = async () => { if (!canImg || busy) return; setBusy(true); setFileError(""); try { setImgs(await statementImages(input, owner, range, input.fileName.replace(/\.pdf$/, ""))); } catch (e) { setFileError(friendlyLedgerError(e)); toast.error(friendlyLedgerError(e)); } finally { setBusy(false); } };
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-h-[94vh] max-w-lg overflow-y-auto">
         <DialogHeader><DialogTitle>{input.title}</DialogTitle><DialogDescription>{input.body.length} rows · {status} · {input.fileName}</DialogDescription></DialogHeader>
+        {(fileError || accessError) && <p role="alert" className="text-sm text-destructive">{fileError || friendlyLedgerError(accessError)}</p>}
         {!canPdf && !canImg && !canShare && !canPrint && <p className="rounded-xl bg-muted/50 p-3 text-center text-xs text-muted-foreground">You don't have permission to export, print or share statements.</p>}
-        {canPdf && <iframe title="PDF preview" src={preview} className="h-[45vh] w-full rounded-xl border border-border bg-muted" />}
+        {canPdf && blob && <iframe title="PDF preview" src={preview} className="h-[35vh] w-full rounded-lg border border-border bg-muted" />}
         {(canPdf || canPrint || canShare) && <div className="grid grid-cols-2 gap-2">
-          {canPdf && <Button variant="outline" onClick={() => openPdfBlob(blob)}><ExternalLink className="mr-1 h-4 w-4" />Open full</Button>}
-          {canPdf && <Button variant="outline" onClick={() => savePdfBlob(blob, input.fileName)}><Download className="mr-1 h-4 w-4" />Download</Button>}
-          {canPrint && <Button variant="outline" onClick={() => printPdfBlob(blob)}><Printer className="mr-1 h-4 w-4" />Print</Button>}
-          {canShare && <Button variant="outline" onClick={() => shareFiles([new File([blob], input.fileName, { type: "application/pdf" })], "the PDF")}><Share2 className="mr-1 h-4 w-4" />Share PDF</Button>}
+          {canPdf && blob && <Button variant="outline" onClick={() => openPdfBlob(blob)}><ExternalLink className="mr-1 h-4 w-4" />Preview PDF</Button>}
+          {canPdf && blob && <Button variant="outline" onClick={() => savePdfBlob(blob, input.fileName)}><Download className="mr-1 h-4 w-4" />Export PDF</Button>}
+          {canPrint && blob && <Button variant="outline" onClick={() => printPdfBlob(blob)}><Printer className="mr-1 h-4 w-4" />Print</Button>}
+          {canShare && canPdf && blob && <Button variant="outline" onClick={() => shareFiles([new File([blob], input.fileName, { type: "application/pdf" })], "the PDF")}><Share2 className="mr-1 h-4 w-4" />Share PDF</Button>}
         </div>}
         {canImg && <div className="space-y-2 rounded-xl bg-muted/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold">Statement images<FeatureHint id="pm.h.images" /></p>
-          {!imgs ? <Button variant="outline" size="sm" disabled={busy} onClick={makeImages}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-1 h-4 w-4" />}Prepare images</Button> : <>
-            <div className="flex gap-2 overflow-x-auto">{imgs.map((f) => <img key={f.name} src={URL.createObjectURL(f)} alt={f.name} className="h-40 rounded-lg border border-border" />)}</div>
-            {canShare ? <Button size="sm" onClick={() => shareFiles(imgs, "images")}><Share2 className="mr-1 h-4 w-4" />Share {imgs.length} image{imgs.length > 1 ? "s" : ""}</Button>
-              : <Button size="sm" variant="outline" onClick={() => imgs.forEach((f) => savePdfBlob(f, f.name))}><Download className="mr-1 h-4 w-4" />Save images</Button>}
+          {!imgs ? <Button variant="outline" size="sm" disabled={busy} onClick={makeImages}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-1 h-4 w-4" />}Export Images</Button> : <>
+            <div className="flex gap-2 overflow-x-auto">{imagePreviews.map(({ file, url }) => <a key={file.name} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${file.name}`}><img src={url} alt={file.name} className="h-40 max-w-none rounded-lg border border-border" /></a>)}</div>
+            <Button size="sm" variant="outline" onClick={() => imgs.forEach((f) => savePdfBlob(f, f.name))}><Download className="mr-1 h-4 w-4" />Download images</Button>
+            {canShare && <Button size="sm" onClick={() => shareFiles(imgs, "images")}><Share2 className="mr-1 h-4 w-4" />Share {imgs.length} image{imgs.length > 1 ? "s" : ""}</Button>}
           </>}
         </div>}
         {canShare && <div className="space-y-2 rounded-xl bg-muted/40 p-3">

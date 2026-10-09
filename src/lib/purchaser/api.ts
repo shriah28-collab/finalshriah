@@ -26,7 +26,10 @@ export const PM_KEYS = ["pm"] as const;
 export function usePmAccess() {
   return useQuery<PmAccess>({
     queryKey: ["pm", "access"],
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await sb.rpc("pm_my_access");
       if (error) throw error;

@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { ExportDialog } from "@/components/purchaser/reports";
 import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { toast } from "sonner";
+import { pmExportAccess } from "@/lib/purchaser/export-access";
+import { showPermissionWarning } from "@/lib/permission-warning";
 import {
   AlertTriangle, CalendarDays, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, ChevronRight, Download, Lock, PackagePlus, Pencil, Plus, Search, Share2, Trash2, SlidersHorizontal, Wallet, XCircle,
 } from "lucide-react";
@@ -168,9 +170,18 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const given = (data?.transfers ?? []).filter((t) => t.status === "confirmed").reduce((s, t) => s + t.amount_halalas, 0);
   const sumPay = (t: string) => (data?.purchases ?? []).filter((p) => p.status === "valid" && (p.payment_type ?? "cash") === t).reduce((s, p) => s + p.amount_halalas, 0);
   const [exp, setExp] = useState<PdfInput | null>(null);
+  const [exportScope, setExportScope] = useState<"statement" | "entry">("statement");
+  const [chooseExport, setChooseExport] = useState(false);
+  const exportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin);
+  const entryExportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin, "entry");
   const ownerLabel = pur ? ctx.name(pur) : canPickPurchaser ? (ctx.acc?.is_admin ? "All authorized ledgers" : "My purchasers") : ctx.name(ctx.me);
-  const openExport = () => {
-    const rows = entries.filter((x) => x.kind !== "request");
+  const openExport = (entry?: Entry) => {
+    if (!exportRights.any && !entryExportRights.any) { showPermissionWarning({ message: "Export is restricted. Your role needs Export PDF, Export Images or Export Individual Entry." }); return; }
+    const rows = entries.filter((x) => x.kind !== "request" && (!entry || x.id === entry.id && x.kind === entry.kind));
+    if (!rows.length) { toast.message("No matching transactions to export."); return; }
+    if (!entry && !exportRights.any) { setChooseExport(true); return; }
+    setExportScope(entry ? "entry" : "statement");
+    setChooseExport(false);
     const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
     const pv = cnt("purchase", ["valid"]); const ps = (t: string) => pv.filter((x) => (x.raw.payment_type ?? "cash") === t).reduce((a, x) => a + x.amount, 0);
     const filters = [shop ? `Shop: ${ctx.shopName(shop)}` : "", pur ? `Purchaser: ${ctx.name(pur)}` : "", sub !== "all" ? `Type: ${SUBS.find((x) => x[0] === sub)?.[1]}` : "", status ? `Status: ${STATUS_LABEL[status]}` : "", pay ? `Payment: ${pay}` : "", q ? `Search: "${q}"` : "", `Sort: ${SORTS.find((x) => x[0] === sort)?.[1]}`].filter(Boolean);
@@ -195,7 +206,7 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const activeCount = [date !== riyadhToday(), !!shop, !!pur, sub !== "all", !!status, sort !== "new", !!pay].filter(Boolean).length;
 
   return (
-    <div className="space-y-2.5 pb-28">
+    <div className="space-y-2 pb-24">
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
       {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
@@ -203,16 +214,16 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
 
       <QuickDates date={date} onPick={(d) => setF({ ...f, date: d })} />
 
-      <div className="flex items-center gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm" />
         </div>
-        <button onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted">
+        <Button variant="outline" size="icon" onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-lg">
           <SlidersHorizontal className="h-4 w-4" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
-        </button>
-        <Button onClick={openExport} disabled={!data || !(ctx.acc?.is_admin || ctx.keys.has("history.export_pdf") || ctx.keys.has("history.export_images"))} className="h-9 shrink-0 rounded-xl px-2.5 text-xs font-semibold"><Download className="h-4 w-4 sm:mr-1" /><span className="max-[340px]:hidden">Export</span></Button>
+        </Button>
+        <Button onClick={() => openExport()} disabled={isLoading} aria-label="Export" title={exportRights.any || entryExportRights.any ? "Export filtered entries" : "Export restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Download className="h-4 w-4" /><span>Export</span></Button>
       </div>
 
       <PendingInbox />
@@ -228,16 +239,20 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
         : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries {q ? "match your search" : `for ${date}`}.</div>
         : <div className="space-y-1.5">{entries.map((e) => <EntryCard key={e.kind + e.id} e={e} companyName={(id) => cMap.get(id) ?? "Company"} />)}</div>}
 
-      <CompanySummary purchases={data?.purchases ?? []} companyName={(id) => cMap.get(id) ?? "Company"} date={date} />
-
-      <ExportDialog input={exp} onClose={() => setExp(null)} owner={ownerLabel} range={date} summary={exp?.summary ?? []} status="Filtered daily statement" />
+      <Dialog open={chooseExport} onOpenChange={setChooseExport}>
+        <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
+          <DialogHeader><DialogTitle>Export Individual Entry</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Your role permits individual exports. Export PDF or Export Images is required for a combined filtered statement.</p>
+          {entries.filter((e) => e.kind !== "request").map((e) => <Button key={e.kind + e.id} variant="outline" className="h-auto justify-between gap-2 py-2 text-left" onClick={() => openExport(e)}><span className="min-w-0 truncate">{e.who}</span><span className="shrink-0 tabular-nums">{formatSAR(e.amount)}</span></Button>)}
+        </DialogContent>
+      </Dialog>
+      <ExportDialog input={exp} scope={exportScope} onClose={() => setExp(null)} owner={ownerLabel} range={date} summary={exp?.summary ?? []} status="Filtered daily statement" />
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
 
-      <button onClick={() => setNewOpen(true)} aria-label="New entry"
-        className="fixed right-3 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition active:scale-95 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8">
-        <Plus className="h-5 w-5" />
-      </button>
+      <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex h-14 items-center justify-end border-t border-border bg-background px-3 md:left-auto md:bottom-0 md:w-20 md:border-0">
+        <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="h-10 w-10 rounded-full shadow-lg"><Plus className="h-5 w-5" /></Button>
+      </div>
     </div>
   );
 }
@@ -368,17 +383,16 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
 
   return (
     <div className="rounded-xl border border-border/60 bg-card">
-      <button className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
-        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", M.tone)}><M.icon className="h-4 w-4" /></span>
+      <Button variant="ghost" className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-semibold leading-tight">{e.who}</span>
-          <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 truncate text-[11px] text-muted-foreground">{e.kind === "transfer" ? "Received by " : "By "}{ctx.name(e.kind === "transfer" ? e.purchaser : (r.created_by ?? e.purchaser))}</span>
-            <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.kind === "purchase" ? "Purchase" : e.kind === "transfer" ? "Received" : e.kind === "return" ? "Returned" : M.label}</span>
-          </span>
+          <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{e.who.replace(/^Self Recorded · /, "")}</span>
+          <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{ctx.name(e.kind === "transfer" ? e.purchaser : (r.created_by ?? e.purchaser))}</span>
         </span>
-        <span className={cn("whitespace-nowrap text-[13px] font-bold tabular-nums", e.kind === "transfer" ? "text-emerald-700 dark:text-emerald-400" : "text-foreground", ["voided", "cancelled", "declined"].includes(e.status) && "line-through opacity-60")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}</span>
-      </button>
+        <span className="shrink-0 text-right">
+          <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.kind === "transfer" ? "text-success" : "text-foreground", ["voided", "cancelled", "declined"].includes(e.status) && "line-through opacity-60")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}</span>
+          <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.kind === "purchase" ? "Purchase" : e.kind === "transfer" ? "Received" : e.kind === "return" ? "Returned" : M.label}</span>
+        </span>
+      </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
@@ -505,20 +519,20 @@ function SummaryCard({ given, cash, bank, due, remaining, single, returned, toda
   const neg = (remaining ?? 0) < 0;
   return (
     <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-      <p className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{today ? "Today's" : "Day's"} Financial Summary</p>
+      <p className="px-3 pt-1.5 text-[11px] font-semibold uppercase text-muted-foreground">{today ? "Today's" : "Day's"} Financial Summary</p>
       <div className="divide-y divide-border/40 px-3">
         {rows.map(([l, val, h, strong]) => (
-          <div key={l} className="flex items-center justify-between gap-2 py-1 text-xs">
+          <div key={l} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-0.5 text-xs">
             <span className="flex min-w-0 items-center gap-1 text-muted-foreground">{l}<FeatureHint id={h} /></span>
             <span className={cn("shrink-0 tabular-nums", strong ? "font-bold text-foreground" : "font-semibold")}>{val}</span>
           </div>
         ))}
       </div>
-      <div className={cn("mt-0.5 flex items-center justify-between gap-2 px-3 py-2", neg ? "bg-destructive/10" : "bg-primary/10")}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5", neg ? "bg-destructive/10" : "bg-primary/10")}>
         <span className="flex items-center gap-1 text-xs font-semibold">Cash Remaining<FeatureHint id="pm.bal.remaining" /></span>
         <span className="text-right">
           <span className={cn("block text-lg font-bold leading-tight tabular-nums", neg ? "text-destructive" : "text-primary")}>{single ? v(remaining) : "—"}</span>
-          {!single ? <span className="text-[10px] text-muted-foreground">Pick one purchaser & shop to see the ledger balance</span> : returned ? <span className="text-[10px] text-muted-foreground">after {formatSAR(returned)} cash returned</span> : null}
+          {!single ? <span className="block max-w-32 text-[10px] text-muted-foreground">Pick one purchaser & shop</span> : returned ? <span className="text-[10px] text-muted-foreground">after {formatSAR(returned)} returned</span> : null}
         </span>
       </div>
     </section>
@@ -598,16 +612,16 @@ function QuickDates({ date, onPick }: { date: string; onPick: (d: string) => voi
   const today = riyadhToday(); const yest = addDays(today, -1);
   const custom = date !== today && date !== yest;
   const [open, setOpen] = useState(false);
-  const pill = (on: boolean) => cn("h-8 rounded-full px-3.5 text-xs font-semibold transition", on ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:bg-muted");
+  const pill = (on: boolean) => cn("h-9 min-w-0 rounded-full px-2 text-xs font-semibold transition", on ? "border-primary bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:bg-muted");
   return (
-    <div className="flex items-center gap-1.5">
-      <button className={pill(date === yest)} onClick={() => onPick(yest)}>Yesterday</button>
-      <button className={pill(date === today)} onClick={() => onPick(today)}>Today</button>
+    <div className="grid w-full grid-cols-[minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-1.5">
+      <Button variant="outline" className={pill(date === yest)} onClick={() => onPick(yest)}>Yesterday</Button>
+      <Button variant="outline" className={pill(date === today)} onClick={() => onPick(today)}>Today</Button>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button aria-label="Pick a date" className={cn(pill(custom), "flex items-center gap-1", !custom && "w-8 justify-center px-0")}>
-            <CalendarDays className="h-4 w-4" />{custom && fmtShort(date)}
-          </button>
+          <Button variant="outline" aria-label="Pick a date" title={custom ? `Selected ${fmtShort(date)}` : "Calendar"} className={cn(pill(custom), "relative justify-center px-0")}>
+            <CalendarDays className="h-4 w-4 shrink-0" />{custom && <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-primary-foreground" />}
+          </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="z-[60] w-auto rounded-2xl p-1.5">
           <Calendar mode="single" selected={new Date(date + "T12:00:00")} defaultMonth={new Date(date + "T12:00:00")}

@@ -78,7 +78,7 @@ export function PurchaserPermissionsSection({ keys, set, shops, setShops }: {
                     <button type="button" className="rounded-md px-1.5 py-0.5 text-primary hover:bg-primary/10" onClick={() => set([VIEW_PAGE, ...gKeys.filter((k) => !PM_LABEL[k]?.includes("Admin-only"))], true)}>Select all</button>
                     <button type="button" className="rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-muted" onClick={() => set(gKeys, false)}>Clear</button>
                   </div>
-                  {!parentOn && on > 0 && <p className="flex items-start gap-1.5 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-400"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />"{PM_LABEL[g.parent]}" is off, so the ticked items below are saved but don't work until it's turned on.</p>}
+                  {!parentOn && gKeys.some((k) => keys.has(k) && pmParent(k) === g.parent) && <p className="flex items-start gap-1.5 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-400"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />"{PM_LABEL[g.parent]}" is off. Actions marked below need it; shared export actions remain available on permitted pages.</p>}
                   {feats.map((f) => (
                     <div key={f.key} className="space-y-1">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{SUB[f.key] ?? f.label}</p>
