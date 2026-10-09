@@ -128,47 +128,114 @@ export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
   const empty = (msg: string) => <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">{msg}</p>;
   if (!shopOpts.length) return <div className="space-y-4">{empty("No shops have been assigned to you for verification. Ask an Admin to add you in Manage Verifiers or give your role Shop-wise Verification Access.")}</div>;
 
+  const total = statuses.length; const nVer = statuses.filter((s) => s === "verified").length;
+  const pct = total ? Math.round((nVer / total) * 100) : 0;
+  const activeCount = (pur ? 1 : 0) + (type !== "all" ? 1 : 0) + (vs ? 1 : 0);
+  const reset = () => { setPur(""); setType("all"); setVs(""); setPicked(new Set()); };
+  const pickVs = (v: string) => { setVs(v); setPicked(new Set()); };
+  const SUM_TONE = ["border-border/60 bg-card", "border-amber-500/20 bg-amber-500/5 text-amber-700 dark:text-amber-400", "border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400", "border-destructive/20 bg-destructive/5 text-destructive"];
+  const DAY_LABEL: Record<string, string> = { pending: "Pending", in_progress: "In Progress", final_verified: "Final Verified", review_required: "Review Required" };
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-10 rounded-xl" />
-        <OwnerSelect value={pur} ids={purchaserIds} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
-        <PickSelect value={shop} onChange={(e) => { setShop(e.target.value); setPicked(new Set()); }} className={sel}><option value="">All authorized shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
-        <PickSelect value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></PickSelect>
-        <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">All Statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="correction_requested">Correction Requested</option><option value="rejected">Rejected</option></PickSelect>
+    <div className="space-y-3 pb-24 md:pb-6">
+      {/* Header */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="min-w-0">
+          <h2 className="truncate font-display text-base font-semibold leading-tight">Purchase Verification</h2>
+          <p className="truncate text-[11px] text-muted-foreground">Daily entry review & approval</p>
+        </div>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-xl">
+              <SlidersHorizontal className="h-4 w-4" />
+              {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            <SheetHeader><SheetTitle className="text-base">Filters</SheetTitle></SheetHeader>
+            <div className="mt-3 space-y-3">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Purchaser<OwnerSelect value={pur} ids={purchaserIds} onChange={(v) => { setPur(v); setPicked(new Set()); }} /></label>
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Entry type
+                <PickSelect value={type} onChange={(e) => setType(e.target.value as any)} className={cn(sel, "w-full")}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></PickSelect>
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">Verification status
+                <PickSelect value={vs} onChange={(e) => pickVs(e.target.value)} className={cn(sel, "w-full")}><option value="">All Statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="correction_requested">Correction Requested</option><option value="rejected">Rejected</option></PickSelect>
+              </label>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Button variant="outline" className="h-10 rounded-xl" onClick={reset}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Reset</Button>
+                <SheetClose asChild><Button className="h-10 rounded-xl">Apply</Button></SheetClose>
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* Always visible: date + shop */}
+      <div className="grid grid-cols-2 gap-2">
+        <Input type="date" aria-label="Date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-9 rounded-xl text-sm" />
+        <PickSelect aria-label="Shop" value={shop} onChange={(e) => { setShop(e.target.value); setPicked(new Set()); }} className="h-9 w-full truncate rounded-xl border border-border bg-background px-2 text-sm"><option value="">All authorized shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
+      </div>
+
+      {/* Status chips */}
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+        {([["", "All"], ["pending", "Pending"], ["verified", "Verified"], ["correction_requested", "Correction"], ["rejected", "Rejected"]] as const).map(([k, l]) => (
+          <button key={k || "all"} onClick={() => pickVs(k)} className={cn("shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition", vs === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>{l}</button>
+        ))}
+        {activeCount > 0 && <button onClick={reset} className="shrink-0 px-2 text-[11px] font-semibold text-primary">Reset</button>}
       </div>
 
       {isError && (
-        <div className="flex items-center gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
           <AlertTriangle className="h-4 w-4 shrink-0" /><span className="flex-1">Unable to load verification entries. Please try again.</span>
           <Button size="sm" variant="outline" className="h-7 rounded-lg" onClick={() => refetch()}>Retry</Button>
         </div>
       )}
-      {shop && <DayProgress d={day} />}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {cards.map(([l, v, h]) => (
-          <div key={l} className="rounded-2xl border border-border/60 bg-card p-3">
-            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">{l}{h && <FeatureHint id={h} />}</p>
-            <p className="font-display text-base font-semibold">{isLoading ? "…" : v}</p>
+
+      {/* Compact summary */}
+      <div className="grid grid-cols-4 gap-1.5">
+        {cards.slice(0, 4).map(([l, v, h], i) => (
+          <div key={l} className={cn("min-w-0 rounded-xl border px-2 py-2", SUM_TONE[i])}>
+            <p className="font-display text-lg font-semibold leading-none tabular-nums">{isLoading ? "…" : v}</p>
+            <p className="mt-1 flex items-center gap-0.5 truncate text-[10px] text-muted-foreground">{["Total", "Pending", "Verified", "Correction"][i]}{h && <FeatureHint id={h} />}</p>
           </div>
         ))}
       </div>
 
+      {/* Progress */}
+      <div className="rounded-xl border border-border/60 bg-card px-3 py-2">
+        <div className="flex items-center gap-2 text-[11px]">
+          <span className="flex-1 font-semibold">Verification Progress — {pct}%</span>
+          {shop && day && <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-bold uppercase", day.status === "final_verified" ? TONE.ok : day.status === "review_required" ? TONE.bad : day.status === "in_progress" ? TONE.warn : TONE.muted)}>{DAY_LABEL[day.status]}</span>}
+        </div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
+      </div>
+
+      {/* Cash & Ledger Summary */}
+      <Collapsible>
+        <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2.5 text-left text-xs font-semibold">
+          <Wallet className="h-4 w-4 text-primary" /><span className="flex-1">Cash & Ledger Summary</span>
+          <ChevronDown className="h-4 w-4 text-muted-foreground transition group-data-[state=open]:rotate-180" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="mt-1.5 grid grid-cols-2 divide-border/60 rounded-xl border border-border/60 bg-card text-xs [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b">
+            {cards.slice(4).map(([l, v, h]) => (
+              <div key={l} className="border-border/60 px-3 py-2">
+                <p className="flex items-center gap-1 text-[10px] text-muted-foreground">{l}{h && <FeatureHint id={h} />}</p>
+                <p className="font-semibold tabular-nums">{v}</p>
+              </div>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+
       {showType("purchase") && (
         <section className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="flex flex-1 items-center gap-1 text-sm font-semibold">Purchase entries ({list.length})<FeatureHint id="pm.verify" /></p>
-            {canBulk && eligible.length > 0 && <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={() => setPicked(new Set(eligible.map((p) => p.id)))}>Select all eligible ({eligible.length})</Button>}
-            {picked.size > 0 && <Button size="sm" variant="ghost" className="h-8 rounded-lg" onClick={() => setPicked(new Set())}>Clear</Button>}
+          <div className="flex items-center gap-2">
+            <p className="flex flex-1 items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Purchases · {list.length}<FeatureHint id="pm.verify" /></p>
+            {canBulk && eligible.length > 0 && picked.size === 0 && <button className="text-[11px] font-semibold text-primary" onClick={() => setPicked(new Set(eligible.map((p) => p.id)))}>Select eligible ({eligible.length})</button>}
           </div>
-          {canBulk && picked.size > 0 && (
-            <div className="sticky top-2 z-10 flex items-center gap-2 rounded-2xl border border-primary/30 bg-primary/10 p-2 pl-3 text-xs">
-              <span className="flex-1 font-semibold text-primary">{picked.size} selected · {formatSAR(pickedSum)}</span>
-              <FeatureHint id="pm.v.bulk" />
-              <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}>Bulk Verify</Button>
-            </div>
-          )}
-          {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : isError ? null : !list.length ? empty("No entries found for the selected date and filters.")
+          {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}</div>
+            : isError ? null : !list.length ? empty("No entries found for the selected date and filters.")
             : list.map((p) => (
               <PurchaseCard key={p.id} p={p} cName={cName} locked={locked.has(p.ledger_id)} canVerify={canVerify} canBulk={canBulk} own={own(p)} isAdmin={isAdmin}
                 picked={picked.has(p.id)} onPick={(v) => { const n = new Set(picked); v ? n.add(p.id) : n.delete(p.id); setPicked(n); }}
@@ -181,12 +248,22 @@ export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
       {showType("return") && <CashList title="Cash Returned" rows={rt} kind="return" />}
 
       <section className="space-y-2">
-        <p className="flex items-center gap-1 text-sm font-semibold">Daily Reconciliation & Closing<FeatureHint id="pm.v.recon" /></p>
-        {!ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers for {date}.</p>
+        <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Reconciliation & Closing<FeatureHint id="pm.v.recon" /></p>
+        {!ledgers.length ? empty(`No ledgers for ${date}.`)
           : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} returns={rt.filter((r) => r.ledger_id === l.id)} />)}
       </section>
       {shop ? <DayFinalVerification shop={shop} shopName={ctx.shopName(shop)} date={date} name={ctx.name} />
-        : <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Select a shop to see its Final Verification for {date}.</p>}
+        : empty(`Select a shop to see its Final Verification for ${date}.`)}
+
+      {/* Bulk action bar — sits above the bottom navigation */}
+      {canBulk && picked.size > 0 && (
+        <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-primary/30 bg-card p-2 pl-3 text-xs shadow-lg md:bottom-6">
+          <span className="min-w-0 flex-1 truncate font-semibold">{picked.size} selected · {formatSAR(pickedSum)}</span>
+          <FeatureHint id="pm.v.bulk" />
+          <Button size="sm" variant="ghost" className="h-8 rounded-lg" onClick={() => setPicked(new Set())}>Clear</Button>
+          <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify Selected</Button>
+        </div>
+      )}
       <ReasonDialog state={reason} onClose={() => setReason(null)} />
       <PurchaseDialog open={!!correct} onClose={() => setCorrect(null)} edit={correct} />
     </div>
