@@ -2806,6 +2806,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          ledger_mode: string
           lock_count: number
           locked_at: string | null
           locked_by: string | null
@@ -2823,6 +2824,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          ledger_mode?: string
           lock_count?: number
           locked_at?: string | null
           locked_by?: string | null
@@ -2840,6 +2842,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          ledger_mode?: string
           lock_count?: number
           locked_at?: string | null
           locked_by?: string | null
@@ -3155,6 +3158,41 @@ export type Database = {
           },
           {
             foreignKeyName: "purchaser_purchase_entries_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchaser_shop_ledger_modes: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          effective_from: string
+          id: string
+          mode: string
+          shop_id: string
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          effective_from: string
+          id?: string
+          mode: string
+          shop_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          effective_from?: string
+          id?: string
+          mode?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_shop_ledger_modes_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -8924,6 +8962,22 @@ export type Database = {
           _source_note: string
         }
         Returns: string
+      }
+      pm_set_shop_ledger_mode: {
+        Args: { _shared: boolean; _shop: string }
+        Returns: string
+      }
+      pm_shared_ledger_visible: {
+        Args: { _ledger: string; _uid: string }
+        Returns: boolean
+      }
+      pm_shared_member: {
+        Args: { _shop: string; _uid: string }
+        Returns: boolean
+      }
+      pm_shop_shared: {
+        Args: { _date: string; _shop: string }
+        Returns: boolean
       }
       pm_submit_return: {
         Args: {

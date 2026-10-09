@@ -27,6 +27,7 @@ import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { NewPurchaseForm } from "@/components/purchaser/new-purchase-form";
 import { MoneyReceivedForm, useCashOwnShops } from "@/components/purchaser/money-received-form";
 import { AdminOwnReturnDialog, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { shopModeOn, useShopLedgerModes } from "@/components/rba/shared-ledger-panel";
 
 export function BalanceCards({ b }: { b?: Balance }) {
   const cards: [string, number | undefined, any, string][] = [
@@ -149,7 +150,10 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   const [newOpen, setNewOpen] = useState(false);
   useEffect(() => { if (sameShop && ctx.me && !f.pur) setF((p) => ({ ...p, pur: ctx.me ?? "" })); }, [sameShop, ctx.me]); // eslint-disable-line react-hooks/exhaustive-deps
   const canPickPurchaser = sameShop || ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
-  const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: pur || undefined });
+  const { data: modes = [] } = useShopLedgerModes();
+  // Shared Ledger shop: one ledger for all its purchasers, so never narrow entries to one purchaser.
+  const sharedShop = !!shop && shopModeOn(modes, shop, date).shared;
+  const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: sharedShop ? undefined : pur || undefined });
 
   const entries: Entry[] = useMemo(() => {
     if (!data) return [];
@@ -241,6 +245,7 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   return (
     <div className="space-y-2 pb-24">
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
+      {sharedShop && <p className="rounded-full bg-primary/10 px-3 py-1 text-center text-[11px] font-semibold text-primary">Shared Ledger · one balance for all Purchasers of this shop</p>}
       {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
       {nav}

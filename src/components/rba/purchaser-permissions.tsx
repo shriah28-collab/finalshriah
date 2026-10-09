@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { PM_GROUPS, PM_LABEL, RBA_PAGES, featureKey, pmParent } from "@/lib/rba/registry";
+import { SharedLedgerPanel } from "@/components/rba/shared-ledger-panel";
 
 const PAGE = RBA_PAGES.find((p) => p.key === "purchaser_mgmt")!;
 const VIEW_PAGE = "purchaser_mgmt.view";
@@ -60,6 +61,8 @@ export function PurchaserPermissionsSection({ keys, set, shops, setShops }: {
             <Switch checked={keys.has(VIEW_ALL)} onCheckedChange={(c) => toggle(VIEW_ALL, c)} />
           </label>
         </div>
+
+        <SharedLedgerPanel isAdmin />
 
         <Accordion type="multiple" className="space-y-2">
           {PM_GROUPS.map((g) => {
