@@ -193,31 +193,33 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const activeCount = [date !== riyadhToday(), !!shop, !!pur, sub !== "all", !!status, sort !== "new", !!pay].filter(Boolean).length;
 
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-2.5 pb-28">
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
       {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
       {nav}
 
-      <div className="flex items-center gap-2">
+      <QuickDates date={date} onPick={(d) => setF({ ...f, date: d })} />
+
+      <div className="flex items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-10 rounded-xl pl-9" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm" />
         </div>
-        <button onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted">
+        <button onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted">
           <SlidersHorizontal className="h-4 w-4" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
         </button>
-        <Button onClick={openExport} disabled={!data || !(ctx.acc?.is_admin || ctx.keys.has("history.export_pdf") || ctx.keys.has("history.export_images"))} className="h-10 shrink-0 rounded-xl px-3 text-xs font-semibold"><Download className="h-4 w-4 sm:mr-1" /><span className="max-[340px]:hidden">Export</span></Button>
-        <FeatureHint id="pm.d.export" />
+        <Button onClick={openExport} disabled={!data || !(ctx.acc?.is_admin || ctx.keys.has("history.export_pdf") || ctx.keys.has("history.export_images"))} className="h-9 shrink-0 rounded-xl px-2.5 text-xs font-semibold"><Download className="h-4 w-4 sm:mr-1" /><span className="max-[340px]:hidden">Export</span></Button>
       </div>
 
       <PendingInbox />
 
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1 text-sm font-semibold">Recent Entries<FeatureHint id="pm.daily" /></p>
-        <span className="truncate text-[11px] text-muted-foreground">{date === riyadhToday() ? "Today" : date}{entries.length ? ` · ${entries.length}` : ""}</span>
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <p className="flex items-center gap-1 text-[13px] font-semibold">Recent Entries<FeatureHint id="pm.daily" /></p>
+        <span className="truncate text-[11px] text-muted-foreground">{date === riyadhToday() ? "Today" : fmtShort(date)}{entries.length ? ` · ${entries.length}` : ""}</span>
       </div>
+
 
       {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted" />)}</div>
         : error ? <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Could not load entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>
