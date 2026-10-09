@@ -62,7 +62,7 @@ export function MoneyReceivedForm({ onDone, shop: s0, purchaser: p0 }: { onDone:
     } catch (e) { toast.error(friendlyLedgerError(e)); setIdem(crypto.randomUUID()); } finally { setBusy(false); }
   };
 
-  if (!isAdmin && !ownShops.length) return <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">No shop is in your Shop-wise Entry Access for Money Received. Ask Admin to add one.</p>;
+  if (!isAdmin && !ownShops.length) return <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">No authorized Shop available. Ask Admin to add one to your Shop-wise Entry Access for Money Received.</p>;
 
   return (
     <div className="space-y-2.5">

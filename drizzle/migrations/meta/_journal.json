@@ -302,6 +302,13 @@
       "when": 1791516532126,
       "tag": "0042_pm_all_keys_cash_create_own",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1791517205349,
+      "tag": "0043_pm_list_shops_role_shops",
+      "breakpoints": true
     }
   ]
 }
