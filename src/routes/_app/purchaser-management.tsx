@@ -11,6 +11,7 @@ import { businessDate, useAssignments, useCompanies, usePmAccess, usePmSettings,
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { AssignmentsPanel } from "@/components/purchaser/assignments-panel";
 import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/shop-settings-panels";
+import { ShopVerifiersPanel } from "@/components/purchaser/shop-verifiers-panel";
 import { BalanceCards, DailyEntriesTab, OverdueBanner, PendingInbox } from "@/components/purchaser/daily-entries";
 import { VerificationTab } from "@/components/purchaser/verification";
 import { HistoryTab } from "@/components/purchaser/reports";
@@ -260,6 +261,7 @@ function Management({ keys }: { keys: Set<string> }) {
     { key: "companies", label: "Companies", show: keys.has("companies.view"), hint: "pm.companies", node: <CompaniesPanel keys={keys} /> },
     { key: "people", label: "People & Assignments", show: keys.has("assignments.view"), hint: "pm.people", node: <AssignmentsPanel keys={keys} /> },
     { key: "shops", label: "Shop Access", show: keys.has("assignments.view") || keys.has("shop_scope.view"), hint: "pm.shop", node: <ShopAccessPanel /> },
+    { key: "verifiers", label: "Manage Verifiers", show: keys.has("verification.manage_verifiers"), hint: "pm.shop", node: <ShopVerifiersPanel /> },
     { key: "settings", label: "Module Settings", show: keys.has("settings.view"), hint: "pm.settings", node: <ModuleSettingsPanel /> },
   ];
   const visible = subs.filter((s) => s.show);
