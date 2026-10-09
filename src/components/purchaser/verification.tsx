@@ -15,6 +15,9 @@ import {
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { PurchaseDialog, ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { DayFinalVerification, DayProgress, useDayVerification } from "@/components/purchaser/day-final-verification";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 const TONE = { ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400", bad: "bg-destructive/10 text-destructive", muted: "bg-muted text-muted-foreground" };
 const Badge = ({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) => <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", TONE[tone])}>{children}</span>;
