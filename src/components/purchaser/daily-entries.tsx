@@ -149,7 +149,10 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   const [newOpen, setNewOpen] = useState(false);
   useEffect(() => { if (sameShop && ctx.me && !f.pur) setF((p) => ({ ...p, pur: ctx.me ?? "" })); }, [sameShop, ctx.me]); // eslint-disable-line react-hooks/exhaustive-deps
   const canPickPurchaser = sameShop || ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
-  const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: pur || undefined });
+  const { data: modes = [] } = useShopLedgerModes();
+  // Shared Ledger shop: one ledger for all its purchasers, so never narrow entries to one purchaser.
+  const sharedShop = !!shop && shopModeOn(modes, shop, date).shared;
+  const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: sharedShop ? undefined : pur || undefined });
 
   const entries: Entry[] = useMemo(() => {
     if (!data) return [];
