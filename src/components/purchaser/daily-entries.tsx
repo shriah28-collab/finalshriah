@@ -27,6 +27,7 @@ import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { NewPurchaseForm } from "@/components/purchaser/new-purchase-form";
 import { MoneyReceivedForm, useCashOwnShops } from "@/components/purchaser/money-received-form";
 import { AdminOwnReturnDialog, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { shopModeOn, useShopLedgerModes } from "@/components/rba/shared-ledger-panel";
 
 export function BalanceCards({ b }: { b?: Balance }) {
   const cards: [string, number | undefined, any, string][] = [
@@ -244,6 +245,7 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   return (
     <div className="space-y-2 pb-24">
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
+      {sharedShop && <p className="rounded-full bg-primary/10 px-3 py-1 text-center text-[11px] font-semibold text-primary">Shared Ledger · one balance for all Purchasers of this shop</p>}
       {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
       {nav}
