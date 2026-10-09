@@ -33,7 +33,7 @@ function useScope() {
 function OwnerSelect({ value, onChange, ids }: { value: string; onChange: (v: string) => void; ids: string[] }) {
   const { ctx, isAdmin } = useScope();
   return (
-    <PickSelect value={value} onChange={(e) => onChange(e.target.value)} className={sel}>
+    <PickSelect value={value} onChange={(e) => onChange(e.target.value)} className={cn(sel, "w-full")}>
       <option value="">All Authorized Purchasers</option>
       {isAdmin && ctx.me && <option value={ctx.me}>My Own Ledger</option>}
       {ids.filter((u) => !isAdmin || u !== ctx.me).map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}
