@@ -1,5 +1,10 @@
 # Roadmap — Delivery & Sales polish
 
+## Daily Entries compaction and Export repair
+- [ ] Compact summary, dates, search and entries; remove Daily Entries company section; prevent Add overlap
+- [ ] Repair shared export permission resolution and file actions without changing ledger logic
+- [ ] Test permitted non-admin PDF/images and filters; inspect 320/360/390/430px, tablet and desktop
+
 ## Employee UI refinement
 - [x] Refine directory, headcount strip, hidden filters and quick actions
 - [x] Organize profile, transactions, wallet, access, documents and activity into tabs
