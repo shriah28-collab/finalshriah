@@ -10,7 +10,7 @@ export const RESP_LABEL: Record<PmResp, string> = { purchaser: "Purchaser", mana
 
 export type PmPay = "cash" | "bank" | "due";
 /** typed_create: Rules By Ahsan Cash/Bank/Due creation governs this user; entry_shops = allowed shops per payment type (role Shop-wise Entry Access). */
-export type PmAccess = { is_admin: boolean; responsibilities: PmResp[]; keys: string[]; typed_create: boolean; entry_shops: Record<PmPay, string[]>; verify_shops: string[] };
+export type PmAccess = { is_admin: boolean; responsibilities: PmResp[]; keys: string[]; typed_create: boolean; entry_shops: Record<PmPay, string[]>; verify_shops: string[]; review_shops: string[] };
 export type PmCompany = { id: string; name: string; code: string | null; phone: string | null; description: string | null; is_active: boolean; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null };
 export type PmUser = { id: string; full_name: string | null; username: string | null; email: string | null; is_disabled: boolean };
 export type PmShop = { id: string; name: string };
@@ -38,7 +38,7 @@ export function usePmAccess() {
       const keys = data?.is_admin ? raw : [...pmEffective(raw, true)];
       const es = data?.entry_shops ?? {};
       return { is_admin: !!data?.is_admin, responsibilities: data?.responsibilities ?? [], keys, typed_create: !!data?.typed_create,
-        entry_shops: { cash: es.cash ?? [], bank: es.bank ?? [], due: es.due ?? [] }, verify_shops: data?.verify_shops ?? [] };
+        entry_shops: { cash: es.cash ?? [], bank: es.bank ?? [], due: es.due ?? [] }, verify_shops: data?.verify_shops ?? [], review_shops: data?.review_shops ?? [] };
     },
   });
 }

@@ -85,7 +85,7 @@ function PurchaserPage() {
       {cur !== "daily" && nav}
       {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} headerShop={hShop} />}
       {cur === "daily" && <DailyEntriesTab nav={nav} headerShop={hShop} onHeaderShop={setHShop} />}
-      {cur === "verification" && <VerificationTab />}
+      {cur === "verification" && <VerificationTab headerShop={hShop} />}
       {cur === "history" && <HistoryTab />}
       {cur === "management" && <Management keys={keys} />}
     </div>
