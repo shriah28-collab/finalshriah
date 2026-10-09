@@ -136,7 +136,9 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   const ctx = usePmCtx();
   const { data: companies = [] } = useCompanies();
   const cMap = useMemo(() => new Map(companies.map((c) => [c.id, c.name])), [companies]);
-  const defaults: Filters = { date: riyadhToday(), shop: "", pur: "", sub: "all", status: "", sort: "new", pay: "" };
+  // Same-shop visibility: start on the user's own ledger so other Purchasers' money is never mixed into "my" totals.
+  const sameShop = !ctx.acc?.is_admin && !ctx.keys.has("ledger.view_all") && !ctx.keys.has("view_all") && ctx.keys.has("daily.view_same_shop_entries");
+  const defaults: Filters = { date: riyadhToday(), shop: "", pur: sameShop ? ctx.me ?? "" : "", sub: "all", status: "", sort: "new", pay: "" };
   const [f, setF] = useState<Filters>(defaults);
   // Header Shop selector drives the Shop filter so totals, entries and Share always use one Shop.
   useEffect(() => { if (headerShop !== undefined) setF((p) => (p.shop === headerShop ? p : { ...p, shop: headerShop })); }, [headerShop]);
@@ -145,7 +147,8 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   const [q, setQ] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
-  const canPickPurchaser = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
+  useEffect(() => { if (sameShop && ctx.me && !f.pur) setF((p) => ({ ...p, pur: ctx.me ?? "" })); }, [sameShop, ctx.me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canPickPurchaser = sameShop || ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
   const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: pur || undefined });
 
   const entries: Entry[] = useMemo(() => {
@@ -168,7 +171,8 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
 
   const { data: cashOwnShops = [] } = useCashOwnShops();
   const shopOpts = [...new Set([...ctx.myShops, ...cashOwnShops, ...(ctx.acc?.entry_shops?.cash ?? []), ...(ctx.acc?.entry_shops?.bank ?? []), ...(ctx.acc?.entry_shops?.due ?? []), ...ctx.myPurchasers.flatMap((a) => a.shop_ids), ...(ctx.acc?.is_admin ? [...ctx.sMap.keys()] : [])])];
-  const purOpts = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.myPurchasers;
+  const sameShopPeers = useSameShopPeers(sameShop, shop, date);
+  const purOpts = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : sameShop ? [...new Set([ctx.me ?? "", ...sameShopPeers])].filter(Boolean).map((u) => ({ id: u, user_id: u })) : ctx.myPurchasers;
 
   // Totals come from the same scoped records shown below (confirmed cash, valid purchases).
   const given = (data?.transfers ?? []).filter((t) => t.status === "confirmed").reduce((s, t) => s + t.amount_halalas, 0);
@@ -680,4 +684,17 @@ function QuickDates({ date, onPick }: { date: string; onPick: (d: string) => voi
       </Popover>
     </div>
   );
+}
+
+/** Purchasers whose entries this user may see in the selected shop/date (RLS decides). */
+function useSameShopPeers(on: boolean, shop: string, date: string) {
+  const { data = [] } = useQuery({
+    queryKey: ["pm", "same-shop-peers", shop, date], enabled: on && !!shop, staleTime: 30_000,
+    queryFn: async () => {
+      const sb = supabase as any;
+      const r = await Promise.all(["purchaser_purchase_entries", "purchaser_cash_transfers"].map((t) => sb.from(t).select("purchaser_user_id").eq("shop_id", shop).eq("business_date", date).limit(1000)));
+      return [...new Set(r.flatMap((x: any) => (x.data ?? []).map((y: any) => y.purchaser_user_id as string)))];
+    },
+  });
+  return data as string[];
 }
