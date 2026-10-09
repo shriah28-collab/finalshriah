@@ -44,7 +44,7 @@ function RulesByAhsanPage() {
   const access = useUserAccess();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["rba-admin"], queryFn: load, enabled: access.isAdmin });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["rba-admin"] }); qc.invalidateQueries({ queryKey: ["rba-self"] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["rba-admin"] }); qc.invalidateQueries({ queryKey: ["rba-self"] }); qc.invalidateQueries({ queryKey: ["pm"] }); qc.invalidateQueries({ queryKey: ["pm-access"] }); };
 
   // Keep the database permission registry in sync with the app registry.
   useEffect(() => {

@@ -63,7 +63,7 @@ function PurchaserPage() {
 
   const nav = <TabBar tabs={tabs} cur={cur} onPick={setTab} />;
   return (
-    <div className="mx-auto -mt-1.5 w-full max-w-5xl space-y-2.5 pb-8 sm:px-2">
+    <div className={cn("mx-auto w-full max-w-5xl sm:px-2", cur === "daily" ? "space-y-2" : "space-y-2.5 pb-8")}>
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
         <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
@@ -81,7 +81,7 @@ function PurchaserPage() {
 
 function TabBar({ tabs, cur, onPick }: { tabs: typeof TABS; cur?: Tab; onPick: (t: Tab) => void }) {
   return (
-      <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+      <div className="flex min-w-0 gap-1.5 overflow-x-auto">
         {tabs.map((t) => (
           <button key={t.key} onClick={() => onPick(t.key)}
             className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition", cur === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>

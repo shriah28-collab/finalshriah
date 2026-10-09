@@ -201,7 +201,7 @@ export const PM_GROUPS: { id: string; label: string; parent: string; features: s
   { id: "management", label: "Management Tab", parent: P + "management.view", features: ["management", "companies", "assignments", "shop_scope", "settings", "profile", "purchasers", "ledger"] },
 ];
 /** Keys used across several tabs (e.g. company list for the purchase form) — never hidden by a tab switch. */
-const PM_NO_PARENT = new Set([P + "companies.view", P + "profile.view_own", P + "purchasers.view_assigned_purchasers", P + "purchasers.view_all_purchasers", P + "ledger.view_all"]);
+const PM_NO_PARENT = new Set([P + "companies.view", P + "profile.view_own", P + "purchasers.view_assigned_purchasers", P + "purchasers.view_all_purchasers", P + "ledger.view_all", P + "history.export_pdf", P + "history.export_images", P + "history.share_statement", P + "history.print"]);
 const PM_FEATURE_GROUP: Record<string, string> = Object.fromEntries(PM_GROUPS.flatMap((g) => g.features.map((f) => [f, g.parent])));
 /** Parent key a Purchaser Management key depends on (null for tab keys / View All). */
 export function pmParent(key: string): string | null {
