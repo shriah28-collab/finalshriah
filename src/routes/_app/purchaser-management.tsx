@@ -63,7 +63,7 @@ function PurchaserPage() {
 
   const nav = <TabBar tabs={tabs} cur={cur} onPick={setTab} />;
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-3 px-3 pb-8 sm:px-5">
+    <div className="mx-auto -mt-1.5 w-full max-w-5xl space-y-2.5 pb-8 sm:px-2">
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
         <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
