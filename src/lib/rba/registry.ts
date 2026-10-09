@@ -118,7 +118,7 @@ export const RBA_PAGES: RbaPage[] = [
     { key: "cash", label: "Daily Entries · Money Received", actions: ["view", "create_own", "request", "give", "confirm", "dispute"] },
     { key: "returns", label: "Daily Entries · Cash Return", actions: ["view", "create", "confirm", "dispute"] },
     // Verification tab
-    { key: "verification", label: "Verification", actions: ["view", "view_queue", "view_reconciliation", "verify_purchase", "verify_cash", "verify_return", "verify", "bulk", "reject", "request_correction", "override", "assigned_only"] },
+    { key: "verification", label: "Verification", actions: ["view", "view_queue", "view_reconciliation", "verify_purchase", "verify_cash", "verify_return", "verify", "bulk", "reject", "request_correction", "override", "assigned_only", "view_assigned_shops", "upload_evidence", "final_verify", "view_image", "reopen_final", "manage_verifiers"] },
     { key: "closing", label: "Verification · Closing", actions: ["view_status", "review", "close", "view_locked", "reopen"] },
     // History tab
     { key: "history", label: "History", actions: ["view", "view_transactions", "view_own", "view_others", "view_edit", "view_verification", "view_closing", "export_pdf", "export_images", "share_transaction", "share_statement", "print"] },
@@ -180,6 +180,8 @@ export const PM_LABEL: Record<string, string> = {
   [P + "verification.verify_purchase"]: "Verify Purchase Entries", [P + "verification.verify_cash"]: "Verify Money Received", [P + "verification.verify_return"]: "Verify Cash Return",
   [P + "verification.verify"]: "Verify (all types, assigned purchasers — older roles)", [P + "verification.bulk"]: "Bulk Verify Eligible Entries", [P + "verification.reject"]: "Reject Entries",
   [P + "verification.request_correction"]: "Request Entry Correction", [P + "verification.override"]: "Admin Verification Override (Admin-only)", [P + "verification.assigned_only"]: "Verify Only Assigned Purchasers",
+  [P + "verification.view_assigned_shops"]: "View Assigned Verification Shops", [P + "verification.upload_evidence"]: "Upload Verification Evidence", [P + "verification.final_verify"]: "Complete Final Verification (Day)",
+  [P + "verification.view_image"]: "View Verification Image", [P + "verification.reopen_final"]: "Reopen Final Verification", [P + "verification.manage_verifiers"]: "Manage Shop Verification Assignments",
   [P + "closing.view_status"]: "View Daily Closing Status", [P + "closing.review"]: "Daily Reconciliation Review", [P + "closing.close"]: "Close & Lock Day", [P + "closing.view_locked"]: "View Locked Ledger", [P + "closing.reopen"]: "Reopen Locked Day (Admin-only)",
   [P + "history.view"]: "View History Tab", [P + "history.view_transactions"]: "View Transaction History", [P + "history.view_own"]: "View Own Entry History", [P + "history.view_others"]: "View Other Authorized History",
   [P + "history.view_edit"]: "View Edit History", [P + "history.view_verification"]: "View Verification History", [P + "history.view_closing"]: "View Daily Closing History",

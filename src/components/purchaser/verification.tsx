@@ -51,8 +51,12 @@ export function VerificationTab() {
   const [reason, setReason] = useState<any>(null);
   const [correct, setCorrect] = useState<Purchase | null>(null);
   const [busy, setBusy] = useState(false);
-  const canVerify = isAdmin || ctx.keys.has("verification.verify");
+  const canVerify = isAdmin || ctx.keys.has("verification.verify") || ctx.keys.has("verification.verify_purchase");
   const canBulk = isAdmin || ctx.keys.has("verification.bulk");
+  const { data: day } = useDayVerification(shop || undefined, date);
+  const { data: myVerShops = [] } = useQuery<string[]>({ queryKey: ["pm", "ledger", "my-verifier-shops", ctx.me], enabled: !!ctx.me,
+    queryFn: async () => ((await (supabase as any).from("purchaser_shop_verifiers").select("shop_id").eq("user_id", ctx.me).eq("is_active", true)).data ?? []).map((r: any) => r.shop_id) });
+  const shopOpts = [...new Set([...ctx.allShops, ...myVerShops])];
   const locked = new Set(ledgers.filter((l) => l.status === "locked").map((l) => l.id));
 
   const valid = (data?.purchases ?? []).filter((p) => p.status === "valid");
@@ -147,6 +151,8 @@ export function VerificationTab() {
         {!ledgers.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No ledgers for {date}.</p>
           : ledgers.map((l) => <LedgerRow key={l.id} l={l} onReason={setReason} returns={rt.filter((r) => r.ledger_id === l.id)} />)}
       </section>
+      {shop ? <DayFinalVerification shop={shop} shopName={ctx.shopName(shop)} date={date} name={ctx.name} />
+        : <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Select a shop to see its Final Verification for {date}.</p>}
       <ReasonDialog state={reason} onClose={() => setReason(null)} />
       <PurchaseDialog open={!!correct} onClose={() => setCorrect(null)} edit={correct} />
     </div>

@@ -344,6 +344,13 @@
       "when": 1791555510376,
       "tag": "0048_pm_separate_ledger_convert_empty_shared",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1791558140368,
+      "tag": "0049_pm_shop_day_verification",
+      "breakpoints": true
     }
   ]
 }

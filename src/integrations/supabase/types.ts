@@ -2879,6 +2879,65 @@ export type Database = {
           },
         ]
       }
+      purchaser_day_verifications: {
+        Row: {
+          business_date: string
+          final_at: string
+          final_by: string
+          id: string
+          image_path: string
+          image_uploaded_at: string | null
+          reopen_reason: string | null
+          reopened_at: string | null
+          reopened_by: string | null
+          revision: number
+          shop_id: string
+          snapshot: Json
+          status: string
+          total_entries: number
+        }
+        Insert: {
+          business_date: string
+          final_at?: string
+          final_by: string
+          id?: string
+          image_path: string
+          image_uploaded_at?: string | null
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          revision?: number
+          shop_id: string
+          snapshot?: Json
+          status?: string
+          total_entries: number
+        }
+        Update: {
+          business_date?: string
+          final_at?: string
+          final_by?: string
+          id?: string
+          image_path?: string
+          image_uploaded_at?: string | null
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          revision?: number
+          shop_id?: string
+          snapshot?: Json
+          status?: string
+          total_entries?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_day_verifications_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       purchaser_ledger_closings: {
         Row: {
           business_date: string
@@ -3197,6 +3256,58 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchaser_shop_verifiers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          shop_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          shop_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          shop_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchaser_shop_verifiers_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_shop_verifiers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchaser_shop_verifiers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "v_cash_holders"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -8845,6 +8956,15 @@ export type Database = {
         Args: { _id: string; _status: string }
         Returns: undefined
       }
+      pm_day_counts: { Args: { _date: string; _shop: string }; Returns: Json }
+      pm_day_ok: {
+        Args: { _key: string; _shop: string; _uid: string }
+        Returns: boolean
+      }
+      pm_day_verification: {
+        Args: { _date: string; _shop: string }
+        Returns: Json
+      }
       pm_edit_purchase: {
         Args: {
           _amount: number
@@ -8870,6 +8990,10 @@ export type Database = {
           _reason: string
         }
         Returns: undefined
+      }
+      pm_final_verify_day: {
+        Args: { _date: string; _image: string; _shop: string }
+        Returns: string
       }
       pm_give_cash: {
         Args: {
@@ -8923,6 +9047,10 @@ export type Database = {
         Args: { _ledger: string; _reason: string }
         Returns: undefined
       }
+      pm_reopen_day_verification: {
+        Args: { _date: string; _reason: string; _shop: string }
+        Returns: undefined
+      }
       pm_request_cash: {
         Args: {
           _amount: number
@@ -8968,6 +9096,10 @@ export type Database = {
         Args: { _shared: boolean; _shop: string }
         Returns: string
       }
+      pm_set_shop_verifier: {
+        Args: { _on: boolean; _shop: string; _user: string }
+        Returns: undefined
+      }
       pm_shared_ledger_visible: {
         Args: { _ledger: string; _uid: string }
         Returns: boolean
@@ -8978,6 +9110,10 @@ export type Database = {
       }
       pm_shop_shared: {
         Args: { _date: string; _shop: string }
+        Returns: boolean
+      }
+      pm_shop_verifier: {
+        Args: { _shop: string; _uid: string }
         Returns: boolean
       }
       pm_submit_return: {
