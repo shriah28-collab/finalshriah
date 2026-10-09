@@ -1,6 +1,7 @@
 // Step 4 — History & Reports: combined filters, transaction history, company / purchaser reports, daily closings,
 // PDF (preview / download / print / share), statement images and WhatsApp text summary. Read-only; data comes from RLS-protected tables.
 import { useEffect, useMemo, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { pmExportAccess } from "@/lib/purchaser/export-access";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -126,25 +127,25 @@ export function HistoryTab() {
 
       <div className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <select value={rk} onChange={(e) => { setRk(e.target.value as RangeKey); setPage(1); }} className={sel}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <select value={owner} onChange={(e) => setOwner(e.target.value)} className={sel}>
+          <PickSelect value={rk} onChange={(e) => { setRk(e.target.value as RangeKey); setPage(1); }} className={sel}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</PickSelect>
+          <PickSelect value={owner} onChange={(e) => setOwner(e.target.value)} className={sel}>
             <option value="">{isAdmin ? "All authorized purchasers" : "All my records"}</option>
             {isAdmin && ctx.me && <option value={ctx.me}>My Own Ledger</option>}
             {ownerOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}
-          </select>
-          <select value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>
+          </PickSelect>
+          <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company, name, invoice, ref, notes" className="h-10 rounded-xl" />
         </div>
         {rk === "custom" && <div className="grid grid-cols-2 gap-2"><Input type="date" value={cf} max={ct} onChange={(e) => setCf(e.target.value)} className="h-10 rounded-xl" /><Input type="date" value={ct} min={cf} max={riyadhToday()} onChange={(e) => setCt(e.target.value)} className="h-10 rounded-xl" /></div>}
         <button className="flex items-center gap-1 text-xs font-semibold text-primary" onClick={() => setMore((m) => !m)}>More filters & sorting<ChevronDown className={cn("h-3.5 w-3.5 transition", more && "rotate-180")} /></button>
         {more && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <select value={company} onChange={(e) => setCompany(e.target.value)} className={sel}><option value="">All companies</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? "" : " (inactive)"}</option>)}</select>
-            <select value={vs} onChange={(e) => setVs(e.target.value)} className={sel}><option value="">Any status</option><option value="pending">Pending verification</option><option value="verified">Verified</option><option value="override">Admin Override Verified</option><option value="correction">Rejected / Correction</option><option value="voided">Voided</option><option value="confirmed">Cash confirmed</option><option value="disputed">Cash disputed</option><option value="cancelled">Cancelled</option></select>
-            <select value={closing} onChange={(e) => setClosing(e.target.value)} className={sel}><option value="">Any closing status</option><option value="locked">Verified & Locked</option><option value="open">Not finalized</option></select>
-            <select value={createdBy} onChange={(e) => setCreatedBy(e.target.value)} className={sel}><option value="">Created by anyone</option>{people.map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}</select>
-            <select value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} className={sel}><option value="">Verified by anyone</option>{people.map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}</select>
-            <select value={sort} onChange={(e) => setSort(e.target.value)} className={sel}><option value="new">Newest first</option><option value="old">Oldest first</option><option value="hi">Highest amount</option><option value="lo">Lowest amount</option><option value="company">Company name</option><option value="purchaser">Purchaser name</option></select>
+            <PickSelect value={company} onChange={(e) => setCompany(e.target.value)} className={sel}><option value="">All companies</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? "" : " (inactive)"}</option>)}</PickSelect>
+            <PickSelect value={vs} onChange={(e) => setVs(e.target.value)} className={sel}><option value="">Any status</option><option value="pending">Pending verification</option><option value="verified">Verified</option><option value="override">Admin Override Verified</option><option value="correction">Rejected / Correction</option><option value="voided">Voided</option><option value="confirmed">Cash confirmed</option><option value="disputed">Cash disputed</option><option value="cancelled">Cancelled</option></PickSelect>
+            <PickSelect value={closing} onChange={(e) => setClosing(e.target.value)} className={sel}><option value="">Any closing status</option><option value="locked">Verified & Locked</option><option value="open">Not finalized</option></PickSelect>
+            <PickSelect value={createdBy} onChange={(e) => setCreatedBy(e.target.value)} className={sel}><option value="">Created by anyone</option>{people.map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}</PickSelect>
+            <PickSelect value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} className={sel}><option value="">Verified by anyone</option>{people.map((u) => <option key={u} value={u}>{ctx.name(u)}</option>)}</PickSelect>
+            <PickSelect value={sort} onChange={(e) => setSort(e.target.value)} className={sel}><option value="new">Newest first</option><option value="old">Oldest first</option><option value="hi">Highest amount</option><option value="lo">Lowest amount</option><option value="company">Company name</option><option value="purchaser">Purchaser name</option></PickSelect>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-1">

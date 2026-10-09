@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, Power, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -66,9 +67,9 @@ export function CompaniesPanel({ keys }: { keys: Set<string> }) {
             {f === "all" ? "All Companies" : f} <span className="opacity-70">{counts[f]}</span>
           </button>
         ))}
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
+        <PickSelect value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
           <option value="alpha">Alphabetical</option><option value="added">Recently Added</option><option value="updated">Recently Updated</option>
-        </select>
+        </PickSelect>
       </div>
 
       {isLoading ? <div className="h-32 animate-pulse rounded-2xl bg-muted" />

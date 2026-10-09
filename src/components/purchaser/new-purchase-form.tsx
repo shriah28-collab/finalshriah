@@ -1,5 +1,6 @@
 // New Entry → Purchase: compact fast-entry form. Saves through pm_add_purchase_v2 (server rechecks identity, shop, date lock, permission, cash balance).
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { Banknote, Camera, ChevronDown, Clock3, FileText, Landmark, Loader2, Lock, Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -69,12 +70,12 @@ export function NewPurchaseForm({ onDone, onCancel, shop: s0, purchaser: p0 }: {
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0"><Lbl>{isAdmin && mode === "own" ? "Entry for" : "Purchaser"}</Lbl>
           {isAdmin && mode === "for"
-            ? <select value={pid} onChange={(e) => setPid(e.target.value)} className={sel}><option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select>
+            ? <PickSelect value={pid} onChange={(e) => setPid(e.target.value)} className={sel}><option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</PickSelect>
             : <ReadOnly>{ctx.name(owner)}{isAdmin && <span className="ml-1 shrink-0 rounded-full bg-amber-500/15 px-1.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Own</span>}</ReadOnly>}
         </label>
         <label className="min-w-0"><Lbl>Shop</Lbl>
           {ownerShops.length === 1 ? <ReadOnly>{ctx.shopName(ownerShops[0])}</ReadOnly>
-            : <select value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner} className={sel}><option value="">{owner ? "Select shop" : "Pick purchaser"}</option>{ownerShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select>}
+            : <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner} className={sel}><option value="">{owner ? "Select shop" : "Pick purchaser"}</option>{ownerShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>}
         </label>
       </div>
       <label className="block"><Lbl>Purchase date</Lbl><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" /></label>

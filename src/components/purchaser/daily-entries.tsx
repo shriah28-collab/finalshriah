@@ -1,5 +1,6 @@
 // Step 2 — live balance cards, pending inbox, Daily Entries timeline and company-wise summary.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ExportDialog } from "@/components/purchaser/reports";
@@ -331,11 +332,11 @@ function FilterSheet({ open, onClose, value, defaults, onApply, shopOpts, purOpt
         <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <L label="Business date (Asia/Riyadh)"><Input type="date" value={d.date} max={riyadhToday()} onChange={(e) => setD({ ...d, date: e.target.value || riyadhToday() })} className="h-11 rounded-xl" /></L>
-          <L label="Shop"><select value={d.shop} onChange={(e) => setD({ ...d, shop: e.target.value })} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</select></L>
-          {!!purOpts.length && <L label="Purchaser"><select value={d.pur} onChange={(e) => setD({ ...d, pur: e.target.value })} className={sel}><option value="">All purchasers</option>{purOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</select></L>}
+          <L label="Shop"><PickSelect value={d.shop} onChange={(e) => setD({ ...d, shop: e.target.value })} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect></L>
+          {!!purOpts.length && <L label="Purchaser"><PickSelect value={d.pur} onChange={(e) => setD({ ...d, pur: e.target.value })} className={sel}><option value="">All purchasers</option>{purOpts.map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</PickSelect></L>}
           <L label="Transaction type"><div className="grid grid-cols-2 gap-1.5">{SUBS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
           <L label="Payment type (purchases)"><div className="grid grid-cols-4 gap-1.5">{([["", "All"], ["cash", "Cash"], ["bank", "Bank"], ["due", "Due"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, pay: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.pay === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
-          <L label="Status"><select value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option>{["pending", "confirmed", "disputed", "cancelled", "valid", "voided"].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></L>
+          <L label="Status"><PickSelect value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option>{["pending", "confirmed", "disputed", "cancelled", "valid", "voided"].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</PickSelect></L>
           <L label="Sort"><div className="grid grid-cols-2 gap-1.5">{SORTS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sort: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sort === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
           <div className="grid grid-cols-3 gap-2 pt-1">
             <Button variant="ghost" className="h-11 rounded-xl" onClick={onClose}>Close</Button>

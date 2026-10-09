@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { Lock, Store } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,9 @@ export function ShopAccessPanel() {
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <p className="flex items-center gap-1 text-xs text-muted-foreground">Shop scope is edited inside each assignment. <FeatureHint id="pm.shop" /></p>
-        <select value={shop} onChange={(e) => setShop(e.target.value)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
+        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
           <option value="">All shops</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        </PickSelect>
       </div>
       {!shown.length && <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No shops available to you.</p>}
       {shown.map((s) => {

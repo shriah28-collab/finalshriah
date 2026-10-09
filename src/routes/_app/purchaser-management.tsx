@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { PickSelect } from "@/components/purchaser/pick-select";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDownCircle, ArrowUpCircle, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, History, Lock,
@@ -74,9 +75,9 @@ function PurchaserPage() {
           <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
         </div>
         {shopList.length > 0 ? (
-          <select aria-label="Shop" value={hShop} onChange={(e) => setHShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
+          <PickSelect aria-label="Shop" value={hShop} onChange={(e) => setHShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
             {shopList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          </PickSelect>
         ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
       </div>
 
@@ -156,13 +157,13 @@ function Overview({ keys, onDaily, headerShop }: { keys: Set<string>; onDaily: (
         </div>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
-        <select value={shop} onChange={(e) => { setShop(e.target.value); setPid(""); }} className="h-10 rounded-xl border border-border bg-background px-3 text-sm">
+        <PickSelect value={shop} onChange={(e) => { setShop(e.target.value); setPid(""); }} className="h-10 rounded-xl border border-border bg-background px-3 text-sm">
           <option value="">All my shops</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        {!own && view !== "all" && <select value={sel?.user_id ?? ""} onChange={(e) => setPid(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm" disabled={!purchasers.length}>
+        </PickSelect>
+        {!own && view !== "all" && <PickSelect value={sel?.user_id ?? ""} onChange={(e) => setPid(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm" disabled={!purchasers.length}>
           {!purchasers.length && <option value="">No purchaser available</option>}
           {purchasers.filter((p) => !isAdmin0 || p.user_id !== me).map((p) => <option key={p.id} value={p.user_id}>{userLabel(uMap.get(p.user_id))}</option>)}
-        </select>}
+        </PickSelect>}
       </div>
 
       <PendingInbox />
