@@ -20,7 +20,8 @@ import {
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { NewPurchaseForm } from "@/components/purchaser/new-purchase-form";
-import { AdminOwnFundDialog, AdminOwnReturnDialog, EntryModeToggle, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { MoneyReceivedForm } from "@/components/purchaser/money-received-form";
+import { AdminOwnReturnDialog, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 
 export function BalanceCards({ b }: { b?: Balance }) {
   const cards: [string, number | undefined, any, string][] = [
@@ -142,7 +143,7 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const entries: Entry[] = useMemo(() => {
     if (!data) return [];
     const out: Entry[] = [
-      ...data.transfers.map((t: Transfer) => ({ kind: "transfer" as const, id: t.id, amount: t.amount_halalas, status: t.status, who: t.owner_type === "admin" ? "Cash Received" : `From ${ctx.name(t.manager_user_id)}`, at: t.created_at, by: t.created_by, purchaser: t.purchaser_user_id, shop: t.shop_id, note: t.note, raw: t })),
+      ...data.transfers.map((t: Transfer) => ({ kind: "transfer" as const, id: t.id, amount: t.amount_halalas, status: t.status, who: t.entry_method === "self_recorded" ? `Self Recorded · ${t.received_source === "manager" ? ctx.name(t.received_from_user) : t.received_source === "shop_cash" ? "Shop Cash" : t.received_source === "admin" ? "Admin" : "Other"}` : t.owner_type === "admin" ? "Cash Received" : `From ${ctx.name(t.manager_user_id)}`, at: t.created_at, by: t.created_by, purchaser: t.purchaser_user_id, shop: t.shop_id, note: t.note, raw: t })),
       ...data.purchases.map((p: Purchase) => ({ kind: "purchase" as const, id: p.id, amount: p.amount_halalas, status: p.status, who: cMap.get(p.company_id) ?? "Company", at: p.created_at, by: p.created_by, purchaser: p.purchaser_user_id, shop: p.shop_id, note: p.notes, raw: p })),
       ...data.returns.map((r: CashReturn) => ({ kind: "return" as const, id: r.id, amount: r.amount_halalas, status: r.status, who: `To ${ctx.name(r.manager_user_id)}`, at: r.created_at, by: r.created_by, purchaser: r.purchaser_user_id, shop: r.shop_id, note: r.note, raw: r })),
       ...(sub === "all" ? data.requests.map((q: CashRequest) => ({ kind: "request" as const, id: q.id, amount: q.amount_halalas, status: q.status, who: `Asked ${ctx.name(q.manager_user_id)}`, at: q.created_at, by: q.purchaser_user_id, purchaser: q.purchaser_user_id, shop: q.shop_id, note: q.note, raw: q })) : []),
@@ -284,10 +285,11 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
   const isAdmin = !!ctx.acc?.is_admin;
   const isPur = !!ctx.acc?.responsibilities.includes("purchaser");
   const [tab, setTab] = useState<"purchase" | "money">("purchase");
-  const [mode, setMode] = useState<"own" | "for">("own");
   const [ret, setRet] = useState(false);
-  useEffect(() => { if (open) { setTab("purchase"); setMode("own"); } }, [open]);
+  useEffect(() => { if (open) { setTab("purchase"); setMoneyMode("record"); } }, [open]);
   const canGive = ctx.keys.has("cash.give") && ctx.myPurchasers.length > 0;
+  const canOwn = ctx.keys.has("cash.create_own");
+  const [moneyMode, setMoneyMode] = useState<"record" | "give">("record");
   const canRequest = ctx.keys.has("cash.request") && isPur;
   const canReturn = isAdmin || (ctx.keys.has("returns.create") && isPur);
   return (
@@ -304,13 +306,16 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
           {tab === "money" && (
             <div className="space-y-3">
               {isAdmin ? <>
-                <EntryModeToggle mode={mode} onChange={setMode} />
-                {mode === "own" ? <AdminOwnFundDialog embedded open onClose={onClose} shop={shop} /> : <GiveCashDialog embedded open onClose={onClose} purchaser={purchaser} shop={shop} />}
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-border p-1">
+                  {([["record", "Record Received"], ["give", "Give Cash"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setMoneyMode(k)} className={cn("rounded-lg py-1.5 text-[11px] font-semibold", moneyMode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{l}</button>)}
+                </div>
+                {moneyMode === "record" ? <MoneyReceivedForm onDone={onClose} shop={shop} purchaser={purchaser} /> : <GiveCashDialog embedded open onClose={onClose} purchaser={purchaser} shop={shop} />}
               </> : <>
                 <PendingInbox />
+                {canOwn && <MoneyReceivedForm onDone={onClose} shop={shop} />}
                 {canGive && <GiveCashDialog embedded open onClose={onClose} purchaser={purchaser} shop={shop} />}
-                {!canGive && canRequest && <RequestCashDialog embedded open onClose={onClose} />}
-                {!canGive && !canRequest && <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">Cash you receive is added by your Manager. Confirm or dispute incoming transfers above or in Recent Entries.</p>}
+                {!canGive && !canOwn && canRequest && <RequestCashDialog embedded open onClose={onClose} />}
+                {!canGive && !canRequest && !canOwn && <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">Cash you receive is added by your Manager. Confirm or dispute incoming transfers above or in Recent Entries.</p>}
               </>}
             </div>
           )}
@@ -361,9 +366,10 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{e.who}</span>
           <span className="block truncate text-[11px] text-muted-foreground">{M.label} · {formatPmTime(e.at)}</span>
-          {(e.kind === "purchase" || r.owner_type === "admin" || (e.kind === "return" && r.created_by !== r.purchaser_user_id)) && (
+          {(e.kind === "purchase" || r.entry_method === "self_recorded" || r.owner_type === "admin" || (e.kind === "return" && r.created_by !== r.purchaser_user_id)) && (
             <span className="mt-1 flex flex-wrap gap-1">
               {e.kind === "purchase" && <PayBadge t={r.payment_type} />}
+              {r.entry_method === "self_recorded" && <span className="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-700 dark:text-sky-400">Self Recorded · {VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}</span>}
               {r.owner_type === "admin" ? <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:text-amber-400">Admin Own Entry</span>
                 : (e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">Added by Admin</span>}
             </span>
@@ -388,6 +394,7 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
               {e.kind === "purchase" && <PayBadge t={r.payment_type} />}
               <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", statusTone)}>{STATUS_LABEL[e.status]}</span>
               {e.kind === "purchase" && r.status === "valid" && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}</span>}
+              {r.entry_method === "self_recorded" && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-400">Self Recorded · {VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}</span>}
               {r.owner_type === "admin" && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">Admin Own Entry</span>}
               {r.owner_type !== "admin" && (e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Added by Admin</span>}
               {locked && <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold"><Lock className="h-3 w-3" />Day locked</span>}
@@ -401,7 +408,8 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
             <dt className="text-muted-foreground">Status</dt><dd>{STATUS_LABEL[e.status]}</dd>
             <dt className="text-muted-foreground">Business date</dt><dd>{r.business_date}</dd>
             <dt className="text-muted-foreground">Created at</dt><dd>{formatPmTime(e.at)}</dd>
-            {e.kind === "transfer" && <><dt className="text-muted-foreground">Cash provider</dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin direct funding" : ctx.name(r.manager_user_id)}</dd>{r.responded_at && <><dt className="text-muted-foreground">Responded at</dt><dd>{formatPmTime(r.responded_at)}</dd></>}</>}
+            {e.kind === "transfer" && r.entry_method === "self_recorded" ? <><dt className="text-muted-foreground">Entry method</dt><dd>Self Recorded (not Manager-confirmed)</dd><dt className="text-muted-foreground">Received from</dt><dd>{r.received_source === "manager" ? `Manager · ${ctx.name(r.received_from_user)}` : (r.received_source === "shop_cash" ? "Shop Cash" : r.received_source === "admin" ? "Admin" : "Other")}</dd><dt className="text-muted-foreground">Verification</dt><dd>{VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>
+            : e.kind === "transfer" && <><dt className="text-muted-foreground">Cash provider</dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin direct funding" : ctx.name(r.manager_user_id)}</dd>{r.responded_at && <><dt className="text-muted-foreground">Responded at</dt><dd>{formatPmTime(r.responded_at)}</dd></>}</>}
             {e.kind === "return" && <><dt className="text-muted-foreground">Returned to</dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin own return" : ctx.name(r.manager_user_id)}</dd></>}
             {e.kind === "purchase" && r.verified_at && <><dt className="text-muted-foreground">Verified at</dt><dd>{formatPmTime(r.verified_at)}</dd></>}
             <dt className="text-muted-foreground">Transaction ref</dt><dd className="font-mono">{e.id.slice(0, 8).toUpperCase()}</dd>
@@ -415,6 +423,13 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
           </dl>
           {r.invoice_path && <Button size="sm" variant="outline" className="rounded-lg" onClick={openInvoice}><FileImage className="mr-1 h-3.5 w-3.5" />View invoice attachment</Button>}
           <div className="flex flex-wrap gap-2">
+            {e.kind === "transfer" && r.entry_method === "self_recorded" && r.status === "confirmed" && r.verification_status !== "verified" && !locked
+              && (ctx.acc?.is_admin || ((ctx.keys.has("verification.verify_cash") || ctx.keys.has("verification.verify")) && ctx.me !== r.created_by && ctx.me !== r.purchaser_user_id)) && <>
+              <Button size="sm" className="rounded-lg" onClick={() => (ctx.me === r.created_by || ctx.me === r.purchaser_user_id)
+                ? setReason({ title: "Admin Override Verify", desc: formatSAR(e.amount), label: "Override reason", required: true, action: "Verify", ok: "Money Received verified (override)", fn: (x: string) => rpc("pm_verify_cash", { _id: e.id, _approve: true, _note: x }) })
+                : act("pm_verify_cash", { _id: e.id, _approve: true, _note: null }, "Money Received verified")}>Verify</Button>
+              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(e.amount), label: "Reason", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: e.id, _approve: false, _note: x }) })}>Reject</Button>
+            </>}
             {e.kind === "transfer" && isMine && r.status === "pending" && <>
               <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: e.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm Received</Button>
               <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Dispute Transfer", desc: formatSAR(e.amount), label: "What is wrong?", required: true, action: "Dispute", ok: "Transfer disputed", fn: (x: string) => rpc("pm_respond_transfer", { _id: e.id, _action: "dispute", _reason: x }) })}>Dispute</Button>

@@ -2636,6 +2636,7 @@ export type Database = {
           created_at: string
           created_by: string
           dispute_reason: string | null
+          entry_method: string
           id: string
           idempotency_key: string
           ledger_id: string
@@ -2643,11 +2644,17 @@ export type Database = {
           note: string | null
           owner_type: string
           purchaser_user_id: string
+          received_from_user: string | null
+          received_source: string | null
           reference: string | null
           responded_at: string | null
           responded_by: string | null
           shop_id: string
           status: string
+          verification_note: string | null
+          verification_status: string | null
+          verified_at: string | null
+          verified_by: string | null
         }
         Insert: {
           amount_halalas: number
@@ -2656,6 +2663,7 @@ export type Database = {
           created_at?: string
           created_by: string
           dispute_reason?: string | null
+          entry_method?: string
           id?: string
           idempotency_key: string
           ledger_id: string
@@ -2663,11 +2671,17 @@ export type Database = {
           note?: string | null
           owner_type?: string
           purchaser_user_id: string
+          received_from_user?: string | null
+          received_source?: string | null
           reference?: string | null
           responded_at?: string | null
           responded_by?: string | null
           shop_id: string
           status?: string
+          verification_note?: string | null
+          verification_status?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
           amount_halalas?: number
@@ -2676,6 +2690,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           dispute_reason?: string | null
+          entry_method?: string
           id?: string
           idempotency_key?: string
           ledger_id?: string
@@ -2683,11 +2698,17 @@ export type Database = {
           note?: string | null
           owner_type?: string
           purchaser_user_id?: string
+          received_from_user?: string | null
+          received_source?: string | null
           reference?: string | null
           responded_at?: string | null
           responded_by?: string | null
           shop_id?: string
           status?: string
+          verification_note?: string | null
+          verification_status?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Relationships: [
           {
@@ -8769,6 +8790,7 @@ export type Database = {
         Args: { _id: string; _reason: string }
         Returns: undefined
       }
+      pm_cash_own_shops: { Args: never; Returns: string[] }
       pm_check_overdue: {
         Args: { _entity: string; _ledger: string; _p: string; _shop: string }
         Returns: undefined
@@ -8884,6 +8906,21 @@ export type Database = {
         Args: { _key: string; _kind: string; _uid: string }
         Returns: string[]
       }
+      pm_self_receive: {
+        Args: {
+          _amount: number
+          _date: string
+          _from_user: string
+          _idem: string
+          _notes: string
+          _purchaser: string
+          _reference: string
+          _shop: string
+          _source: string
+          _source_note: string
+        }
+        Returns: string
+      }
       pm_submit_return: {
         Args: {
           _amount: number
@@ -8902,6 +8939,10 @@ export type Database = {
       pm_user_shop_ok: {
         Args: { _shop: string; _user: string }
         Returns: boolean
+      }
+      pm_verify_cash: {
+        Args: { _approve: boolean; _id: string; _note: string }
+        Returns: undefined
       }
       pm_verify_one: {
         Args: {
