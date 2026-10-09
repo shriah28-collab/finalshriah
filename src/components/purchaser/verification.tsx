@@ -127,25 +127,31 @@ export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
       label: hasOwn ? "Override reason (required for your own entries)" : "Note (optional)", required: hasOwn, action: `Verify ${ids.length} entries`, ok: "Bulk verification finished", fn: (x: string) => go(x) });
   };
 
-  const showType = (t: string) => type === "all" || type === t;
-  const tf = (data?.transfers ?? []); const rt = (data?.returns ?? []);
+  const empty = (msg: string) => <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">{msg}</p>;
+  if (!shopOpts.length) return <div className="space-y-4">{empty("No shops have been assigned to you for verification. Ask an Admin to add you in Manage Verifiers or give your role Shop-wise Verification Access.")}</div>;
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-10 rounded-xl" />
-        <OwnerSelect value={pur} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
-        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
+        <OwnerSelect value={pur} ids={purchaserIds} onChange={(v) => { setPur(v); setPicked(new Set()); }} />
+        <PickSelect value={shop} onChange={(e) => { setShop(e.target.value); setPicked(new Set()); }} className={sel}><option value="">All authorized shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>
         <PickSelect value={type} onChange={(e) => setType(e.target.value as any)} className={sel}><option value="all">All entries</option><option value="transfer">Cash Received</option><option value="purchase">Purchases</option><option value="return">Cash Returned</option></PickSelect>
-        <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="correction">Correction Required</option></PickSelect>
+        <PickSelect value={vs} onChange={(e) => { setVs(e.target.value); setPicked(new Set()); }} className={sel}><option value="">All Statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="correction_requested">Correction Requested</option><option value="rejected">Rejected</option></PickSelect>
       </div>
 
+      {isError && (
+        <div className="flex items-center gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" /><span className="flex-1">Unable to load verification entries. Please try again.</span>
+          <Button size="sm" variant="outline" className="h-7 rounded-lg" onClick={() => refetch()}>Retry</Button>
+        </div>
+      )}
       {shop && <DayProgress d={day} />}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {cards.map(([l, v, h]) => (
           <div key={l} className="rounded-2xl border border-border/60 bg-card p-3">
             <p className="flex items-center gap-1 text-[11px] text-muted-foreground">{l}{h && <FeatureHint id={h} />}</p>
-            <p className="font-display text-base font-semibold">{v}</p>
+            <p className="font-display text-base font-semibold">{isLoading ? "…" : v}</p>
           </div>
         ))}
       </div>
@@ -164,7 +170,7 @@ export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
               <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}>Bulk Verify</Button>
             </div>
           )}
-          {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : !list.length ? <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No purchase entries for these filters.</p>
+          {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : isError ? null : !list.length ? empty("No entries found for the selected date and filters.")
             : list.map((p) => (
               <PurchaseCard key={p.id} p={p} cName={cName} locked={locked.has(p.ledger_id)} canVerify={canVerify} canBulk={canBulk} own={own(p)} isAdmin={isAdmin}
                 picked={picked.has(p.id)} onPick={(v) => { const n = new Set(picked); v ? n.add(p.id) : n.delete(p.id); setPicked(n); }}
@@ -173,7 +179,7 @@ export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
         </section>
       )}
 
-      {showType("transfer") && <CashList title="Cash Received" rows={tf} kind="transfer" />}
+      {showType("transfer") && <CashList title="Cash Received" rows={tf} kind="transfer" canVerify={canVerifyCash} locked={locked} onReason={setReason} />}
       {showType("return") && <CashList title="Cash Returned" rows={rt} kind="return" />}
 
       <section className="space-y-2">
