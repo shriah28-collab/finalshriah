@@ -152,7 +152,9 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   const canPickPurchaser = sameShop || ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") || ctx.myPurchasers.length > 0 || ctx.keys.has("purchasers.view_assigned_purchasers");
   const { data: modes = [] } = useShopLedgerModes();
   // Shared Ledger shop: one ledger for all its purchasers, so never narrow entries to one purchaser.
-  const sharedShop = !!shop && shopModeOn(modes, shop, date).shared;
+  const modeNow = shop ? shopModeOn(modes, shop, date) : undefined;
+  const sharedShop = !!modeNow?.shared;
+  const pendingShared = modeNow?.next?.mode === "shared" ? modeNow.next.effective_from : "";
   const { data, isLoading, error, refetch } = useLedgerEntries({ date, shop: shop || undefined, purchaser: sharedShop ? undefined : pur || undefined });
 
   const entries: Entry[] = useMemo(() => {
