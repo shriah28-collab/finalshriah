@@ -6,11 +6,13 @@ import { ExportDialog } from "@/components/purchaser/reports";
 import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, ChevronRight, Download, Lock, PackagePlus, Pencil, Plus, Search, Share2, Trash2, SlidersHorizontal, Wallet, XCircle,
+  AlertTriangle, CalendarDays, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, ChevronRight, Download, Lock, PackagePlus, Pencil, Plus, Search, Share2, Trash2, SlidersHorizontal, Wallet, XCircle,
 } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchaser/api";
@@ -221,10 +223,10 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
       </div>
 
 
-      {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted" />)}</div>
+      {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>
         : error ? <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Could not load entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>
         : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries {q ? "match your search" : `for ${date}`}.</div>
-        : <div className="space-y-2">{entries.map((e) => <EntryCard key={e.kind + e.id} e={e} companyName={(id) => cMap.get(id) ?? "Company"} />)}</div>}
+        : <div className="space-y-1.5">{entries.map((e) => <EntryCard key={e.kind + e.id} e={e} companyName={(id) => cMap.get(id) ?? "Company"} />)}</div>}
 
       <CompanySummary purchases={data?.purchases ?? []} companyName={(id) => cMap.get(id) ?? "Company"} date={date} />
 
@@ -233,8 +235,8 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
 
       <button onClick={() => setNewOpen(true)} aria-label="New entry"
-        className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition active:scale-95 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8">
-        <Plus className="h-6 w-6" />
+        className="fixed right-3 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition active:scale-95 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8">
+        <Plus className="h-5 w-5" />
       </button>
     </div>
   );
@@ -503,19 +505,19 @@ function SummaryCard({ given, cash, bank, due, remaining, single, returned, toda
   const neg = (remaining ?? 0) < 0;
   return (
     <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-      <p className="px-3.5 pb-1 pt-3 text-xs font-semibold">{today ? "Today's" : "Day's"} Financial Summary</p>
-      <div className="divide-y divide-border/50 px-3.5">
+      <p className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{today ? "Today's" : "Day's"} Financial Summary</p>
+      <div className="divide-y divide-border/40 px-3">
         {rows.map(([l, val, h, strong]) => (
-          <div key={l} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+          <div key={l} className="flex items-center justify-between gap-2 py-1 text-xs">
             <span className="flex min-w-0 items-center gap-1 text-muted-foreground">{l}<FeatureHint id={h} /></span>
             <span className={cn("shrink-0 tabular-nums", strong ? "font-bold text-foreground" : "font-semibold")}>{val}</span>
           </div>
         ))}
       </div>
-      <div className={cn("mt-1 flex items-center justify-between gap-2 px-3.5 py-3", neg ? "bg-destructive/10" : "bg-primary/10")}>
+      <div className={cn("mt-0.5 flex items-center justify-between gap-2 px-3 py-2", neg ? "bg-destructive/10" : "bg-primary/10")}>
         <span className="flex items-center gap-1 text-xs font-semibold">Cash Remaining<FeatureHint id="pm.bal.remaining" /></span>
         <span className="text-right">
-          <span className={cn("block text-xl font-bold tabular-nums", neg ? "text-destructive" : "text-primary")}>{single ? v(remaining) : "—"}</span>
+          <span className={cn("block text-lg font-bold leading-tight tabular-nums", neg ? "text-destructive" : "text-primary")}>{single ? v(remaining) : "—"}</span>
           {!single ? <span className="text-[10px] text-muted-foreground">Pick one purchaser & shop to see the ledger balance</span> : returned ? <span className="text-[10px] text-muted-foreground">after {formatSAR(returned)} cash returned</span> : null}
         </span>
       </div>
@@ -586,5 +588,34 @@ function ShareEntryDialog({ open, onClose, e, companyName }: { open: boolean; on
         <p className="text-[11px] text-muted-foreground">Opens your device's share screen so you can pick WhatsApp or another app and the recipient.</p>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function addDays(d: string, n: number) { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+function fmtShort(d: string) { const x = new Date(d + "T12:00:00Z"); return x.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" }); }
+
+function QuickDates({ date, onPick }: { date: string; onPick: (d: string) => void }) {
+  const today = riyadhToday(); const yest = addDays(today, -1);
+  const custom = date !== today && date !== yest;
+  const [open, setOpen] = useState(false);
+  const pill = (on: boolean) => cn("h-8 rounded-full px-3.5 text-xs font-semibold transition", on ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:bg-muted");
+  return (
+    <div className="flex items-center gap-1.5">
+      <button className={pill(date === yest)} onClick={() => onPick(yest)}>Yesterday</button>
+      <button className={pill(date === today)} onClick={() => onPick(today)}>Today</button>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button aria-label="Pick a date" className={cn(pill(custom), "flex items-center gap-1", !custom && "w-8 justify-center px-0")}>
+            <CalendarDays className="h-4 w-4" />{custom && fmtShort(date)}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="z-[60] w-auto rounded-2xl p-1.5">
+          <Calendar mode="single" selected={new Date(date + "T12:00:00")} defaultMonth={new Date(date + "T12:00:00")}
+            disabled={{ after: new Date(today + "T12:00:00") }}
+            onSelect={(d) => { if (!d) return; const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; onPick(s); setOpen(false); }}
+            className="pointer-events-auto" />
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }
