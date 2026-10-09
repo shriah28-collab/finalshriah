@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDownCircle, ArrowUpCircle, Building2, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, History, Lock,
   PackagePlus, Settings2, ShieldCheck, ShoppingBasket, Store, Users, Wallet,
@@ -17,6 +17,8 @@ import { AdminOwnFundDialog, AdminOwnReturnDialog, AdminRecordReturnDialog, Give
 import { useBalance, useLedgerEntries, useMe } from "@/lib/purchaser/ledger-api";
 import { formatSAR } from "@/lib/purchaser/money";
 import { riyadhToday } from "@/lib/purchaser/money";
+import { useHeaderShop } from "@/lib/purchaser/header-shop";
+import { usePmShops as usePmShopList } from "@/lib/purchaser/api";
 
 export const Route = createFileRoute("/_app/purchaser-management")({
   head: () => ({
@@ -49,6 +51,8 @@ function PurchaserPage() {
   const cur = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]?.key;
   const { data: settings } = usePmSettings(keys.has("view"));
   const tz = settings?.business_timezone ?? "Asia/Riyadh";
+  const { data: shopList = [] } = usePmShopList(keys.has("view"));
+  const [hShop, setHShop] = useHeaderShop(shopList.map((s) => s.id));
 
   if (isLoading) return <div className="mx-auto max-w-5xl p-6"><div className="h-40 animate-pulse rounded-2xl bg-muted" /></div>;
   if (error || !keys.has("view") || !cur) {
@@ -64,14 +68,21 @@ function PurchaserPage() {
   const nav = <TabBar tabs={tabs} cur={cur} onPick={setTab} />;
   return (
     <div className={cn("mx-auto w-full max-w-5xl sm:px-2", cur === "daily" ? "space-y-2" : "space-y-2.5 pb-8")}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
-        <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
+          <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
+        </div>
+        {shopList.length > 0 ? (
+          <select aria-label="Shop" value={hShop} onChange={(e) => setHShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
+            {shopList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
       </div>
 
       {cur !== "daily" && nav}
-      {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} />}
-      {cur === "daily" && <DailyEntriesTab nav={nav} />}
+      {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} headerShop={hShop} />}
+      {cur === "daily" && <DailyEntriesTab nav={nav} headerShop={hShop} onHeaderShop={setHShop} />}
       {cur === "verification" && <VerificationTab />}
       {cur === "history" && <HistoryTab />}
       {cur === "management" && <Management keys={keys} />}
@@ -92,14 +103,15 @@ function TabBar({ tabs, cur, onPick }: { tabs: typeof TABS; cur?: Tab; onPick: (
   );
 }
 
-function Overview({ keys, onDaily }: { keys: Set<string>; onDaily: () => void }) {
+function Overview({ keys, onDaily, headerShop }: { keys: Set<string>; onDaily: () => void; headerShop?: string }) {
   const { data: acc } = usePmAccess();
   const canSeeSetup = keys.has("assignments.view") || keys.has("purchasers.view_assigned_purchasers") || keys.has("profile.view_own");
   const { data } = useAssignments(canSeeSetup);
   const { data: users = [] } = usePmUsers(canSeeSetup);
   const { data: shops = [] } = usePmShops();
   const { data: companies = [] } = useCompanies(keys.has("companies.view"));
-  const [shop, setShop] = useState("");
+  const [shop, setShop] = useState(headerShop ?? "");
+  useEffect(() => { if (headerShop) setShop(headerShop); }, [headerShop]);
   const [pid, setPid] = useState("");
   const { data: me0 } = useMe();
   const uMap = new Map(users.map((u) => [u.id, u]));
