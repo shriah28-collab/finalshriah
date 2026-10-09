@@ -21,7 +21,7 @@ import {
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { NewPurchaseForm } from "@/components/purchaser/new-purchase-form";
 import { MoneyReceivedForm } from "@/components/purchaser/money-received-form";
-import { AdminOwnFundDialog, AdminOwnReturnDialog, EntryModeToggle, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { AdminOwnReturnDialog, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 
 export function BalanceCards({ b }: { b?: Balance }) {
   const cards: [string, number | undefined, any, string][] = [
@@ -285,9 +285,8 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
   const isAdmin = !!ctx.acc?.is_admin;
   const isPur = !!ctx.acc?.responsibilities.includes("purchaser");
   const [tab, setTab] = useState<"purchase" | "money">("purchase");
-  const [mode, setMode] = useState<"own" | "for">("own");
   const [ret, setRet] = useState(false);
-  useEffect(() => { if (open) { setTab("purchase"); setMode("own"); } }, [open]);
+  useEffect(() => { if (open) { setTab("purchase"); setMoneyMode("record"); } }, [open]);
   const canGive = ctx.keys.has("cash.give") && ctx.myPurchasers.length > 0;
   const canOwn = ctx.keys.has("cash.create_own");
   const [moneyMode, setMoneyMode] = useState<"record" | "give">("record");
