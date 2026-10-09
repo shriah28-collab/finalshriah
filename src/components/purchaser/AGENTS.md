@@ -1,0 +1,6 @@
+# Purchaser Management rules
+
+- Self-recorded Money Received is a purchaser_cash_transfers row with entry_method=self_recorded, status confirmed (counts in cash at once) and its own verification_status; created only via pm_self_receive (key cash.create_own + role Shop-wise Entry Access) and verified via pm_verify_cash — reuses the one cash ledger so nothing is counted twice.
+- Purchaser file controls go through pmExportAccess: Daily Entries main export uses daily_export.* keys, History uses history.* keys, daily.export_entry allows a single entry only — keeps tab grants independent and prevents accidental bulk privilege expansion.
+- Same-shop Purchaser visibility is granted only by daily.view_same_shop_entries / daily.view_same_shop_balance inside a role's Shop-wise Entry Access shops (pm_can_view_ledger / pm_balance; original rules live in pm_can_view_ledger_base); verification.assigned_only narrows role-shop verification to mapped purchasers — ledgers always stay separate per purchaser.
+- Shop-wise Shared Ledger: one mode per shop in purchaser_shop_ledger_modes (effective_from cutover, Admin via pm_set_shop_ledger_mode); pm_lock_ledger routes shared shops to one ledger_mode='shared' row per shop+date, entries keep the real creator — reuses all existing RPCs/totals so cash is deducted once.
