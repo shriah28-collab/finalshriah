@@ -353,12 +353,12 @@ function CashList({ title, rows, kind, canVerify = false, locked, onReason }: { 
     <section className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title} · {rows.length}</p>
       <p className="hidden text-[11px] text-muted-foreground">Cash movements are verified through their own confirmation: the Purchaser confirms received cash, the Manager counts and confirms returns. Only confirmed movements count in the balance.</p>
-      {!rows.length ? <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">None for these filters.</p>
+      {!rows.length ? <p className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">None for these filters.</p>
         : rows.map((r) => {
           const ret = kind === "return" ? (r as CashReturn) : null;
           const tone = r.status === "confirmed" ? "ok" : r.status === "disputed" ? "bad" : r.status === "cancelled" ? "muted" : "warn";
           return (
-            <div key={r.id} className="rounded-2xl border border-border/60 bg-card p-3 text-sm">
+            <div key={r.id} className="rounded-xl border border-border/60 bg-card p-3 text-sm shadow-sm">
               <p className="flex flex-wrap items-center gap-1.5 font-semibold">{formatSAR(r.amount_halalas)}
                 {r.owner_type === "admin" && <Badge tone="warn">Admin Own Entry</Badge>}
                 <Badge tone={tone as any}>{STATUS_LABEL[r.status]}</Badge>

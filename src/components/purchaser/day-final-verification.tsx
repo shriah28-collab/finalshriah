@@ -91,17 +91,18 @@ export function DayFinalVerification({ shop, shopName, date, name }: { shop: str
   const blocker = !d.total ? "No entries for this shop and date." : d.pending ? `${d.pending} entries still pending.` : d.rejected ? `${d.rejected} entries need correction.` : !path ? "Attach a verification image." : "";
 
   return (
-    <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-3">
-      <p className="text-sm font-semibold">Final Verification</p>
-      <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-4">
-        <span className="rounded-xl bg-muted/50 p-2">Shop<br /><b>{shopName}</b></span>
-        <span className="rounded-xl bg-muted/50 p-2">Date<br /><b>{date}</b></span>
-        <span className="rounded-xl bg-muted/50 p-2">Verified<br /><b>{d.verified}/{d.total}</b></span>
-        <span className="rounded-xl bg-muted/50 p-2">Pending<br /><b>{d.pending}</b></span>
+    <section className="space-y-3 rounded-xl border border-border/60 bg-card p-3 shadow-sm">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Final Verification</p>
+          <p className="truncate text-[11px] text-muted-foreground">Attach daily verification evidence</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{d.verified}/{d.total} verified</span>
       </div>
+      <p className="truncate text-[11px] text-muted-foreground">{shopName} · {date} · {d.pending} pending</p>
 
       {f ? (
-        <div className={cn("rounded-xl p-3 text-xs", d.status === "review_required" ? "bg-destructive/10" : "bg-emerald-500/10")}>
+        <div className={cn("rounded-xl border-l-2 bg-muted/40 p-3 text-xs", d.status === "review_required" ? "border-destructive" : "border-emerald-500")}>
           <p className={cn("flex items-center gap-1.5 font-semibold", d.status === "review_required" ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>
             {d.status === "review_required" ? <ShieldAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
             {d.status === "review_required" ? "Review Required — entries changed after Final Verification" : "Final Verified"}
@@ -118,14 +119,14 @@ export function DayFinalVerification({ shop, shopName, date, name }: { shop: str
           <input ref={gal} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           {preview ? (
             <div className="relative overflow-hidden rounded-xl border border-border">
-              <img src={preview} alt="Verification evidence" className="max-h-64 w-full object-contain bg-muted" />
+              <img src={preview} alt="Verification evidence" className="max-h-48 w-full bg-muted object-contain" />
               {busy === "upload" && <div className="absolute inset-0 flex items-center justify-center bg-background/70 text-xs font-semibold"><Loader2 className="mr-1 h-4 w-4 animate-spin" />Uploading…</div>}
               <button aria-label="Remove image" onClick={clear} className="absolute right-2 top-2 rounded-full bg-background/90 p-1"><X className="h-4 w-4" /></button>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" className="h-14 rounded-xl" onClick={() => cam.current?.click()}><Camera className="mr-1.5 h-4 w-4" />Take Photo</Button>
-              <Button variant="outline" className="h-14 rounded-xl" onClick={() => gal.current?.click()}><ImageIcon className="mr-1.5 h-4 w-4" />Choose from Gallery</Button>
+              <Button variant="outline" className="h-auto flex-col gap-1 rounded-xl py-3 text-xs" onClick={() => cam.current?.click()}><Camera className="h-5 w-5 text-primary" />Take Photo</Button>
+              <Button variant="outline" className="h-auto flex-col gap-1 rounded-xl py-3 text-xs" onClick={() => gal.current?.click()}><ImageIcon className="h-5 w-5 text-primary" />Choose Image</Button>
             </div>
           )}
           {preview && busy !== "upload" && <Button variant="ghost" size="sm" className="h-8" onClick={() => gal.current?.click()}>Replace image</Button>}
