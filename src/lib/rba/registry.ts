@@ -112,13 +112,13 @@ export const RBA_PAGES: RbaPage[] = [
     // Overview tab
     { key: "overview", label: "Overview", actions: ["view", "view_financial", "view_cash_received", "view_purchase", "view_remaining", "view_company", "view_closing"] },
     // Daily Entries tab
-    { key: "daily", label: "Daily Entries · Page", actions: ["view", "view_details", "view_payment_type", "view_edit_history", "share_entry", "export_entry", "view_invoice", "upload_invoice"] },
+    { key: "daily", label: "Daily Entries · Page", actions: ["view", "view_details", "view_payment_type", "view_edit_history", "share_entry", "export_entry", "view_invoice", "upload_invoice", "view_same_shop_entries", "view_same_shop_balance"] },
     { key: "daily_export", label: "Daily Entries · Export & Sharing", actions: ["export_pdf", "export_images", "share_statement"] },
     { key: "purchases", label: "Daily Entries · Purchases", actions: ["create_cash", "create_bank", "create_due", "create", "edit", "edit_others", "change_payment", "edit_amount", "edit_date", "void", "void_others"] },
     { key: "cash", label: "Daily Entries · Money Received", actions: ["view", "create_own", "request", "give", "confirm", "dispute"] },
     { key: "returns", label: "Daily Entries · Cash Return", actions: ["view", "create", "confirm", "dispute"] },
     // Verification tab
-    { key: "verification", label: "Verification", actions: ["view", "view_queue", "view_reconciliation", "verify_purchase", "verify_cash", "verify_return", "verify", "bulk", "reject", "request_correction", "override"] },
+    { key: "verification", label: "Verification", actions: ["view", "view_queue", "view_reconciliation", "verify_purchase", "verify_cash", "verify_return", "verify", "bulk", "reject", "request_correction", "override", "assigned_only"] },
     { key: "closing", label: "Verification · Closing", actions: ["view_status", "review", "close", "view_locked", "reopen"] },
     // History tab
     { key: "history", label: "History", actions: ["view", "view_transactions", "view_own", "view_others", "view_edit", "view_verification", "view_closing", "export_pdf", "export_images", "share_transaction", "share_statement", "print"] },
@@ -168,6 +168,7 @@ export const PM_LABEL: Record<string, string> = {
   [P + "overview.view_purchase"]: "View Purchase Summary", [P + "overview.view_remaining"]: "View Remaining Cash Balance", [P + "overview.view_company"]: "View Company-wise Summary", [P + "overview.view_closing"]: "View Daily Closing Status",
   [P + "daily.view"]: "View Daily Entries Tab", [P + "daily.view_details"]: "View Transaction Details", [P + "daily.view_payment_type"]: "View Payment Type", [P + "daily.view_edit_history"]: "View Entry Edit History",
   [P + "daily.share_entry"]: "Share Individual Entry", [P + "daily.export_entry"]: "Export Individual Entry", [P + "daily.view_invoice"]: "View Invoice Attachment", [P + "daily.upload_invoice"]: "Upload / Replace Invoice",
+  [P + "daily.view_same_shop_entries"]: "View Other Purchasers' Entries (same Shop)", [P + "daily.view_same_shop_balance"]: "View Other Purchasers' Cash Balance (same Shop)",
   [P + "daily_export.export_pdf"]: "Export PDF", [P + "daily_export.export_images"]: "Export Images", [P + "daily_export.share_statement"]: "Share Filtered Statement",
   [P + "purchases.create_cash"]: "Create Cash Purchase", [P + "purchases.create_bank"]: "Create Bank Purchase", [P + "purchases.create_due"]: "Create Due Purchase",
   [P + "purchases.create"]: "Create Purchase (any type, assigned shops — older roles)",
@@ -178,7 +179,7 @@ export const PM_LABEL: Record<string, string> = {
   [P + "verification.view"]: "View Verification Tab", [P + "verification.view_queue"]: "View Verification Queue", [P + "verification.view_reconciliation"]: "View Reconciliation Summary",
   [P + "verification.verify_purchase"]: "Verify Purchase Entries", [P + "verification.verify_cash"]: "Verify Money Received", [P + "verification.verify_return"]: "Verify Cash Return",
   [P + "verification.verify"]: "Verify (all types, assigned purchasers — older roles)", [P + "verification.bulk"]: "Bulk Verify Eligible Entries", [P + "verification.reject"]: "Reject Entries",
-  [P + "verification.request_correction"]: "Request Entry Correction", [P + "verification.override"]: "Admin Verification Override (Admin-only)",
+  [P + "verification.request_correction"]: "Request Entry Correction", [P + "verification.override"]: "Admin Verification Override (Admin-only)", [P + "verification.assigned_only"]: "Verify Only Assigned Purchasers",
   [P + "closing.view_status"]: "View Daily Closing Status", [P + "closing.review"]: "Daily Reconciliation Review", [P + "closing.close"]: "Close & Lock Day", [P + "closing.view_locked"]: "View Locked Ledger", [P + "closing.reopen"]: "Reopen Locked Day (Admin-only)",
   [P + "history.view"]: "View History Tab", [P + "history.view_transactions"]: "View Transaction History", [P + "history.view_own"]: "View Own Entry History", [P + "history.view_others"]: "View Other Authorized History",
   [P + "history.view_edit"]: "View Edit History", [P + "history.view_verification"]: "View Verification History", [P + "history.view_closing"]: "View Daily Closing History",

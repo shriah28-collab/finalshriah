@@ -8782,6 +8782,10 @@ export type Database = {
         Args: { _p: string; _shop: string; _uid: string }
         Returns: boolean
       }
+      pm_can_view_ledger_base: {
+        Args: { _p: string; _shop: string; _uid: string }
+        Returns: boolean
+      }
       pm_cancel_return: {
         Args: { _id: string; _reason: string }
         Returns: undefined
