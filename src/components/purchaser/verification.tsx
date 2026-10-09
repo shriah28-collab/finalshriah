@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, RotateCcw, ShieldAlert, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +17,7 @@ import {
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { PurchaseDialog, ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
-import { DayFinalVerification, DayProgress, useDayVerification } from "@/components/purchaser/day-final-verification";
+import { DayFinalVerification, useDayVerification } from "@/components/purchaser/day-final-verification";
 
 const TONE = { ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400", bad: "bg-destructive/10 text-destructive", muted: "bg-muted text-muted-foreground" };
 const Badge = ({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) => <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", TONE[tone])}>{children}</span>;
@@ -125,7 +127,7 @@ export function VerificationTab({ headerShop = "" }: { headerShop?: string }) {
       label: hasOwn ? "Override reason (required for your own entries)" : "Note (optional)", required: hasOwn, action: `Verify ${ids.length} entries`, ok: "Bulk verification finished", fn: (x: string) => go(x) });
   };
 
-  const empty = (msg: string) => <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">{msg}</p>;
+  const empty = (msg: string) => <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">{msg}</p>;
   if (!shopOpts.length) return <div className="space-y-4">{empty("No shops have been assigned to you for verification. Ask an Admin to add you in Manage Verifiers or give your role Shop-wise Verification Access.")}</div>;
 
   const total = statuses.length; const nVer = statuses.filter((s) => s === "verified").length;
@@ -283,17 +285,22 @@ function PurchaseCard({ p, cName, locked, canVerify, canBulk, own, isAdmin, pick
   const vTone = p.verification_status === "verified" ? (p.admin_override ? "warn" : "ok") : pending ? "muted" : "bad";
   const openInvoice = async () => { try { window.open(await invoiceUrl(p.invoice_path!), "_blank", "noopener"); } catch (x) { toast.error(friendlyLedgerError(x)); } };
   return (
-    <div className="rounded-2xl border border-border/60 bg-card p-3 text-sm">
-      <div className="flex items-start gap-2">
-        {canBulk && pending && !locked && (isAdmin || !own) && <input type="checkbox" aria-label="Select entry" className="mt-1 h-4 w-4" checked={picked} onChange={(e) => onPick(e.target.checked)} />}
+    <div className={cn("rounded-xl border bg-card p-3 text-sm shadow-sm transition", picked ? "border-primary/50 ring-1 ring-primary/30" : "border-border/60")}>
+      <div className="flex items-start gap-2.5">
+        {canBulk && pending && !locked && (isAdmin || !own) && <input type="checkbox" aria-label="Select entry" className="mt-1 h-4 w-4 shrink-0 accent-[var(--primary)]" checked={picked} onChange={(e) => onPick(e.target.checked)} />}
         <button className="min-w-0 flex-1 text-left" onClick={() => setOpen((o) => !o)}>
-          <p className="flex flex-wrap items-center gap-1.5 font-semibold">{cName(p.company_id)} · {formatSAR(p.amount_halalas)}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
+            <p className="truncate font-semibold">{cName(p.company_id)}</p>
+            <p className="font-display text-[15px] font-semibold tabular-nums">{formatSAR(p.amount_halalas)}</p>
+          </div>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{ctx.name(p.purchaser_user_id)} · {formatPmTime(p.created_at)}{p.invoice_number ? ` · #${p.invoice_number}` : ""}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            <Badge tone={vTone as any}>{p.verification_status === "verified" && <CheckCircle2 className="-mt-px mr-0.5 inline h-2.5 w-2.5" />}{p.admin_override && p.verification_status === "verified" ? "Admin Override Verified" : needsFix ? "Correction Required" : VERIFY_LABEL[p.verification_status]}</Badge>
             {p.owner_type === "admin" ? <Badge tone="warn">Admin Own Entry</Badge> : p.created_by !== p.purchaser_user_id && <Badge tone="muted">Added by Admin</Badge>}
-            <Badge tone={vTone as any}>{p.admin_override && p.verification_status === "verified" ? "Admin Override Verified" : needsFix ? "Correction Required" : VERIFY_LABEL[p.verification_status]}</Badge>
             {locked && <Badge tone="ok">Locked</Badge>}
-          </p>
-          <p className="text-[11px] text-muted-foreground">{ctx.name(p.purchaser_user_id)} · {ctx.shopName(p.shop_id)} · {p.business_date} {formatPmTime(p.created_at)}{p.invoice_number ? ` · #${p.invoice_number}` : ""}</p>
-          {needsFix && p.verification_note && <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Reason: {p.verification_note}</p>}
+            <span className="truncate text-[10px] text-muted-foreground">{ctx.shopName(p.shop_id)}</span>
+          </div>
+          {needsFix && p.verification_note && <p className="mt-1.5 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Reason: {p.verification_note}</p>}
         </button>
         <ChevronDown className={cn("mt-1 h-4 w-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
       </div>
@@ -306,7 +313,7 @@ function PurchaseCard({ p, cName, locked, canVerify, canBulk, own, isAdmin, pick
           <AuditList rows={audit} />
         </div>
       )}
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-2 flex flex-wrap justify-end gap-1.5 empty:hidden">
         {canVerify && pending && !locked && (!own || isAdmin) && <>
           <Button size="sm" className="h-8 rounded-lg" onClick={onVerify}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />{own ? "Verify (override)" : "Verify"}</Button>
           <Button size="sm" variant="ghost" className="h-8 rounded-lg text-destructive" onClick={() => onReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
@@ -344,8 +351,8 @@ function CashList({ title, rows, kind, canVerify = false, locked, onReason }: { 
   const isAdmin = !!ctx.acc?.is_admin;
   return (
     <section className="space-y-2">
-      <p className="text-sm font-semibold">{title} ({rows.length})</p>
-      <p className="text-[11px] text-muted-foreground">Cash movements are verified through their own confirmation: the Purchaser confirms received cash, the Manager counts and confirms returns. Only confirmed movements count in the balance.</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title} · {rows.length}</p>
+      <p className="hidden text-[11px] text-muted-foreground">Cash movements are verified through their own confirmation: the Purchaser confirms received cash, the Manager counts and confirms returns. Only confirmed movements count in the balance.</p>
       {!rows.length ? <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">None for these filters.</p>
         : rows.map((r) => {
           const ret = kind === "return" ? (r as CashReturn) : null;
