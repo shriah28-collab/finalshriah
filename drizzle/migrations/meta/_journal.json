@@ -295,6 +295,13 @@
       "when": 1791515650652,
       "tag": "0041_pm_self_money_received",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1791516532126,
+      "tag": "0042_pm_all_keys_cash_create_own",
+      "breakpoints": true
     }
   ]
 }
