@@ -114,7 +114,7 @@ export const RBA_PAGES: RbaPage[] = [
     // Daily Entries tab
     { key: "daily", label: "Daily Entries · Page", actions: ["view", "view_details", "view_payment_type", "view_edit_history", "share_entry", "export_entry", "view_invoice", "upload_invoice"] },
     { key: "purchases", label: "Daily Entries · Purchases", actions: ["create_cash", "create_bank", "create_due", "create", "edit", "edit_others", "change_payment", "edit_amount", "edit_date", "void", "void_others"] },
-    { key: "cash", label: "Daily Entries · Money Received", actions: ["view", "request", "give", "confirm", "dispute"] },
+    { key: "cash", label: "Daily Entries · Money Received", actions: ["view", "create_own", "request", "give", "confirm", "dispute"] },
     { key: "returns", label: "Daily Entries · Cash Return", actions: ["view", "create", "confirm", "dispute"] },
     // Verification tab
     { key: "verification", label: "Verification", actions: ["view", "view_queue", "view_reconciliation", "verify_purchase", "verify_cash", "verify_return", "verify", "bulk", "reject", "request_correction", "override"] },
@@ -171,7 +171,7 @@ export const PM_LABEL: Record<string, string> = {
   [P + "purchases.create"]: "Create Purchase (any type, assigned shops — older roles)",
   [P + "purchases.edit"]: "Edit Own Eligible Entries", [P + "purchases.edit_others"]: "Edit Other Authorized Entries", [P + "purchases.change_payment"]: "Change Payment Type",
   [P + "purchases.edit_amount"]: "Edit Entry Amount", [P + "purchases.edit_date"]: "Edit Entry Date", [P + "purchases.void"]: "Delete / Void Own Entries", [P + "purchases.void_others"]: "Delete / Void Other Entries",
-  [P + "cash.view"]: "View Money Received", [P + "cash.request"]: "Request Cash", [P + "cash.give"]: "Create / Give Cash Transfer", [P + "cash.confirm"]: "Confirm Money Received", [P + "cash.dispute"]: "Dispute Money Received",
+  [P + "cash.view"]: "View Money Received", [P + "cash.create_own"]: "Create Own Money Received", [P + "cash.request"]: "Request Cash", [P + "cash.give"]: "Create / Give Cash Transfer", [P + "cash.confirm"]: "Confirm Money Received", [P + "cash.dispute"]: "Dispute Money Received",
   [P + "returns.view"]: "View Cash Return", [P + "returns.create"]: "Submit Cash Return", [P + "returns.confirm"]: "Confirm Cash Return", [P + "returns.dispute"]: "Dispute Cash Return",
   [P + "verification.view"]: "View Verification Tab", [P + "verification.view_queue"]: "View Verification Queue", [P + "verification.view_reconciliation"]: "View Reconciliation Summary",
   [P + "verification.verify_purchase"]: "Verify Purchase Entries", [P + "verification.verify_cash"]: "Verify Money Received", [P + "verification.verify_return"]: "Verify Cash Return",

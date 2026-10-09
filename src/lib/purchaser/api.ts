@@ -42,7 +42,7 @@ export function usePmAccess() {
 
 export function useCompanies(enabled = true) {
   return useQuery<PmCompany[]>({
-    queryKey: ["pm", "companies"], enabled,
+    queryKey: ["pm", "companies"], enabled, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true, refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await sb.from("purchaser_companies").select("*").order("name");
       if (error) throw error;
