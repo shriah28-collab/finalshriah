@@ -330,6 +330,13 @@
       "when": 1791527994794,
       "tag": "0046_pm_shop_shared_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1791555472380,
+      "tag": "0047_pm_shared_ledger_activation_fix",
+      "breakpoints": true
     }
   ]
 }

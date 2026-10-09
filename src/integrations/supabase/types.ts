@@ -8886,6 +8886,7 @@ export type Database = {
       pm_has_resp: { Args: { _resp: string; _uid: string }; Returns: boolean }
       pm_is_admin: { Args: { _uid: string }; Returns: boolean }
       pm_ledger_close_check: { Args: { _ledger: string }; Returns: Json }
+      pm_ledger_has_movements: { Args: { _ledger: string }; Returns: boolean }
       pm_ledger_status: { Args: { _ledger: string }; Returns: Json }
       pm_ledger_totals: { Args: { _ledger: string }; Returns: Json }
       pm_list_shops: {
