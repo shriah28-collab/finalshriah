@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pmEffective } from "./registry";
-import { pmExportAccess } from "../purchaser/export-access";
+import { pmExportAccess, pmShareName } from "../purchaser/export-access";
 
 describe("Purchaser Management permission dependencies", () => {
   it("Create Cash Purchase does not work without View Daily Entries Tab", () => {
@@ -73,4 +73,9 @@ describe("Shared statement export permissions", () => {
   it("Admin retains both formats", () => {
     expect(pmExportAccess([], true)).toMatchObject({ pdf: true, images: true });
   });
+});
+
+describe("Share file naming", () => {
+  it("uses shop and business date", () => { expect(pmShareName("Azzouz", "2026-10-08")).toBe("Azzouz Purchase 8-10-26"); });
+  it("multiple shops and ranges", () => { expect(pmShareName("", "2026-10-08", "2026-10-09")).toBe("All Shops Purchase 8-10-26 to 9-10-26"); });
 });

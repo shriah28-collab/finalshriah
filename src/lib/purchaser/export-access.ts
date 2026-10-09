@@ -9,3 +9,10 @@ export function pmExportAccess(keys: Iterable<string>, admin = false, scope: "st
   const share = admin || (scope === "statement" && g.has("history.share_statement")) || (daily && g.has("daily_export.share_statement")) || (scope === "entry" && g.has("daily.share_entry"));
   return { pdf, images, share, print: admin || (scope !== "daily" && g.has("history.print")), any: pdf || images };
 }
+
+/** "{Shop} Purchase D-M-YY" (business date, not generation date). Filesystem-invalid characters removed. */
+export function pmShareName(shop: string, date: string, to?: string) {
+  const d = (s: string) => { const [y, m, dd] = s.split("-"); return `${+dd}-${+m}-${y.slice(2)}`; };
+  const name = (shop || "All Shops").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "All Shops";
+  return `${name} Purchase ${d(date)}${to && to !== date ? ` to ${d(to)}` : ""}`;
+}

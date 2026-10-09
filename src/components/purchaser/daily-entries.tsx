@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ExportDialog } from "@/components/purchaser/reports";
 import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { toast } from "sonner";
-import { pmExportAccess } from "@/lib/purchaser/export-access";
+import { pmExportAccess, pmShareName } from "@/lib/purchaser/export-access";
 import { showPermissionWarning } from "@/lib/permission-warning";
 import {
   AlertTriangle, CalendarDays, ArrowDownCircle, ArrowUpCircle, Building2, CheckCircle2, ChevronDown, FileImage, HandCoins, Hourglass, ChevronRight, Download, Lock, PackagePlus, Pencil, Plus, Search, Share2, Trash2, SlidersHorizontal, Wallet, XCircle,
@@ -176,21 +176,43 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const entryExportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin, "entry");
   const ownerLabel = pur ? ctx.name(pur) : canPickPurchaser ? (ctx.acc?.is_admin ? "All authorized ledgers" : "My purchasers") : ctx.name(ctx.me);
   const openExport = (entry?: Entry) => {
-    if (entry ? !entryExportRights.any : !exportRights.any) { showPermissionWarning({ message: entry ? "Export is restricted. Your role needs Export Individual Entry, Export PDF or Export Images." : "Filtered export is restricted. Ask an admin to enable Export PDF or Export Images in Rules By Ahsan → Purchaser Management → Daily Entries → Export & Sharing." }); return; }
+    if (entry ? !entryExportRights.any : !exportRights.any) { showPermissionWarning({ message: entry ? "Export is restricted. Your role needs Export Individual Entry, Export PDF or Export Images." : "Sharing is restricted. Ask an admin to enable Export PDF or Export Images in Rules By Ahsan → Purchaser Management → Daily Entries → Export & Sharing." }); return; }
     const rows = entries.filter((x) => x.kind !== "request" && (!entry || x.id === entry.id && x.kind === entry.kind));
     if (!rows.length) { toast.message("No transactions found for the selected filters."); return; }
-    setExportScope(entry ? "entry" : "daily");
-    setChooseExport(false);
     const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
     const pv = cnt("purchase", ["valid"]); const ps = (t: string) => pv.filter((x) => (x.raw.payment_type ?? "cash") === t).reduce((a, x) => a + x.amount, 0);
     const filters = [shop ? `Shop: ${ctx.shopName(shop)}` : "", pur ? `Purchaser: ${ctx.name(pur)}` : "", sub !== "all" ? `Type: ${SUBS.find((x) => x[0] === sub)?.[1]}` : "", status ? `Status: ${STATUS_LABEL[status]}` : "", pay ? `Payment: ${pay}` : "", q ? `Search: "${q}"` : "", `Sort: ${SORTS.find((x) => x[0] === sort)?.[1]}`].filter(Boolean);
-    setExp({
+    const inp: PdfInput = {
       title: "Daily Entries Statement", subtitle: `Business date ${date} · Ledger: ${ownerLabel} · Shop: ${shop ? ctx.shopName(shop) : "All authorized shops"}`, filters,
       summary: [["Entries", String(rows.length)], ["Cash Received (confirmed)", formatSAR(cnt("transfer", ["confirmed"]).reduce((a, x) => a + x.amount, 0))], ["Cash Purchase", formatSAR(ps("cash"))], ["Bank Purchase", formatSAR(ps("bank"))], ["Due Purchase", formatSAR(ps("due"))], ["Total Purchase", formatSAR(ps("cash") + ps("bank") + ps("due"))], ["Cash Returned (confirmed)", formatSAR(cnt("return", ["confirmed"]).reduce((a, x) => a + x.amount, 0))]],
       head: ["Time", "Type", "Company / Source", "Payment", "Amount", "Status", "Created by"], rightCols: [4],
       body: rows.map((x) => [formatPmTime(x.at), KIND_META[x.kind].label, x.who, x.kind === "purchase" ? (x.raw.payment_type ?? "cash").toUpperCase() : "—", formatSAR(x.amount), x.kind === "purchase" && x.status === "valid" ? (x.raw.admin_override ? "Override Verified" : VERIFY_LABEL[x.raw.verification_status]) : STATUS_LABEL[x.status], ctx.name(x.by)]),
       fileName: `PM_Daily_${safeName(ownerLabel)}_${date}.pdf`,
-    });
+    };
+    if (entry) { setExportScope("entry"); setExp(inp); return; }
+    const shopIds = [...new Set(rows.map((x) => x.raw.shop_id).filter(Boolean))];
+    const base = pmShareName(shop ? ctx.shopName(shop) : shopIds.length === 1 ? ctx.shopName(shopIds[0]) : "All Shops", date);
+    const job = { inp: { ...inp, fileName: `${base}.pdf` }, base };
+    if (exportRights.pdf && exportRights.images) { setPickFmt(job); return; }
+    void runShare(job, exportRights.pdf ? "pdf" : "images");
+  };
+  const [pickFmt, setPickFmt] = useState<{ inp: PdfInput; base: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
+    setPickFmt(null); setSharing(true);
+    try {
+      const files = fmt === "pdf"
+        ? [new File([buildPmPdf(job.inp)], `${job.base}.pdf`, { type: "application/pdf" })]
+        : (await statementImages(job.inp, ownerLabel, date, job.base)).map((f, i, a) => new File([f], a.length > 1 ? `${job.base} - ${i + 1}.png` : `${job.base}.png`, { type: "image/png" }));
+      const nav: any = navigator;
+      if (exportRights.share && nav.canShare?.({ files })) {
+        try { await nav.share({ files, title: job.base }); } catch (e: any) { if (e?.name !== "AbortError") throw e; }
+        return;
+      }
+      for (const f of files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+      toast.message(exportRights.share ? "Sharing isn't supported on this device — file saved. Share it from your Downloads." : "File saved. Your role doesn't include Share Filtered Statement.");
+    } catch (e: any) { toast.error(`Could not create the file: ${e?.message ?? e}`); }
+    finally { setSharing(false); }
   };
   // Remaining uses the authoritative ledger balance — only when exactly one ledger (owner + shop) is in view.
   const owner = pur || (!canPickPurchaser || ctx.acc?.is_admin ? ctx.me ?? "" : "");
@@ -222,7 +244,7 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
           <SlidersHorizontal className="h-4 w-4" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
         </Button>
-        <Button onClick={() => openExport()} disabled={isLoading} aria-label="Export" title={exportRights.any || entryExportRights.any ? "Export filtered entries" : "Export restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Download className="h-4 w-4" /><span>Export</span></Button>
+        <Button onClick={() => openExport()} disabled={isLoading || sharing} aria-label="Share" title={exportRights.any ? "Share filtered entries" : "Share restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{sharing ? "…" : "Share"}</span></Button>
       </div>
 
       <PendingInbox />
@@ -243,6 +265,15 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
           <DialogHeader><DialogTitle>Export Individual Entry</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Your role permits individual exports. Export PDF or Export Images is required for a combined filtered statement.</p>
           {entries.filter((e) => e.kind !== "request").map((e) => <Button key={e.kind + e.id} variant="outline" className="h-auto justify-between gap-2 py-2 text-left" onClick={() => openExport(e)}><span className="min-w-0 truncate">{e.who}</span><span className="shrink-0 tabular-nums">{formatSAR(e.amount)}</span></Button>)}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!pickFmt} onOpenChange={(o) => !o && setPickFmt(null)}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader><DialogTitle>Share {pickFmt?.base}</DialogTitle></DialogHeader>
+          <div className="grid gap-2">
+            <Button onClick={() => pickFmt && runShare(pickFmt, "pdf")}><Share2 className="h-4 w-4" />Share as PDF</Button>
+            <Button variant="outline" onClick={() => pickFmt && runShare(pickFmt, "images")}><FileImage className="h-4 w-4" />Share as Images</Button>
+          </div>
         </DialogContent>
       </Dialog>
       <ExportDialog input={exp} scope={exportScope} onClose={() => setExp(null)} owner={ownerLabel} range={date} summary={exp?.summary ?? []} status="Filtered daily statement" />
