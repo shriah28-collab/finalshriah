@@ -30,13 +30,34 @@ describe("Create Own Money Received", () => {
   });
 });
 
+describe("Daily Entries Export & Sharing permissions", () => {
+  it("Daily PDF works without History tab or View All", () => {
+    const keys = pmEffective(["view", "daily.view", "daily_export.export_pdf"], true);
+    expect(pmExportAccess(keys, false, "daily")).toMatchObject({ pdf: true, images: false, share: false });
+  });
+  it("Daily keys need View Daily Entries", () => {
+    expect(pmExportAccess(pmEffective(["daily_export.export_pdf"], true), false, "daily").any).toBe(false);
+  });
+  it("Daily keys do not grant History export, and History keys do not grant Daily export", () => {
+    expect(pmExportAccess(["daily.view", "daily_export.export_pdf"]).pdf).toBe(false);
+    expect(pmExportAccess(["daily.view", "history.export_pdf"], false, "daily").pdf).toBe(false);
+  });
+  it("Share Filtered Statement is separate from formats", () => {
+    expect(pmExportAccess(["daily.view", "daily_export.export_images", "daily_export.share_statement"], false, "daily")).toMatchObject({ images: true, pdf: false, share: true });
+  });
+  it("multi-role union grants both formats", () => {
+    const union = [...["daily.view", "daily_export.export_pdf"], ...["daily.view", "daily_export.export_images"]];
+    expect(pmExportAccess(union, false, "daily")).toMatchObject({ pdf: true, images: true });
+  });
+});
+
 describe("Shared statement export permissions", () => {
-  it("PDF works from Daily Entries without History, View All or a purchaser assignment", () => {
-    const keys = pmEffective(["view", "daily.view", "history.export_pdf"], true);
+  it("History PDF works without View All", () => {
+    const keys = pmEffective(["view", "history.view", "history.export_pdf"], true);
     expect(pmExportAccess(keys)).toMatchObject({ pdf: true, images: false });
   });
   it("image export works without granting PDF export", () => {
-    expect(pmExportAccess(pmEffective(["view", "daily.view", "history.export_images"], true))).toMatchObject({ pdf: false, images: true });
+    expect(pmExportAccess(pmEffective(["view", "history.view", "history.export_images"], true))).toMatchObject({ pdf: false, images: true });
   });
   it("both saved format keys allow both formats", () => {
     expect(pmExportAccess(["history.export_pdf", "history.export_images"])).toMatchObject({ pdf: true, images: true });

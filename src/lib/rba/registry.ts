@@ -113,6 +113,7 @@ export const RBA_PAGES: RbaPage[] = [
     { key: "overview", label: "Overview", actions: ["view", "view_financial", "view_cash_received", "view_purchase", "view_remaining", "view_company", "view_closing"] },
     // Daily Entries tab
     { key: "daily", label: "Daily Entries · Page", actions: ["view", "view_details", "view_payment_type", "view_edit_history", "share_entry", "export_entry", "view_invoice", "upload_invoice"] },
+    { key: "daily_export", label: "Daily Entries · Export & Sharing", actions: ["export_pdf", "export_images", "share_statement"] },
     { key: "purchases", label: "Daily Entries · Purchases", actions: ["create_cash", "create_bank", "create_due", "create", "edit", "edit_others", "change_payment", "edit_amount", "edit_date", "void", "void_others"] },
     { key: "cash", label: "Daily Entries · Money Received", actions: ["view", "create_own", "request", "give", "confirm", "dispute"] },
     { key: "returns", label: "Daily Entries · Cash Return", actions: ["view", "create", "confirm", "dispute"] },
@@ -167,6 +168,7 @@ export const PM_LABEL: Record<string, string> = {
   [P + "overview.view_purchase"]: "View Purchase Summary", [P + "overview.view_remaining"]: "View Remaining Cash Balance", [P + "overview.view_company"]: "View Company-wise Summary", [P + "overview.view_closing"]: "View Daily Closing Status",
   [P + "daily.view"]: "View Daily Entries Tab", [P + "daily.view_details"]: "View Transaction Details", [P + "daily.view_payment_type"]: "View Payment Type", [P + "daily.view_edit_history"]: "View Entry Edit History",
   [P + "daily.share_entry"]: "Share Individual Entry", [P + "daily.export_entry"]: "Export Individual Entry", [P + "daily.view_invoice"]: "View Invoice Attachment", [P + "daily.upload_invoice"]: "Upload / Replace Invoice",
+  [P + "daily_export.export_pdf"]: "Export PDF", [P + "daily_export.export_images"]: "Export Images", [P + "daily_export.share_statement"]: "Share Filtered Statement",
   [P + "purchases.create_cash"]: "Create Cash Purchase", [P + "purchases.create_bank"]: "Create Bank Purchase", [P + "purchases.create_due"]: "Create Due Purchase",
   [P + "purchases.create"]: "Create Purchase (any type, assigned shops — older roles)",
   [P + "purchases.edit"]: "Edit Own Eligible Entries", [P + "purchases.edit_others"]: "Edit Other Authorized Entries", [P + "purchases.change_payment"]: "Change Payment Type",
@@ -195,7 +197,7 @@ export const PM_LABEL: Record<string, string> = {
 /** Tab groups in the role editor, in display order. `parent` = the tab's View key every other key needs. */
 export const PM_GROUPS: { id: string; label: string; parent: string; features: string[] }[] = [
   { id: "overview", label: "Overview Tab", parent: P + "overview.view", features: ["overview"] },
-  { id: "daily", label: "Daily Entries Tab", parent: P + "daily.view", features: ["daily", "purchases", "cash", "returns"] },
+  { id: "daily", label: "Daily Entries Tab", parent: P + "daily.view", features: ["daily", "daily_export", "purchases", "cash", "returns"] },
   { id: "verification", label: "Verification Tab", parent: P + "verification.view", features: ["verification", "closing"] },
   { id: "history", label: "History Tab", parent: P + "history.view", features: ["history", "audit"] },
   { id: "management", label: "Management Tab", parent: P + "management.view", features: ["management", "companies", "assignments", "shop_scope", "settings", "profile", "purchasers", "ledger"] },

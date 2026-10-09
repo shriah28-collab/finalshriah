@@ -272,7 +272,7 @@ function TxDetail({ r, onClose, cMap, ledger }: { r: Row | null; onClose: () => 
   );
 }
 
-export function ExportDialog({ input, onClose, owner, range, summary, status, scope = "statement" }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string; scope?: "statement" | "entry" }) {
+export function ExportDialog({ input, onClose, owner, range, summary, status, scope = "statement" }: { input: PdfInput | null; onClose: () => void; owner: string; range: string; summary: [string, string][]; status: string; scope?: "statement" | "entry" | "daily" }) {
   const [phone, setPhone] = useState(""); const [imgs, setImgs] = useState<File[] | null>(null); const [busy, setBusy] = useState(false);
   const { data: acc, error: accessError } = usePmAccess();
   const rights = pmExportAccess(acc?.keys ?? [], !!acc?.is_admin, scope);
