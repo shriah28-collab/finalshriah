@@ -79,3 +79,10 @@ describe("Share file naming", () => {
   it("uses shop and business date", () => { expect(pmShareName("Azzouz", "2026-10-08")).toBe("Azzouz Purchase 8-10-26"); });
   it("multiple shops and ranges", () => { expect(pmShareName("", "2026-10-08", "2026-10-09")).toBe("All Shops Purchase 8-10-26 to 9-10-26"); });
 });
+
+import { pickHeaderShop } from "../purchaser/header-shop";
+describe("Header shop selection", () => {
+  it("restores a saved shop that is still authorized", () => { expect(pickHeaderShop("b", ["a", "b"])).toBe("b"); });
+  it("drops a saved shop that is no longer authorized", () => { expect(pickHeaderShop("x", ["a", "b"])).toBe("a"); });
+  it("no shops gives no selection", () => { expect(pickHeaderShop("x", [])).toBe(""); });
+});

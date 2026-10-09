@@ -131,12 +131,15 @@ const KIND_META: Record<Kind, { label: string; icon: any; tone: string }> = {
 type Filters = { date: string; shop: string; pur: string; sub: (typeof SUBS)[number][0]; status: string; sort: string; pay: string };
 const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highest amount"], ["low", "Lowest amount"]] as const;
 
-export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
+export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: ReactNode; headerShop?: string; onHeaderShop?: (id: string) => void }) {
   const ctx = usePmCtx();
   const { data: companies = [] } = useCompanies();
   const cMap = useMemo(() => new Map(companies.map((c) => [c.id, c.name])), [companies]);
   const defaults: Filters = { date: riyadhToday(), shop: "", pur: "", sub: "all", status: "", sort: "new", pay: "" };
   const [f, setF] = useState<Filters>(defaults);
+  // Header Shop selector drives the Shop filter so totals, entries and Share always use one Shop.
+  useEffect(() => { if (headerShop !== undefined) setF((p) => (p.shop === headerShop ? p : { ...p, shop: headerShop })); }, [headerShop]);
+  const applyF = (n: Filters) => { setF(n); if (onHeaderShop && n.shop && n.shop !== headerShop) onHeaderShop(n.shop); };
   const { date, shop, pur, sub, status, sort, pay } = f;
   const [q, setQ] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -198,6 +201,11 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   };
   const [pickFmt, setPickFmt] = useState<{ inp: PdfInput; base: string } | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [ready, setReady] = useState<{ files: File[]; base: string; unsupported: boolean; summary: string } | null>(null);
+  const shareFiles = async (files: File[], base: string) => {
+    try { await (navigator as any).share({ files, title: base }); setReady(null); }
+    catch (e: any) { if (e?.name === "AbortError") { setReady(null); return; } throw e; }
+  };
   const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
     setPickFmt(null); setSharing(true);
     try {
@@ -205,12 +213,11 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
         ? [new File([buildPmPdf(job.inp)], `${job.base}.pdf`, { type: "application/pdf" })]
         : (await statementImages(job.inp, ownerLabel, date, job.base)).map((f, i, a) => new File([f], a.length > 1 ? `${job.base} - ${i + 1}.png` : `${job.base}.png`, { type: "image/png" }));
       const nav: any = navigator;
-      if (exportRights.share && nav.canShare?.({ files })) {
-        try { await nav.share({ files, title: job.base }); } catch (e: any) { if (e?.name !== "AbortError") throw e; }
-        return;
-      }
-      for (const f of files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
-      toast.message(exportRights.share ? "Sharing isn't supported on this device — file saved. Share it from your Downloads." : "File saved. Your role doesn't include Share Filtered Statement.");
+      const summary = [job.base, ...job.inp.summary.map(([k, v]) => `${k}: ${v}`)].join("\n");
+      if (!nav.canShare?.({ files })) { setReady({ files, base: job.base, unsupported: true, summary }); return; }
+      // Images are drawn asynchronously; if the browser drops the tap permission, offer a one-tap "Share now".
+      try { await shareFiles(files, job.base); }
+      catch (e: any) { if (e?.name === "NotAllowedError") setReady({ files, base: job.base, unsupported: false, summary }); else throw e; }
     } catch (e: any) { toast.error(`Could not create the file: ${e?.message ?? e}`); }
     finally { setSharing(false); }
   };
@@ -276,8 +283,20 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
           </div>
         </DialogContent>
       </Dialog>
+      <Dialog open={!!ready} onOpenChange={(o) => !o && setReady(null)}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader><DialogTitle>{ready?.base}</DialogTitle></DialogHeader>
+          {ready?.unsupported ? <>
+            <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
+            <div className="grid gap-2">
+              <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>
+              <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
+            </div>
+          </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now</Button>}
+        </DialogContent>
+      </Dialog>
       <ExportDialog input={exp} scope={exportScope} onClose={() => setExp(null)} owner={ownerLabel} range={date} summary={exp?.summary ?? []} status="Filtered daily statement" />
-      <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
+      <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={applyF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
 
       <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /></Button>
