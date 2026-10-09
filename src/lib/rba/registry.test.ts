@@ -19,3 +19,12 @@ describe("Purchaser Management permission dependencies", () => {
     expect(pmEffective(["companies.view"], true).has("companies.view")).toBe(true);
   });
 });
+
+describe("Create Own Money Received", () => {
+  it("works when View Daily Entries Tab is on", () => {
+    expect(pmEffective(["view", "daily.view", "cash.create_own"], true).has("cash.create_own")).toBe(true);
+  });
+  it("is not granted by View All", () => {
+    expect(pmEffective(["view_all"], true).has("cash.create_own")).toBe(false);
+  });
+});
