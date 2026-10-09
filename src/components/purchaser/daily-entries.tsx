@@ -20,7 +20,7 @@ import {
 } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { NewPurchaseForm } from "@/components/purchaser/new-purchase-form";
-import { MoneyReceivedForm } from "@/components/purchaser/money-received-form";
+import { MoneyReceivedForm, useCashOwnShops } from "@/components/purchaser/money-received-form";
 import { AdminOwnReturnDialog, GiveCashDialog, PurchaseDialog, ReasonDialog, RequestCashDialog, ReturnCashDialog, ReviewReturnDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 
 export function BalanceCards({ b }: { b?: Balance }) {
@@ -158,7 +158,8 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
       .sort((a, b) => sort === "new" ? b.at.localeCompare(a.at) : sort === "old" ? a.at.localeCompare(b.at) : sort === "high" ? b.amount - a.amount : a.amount - b.amount);
   }, [data, sub, status, sort, ctx, cMap, q, pay]);
 
-  const shopOpts = [...new Set([...ctx.myShops, ...ctx.myPurchasers.flatMap((a) => a.shop_ids), ...(ctx.acc?.is_admin ? [...ctx.sMap.keys()] : [])])];
+  const { data: cashOwnShops = [] } = useCashOwnShops();
+  const shopOpts = [...new Set([...ctx.myShops, ...cashOwnShops, ...(ctx.acc?.entry_shops?.cash ?? []), ...(ctx.acc?.entry_shops?.bank ?? []), ...(ctx.acc?.entry_shops?.due ?? []), ...ctx.myPurchasers.flatMap((a) => a.shop_ids), ...(ctx.acc?.is_admin ? [...ctx.sMap.keys()] : [])])];
   const purOpts = ctx.acc?.is_admin || ctx.keys.has("ledger.view_all") ? ctx.purchaserAsg : ctx.myPurchasers;
 
   // Totals come from the same scoped records shown below (confirmed cash, valid purchases).
@@ -182,7 +183,9 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   // Remaining uses the authoritative ledger balance — only when exactly one ledger (owner + shop) is in view.
   const owner = pur || (!canPickPurchaser || ctx.acc?.is_admin ? ctx.me ?? "" : "");
   const isAdminOwn = !pur && !!ctx.acc?.is_admin;
-  const ownerShops = isAdminOwn ? ctx.allShops : ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? [];
+  // Own ledger shops: old assignment shops plus Rules By Ahsan Shop-wise Entry Access (purchases + Money Received).
+  const roleShops = owner && owner === ctx.me ? [...(ctx.acc?.entry_shops?.cash ?? []), ...(ctx.acc?.entry_shops?.bank ?? []), ...(ctx.acc?.entry_shops?.due ?? []), ...cashOwnShops] : [];
+  const ownerShops = isAdminOwn ? ctx.allShops : [...new Set([...(ctx.purchaserAsg.find((a) => a.user_id === owner)?.shop_ids ?? []), ...roleShops])];
   const balShop = shop || (ownerShops.length === 1 ? ownerShops[0] : "");
   const single = !!owner && !!balShop && (!isAdminOwn || !!shop || ownerShops.length === 1);
   const { data: bal } = useBalance(single ? owner : undefined, single ? balShop : undefined, date);
