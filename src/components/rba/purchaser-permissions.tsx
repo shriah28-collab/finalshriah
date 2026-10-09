@@ -16,7 +16,7 @@ const PAGE = RBA_PAGES.find((p) => p.key === "purchaser_mgmt")!;
 const VIEW_PAGE = "purchaser_mgmt.view";
 const VIEW_ALL = "purchaser_mgmt.view_all";
 const ICON: Record<string, any> = { overview: LayoutDashboard, daily: ListChecks, verification: ClipboardCheck, history: History, management: Settings2 };
-const SUB: Record<string, string> = { daily: "Page & Sharing", purchases: "Purchases", cash: "Money Received", returns: "Cash Return", verification: "Verification", closing: "Closing", history: "History & Export", audit: "Audit", management: "Tab", companies: "Companies", assignments: "Assignments", shop_scope: "Shop Assignments", settings: "Settings", profile: "Own Profile", purchasers: "Purchasers", ledger: "Ledgers", overview: "Overview" };
+const SUB: Record<string, string> = { daily: "Page & Sharing", daily_export: "Export & Sharing", purchases: "Purchases", cash: "Money Received", returns: "Cash Return", verification: "Verification", closing: "Closing", history: "History & Export", audit: "Audit", management: "Tab", companies: "Companies", assignments: "Assignments", shop_scope: "Shop Assignments", settings: "Settings", profile: "Own Profile", purchasers: "Purchasers", ledger: "Ledgers", overview: "Overview" };
 
 export type PmShopSel = { entry: Set<string>; verify: Set<string> };
 

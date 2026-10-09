@@ -170,16 +170,16 @@ export function DailyEntriesTab({ nav }: { nav?: ReactNode }) {
   const given = (data?.transfers ?? []).filter((t) => t.status === "confirmed").reduce((s, t) => s + t.amount_halalas, 0);
   const sumPay = (t: string) => (data?.purchases ?? []).filter((p) => p.status === "valid" && (p.payment_type ?? "cash") === t).reduce((s, p) => s + p.amount_halalas, 0);
   const [exp, setExp] = useState<PdfInput | null>(null);
-  const [exportScope, setExportScope] = useState<"statement" | "entry">("statement");
+  const [exportScope, setExportScope] = useState<"statement" | "entry" | "daily">("daily");
   const [chooseExport, setChooseExport] = useState(false);
-  const exportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin);
+  const exportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin, "daily");
   const entryExportRights = pmExportAccess(ctx.keys, !!ctx.acc?.is_admin, "entry");
   const ownerLabel = pur ? ctx.name(pur) : canPickPurchaser ? (ctx.acc?.is_admin ? "All authorized ledgers" : "My purchasers") : ctx.name(ctx.me);
   const openExport = (entry?: Entry) => {
-    if (entry ? !entryExportRights.any : !exportRights.any) { showPermissionWarning({ message: entry ? "Export is restricted. Your role needs Export Individual Entry, Export PDF or Export Images." : "Filtered export is restricted. Ask an admin to enable Export PDF or Export Images in Rules By Ahsan → Purchaser Management." }); return; }
+    if (entry ? !entryExportRights.any : !exportRights.any) { showPermissionWarning({ message: entry ? "Export is restricted. Your role needs Export Individual Entry, Export PDF or Export Images." : "Filtered export is restricted. Ask an admin to enable Export PDF or Export Images in Rules By Ahsan → Purchaser Management → Daily Entries → Export & Sharing." }); return; }
     const rows = entries.filter((x) => x.kind !== "request" && (!entry || x.id === entry.id && x.kind === entry.kind));
     if (!rows.length) { toast.message("No transactions found for the selected filters."); return; }
-    setExportScope(entry ? "entry" : "statement");
+    setExportScope(entry ? "entry" : "daily");
     setChooseExport(false);
     const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
     const pv = cnt("purchase", ["valid"]); const ps = (t: string) => pv.filter((x) => (x.raw.payment_type ?? "cash") === t).reduce((a, x) => a + x.amount, 0);
