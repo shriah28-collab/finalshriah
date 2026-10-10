@@ -121,7 +121,7 @@ export function PendingInbox() {
 }
 
 type Kind = "transfer" | "purchase" | "return" | "request";
-type Entry = { kind: Kind; id: string; amount: number; status: string; who: string; at: string; by: string; purchaser: string; shop: string; note: string | null; raw: any };
+export type Entry = { kind: Kind; id: string; amount: number; status: string; who: string; at: string; by: string; purchaser: string; shop: string; note: string | null; raw: any };
 const SUBS = [["all", "All Entries"], ["transfer", "Money Received"], ["purchase", "Purchases"], ["return", "Cash Returned"]] as const;
 const KIND_META: Record<Kind, { label: string; icon: any; tone: string }> = {
   transfer: { label: "Cash Received", icon: ArrowDownCircle, tone: "text-emerald-600 bg-emerald-500/10" },
@@ -408,7 +408,8 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
   );
 }
 
-function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => string }) {
+/** lead / extra are optional slots (used by Verification); Daily Entries renders without them. */
+export function EntryCard({ e, companyName, lead, extra }: { e: Entry; companyName: (id: string) => string; lead?: ReactNode; extra?: ReactNode }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc();
   const [open, setOpen] = useState(false);
   const [editP, setEditP] = useState<Purchase | null>(null);
@@ -442,6 +443,8 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
 
   return (
     <div className="rounded-xl border border-border/60 bg-card">
+      <div className={lead ? "flex items-center pl-2.5" : undefined}>
+      {lead}
       <Button variant="ghost" className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{e.who.replace(/^Self Recorded · /, "")}</span>
@@ -452,6 +455,8 @@ function EntryCard({ e, companyName }: { e: Entry; companyName: (id: string) => 
           <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.kind === "purchase" ? "Purchase" : e.kind === "transfer" ? "Received" : e.kind === "return" ? "Returned" : M.label}</span>
         </span>
       </Button>
+      </div>
+      {extra}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
@@ -570,7 +575,7 @@ function PayBadge({ t }: { t?: string | null }) {
   return <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", PAY_TONE[k])}>{PM_PAY_LABEL[k]}</span>;
 }
 
-function SummaryCard({ given, cash, bank, due, remaining, single, returned, today, loaded }: { given?: number; cash: number; bank: number; due: number; remaining?: number; single: boolean; returned?: number; today: boolean; loaded: boolean }) {
+export function SummaryCard({ given, cash, bank, due, remaining, single, returned, today, loaded }: { given?: number; cash: number; bank: number; due: number; remaining?: number; single: boolean; returned?: number; today: boolean; loaded: boolean }) {
   const v = (n?: number) => (loaded && n !== undefined ? formatSAR(n) : "…");
   const rows: [string, string, string, boolean?][] = [
     ["Total Cash Received", v(given), "pm.s.received"], ["Cash Purchase", v(cash), "pm.s.cash"], ["Bank Purchase", v(bank), "pm.s.bank"], ["Due Purchase", v(due), "pm.s.due"], ["Total Purchase", v(cash + bank + due), "pm.s.total", true],
@@ -665,9 +670,9 @@ function ShareEntryDialog({ open, onClose, e, companyName }: { open: boolean; on
 }
 
 function addDays(d: string, n: number) { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
-function fmtShort(d: string) { const x = new Date(d + "T12:00:00Z"); return x.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" }); }
+export function fmtShort(d: string) { const x = new Date(d + "T12:00:00Z"); return x.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" }); }
 
-function QuickDates({ date, onPick }: { date: string; onPick: (d: string) => void }) {
+export function QuickDates({ date, onPick }: { date: string; onPick: (d: string) => void }) {
   const today = riyadhToday(); const yest = addDays(today, -1);
   const custom = date !== today && date !== yest;
   const [open, setOpen] = useState(false);
