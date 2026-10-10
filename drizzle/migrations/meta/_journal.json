@@ -365,6 +365,13 @@
       "when": 1791591679343,
       "tag": "0051_pm_remove_overdue_block",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1791597848241,
+      "tag": "0052_pm_verify_one_clear_self_message",
+      "breakpoints": true
     }
   ]
 }
