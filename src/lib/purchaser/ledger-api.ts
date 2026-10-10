@@ -175,7 +175,6 @@ export function ledgerStatus(l: Ledger, st: any, today: string): { key: string; 
   if (st) {
     const blocked = Number(st.official) !== 0 || Number(st.open_transfers) > 0 || Number(st.open_returns) > 0;
     if (Number(st.rejected) > 0) return { key: "correction", label: "Correction Required", tone: "bad" };
-    if (l.business_date < today && (blocked || Number(st.unverified) > 0)) return { key: "overdue", label: "Overdue — Closing Required", tone: "bad" };
     if (Number(st.unverified) > 0) return { key: "pending", label: "Pending Verification", tone: "warn" };
     if (!blocked) return { key: "ready", label: l.reopened_at ? "Reopened · Ready to Close" : "Ready to Close", tone: "ok" };
   }

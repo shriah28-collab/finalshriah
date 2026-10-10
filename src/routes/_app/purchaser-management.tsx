@@ -12,7 +12,7 @@ import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { AssignmentsPanel } from "@/components/purchaser/assignments-panel";
 import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/shop-settings-panels";
 import { ShopVerifiersPanel } from "@/components/purchaser/shop-verifiers-panel";
-import { BalanceCards, DailyEntriesTab, OverdueBanner, PendingInbox } from "@/components/purchaser/daily-entries";
+import { BalanceCards, DailyEntriesTab, PendingInbox } from "@/components/purchaser/daily-entries";
 import { VerificationTab } from "@/components/purchaser/verification";
 import { HistoryTab } from "@/components/purchaser/reports";
 import { AdminOwnFundDialog, AdminOwnReturnDialog, AdminRecordReturnDialog, GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
@@ -171,7 +171,7 @@ function Overview({ keys, onDaily, headerShop }: { keys: Set<string>; onDaily: (
       <section>
         {view === "all" ? <AllSummary shop={shop} name={(id) => userLabel(uMap.get(id))} me={me} /> : <>
         <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{own ? `My balance today${balShop ? ` · ${sMap.get(balShop) ?? "Shop"}` : ""}` : "Today's balance"}{!own && sel && balShop ? ` · ${userLabel(uMap.get(sel.user_id))} · ${sMap.get(balShop) ?? "Shop"}` : ""} <FeatureHint id="pm.fin" /></p>
-        {(own ? !!me && !!balShop : sel && balShop) ? <><OverdueBanner date={bal?.overdue_date} /><div className="mt-2"><BalanceCards b={bal} /></div></>
+        {(own ? !!me && !!balShop : sel && balShop) ? <BalanceCards b={bal} />
           : <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Choose a Purchaser with an assigned shop to see the live balance.</p>}
         {bal && <p className="mt-2 text-[11px] text-muted-foreground">Valid purchase entries today: {bal.purchase_count}{bal.ledger_id ? "" : " · no ledger opened yet today"}. Verification and closing status are in the Verification tab.</p>}
         </>}
