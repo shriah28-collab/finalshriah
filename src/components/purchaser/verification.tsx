@@ -213,7 +213,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
 
       <QuickDates date={date} onPick={(d) => { setDate(d); setPicked(new Set()); }} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm" />
