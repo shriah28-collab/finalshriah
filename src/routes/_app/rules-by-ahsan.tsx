@@ -131,7 +131,7 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
               {u.isAdmin ? <Badge variant="secondary">Admin · full access</Badge>
-                : u.assigns.length ? u.assigns.map((a) => <Badge key={a.id} variant={a.status === "active" ? "default" : "outline"}>{roleName(a.roleId)}</Badge>)
+                : u.assigns.length ? <>{u.assigns.slice(0, 3).map((a) => <Badge key={a.id} variant={a.status === "active" ? "default" : "outline"}>{roleName(a.roleId)}</Badge>)}{u.assigns.length > 3 && <Badge variant="outline" title={u.assigns.slice(3).map((a) => roleName(a.roleId)).join(", ")}>+{u.assigns.length - 3} more</Badge>}</>
                 : <Badge variant="outline">No role · old system</Badge>}
               {!u.isAdmin && (allShops ? <Badge variant="secondary">ALL SHOP VIEW</Badge> : hidden ? <Badge variant="outline">ALL SHOP HIDE</Badge> : shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>))}
             </div>

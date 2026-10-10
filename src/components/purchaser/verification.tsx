@@ -90,6 +90,8 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
   const own = (p: { created_by: string; purchaser_user_id: string }) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
   const eligible = list.filter((p) => p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p)));
   const pickedRows = list.filter((p) => picked.has(p.id));
+  const allPicked = eligible.length > 0 && eligible.every((p) => picked.has(p.id));
+  const selAllBtn = (cls: string) => <button type="button" className={cls} onClick={() => setPicked(allPicked ? new Set() : new Set(eligible.map((p) => p.id)))}>{allPicked ? "Deselect All" : `Select All (${eligible.length})`}</button>;
   const pickedSum = pickedRows.reduce((a, p) => a + p.amount_halalas, 0);
 
   const showType = (t: string) => type === "all" || type === t;
@@ -220,7 +222,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
           <p className="text-[11px] text-muted-foreground"><b className="text-foreground">{nVer}/{statuses.length}</b> verified · {nPend} pending{nFix ? ` · ${nFix} correction` : ""}{shop && day ? ` · ${{ pending: "Pending", in_progress: "In Progress", final_verified: "Final Verified", review_required: "Review Required" }[day.status]}` : ""}</p>
           <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
         </>}
-        {canBulk && eligible.length > 0 && picked.size === 0 && <button className="text-[11px] font-semibold text-primary" onClick={() => setPicked(new Set(eligible.map((p) => p.id)))}>Select all eligible ({eligible.length})</button>}
+        {canBulk && eligible.length > 0 && selAllBtn("text-[11px] font-semibold text-primary")}
       </div>
 
       {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>
@@ -249,9 +251,10 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
 
       {canBulk && picked.size > 0 && (
         <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-primary/30 bg-card p-2 pl-3 text-xs shadow-lg md:bottom-6">
+          {selAllBtn("shrink-0 text-[11px] font-semibold text-primary")}
           <span className="min-w-0 flex-1 truncate font-semibold">{picked.size} selected · {formatSAR(pickedSum)}</span>
           <FeatureHint id="pm.v.bulk" />
-          <Button size="sm" variant="ghost" className="h-8 rounded-lg" onClick={() => setPicked(new Set())}>Clear</Button>
+          <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2" onClick={() => setPicked(new Set())}>Clear</Button>
           <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify Selected</Button>
         </div>
       )}
