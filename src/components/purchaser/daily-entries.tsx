@@ -249,7 +249,6 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
       {sharedShop && <p className="rounded-full bg-primary/10 px-3 py-1 text-center text-[11px] font-semibold text-primary">Shared Ledger · one balance for all Purchasers of this shop</p>}
       {!sharedShop && pendingShared && <p className="rounded-xl bg-accent px-3 py-1.5 text-center text-[11px] font-medium text-accent-foreground">Shared Ledger Pending Activation — starts {pendingShared}. Today's entries stay in separate ledgers.</p>}
-      {bal?.overdue_date && <OverdueBanner date={bal.overdue_date} />}
 
       {nav}
 
