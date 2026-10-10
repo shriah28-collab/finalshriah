@@ -60,6 +60,7 @@ export async function loadRbaAdmin(): Promise<Data> {
 export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }: { user: U; data: Data; onClose: () => void; refresh: () => void; onEffective: () => void }) {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<Assign | "new" | null>(null);
+  const [multi, setMulti] = useState(false);
   const role = (id: string) => data.roles.find((r) => r.id === id);
   const shopName = (id: string) => data.shops.find((x) => x.id === id)?.name ?? "Shop";
   const cashierName = (id: string) => data.cashiers.find((x) => x.id === id)?.name ?? "Cashier";
@@ -108,10 +109,12 @@ export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }
             );
           })}
         </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-border/50 px-4 py-3">
+        <div className="grid grid-cols-3 gap-2 border-t border-border/50 px-4 py-3">
+          <Button variant="outline" onClick={() => setMulti(true)} disabled={!data.roles.length}><Check className="mr-1 h-4 w-4" />Roles</Button>
           <Button variant="outline" onClick={onEffective}><Eye className="mr-1 h-4 w-4" />Effective Access</Button>
           <Button onClick={() => setEditing("new")} disabled={!data.roles.length}><Plus className="mr-1 h-4 w-4" />Assign Role</Button>
         </div>
+        {multi && <MultiRoleDialog user={user} data={data} onClose={() => setMulti(false)} onSaved={() => { setMulti(false); refresh(); }} />}
         {editing && <AssignDialog user={user} data={data} assign={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
       </DialogContent>
     </Dialog>
@@ -277,4 +280,51 @@ export function effectiveKeys(user: U, data: Data) {
     r.keys.forEach((k) => { if (!(a.scope === "hide" && k.startsWith("shop."))) keys.add(k); });
   }
   return keys;
+}
+
+/** Multi-select role picker: adds checked roles and removes unchecked ones; untouched assignments keep their scope. */
+export function MultiRoleDialog({ user, data, onClose, onSaved }: { user: U; data: Data; onClose: () => void; onSaved: () => void }) {
+  const current = new Set(user.assigns.map((a) => a.roleId));
+  const [sel, setSel] = useState<Set<string>>(new Set(current));
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const roles = data.roles.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const flip = (id: string) => { const n = new Set(sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n); };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { data: me } = await supabase.auth.getUser();
+      const add = [...sel].filter((id) => !current.has(id));
+      const del = user.assigns.filter((a) => !sel.has(a.roleId)).map((a) => a.id);
+      if (add.length) chk(await db.from("rba_user_roles").insert(add.map((role_id) => ({ user_id: user.id, role_id, status: "active", all_shops: false, shop_scope: "specific", assigned_by: me.user?.id }))));
+      if (del.length) chk(await db.from("rba_user_roles").delete().in("id", del));
+      toast.success(add.length && data.roles.some((r) => add.includes(r.id) && [...r.keys].some((k) => isShopKey(k) || isPaperKey(k))) ? "Roles saved — set Scope for new shop roles" : "Roles saved");
+      onSaved();
+    } catch (e) { showActionError(e, "Could not save roles"); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[85dvh] max-w-sm flex-col gap-0 p-0">
+        <DialogHeader className="border-b border-border/50 px-4 pb-3 pt-6"><DialogTitle>Assign Roles · {user.name}</DialogTitle></DialogHeader>
+        <div className="space-y-2 px-4 pt-3">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search roles" className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm" />
+          <div className="flex flex-wrap gap-1">{[...sel].map((id) => <Badge key={id} variant="secondary">{data.roles.find((r) => r.id === id)?.name ?? "Role"}</Badge>)}</div>
+        </div>
+        <div className="flex-1 space-y-1 overflow-y-auto px-4 py-2">
+          {roles.map((r) => (
+            <label key={r.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/50">
+              <Checkbox checked={sel.has(r.id)} onCheckedChange={() => flip(r.id)} />
+              <span className="flex-1 text-sm">{r.name}</span>
+              {r.status !== "active" && <Badge variant="outline" className="text-[10px]">Disabled</Badge>}
+            </label>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 border-t border-border/50 px-4 py-3">
+          <span className="flex-1 text-xs text-muted-foreground">Selected Roles: <b className="text-foreground">{sel.size}</b></span>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button onClick={save} disabled={busy}>Save Changes</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
