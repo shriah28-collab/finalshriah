@@ -676,7 +676,7 @@ export function dailyStatementInput(rows: Entry[], o: { date: string; ownerLabel
 
 /** Daily Entries main Share flow (format pick, native share, fallback) — permission comes from pmExportAccess(..., "daily"). */
 export function useStatementShare(exportRights: { pdf: boolean; images: boolean; any: boolean }, ownerLabel: string, date: string) {
-  const ctx = usePm();
+  const ctx = usePmCtx();
   const [pickFmt, setPickFmt] = useState<{ inp: PdfInput; base: string } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [ready, setReady] = useState<{ files: File[]; base: string; unsupported: boolean; summary: string } | null>(null);
