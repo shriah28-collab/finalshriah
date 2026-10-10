@@ -196,42 +196,12 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
     const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
     const pv = cnt("purchase", ["valid"]); const ps = (t: string) => pv.filter((x) => (x.raw.payment_type ?? "cash") === t).reduce((a, x) => a + x.amount, 0);
     const filters = [shop ? `Shop: ${ctx.shopName(shop)}` : "", pur ? `Purchaser: ${ctx.name(pur)}` : "", sub !== "all" ? `Type: ${SUBS.find((x) => x[0] === sub)?.[1]}` : "", status ? `Status: ${STATUS_LABEL[status]}` : "", pay ? `Payment: ${pay}` : "", q ? `Search: "${q}"` : "", `Sort: ${SORTS.find((x) => x[0] === sort)?.[1]}`].filter(Boolean);
-    const inp: PdfInput = {
-      title: "Daily Entries Statement", subtitle: `Business date ${date} · Ledger: ${ownerLabel} · Shop: ${shop ? ctx.shopName(shop) : "All authorized shops"}`, filters,
-      summary: [["Entries", String(rows.length)], ["Cash Received (confirmed)", formatSAR(cnt("transfer", ["confirmed"]).reduce((a, x) => a + x.amount, 0))], ["Cash Purchase", formatSAR(ps("cash"))], ["Bank Purchase", formatSAR(ps("bank"))], ["Due Purchase", formatSAR(ps("due"))], ["Total Purchase", formatSAR(ps("cash") + ps("bank") + ps("due"))], ["Cash Returned (confirmed)", formatSAR(cnt("return", ["confirmed"]).reduce((a, x) => a + x.amount, 0))]],
-      head: ["Time", "Type", "Company / Source", "Payment", "Amount", "Status", "Created by"], rightCols: [4],
-      body: rows.map((x) => [formatPmTime(x.at), KIND_META[x.kind].label, x.who, x.kind === "purchase" ? (x.raw.payment_type ?? "cash").toUpperCase() : "—", formatSAR(x.amount), x.kind === "purchase" && x.status === "valid" ? (x.raw.admin_override ? "Override Verified" : VERIFY_LABEL[x.raw.verification_status]) : STATUS_LABEL[x.status], ctx.name(x.by)]),
-      fileName: `PM_Daily_${safeName(ownerLabel)}_${date}.pdf`,
-    };
+    const inp = dailyStatementInput(rows, { date, ownerLabel, shopLabel: shop ? ctx.shopName(shop) : "All authorized shops", filters, name: ctx.name });
     if (entry) { setExportScope("entry"); setExp(inp); return; }
-    const shopIds = [...new Set(rows.map((x) => x.raw.shop_id).filter(Boolean))];
-    const base = pmShareName(shop ? ctx.shopName(shop) : shopIds.length === 1 ? ctx.shopName(shopIds[0]) : "All Shops", date);
-    const job = { inp: { ...inp, fileName: `${base}.pdf` }, base };
-    if (exportRights.pdf && exportRights.images) { setPickFmt(job); return; }
-    void runShare(job, exportRights.pdf ? "pdf" : "images");
+    statementShare.start(rows, inp, shop ? ctx.shopName(shop) : undefined);
   };
-  const [pickFmt, setPickFmt] = useState<{ inp: PdfInput; base: string } | null>(null);
-  const [sharing, setSharing] = useState(false);
-  const [ready, setReady] = useState<{ files: File[]; base: string; unsupported: boolean; summary: string } | null>(null);
-  const shareFiles = async (files: File[], base: string) => {
-    try { await (navigator as any).share({ files, title: base }); setReady(null); }
-    catch (e: any) { if (e?.name === "AbortError") { setReady(null); return; } throw e; }
-  };
-  const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
-    setPickFmt(null); setSharing(true);
-    try {
-      const files = fmt === "pdf"
-        ? [new File([buildPmPdf(job.inp)], `${job.base}.pdf`, { type: "application/pdf" })]
-        : (await statementImages(job.inp, ownerLabel, date, job.base)).map((f, i, a) => new File([f], a.length > 1 ? `${job.base} - ${i + 1}.png` : `${job.base}.png`, { type: "image/png" }));
-      const nav: any = navigator;
-      const summary = [job.base, ...job.inp.summary.map(([k, v]) => `${k}: ${v}`)].join("\n");
-      if (!nav.canShare?.({ files })) { setReady({ files, base: job.base, unsupported: true, summary }); return; }
-      // Images are drawn asynchronously; if the browser drops the tap permission, offer a one-tap "Share now".
-      try { await shareFiles(files, job.base); }
-      catch (e: any) { if (e?.name === "NotAllowedError") setReady({ files, base: job.base, unsupported: false, summary }); else throw e; }
-    } catch (e: any) { toast.error(`Could not create the file: ${e?.message ?? e}`); }
-    finally { setSharing(false); }
-  };
+  const statementShare = useStatementShare(exportRights, ownerLabel, date);
+  const sharing = statementShare.sharing;
   // Remaining uses the authoritative ledger balance — only when exactly one ledger (owner + shop) is in view.
   const owner = pur || (!canPickPurchaser || ctx.acc?.is_admin ? ctx.me ?? "" : "");
   const isAdminOwn = !pur && !!ctx.acc?.is_admin;
@@ -286,27 +256,7 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
           {entries.filter((e) => e.kind !== "request").map((e) => <Button key={e.kind + e.id} variant="outline" className="h-auto justify-between gap-2 py-2 text-left" onClick={() => openExport(e)}><span className="min-w-0 truncate">{e.who}</span><span className="shrink-0 tabular-nums">{formatSAR(e.amount)}</span></Button>)}
         </DialogContent>
       </Dialog>
-      <Dialog open={!!pickFmt} onOpenChange={(o) => !o && setPickFmt(null)}>
-        <DialogContent className="max-w-xs">
-          <DialogHeader><DialogTitle>Share {pickFmt?.base}</DialogTitle></DialogHeader>
-          <div className="grid gap-2">
-            <Button onClick={() => pickFmt && runShare(pickFmt, "pdf")}><Share2 className="h-4 w-4" />Share as PDF</Button>
-            <Button variant="outline" onClick={() => pickFmt && runShare(pickFmt, "images")}><FileImage className="h-4 w-4" />Share as Images</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={!!ready} onOpenChange={(o) => !o && setReady(null)}>
-        <DialogContent className="max-w-xs">
-          <DialogHeader><DialogTitle>{ready?.base}</DialogTitle></DialogHeader>
-          {ready?.unsupported ? <>
-            <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
-            <div className="grid gap-2">
-              <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>
-              <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
-            </div>
-          </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now</Button>}
-        </DialogContent>
-      </Dialog>
+      {statementShare.dialogs}
       <ExportDialog input={exp} scope={exportScope} onClose={() => setExp(null)} owner={ownerLabel} range={date} summary={exp?.summary ?? []} status="Filtered daily statement" />
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={applyF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
@@ -709,4 +659,75 @@ function useSameShopPeers(on: boolean, shop: string, date: string) {
     },
   });
   return data as string[];
+}
+
+/** Filtered Daily Entries statement (PDF/images input) — shared by Daily Entries and Verification Share. */
+export function dailyStatementInput(rows: Entry[], o: { date: string; ownerLabel: string; shopLabel: string; filters: string[]; name: (id?: string | null) => string }): PdfInput {
+  const cnt = (k: string, st: string[]) => rows.filter((x) => x.kind === k && st.includes(x.status));
+  const pv = cnt("purchase", ["valid"]); const ps = (t: string) => pv.filter((x) => (x.raw.payment_type ?? "cash") === t).reduce((a, x) => a + x.amount, 0);
+  return {
+    title: "Daily Entries Statement", subtitle: `Business date ${o.date} · Ledger: ${o.ownerLabel} · Shop: ${o.shopLabel}`, filters: o.filters,
+    summary: [["Entries", String(rows.length)], ["Cash Received (confirmed)", formatSAR(cnt("transfer", ["confirmed"]).reduce((a, x) => a + x.amount, 0))], ["Cash Purchase", formatSAR(ps("cash"))], ["Bank Purchase", formatSAR(ps("bank"))], ["Due Purchase", formatSAR(ps("due"))], ["Total Purchase", formatSAR(ps("cash") + ps("bank") + ps("due"))], ["Cash Returned (confirmed)", formatSAR(cnt("return", ["confirmed"]).reduce((a, x) => a + x.amount, 0))]],
+    head: ["Time", "Type", "Company / Source", "Payment", "Amount", "Status", "Created by"], rightCols: [4],
+    body: rows.map((x) => [formatPmTime(x.at), KIND_META[x.kind].label, x.who, x.kind === "purchase" ? (x.raw.payment_type ?? "cash").toUpperCase() : "—", formatSAR(x.amount), x.kind === "purchase" && x.status === "valid" ? (x.raw.admin_override ? "Override Verified" : VERIFY_LABEL[x.raw.verification_status]) : STATUS_LABEL[x.status], o.name(x.by)]),
+    fileName: `PM_Daily_${safeName(o.ownerLabel)}_${o.date}.pdf`,
+  };
+}
+
+/** Daily Entries main Share flow (format pick, native share, fallback) — permission comes from pmExportAccess(..., "daily"). */
+export function useStatementShare(exportRights: { pdf: boolean; images: boolean; any: boolean }, ownerLabel: string, date: string) {
+  const ctx = usePm();
+  const [pickFmt, setPickFmt] = useState<{ inp: PdfInput; base: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [ready, setReady] = useState<{ files: File[]; base: string; unsupported: boolean; summary: string } | null>(null);
+  const shareFiles = async (files: File[], base: string) => {
+    try { await (navigator as any).share({ files, title: base }); setReady(null); }
+    catch (e: any) { if (e?.name === "AbortError") { setReady(null); return; } throw e; }
+  };
+  const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
+    setPickFmt(null); setSharing(true);
+    try {
+      const files = fmt === "pdf"
+        ? [new File([buildPmPdf(job.inp)], `${job.base}.pdf`, { type: "application/pdf" })]
+        : (await statementImages(job.inp, ownerLabel, date, job.base)).map((f, i, a) => new File([f], a.length > 1 ? `${job.base} - ${i + 1}.png` : `${job.base}.png`, { type: "image/png" }));
+      const nav: any = navigator;
+      const summary = [job.base, ...job.inp.summary.map(([k, v]) => `${k}: ${v}`)].join("\n");
+      if (!nav.canShare?.({ files })) { setReady({ files, base: job.base, unsupported: true, summary }); return; }
+      // Images are drawn asynchronously; if the browser drops the tap permission, offer a one-tap "Share now".
+      try { await shareFiles(files, job.base); }
+      catch (e: any) { if (e?.name === "NotAllowedError") setReady({ files, base: job.base, unsupported: false, summary }); else throw e; }
+    } catch (e: any) { toast.error(`Could not create the file: ${e?.message ?? e}`); }
+    finally { setSharing(false); }
+  };
+  const start = (rows: Entry[], inp: PdfInput, shopName?: string) => {
+    const shopIds = [...new Set(rows.map((x) => x.raw.shop_id).filter(Boolean))];
+    const base = pmShareName(shopName ?? (shopIds.length === 1 ? ctx.shopName(shopIds[0]) : "All Shops"), date);
+    const job = { inp: { ...inp, fileName: `${base}.pdf` }, base };
+    if (exportRights.pdf && exportRights.images) { setPickFmt(job); return; }
+    void runShare(job, exportRights.pdf ? "pdf" : "images");
+  };
+  const dialogs = <>
+    <Dialog open={!!pickFmt} onOpenChange={(o) => !o && setPickFmt(null)}>
+      <DialogContent className="max-w-xs">
+        <DialogHeader><DialogTitle>Share {pickFmt?.base}</DialogTitle></DialogHeader>
+        <div className="grid gap-2">
+          <Button onClick={() => pickFmt && runShare(pickFmt, "pdf")}><Share2 className="h-4 w-4" />Share as PDF</Button>
+          <Button variant="outline" onClick={() => pickFmt && runShare(pickFmt, "images")}><FileImage className="h-4 w-4" />Share as Images</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={!!ready} onOpenChange={(o) => !o && setReady(null)}>
+      <DialogContent className="max-w-xs">
+        <DialogHeader><DialogTitle>{ready?.base}</DialogTitle></DialogHeader>
+        {ready?.unsupported ? <>
+          <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
+          <div className="grid gap-2">
+            <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>
+            <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
+          </div>
+        </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now</Button>}
+      </DialogContent>
+    </Dialog>
+  </>;
+  return { start, sharing, dialogs };
 }
