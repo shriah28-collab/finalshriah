@@ -82,10 +82,10 @@ function PurchaserPage() {
         ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
       </div>
 
-      {cur !== "daily" && nav}
+      {cur !== "daily" && cur !== "verification" && nav}
       {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} headerShop={hShop} />}
       {cur === "daily" && <DailyEntriesTab nav={nav} headerShop={hShop} onHeaderShop={setHShop} />}
-      {cur === "verification" && <VerificationTab headerShop={hShop} />}
+      {cur === "verification" && <VerificationTab headerShop={hShop} nav={nav} />}
       {cur === "history" && <HistoryTab />}
       {cur === "management" && <Management keys={keys} />}
     </div>
