@@ -1,11 +1,13 @@
+import { pmExportAccess } from "@/lib/purchaser/export-access";
+import { showPermissionWarning } from "@/lib/permission-warning";
 // Step 3 — verification (individual + bulk), rejection/correction, daily reconciliation, Close & Lock, Reopen and history.
 // Every action is a backend function that re-checks permission, shop scope, ledger lock and eligibility.
 import { useEffect, useMemo, useState } from "react";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, Search, ShieldAlert, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Lock, LockOpen, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EntryCard, QuickDates, SummaryCard, fmtShort, type Entry } from "@/components/purchaser/daily-entries";
+import { EntryCard, QuickDates, SummaryCard, dailyStatementInput, fmtShort, useStatementShare, type Entry } from "@/components/purchaser/daily-entries";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
@@ -87,13 +89,17 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
   const valid = (data?.purchases ?? []).filter((p) => p.status === "valid" && scopeShop(p));
   const vsMatch = (s: string) => !vs || s === vs;
   const list = useMemo(() => valid.filter((p) => vsMatch(p.verification_status)), [data, vs, review.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const own = (p: { created_by: string; purchaser_user_id: string }) => p.created_by === ctx.me || p.purchaser_user_id === ctx.me;
+  // Self-verification is allowed: the creator's identity never blocks a user who holds Verify permission for the shop.
+  const own = (_p: { created_by: string; purchaser_user_id: string }) => false;
   const eligible = list.filter((p) => p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p)));
   const pickedRows = list.filter((p) => picked.has(p.id));
   const allPicked = eligible.length > 0 && eligible.every((p) => picked.has(p.id));
   const selAllBtn = (cls: string) => <button type="button" className={cls} onClick={() => setPicked(allPicked ? new Set() : new Set(eligible.map((p) => p.id)))}>{allPicked ? "Deselect All" : `Select All (${eligible.length})`}</button>;
   const pickedSum = pickedRows.reduce((a, p) => a + p.amount_halalas, 0);
 
+  const exportRights = pmExportAccess(ctx.keys, isAdmin, "daily");
+  const shareOwner = pur ? ctx.name(pur) : "All authorized purchasers";
+  const statementShare = useStatementShare(exportRights, shareOwner, date);
   const showType = (t: string) => type === "all" || type === t;
   const tfAll = (data?.transfers ?? []).filter(scopeShop); const rt = (data?.returns ?? []).filter(scopeShop);
   // Status filter narrows lists only. Cards always count every verification-eligible entry in the date/shop/purchaser/type scope
@@ -165,7 +171,6 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         {vBadge(p.verification_status, p.admin_override)}
         {lk && <span className={cn("rounded-full px-1.5 py-px text-[9px] font-bold uppercase", TONE.ok)}>Locked</span>}
         {needsFix && p.verification_note && <span className="min-w-0 truncate text-[10px] text-destructive">{p.verification_note}</span>}
-        {canVerify && pending && !lk && mine && !isAdmin && <span className="min-w-0 truncate text-[10px] text-muted-foreground">Your entry · another verifier must check it</span>}
         <span className="ml-auto flex gap-1">
           {canVerify && pending && !lk && (!mine || isAdmin) && <>
             <Button size="sm" variant="ghost" className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
@@ -178,18 +183,24 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
   };
   const cashExtra = (t: Transfer) => {
     if (!isSelf(t)) return null;
-    const self = ctx.me === t.created_by || ctx.me === t.purchaser_user_id;
+    const self = false;
     const can = canVerifyCash && vOf(t) === "pending" && !locked.has(t.ledger_id) && (isAdmin || !self);
     return (
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-2.5 py-1.5">
         {vBadge(vOf(t))}
-        {canVerifyCash && vOf(t) === "pending" && !locked.has(t.ledger_id) && self && !isAdmin && <span className="min-w-0 truncate text-[10px] text-muted-foreground">Your entry · another verifier must check it</span>}
         {can && <span className="ml-auto flex gap-1">
           <Button size="sm" variant="ghost" className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(t.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: false, _note: x }) })}>Reject</Button>
           <Button size="sm" className={btn} onClick={() => setReason({ title: self ? "Admin Override Verify" : "Verify Money Received", desc: `${formatSAR(t.amount_halalas)} · ${ctx.name(t.purchaser_user_id)} · ${ctx.shopName(t.shop_id)}. Verifying is review-only; the balance does not change.`, label: self ? "Override reason (required)" : "Note (optional)", required: self, action: "Verify", ok: "Money Received verified", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: true, _note: x || null }) })}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
         </span>}
       </div>
     );
+  };
+  const shareNow = () => {
+    if (!exportRights.any) { showPermissionWarning({ message: "Sharing is restricted. Ask an admin to enable Export PDF or Export Images in Rules By Ahsan → Purchaser Management → Daily Entries → Export & Sharing." }); return; }
+    const es = rows.map((r) => r.e);
+    if (!es.length) { toast.message("No transactions found for the selected filters."); return; }
+    const filters = [shop ? `Shop: ${ctx.shopName(shop)}` : "", pur ? `Purchaser: ${ctx.name(pur)}` : "", type !== "all" ? `Type: ${type}` : "", vs ? `Verification: ${VERIFY_LABEL[vs] ?? vs}` : "", search ? `Search: "${search}"` : ""].filter(Boolean);
+    statementShare.start(es, dailyStatementInput(es, { date, ownerLabel: shareOwner, shopLabel: shop ? ctx.shopName(shop) : "All authorized shops", filters, name: ctx.name }), shop ? ctx.shopName(shop) : undefined);
   };
   const sheetSel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
   const pillBtn = (on: boolean) => cn("rounded-xl border px-2 py-2 text-xs font-semibold", on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground");
@@ -202,11 +213,12 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
 
       <QuickDates date={date} onPick={(d) => { setDate(d); setPicked(new Set()); }} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm" />
         </div>
+        <Button onClick={shareNow} disabled={isLoading || statementShare.sharing} aria-label="Share" title={exportRights.any ? "Share filtered entries" : "Share restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{statementShare.sharing ? "…" : "Share"}</span></Button>
         <Button variant="outline" size="icon" onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-lg">
           <SlidersHorizontal className="h-4 w-4" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
@@ -261,6 +273,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         </div>
       )}
 
+      {statementShare.dialogs}
       <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
         <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>

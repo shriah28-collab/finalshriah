@@ -372,6 +372,20 @@
       "when": 1791597848241,
       "tag": "0052_pm_verify_one_clear_self_message",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1791598675947,
+      "tag": "0053_pm_allow_self_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1791598704850,
+      "tag": "0054_pm_verify_cash_keep_reject_flow",
+      "breakpoints": true
     }
   ]
 }
