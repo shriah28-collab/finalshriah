@@ -165,6 +165,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         {vBadge(p.verification_status, p.admin_override)}
         {lk && <span className={cn("rounded-full px-1.5 py-px text-[9px] font-bold uppercase", TONE.ok)}>Locked</span>}
         {needsFix && p.verification_note && <span className="min-w-0 truncate text-[10px] text-destructive">{p.verification_note}</span>}
+        {canVerify && pending && !lk && mine && !isAdmin && <span className="min-w-0 truncate text-[10px] text-muted-foreground">Your entry · another verifier must check it</span>}
         <span className="ml-auto flex gap-1">
           {canVerify && pending && !lk && (!mine || isAdmin) && <>
             <Button size="sm" variant="ghost" className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
@@ -182,6 +183,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
     return (
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-2.5 py-1.5">
         {vBadge(vOf(t))}
+        {canVerifyCash && vOf(t) === "pending" && !locked.has(t.ledger_id) && self && !isAdmin && <span className="min-w-0 truncate text-[10px] text-muted-foreground">Your entry · another verifier must check it</span>}
         {can && <span className="ml-auto flex gap-1">
           <Button size="sm" variant="ghost" className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(t.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: false, _note: x }) })}>Reject</Button>
           <Button size="sm" className={btn} onClick={() => setReason({ title: self ? "Admin Override Verify" : "Verify Money Received", desc: `${formatSAR(t.amount_halalas)} · ${ctx.name(t.purchaser_user_id)} · ${ctx.shopName(t.shop_id)}. Verifying is review-only; the balance does not change.`, label: self ? "Override reason (required)" : "Note (optional)", required: self, action: "Verify", ok: "Money Received verified", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: true, _note: x || null }) })}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
