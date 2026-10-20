@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 import { useCompanies } from "@/lib/purchaser/api";
 import { CompanyDialog } from "@/components/purchaser/companies-panel";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { friendlyLedgerError, useLedgerRpc, type Ledger, type Purchase } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { VS_LABEL } from "@/lib/purchaser/reports";
@@ -127,11 +127,11 @@ export function HistoryRecords() {
             <p className="text-[11px] text-muted-foreground">{ps.length} entries · {data?.ledgers.length ?? 0} closed shop-days</p></div>
           <div className="flex shrink-0 items-center gap-1">
             {canAddCo && (
-              <Tooltip><TooltipTrigger asChild>
+              <TooltipProvider><Tooltip><TooltipTrigger asChild>
                 <Button size="icon" variant="outline" className="relative h-8 w-8 rounded-full" aria-label="Add Company" onClick={() => setAddCo(true)}>
                   <Building2 className="h-4 w-4" /><Plus className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary text-primary-foreground" />
                 </Button>
-              </TooltipTrigger><TooltipContent>Add Company</TooltipContent></Tooltip>
+              </TooltipTrigger><TooltipContent>Add Company</TooltipContent></Tooltip></TooltipProvider>
             )}
             {exp.pdf && <ExportMenu disabled={isLoading || !!error || !!data?.missingClosing} build={() => reportDoc(drill)} />}
           </div>
