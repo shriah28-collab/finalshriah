@@ -41,7 +41,7 @@ const TABS: { key: Tab; label: string; perm: string; icon: any }[] = [
   { key: "overview", label: "Overview", perm: "overview.view", icon: Wallet },
   { key: "daily", label: "Daily Entries", perm: "daily.view", icon: ClipboardList },
   { key: "verification", label: "Verification", perm: "verification.view", icon: ClipboardCheck },
-  { key: "history", label: "History Records", perm: "history.view", icon: History },
+  { key: "history", label: "Purchase Reports", perm: "history.view", icon: History },
   { key: "management", label: "Management", perm: "management.view", icon: Settings2 },
 ];
 
