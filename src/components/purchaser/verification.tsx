@@ -321,44 +321,6 @@ function AuditList({ rows }: { rows: { id: string; action: string; actor: string
   );
 }
 
-function CashList({ title, rows, kind, canVerify = false, locked, onReason }: { title: string; rows: (Transfer | CashReturn)[]; kind: "transfer" | "return"; canVerify?: boolean; locked?: Set<string>; onReason?: (s: any) => void }) {
-  const ctx = usePmCtx(); const rpc = useLedgerRpc();
-  const isAdmin = !!ctx.acc?.is_admin;
-  return (
-    <section className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title} · {rows.length}</p>
-      <p className="hidden text-[11px] text-muted-foreground">Cash movements are verified through their own confirmation: the Purchaser confirms received cash, the Manager counts and confirms returns. Only confirmed movements count in the balance.</p>
-      {!rows.length ? <p className="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground">None for these filters.</p>
-        : rows.map((r) => {
-          const ret = kind === "return" ? (r as CashReturn) : null;
-          const tone = r.status === "confirmed" ? "ok" : r.status === "disputed" ? "bad" : r.status === "cancelled" ? "muted" : "warn";
-          return (
-            <div key={r.id} className="rounded-xl border border-border/60 bg-card p-3 text-sm shadow-sm">
-              <p className="flex flex-wrap items-center gap-1.5 font-semibold">{formatSAR(r.amount_halalas)}
-                {r.owner_type === "admin" && <Badge tone="warn">Admin Own Entry</Badge>}
-                <Badge tone={tone as any}>{STATUS_LABEL[r.status]}</Badge>
-                {kind === "transfer" && isSelf(r as Transfer) && <Badge tone={vOf(r as Transfer) === "verified" ? "ok" : vOf(r as Transfer) === "pending" ? "muted" : "bad"}>{VERIFY_LABEL[vOf(r as Transfer)] ?? "Pending Verification"}</Badge>}</p>
-              <p className="text-[11px] text-muted-foreground">{ctx.name(r.purchaser_user_id)} · {kind === "transfer" ? "from" : "to"} {ctx.name(r.manager_user_id)} · {ctx.shopName(r.shop_id)} · {formatPmTime(r.created_at)}{r.note ? ` · ${r.note}` : ""}</p>
-              {kind === "transfer" && isSelf(r as Transfer) && canVerify && onReason && vOf(r as Transfer) === "pending" && !locked?.has(r.ledger_id)
-                && (isAdmin || (ctx.me !== r.created_by && ctx.me !== r.purchaser_user_id)) && (() => {
-                  const self = ctx.me === r.created_by || ctx.me === r.purchaser_user_id;
-                  return (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Button size="sm" className="h-8 rounded-lg" onClick={() => onReason({ title: self ? "Admin Override Verify" : "Verify Money Received", desc: `${formatSAR(r.amount_halalas)} · ${ctx.name(r.purchaser_user_id)} · ${ctx.shopName(r.shop_id)}. Verifying is review-only; the balance does not change.`, label: self ? "Override reason (required)" : "Note (optional)", required: self, action: "Verify", ok: "Money Received verified", fn: (x: string) => rpc("pm_verify_cash", { _id: r.id, _approve: true, _note: x || null }) })}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify</Button>
-                      <Button size="sm" variant="ghost" className="h-8 rounded-lg text-destructive" onClick={() => onReason({ title: "Reject Money Received", desc: formatSAR(r.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: r.id, _approve: false, _note: x }) })}>Reject</Button>
-                    </div>
-                  );
-                })()}
-              {ret?.status === "disputed" && ret.counted_halalas != null && (
-                <p className="mt-1 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Declared {formatSAR(ret.amount_halalas)} · counted {formatSAR(ret.counted_halalas)} · difference {formatSAR(ret.amount_halalas - ret.counted_halalas)}{ret.dispute_note ? ` · ${ret.dispute_note}` : ""}</p>
-              )}
-            </div>
-          );
-        })}
-    </section>
-  );
-}
-
 export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: (s: any) => void; returns?: CashReturn[] }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc();
   const { data: st } = useLedgerStatus(l.id);
