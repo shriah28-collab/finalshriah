@@ -24,6 +24,7 @@ import { Route as AppCashFlowRouteImport } from './routes/_app/cash-flow'
 import { Route as AppCompanyTransactionsRouteImport } from './routes/_app/company-transactions'
 import { Route as AppCompanyVaultRouteImport } from './routes/_app/company-vault'
 import { Route as AppDailyClosingRouteImport } from './routes/_app/daily-closing'
+import { Route as AppDailyReportRouteImport } from './routes/_app/daily-report'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
 import { Route as AppFinanceWorkflowRouteImport } from './routes/_app/finance-workflow'
@@ -172,6 +173,11 @@ const AppCompanyVaultRoute = AppCompanyVaultRouteImport.update({
 const AppDailyClosingRoute = AppDailyClosingRouteImport.update({
   id: '/daily-closing',
   path: '/daily-closing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDailyReportRoute = AppDailyReportRouteImport.update({
+  id: '/daily-report',
+  path: '/daily-report',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
@@ -588,6 +594,7 @@ export interface FileRoutesByFullPath {
   '/company-transactions': typeof AppCompanyTransactionsRoute
   '/company-vault': typeof AppCompanyVaultRoute
   '/daily-closing': typeof AppDailyClosingRoute
+  '/daily-report': typeof AppDailyReportRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
   '/finance-workflow': typeof AppFinanceWorkflowRoute
@@ -679,6 +686,7 @@ export interface FileRoutesByTo {
   '/company-transactions': typeof AppCompanyTransactionsRoute
   '/company-vault': typeof AppCompanyVaultRoute
   '/daily-closing': typeof AppDailyClosingRoute
+  '/daily-report': typeof AppDailyReportRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
   '/finance-workflow': typeof AppFinanceWorkflowRoute
@@ -769,6 +777,7 @@ export interface FileRoutesById {
   '/_app/company-transactions': typeof AppCompanyTransactionsRoute
   '/_app/company-vault': typeof AppCompanyVaultRoute
   '/_app/daily-closing': typeof AppDailyClosingRoute
+  '/_app/daily-report': typeof AppDailyReportRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/exports': typeof AppExportsRoute
   '/_app/finance-workflow': typeof AppFinanceWorkflowRoute
@@ -862,6 +871,7 @@ export interface FileRouteTypes {
     | '/company-transactions'
     | '/company-vault'
     | '/daily-closing'
+    | '/daily-report'
     | '/dashboard'
     | '/exports'
     | '/finance-workflow'
@@ -953,6 +963,7 @@ export interface FileRouteTypes {
     | '/company-transactions'
     | '/company-vault'
     | '/daily-closing'
+    | '/daily-report'
     | '/dashboard'
     | '/exports'
     | '/finance-workflow'
@@ -1042,6 +1053,7 @@ export interface FileRouteTypes {
     | '/_app/company-transactions'
     | '/_app/company-vault'
     | '/_app/daily-closing'
+    | '/_app/daily-report'
     | '/_app/dashboard'
     | '/_app/exports'
     | '/_app/finance-workflow'
@@ -1237,6 +1249,13 @@ declare module '@tanstack/react-router' {
       path: '/daily-closing'
       fullPath: '/daily-closing'
       preLoaderRoute: typeof AppDailyClosingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/daily-report': {
+      id: '/_app/daily-report'
+      path: '/daily-report'
+      fullPath: '/daily-report'
+      preLoaderRoute: typeof AppDailyReportRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/dashboard': {
@@ -1897,6 +1916,7 @@ interface AppRouteChildren {
   AppCompanyTransactionsRoute: typeof AppCompanyTransactionsRoute
   AppCompanyVaultRoute: typeof AppCompanyVaultRoute
   AppDailyClosingRoute: typeof AppDailyClosingRoute
+  AppDailyReportRoute: typeof AppDailyReportRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppExportsRoute: typeof AppExportsRoute
   AppFinanceWorkflowRoute: typeof AppFinanceWorkflowRoute
@@ -1942,6 +1962,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCompanyTransactionsRoute: AppCompanyTransactionsRoute,
   AppCompanyVaultRoute: AppCompanyVaultRoute,
   AppDailyClosingRoute: AppDailyClosingRoute,
+  AppDailyReportRoute: AppDailyReportRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppExportsRoute: AppExportsRoute,
   AppFinanceWorkflowRoute: AppFinanceWorkflowRoute,
