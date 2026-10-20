@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 import { useCompanies } from "@/lib/purchaser/api";
-import { CompanyDialog } from "@/components/purchaser/companies-panel";
+import { CompaniesDialog } from "@/components/purchaser/companies-dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { friendlyLedgerError, useLedgerRpc, type Ledger, type Purchase } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
@@ -136,7 +136,7 @@ export function HistoryRecords() {
             {exp.pdf && <ExportMenu disabled={isLoading || !!error || !!data?.missingClosing} build={() => reportDoc(drill)} />}
           </div>
         </div>
-        {canAddCo && <CompanyDialog value={addCo ? "new" : null} onClose={() => setAddCo(false)} />}
+        {canAddCo && <CompaniesDialog open={addCo} onClose={() => setAddCo(false)} canCreate={canAddCo} canEdit={isAdmin || (ctx.acc?.keys ?? []).includes("companies.edit")} />}
       </div>
 
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
