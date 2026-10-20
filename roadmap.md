@@ -1,5 +1,10 @@
 # Roadmap — Delivery & Sales polish
 
+## Daily Report date and tabs
+- [ ] Fix calendar selection and exact-date reads; preserve access and existing totals
+- [ ] Add four tabs and compact nine-row shop reports, with three Coming Soon placeholders
+- [ ] Test historical dates, shop filtering and tab persistence on desktop and mobile
+
 ## Purchase Management documentation
 - [x] Inspect visible and conditional controls against current component, API, permission and ledger behavior; separate review and closing rules
 - [x] Add shared Feature Hints and a source-linked page guide across daily entries, forms, verification, closing, reports, companies and setup
