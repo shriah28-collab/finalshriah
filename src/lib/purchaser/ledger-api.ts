@@ -173,7 +173,7 @@ export function useClosings(ledgerId?: string) {
 export function ledgerStatus(l: Ledger, st: any, today: string): { key: string; label: string; tone: "ok" | "warn" | "bad" | "muted" } {
   if (l.status === "locked") return { key: "locked", label: "Verified & Locked", tone: "ok" };
   if (st) {
-    const blocked = Number(st.official) !== 0 || Number(st.open_transfers) > 0 || Number(st.open_returns) > 0;
+    const blocked = Number(st.open_transfers) > 0 || Number(st.open_returns) > 0;
     if (Number(st.rejected) > 0) return { key: "correction", label: "Correction Required", tone: "bad" };
     if (Number(st.unverified) > 0) return { key: "pending", label: "Pending Verification", tone: "warn" };
     if (!blocked) return { key: "ready", label: l.reopened_at ? "Reopened · Ready to Close" : "Ready to Close", tone: "ok" };

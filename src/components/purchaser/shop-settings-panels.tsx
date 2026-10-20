@@ -63,7 +63,7 @@ export function ModuleSettingsPanel() {
   const { data: s, isLoading } = usePmSettings();
   if (isLoading) return <div className="h-32 animate-pulse rounded-2xl bg-muted" />;
   const rows: [string, string, string][] = [
-    ["Accounting Mode", s?.accounting_mode === "daily_cash_return" ? "Mandatory Daily Cash Return" : s?.accounting_mode ?? "—", "All remaining cash must be returned to the Manager before daily closing."],
+    ["Accounting Mode", "Independent Daily Cash", "Remaining cash is preserved at closing and never carried forward."],
     ["Opening Balance", s?.opening_balance_zero ? "Zero" : "Carried forward", "Every new business day begins with zero opening balance."],
     ["Business Timezone", s?.business_timezone ?? "Asia/Riyadh", "Used for the business date shown on this page."],
     ["Purchaser Confirmation", yes(s?.purchaser_confirmation_required), "Purchaser confirms cash received."],
@@ -76,8 +76,8 @@ export function ModuleSettingsPanel() {
     <div className="space-y-3">
       <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Workflow policy</p>
-        <p className="mt-1 font-semibold">Accounting Mode: Daily Cash Return</p>
-        <p className="mt-1 text-xs text-muted-foreground">All remaining cash must be returned to the Manager before daily closing. Every new business day begins with zero opening balance.</p>
+        <p className="mt-1 font-semibold">Accounting Mode: Independent Daily Cash</p>
+        <p className="mt-1 text-xs text-muted-foreground">Daily Closing allows remaining cash. The actual balance stays in closing history; every new business day begins with zero opening balance.</p>
       </div>
       <div className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card">
         {rows.map(([k, v, d]) => (

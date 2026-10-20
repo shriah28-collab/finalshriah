@@ -38,7 +38,7 @@ async function fetchClosed(from: string, to: string, shop: string) {
     return q;
   });
   const closings = await allReportRows<Closing>((a, b) => {
-    let q = sb.from("purchaser_ledger_closings").select("ledger_id,version").gte("business_date", from).lte("business_date", to).order("id").range(a, b);
+    let q = sb.from("purchaser_ledger_closings").select("*").gte("business_date", from).lte("business_date", to).order("id").range(a, b);
     if (shop) q = q.eq("shop_id", shop);
     return q;
   });
@@ -47,7 +47,7 @@ async function fetchClosed(from: string, to: string, shop: string) {
   for (let i = 0; i < ids.length; i += 150) {
     purchases.push(...await allReportRows<Purchase>((a, b) => sb.from("purchaser_purchase_entries").select("*").in("ledger_id", ids.slice(i, i + 150)).eq("status", "valid").eq("verification_status", "verified").order("id").range(a, b)));
   }
-  return { ledgers: closed, purchases: eligiblePurchases(closed, purchases), openCount: ledgers.filter((l) => l.status !== "locked").length, missingClosing: ledgers.filter((l) => l.status === "locked").length - closed.length };
+  return { ledgers: closed, closings, purchases: eligiblePurchases(closed, purchases), openCount: ledgers.filter((l) => l.status !== "locked").length, missingClosing: ledgers.filter((l) => l.status === "locked").length - closed.length };
 }
 
 const byCompany = (ps: Purchase[], name: (id: string) => string) => {
@@ -173,12 +173,12 @@ export function HistoryRecords() {
         </DialogContent>
       </Dialog>
 
-      <ClosingDetail l={detail} onClose={() => setDetail(null)} purchases={ps.filter((p) => p.ledger_id === detail?.id)} cName={cName} isAdmin={isAdmin} ownerLabel={detail ? ownerLabel(detail) : ""} />
+      <ClosingDetail l={detail} closing={data?.closings.find((c) => c.ledger_id === detail?.id && c.version === detail.lock_count)} onClose={() => setDetail(null)} purchases={ps.filter((p) => p.ledger_id === detail?.id)} cName={cName} isAdmin={isAdmin} ownerLabel={detail ? ownerLabel(detail) : ""} />
     </div>
   );
 }
 
-function ClosingDetail({ l, onClose, purchases, cName, isAdmin, ownerLabel }: { l: Ledger | null; onClose: () => void; purchases: Purchase[]; cName: (id: string) => string; isAdmin: boolean; ownerLabel: string }) {
+function ClosingDetail({ l, closing, onClose, purchases, cName, isAdmin, ownerLabel }: { l: Ledger | null; closing?: Closing; onClose: () => void; purchases: Purchase[]; cName: (id: string) => string; isAdmin: boolean; ownerLabel: string }) {
   const ctx = usePmCtx(); const rpc = useLedgerRpc();
   const [reason, setReason] = useState<any>(null);
   if (!l) return null;
@@ -203,6 +203,7 @@ function ClosingDetail({ l, onClose, purchases, cName, isAdmin, ownerLabel }: { 
             </div>
             <div className="space-y-0.5 rounded-xl bg-muted/40 px-3 py-2 text-xs">
               <p><span className="text-muted-foreground">Status:</span> Closed{l.lock_count > 1 ? ` (closed ${l.lock_count} times)` : ""}</p>
+              {closing && <><p><span className="text-muted-foreground">Cash Received:</span> {formatSAR(closing.totals?.received)}</p><p><span className="text-muted-foreground">Cash Returned:</span> {formatSAR(closing.totals?.returned)}</p><p><span className="text-muted-foreground">Remaining Cash at Closing:</span> {formatSAR(closing.final_balance_halalas)}</p></>}
               <p><span className="text-muted-foreground">Closed by:</span> {ctx.name(l.locked_by)}</p>
               <p><span className="text-muted-foreground">Closed at:</span> {l.locked_at ? formatPmTime(l.locked_at) : "—"}</p>
               {l.reopened_at && <p><span className="text-muted-foreground">Last reopened:</span> {ctx.name(l.reopened_by)} · {formatPmTime(l.reopened_at)}</p>}
