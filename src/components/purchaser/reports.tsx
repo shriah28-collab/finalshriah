@@ -316,24 +316,24 @@ export function ExportDialog({ input, onClose, owner, range, summary, status, sc
         {!canPdf && !canImg && !canShare && !canPrint && <p className="rounded-xl bg-muted/50 p-3 text-center text-xs text-muted-foreground">You don't have permission to export, print or share statements.</p>}
         {canPdf && blob && <iframe title="PDF preview" src={preview} className="h-[35vh] w-full rounded-lg border border-border bg-muted" />}
         {(canPdf || canPrint || canShare) && <div className="grid grid-cols-2 gap-2">
-          {canPdf && blob && <Button variant="outline" onClick={() => openPdfBlob(blob)}><ExternalLink className="mr-1 h-4 w-4" />Preview PDF</Button>}
-          {canPdf && blob && <Button variant="outline" onClick={() => savePdfBlob(blob, input.fileName)}><Download className="mr-1 h-4 w-4" />Export PDF</Button>}
-          {canPrint && blob && <Button variant="outline" onClick={() => printPdfBlob(blob)}><Printer className="mr-1 h-4 w-4" />Print</Button>}
-          {canShare && canPdf && blob && <Button variant="outline" onClick={() => shareFiles([new File([blob], input.fileName, { type: "application/pdf" })], "the PDF")}><Share2 className="mr-1 h-4 w-4" />Share PDF</Button>}
+          {canPdf && blob && <Button variant="outline" onClick={() => openPdfBlob(blob)}><ExternalLink className="mr-1 h-4 w-4" />Preview PDF<FeatureHint id="pm.d.pdf" /></Button>}
+          {canPdf && blob && <Button variant="outline" onClick={() => savePdfBlob(blob, input.fileName)}><Download className="mr-1 h-4 w-4" />Export PDF<FeatureHint id="pm.d.pdf" /></Button>}
+          {canPrint && blob && <Button variant="outline" onClick={() => printPdfBlob(blob)}><Printer className="mr-1 h-4 w-4" />Print<FeatureHint id="pm.d.pdf" /></Button>}
+          {canShare && canPdf && blob && <Button variant="outline" onClick={() => shareFiles([new File([blob], input.fileName, { type: "application/pdf" })], "the PDF")}><Share2 className="mr-1 h-4 w-4" />Share PDF<FeatureHint id="pm.d.pdf" /></Button>}
         </div>}
         {canImg && <div className="space-y-2 rounded-xl bg-muted/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold">Statement images<FeatureHint id="pm.h.images" /></p>
-          {!imgs ? <Button variant="outline" size="sm" disabled={busy} onClick={makeImages}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-1 h-4 w-4" />}Export Images</Button> : <>
+          {!imgs ? <Button variant="outline" size="sm" disabled={busy} onClick={makeImages}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-1 h-4 w-4" />}Export Images<FeatureHint id="pm.d.images" /></Button> : <>
             <div className="flex gap-2 overflow-x-auto">{imagePreviews.map(({ file, url }) => <a key={file.name} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${file.name}`}><img src={url} alt={file.name} className="h-40 max-w-none rounded-lg border border-border" /></a>)}</div>
-            <Button size="sm" variant="outline" onClick={() => imgs.forEach((f) => savePdfBlob(f, f.name))}><Download className="mr-1 h-4 w-4" />Download images</Button>
-            {canShare && <Button size="sm" onClick={() => shareFiles(imgs, "images")}><Share2 className="mr-1 h-4 w-4" />Share {imgs.length} image{imgs.length > 1 ? "s" : ""}</Button>}
+            <Button size="sm" variant="outline" onClick={() => imgs.forEach((f) => savePdfBlob(f, f.name))}><Download className="mr-1 h-4 w-4" />Download images<FeatureHint id="pm.d.download" /></Button>
+            {canShare && <Button size="sm" onClick={() => shareFiles(imgs, "images")}><Share2 className="mr-1 h-4 w-4" />Share {imgs.length} image{imgs.length > 1 ? "s" : ""}<FeatureHint id="pm.d.images" /></Button>}
           </>}
         </div>}
         {canShare && <div className="space-y-2 rounded-xl bg-muted/40 p-3">
           <p className="flex items-center gap-1 text-xs font-semibold">WhatsApp text summary<FeatureHint id="pm.h.whatsapp" /></p>
           <pre className="whitespace-pre-wrap rounded-lg bg-background p-2 text-[11px]">{text}</pre>
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Recipient number (optional) e.g. 05XXXXXXXX" className="h-10" />
-          <Button size="sm" onClick={shareText}><MessageCircle className="mr-1 h-4 w-4" />{normalizeMobile(phone) ? "Open WhatsApp chat" : "Share text"}</Button>
+          <Button size="sm" onClick={shareText}><MessageCircle className="mr-1 h-4 w-4" />{normalizeMobile(phone) ? "Open WhatsApp chat" : "Share text"}<FeatureHint id="pm.h.whatsapp" /></Button>
           <p className="text-[10px] text-muted-foreground">WhatsApp links carry text only. To send the PDF or images, use Share PDF / Share images and pick WhatsApp. Nothing is marked as sent.</p>
         </div>}
       </DialogContent>

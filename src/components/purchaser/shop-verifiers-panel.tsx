@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { FeatureHint } from "@/components/feature-hint";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { usePmShops, usePmUsers, userLabel } from "@/lib/purchaser/api";
 import { friendlyLedgerError } from "@/lib/purchaser/ledger-api";
@@ -24,7 +25,7 @@ export function ShopVerifiersPanel() {
   };
   return (
     <div className="rounded-2xl border border-border/60 bg-card p-3">
-      <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" />Manage Verifiers</p>
+      <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" />Manage Verifiers<FeatureHint id="pm.setup.verifiers" /></p>
       <p className="mb-2 text-[11px] text-muted-foreground">Users assigned here verify this shop's daily entries and share one progress. They still need verification permissions in Rules By AhsaN.</p>
       <div className="divide-y divide-border/60">
         {shops.map((s) => {
@@ -35,10 +36,10 @@ export function ShopVerifiersPanel() {
               <div className="flex flex-wrap gap-1.5">
                 {here.map((u) => (
                   <span key={u} className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                    {userLabel(uMap.get(u))}<button aria-label="Remove verifier" onClick={() => set(s.id, u, false)}><X className="h-3 w-3" /></button>
+                    {userLabel(uMap.get(u))}<button aria-label="Remove verifier" onClick={() => set(s.id, u, false)}><X className="h-3 w-3" /><FeatureHint id="pm.setup.verifier.remove" /></button>
                   </span>
                 ))}
-                <PickSelect value="" onChange={(e) => e.target.value && set(s.id, e.target.value, true)} className="h-7 rounded-full border border-border bg-background px-2 text-xs">
+                <FeatureHint id="pm.setup.verifier.add" /><PickSelect value="" onChange={(e) => e.target.value && set(s.id, e.target.value, true)} className="h-7 rounded-full border border-border bg-background px-2 text-xs">
                   <option value="">+ Add verifier</option>
                   {users.filter((u) => !u.is_disabled && !here.includes(u.id)).map((u) => <option key={u.id} value={u.id}>{userLabel(u)}</option>)}
                 </PickSelect>

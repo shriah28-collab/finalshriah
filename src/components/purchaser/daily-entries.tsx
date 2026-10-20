@@ -90,28 +90,28 @@ export function PendingInbox() {
   const act = async (fn: string, args: any, ok: string) => { try { await rpc(fn, args); toast.success(ok); } catch (e) { toast.error(friendlyLedgerError(e)); } };
   return (
     <section className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3">
-      <p className="flex items-center gap-1 text-sm font-semibold"><Hourglass className="h-4 w-4 text-amber-600" />Waiting for you</p>
+      <p className="flex items-center gap-1 text-sm font-semibold"><Hourglass className="h-4 w-4 text-amber-600" />Waiting for you<FeatureHint id="pm.inbox" /></p>
       {data.transfers.map((t) => (
         <div key={t.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2.5 text-sm">
           <ArrowDownCircle className="h-4 w-4 text-emerald-600" />
           <span className="flex-1"><b>{formatSAR(t.amount_halalas)}</b> from {ctx.name(t.manager_user_id)} · {ctx.shopName(t.shop_id)}<span className="block text-[11px] text-muted-foreground">{formatPmTime(t.created_at)}{t.reference ? ` · Ref ${t.reference}` : ""}</span></span>
-          <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: t.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm Received</Button>
-          <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Dispute Transfer", desc: `${formatSAR(t.amount_halalas)} from ${ctx.name(t.manager_user_id)}`, label: "What is wrong?", required: true, action: "Dispute", ok: "Transfer disputed", fn: (r: string) => rpc("pm_respond_transfer", { _id: t.id, _action: "dispute", _reason: r }) })}>Dispute</Button>
+          <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: t.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm Received<FeatureHint id="pm.transfer.confirm" /></Button>
+          <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Dispute Transfer", desc: `${formatSAR(t.amount_halalas)} from ${ctx.name(t.manager_user_id)}`, label: "What is wrong?", required: true, action: "Dispute", ok: "Transfer disputed", fn: (r: string) => rpc("pm_respond_transfer", { _id: t.id, _action: "dispute", _reason: r }) })}>Dispute<FeatureHint id="pm.transfer.dispute" /></Button>
         </div>
       ))}
       {data.returns.map((r) => (
         <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2.5 text-sm">
           <ArrowUpCircle className="h-4 w-4 text-sky-600" />
           <span className="flex-1"><b>{formatSAR(r.amount_halalas)}</b> returned by {ctx.name(r.purchaser_user_id)} · {ctx.shopName(r.shop_id)}<span className="block text-[11px] text-muted-foreground">{r.business_date} · {formatPmTime(r.created_at)}</span></span>
-          <Button size="sm" className="rounded-lg" onClick={() => setReview(r)}>Count & Confirm</Button>
+          <Button size="sm" className="rounded-lg" onClick={() => setReview(r)}>Count & Confirm<FeatureHint id="pm.return.review" /></Button>
         </div>
       ))}
       {data.requests.map((q) => (
         <div key={q.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2.5 text-sm">
           <HandCoins className="h-4 w-4 text-violet-600" />
           <span className="flex-1">{ctx.name(q.purchaser_user_id)} requests <b>{formatSAR(q.amount_halalas)}</b> · {ctx.shopName(q.shop_id)}{q.note && <span className="block text-[11px] text-muted-foreground">{q.note}</span>}</span>
-          <Button size="sm" variant="outline" className="rounded-lg" onClick={() => act("pm_close_request", { _id: q.id, _status: "fulfilled" }, "Marked as fulfilled")}>Mark fulfilled</Button>
-          <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => act("pm_close_request", { _id: q.id, _status: "declined" }, "Request declined")}>Decline</Button>
+          <Button size="sm" variant="outline" className="rounded-lg" onClick={() => act("pm_close_request", { _id: q.id, _status: "fulfilled" }, "Marked as fulfilled")}>Mark fulfilled<FeatureHint id="pm.request.fulfill" /></Button>
+          <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => act("pm_close_request", { _id: q.id, _status: "declined" }, "Request declined")}>Decline<FeatureHint id="pm.request.decline" /></Button>
         </div>
       ))}
       <ReviewReturnDialog ret={review} onClose={() => setReview(null)} />
@@ -217,8 +217,8 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
   return (
     <div className="space-y-2 pb-24">
       <SummaryCard given={data ? given : undefined} cash={sumPay("cash")} bank={sumPay("bank")} due={sumPay("due")} remaining={single ? bal?.official : undefined} single={single} returned={single ? bal?.returned : undefined} today={date === riyadhToday()} loaded={!!data} />
-      {sharedShop && <p className="rounded-full bg-primary/10 px-3 py-1 text-center text-[11px] font-semibold text-primary">Shared Ledger · one balance for all Purchasers of this shop</p>}
-      {!sharedShop && pendingShared && <p className="rounded-xl bg-accent px-3 py-1.5 text-center text-[11px] font-medium text-accent-foreground">Shared Ledger Pending Activation — starts {pendingShared}. Today's entries stay in separate ledgers.</p>}
+      {sharedShop && <p className="rounded-full bg-primary/10 px-3 py-1 text-center text-[11px] font-semibold text-primary">Shared Ledger · one balance for all Purchasers of this shop<FeatureHint id="pm.shared" /></p>}
+      {!sharedShop && pendingShared && <p className="rounded-xl bg-accent px-3 py-1.5 text-center text-[11px] font-medium text-accent-foreground">Shared Ledger Pending Activation — starts {pendingShared}. Today's entries stay in separate ledgers.<FeatureHint id="pm.shared.pending" /></p>}
 
       {nav}
 
@@ -227,13 +227,13 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pm.d.search" /></span>
         </div>
         <Button variant="outline" size="icon" onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-lg">
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-4 w-4" /><FeatureHint id="pm.d.filters" className="absolute -right-1 -top-1 bg-background after:inset-0" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
         </Button>
-        <Button onClick={() => openExport()} disabled={isLoading || sharing} aria-label="Share" title={exportRights.any ? "Share filtered entries" : "Share restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{sharing ? "…" : "Share"}</span></Button>
+        <Button onClick={() => openExport()} disabled={isLoading || sharing} aria-label="Share" title={exportRights.any ? "Share filtered entries" : "Share restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{sharing ? "…" : "Share"}</span><FeatureHint id="pm.d.export" /></Button>
       </div>
 
       <PendingInbox />
@@ -253,7 +253,7 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
         <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle>Export Individual Entry</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Your role permits individual exports. Export PDF or Export Images is required for a combined filtered statement.</p>
-          {entries.filter((e) => e.kind !== "request").map((e) => <Button key={e.kind + e.id} variant="outline" className="h-auto justify-between gap-2 py-2 text-left" onClick={() => openExport(e)}><span className="min-w-0 truncate">{e.who}</span><span className="shrink-0 tabular-nums">{formatSAR(e.amount)}</span></Button>)}
+          {entries.filter((e) => e.kind !== "request").map((e) => <Button key={e.kind + e.id} variant="outline" className="h-auto justify-between gap-2 py-2 text-left" onClick={() => openExport(e)}><span className="min-w-0 truncate">{e.who}</span><span className="shrink-0 tabular-nums">{formatSAR(e.amount)}<FeatureHint id="pm.entry.amount" /></span></Button>)}
         </DialogContent>
       </Dialog>
       {statementShare.dialogs}
@@ -261,7 +261,7 @@ export function DailyEntriesTab({ nav, headerShop, onHeaderShop }: { nav?: React
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={applyF} shopOpts={shopOpts} purOpts={canPickPurchaser ? purOpts : []} />
       <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shop={balShop || undefined} purchaser={pur || undefined} />
 
-      <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /></Button>
+      <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pm.new" /></span></Button>
     </div>
   );
 }
@@ -280,7 +280,7 @@ function SumCard({ label, value, icon: I, tone, hint, strong, sub }: { label: st
   );
 }
 
-function L({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}</label>; }
+function L({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}<FeatureHint id={({"Business date (Asia/Riyadh)":"pm.date",Shop:"pm.f.shop",Purchaser:"pm.f.purchaser","Transaction type":"pm.f.type","Payment type (purchases)":"pm.f.pay",Status:"pm.f.status",Sort:"pm.f.sort"} as Record<string,string>)[label] ?? "pm.d.filters"} /></span>{children}</label>; }
 
 function FilterSheet({ open, onClose, value, defaults, onApply, shopOpts, purOpts }: { open: boolean; onClose: () => void; value: Filters; defaults: Filters; onApply: (f: Filters) => void; shopOpts: string[]; purOpts: { id: string; user_id: string }[] }) {
   const ctx = usePmCtx();
@@ -300,9 +300,9 @@ function FilterSheet({ open, onClose, value, defaults, onApply, shopOpts, purOpt
           <L label="Status"><PickSelect value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option>{["pending", "confirmed", "disputed", "cancelled", "valid", "voided"].map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</PickSelect></L>
           <L label="Sort"><div className="grid grid-cols-2 gap-1.5">{SORTS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sort: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sort === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
           <div className="grid grid-cols-3 gap-2 pt-1">
-            <Button variant="ghost" className="h-11 rounded-xl" onClick={onClose}>Close</Button>
-            <Button variant="outline" className="h-11 rounded-xl" onClick={() => { onApply(defaults); onClose(); }}>Reset</Button>
-            <Button className="h-11 rounded-xl" onClick={() => { onApply(d); onClose(); }}>Apply</Button>
+            <Button variant="ghost" className="h-11 rounded-xl" onClick={onClose}>Close<FeatureHint id="pm.close.dialog" /></Button>
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => { onApply(defaults); onClose(); }}>Reset<FeatureHint id="pm.f.reset" /></Button>
+            <Button className="h-11 rounded-xl" onClick={() => { onApply(d); onClose(); }}>Apply<FeatureHint id="pm.f.apply" /></Button>
           </div>
         </div>
       </DialogContent>
@@ -327,10 +327,10 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
     <>
       <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-          <DialogHeader><DialogTitle>New Entry</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>New Entry<FeatureHint id="pm.new" /></DialogTitle></DialogHeader>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
             {([["purchase", "Purchase", PackagePlus], ["money", "Money Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
-              <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}</button>
+              <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pm.new.purchase" : "pm.new.money"} /></button>
             ))}
           </div>
           {tab === "purchase" && open && <NewPurchaseForm onDone={onClose} onCancel={onClose} shop={shop} purchaser={isAdmin ? purchaser : undefined} />}
@@ -338,7 +338,7 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
             <div className="space-y-3">
               {isAdmin ? <>
                 <div className="grid grid-cols-2 gap-1 rounded-xl border border-border p-1">
-                  {([["record", "Record Received"], ["give", "Give Cash"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setMoneyMode(k)} className={cn("rounded-lg py-1.5 text-[11px] font-semibold", moneyMode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{l}</button>)}
+                  {([["record", "Record Received"], ["give", "Give Cash"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setMoneyMode(k)} className={cn("rounded-lg py-1.5 text-[11px] font-semibold", moneyMode === k ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{l}<FeatureHint id={k === "record" ? "pm.new.money" : "pm.give"} /></button>)}
                 </div>
                 {moneyMode === "record" ? <MoneyReceivedForm onDone={onClose} shop={shop} purchaser={purchaser} /> : <GiveCashDialog embedded open onClose={onClose} purchaser={purchaser} shop={shop} />}
               </> : <>
@@ -350,7 +350,7 @@ function NewEntrySheet({ open, onClose, shop, purchaser }: { open: boolean; onCl
               </>}
             </div>
           )}
-          {canReturn && <button type="button" onClick={() => { onClose(); setRet(true); }} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"><ArrowUpCircle className="h-3.5 w-3.5" />Return Cash instead</button>}
+          {canReturn && <button type="button" onClick={() => { onClose(); setRet(true); }} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"><ArrowUpCircle className="h-3.5 w-3.5" />Return Cash instead<FeatureHint id="pm.return" /></button>}
         </DialogContent>
       </Dialog>
       {isAdmin && !isPur ? <AdminOwnReturnDialog open={ret} onClose={() => setRet(false)} shop={shop} /> : <ReturnCashDialog open={ret} onClose={() => setRet(false)} shop={shop} />}
@@ -397,11 +397,11 @@ export function EntryCard({ e, companyName, lead, extra }: { e: Entry; companyNa
       {lead}
       <Button variant="ghost" className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{e.who.replace(/^Self Recorded · /, "")}</span>
-          <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{ctx.name(e.kind === "transfer" ? e.purchaser : (r.created_by ?? e.purchaser))}</span>
+          <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{e.who.replace(/^Self Recorded · /, "")}<FeatureHint id={`pm.entry.${e.kind}`} /></span>
+          <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{ctx.name(e.kind === "transfer" ? e.purchaser : (r.created_by ?? e.purchaser))}<FeatureHint id="pm.entry.identity" /></span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.kind === "transfer" ? "text-success" : "text-foreground", ["voided", "cancelled", "declined"].includes(e.status) && "line-through opacity-60")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}</span>
+          <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.kind === "transfer" ? "text-success" : "text-foreground", ["voided", "cancelled", "declined"].includes(e.status) && "line-through opacity-60")}>{e.kind === "transfer" ? "+ " : e.kind === "request" ? "" : "− "}{formatSAR(e.amount)}<FeatureHint id="pm.entry.amount" /></span>
           <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.kind === "purchase" ? "Purchase" : e.kind === "transfer" ? "Received" : e.kind === "return" ? "Returned" : M.label}</span>
         </span>
       </Button>
@@ -415,66 +415,66 @@ export function EntryCard({ e, companyName, lead, extra }: { e: Entry; companyNa
             <p className="pt-1 text-2xl font-bold tabular-nums">{formatSAR(e.amount)}</p>
             <div className="flex flex-wrap gap-1 pt-1">
               {e.kind === "purchase" && <PayBadge t={r.payment_type} />}
-              <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", statusTone)}>{STATUS_LABEL[e.status]}</span>
+              <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", statusTone)}>{STATUS_LABEL[e.status]}<FeatureHint id="pm.entry.status" /></span>
               {e.kind === "purchase" && r.status === "valid" && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}</span>}
               {r.entry_method === "self_recorded" && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-400">Self Recorded · {VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}</span>}
               {r.owner_type === "admin" && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">Admin Own Entry</span>}
               {r.owner_type !== "admin" && (e.kind === "purchase" || e.kind === "return") && r.created_by !== r.purchaser_user_id && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Added by Admin</span>}
-              {locked && <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold"><Lock className="h-3 w-3" />Day locked</span>}
+              {locked && <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold"><Lock className="h-3 w-3" />Day locked<FeatureHint id="pm.entry.lock" /></span>}
             </div>
           </DialogHeader>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-xs">
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-            <dt className="text-muted-foreground">Created by</dt><dd>{ctx.name(e.by)}{e.by !== e.purchaser && e.kind !== "transfer" && e.kind !== "request" ? " (Admin)" : ""}</dd>
-            <dt className="text-muted-foreground">Ledger owner</dt><dd>{ctx.name(e.purchaser)}</dd>
-            <dt className="text-muted-foreground">Shop</dt><dd>{ctx.shopName(e.shop)}</dd>
-            <dt className="text-muted-foreground">Status</dt><dd>{STATUS_LABEL[e.status]}</dd>
-            <dt className="text-muted-foreground">Business date</dt><dd>{r.business_date}</dd>
-            <dt className="text-muted-foreground">Created at</dt><dd>{formatPmTime(e.at)}</dd>
-            {e.kind === "transfer" && r.entry_method === "self_recorded" ? <><dt className="text-muted-foreground">Entry method</dt><dd>Self Recorded (not Manager-confirmed)</dd><dt className="text-muted-foreground">Received from</dt><dd>{r.received_source === "manager" ? `Manager · ${ctx.name(r.received_from_user)}` : (r.received_source === "shop_cash" ? "Shop Cash" : r.received_source === "admin" ? "Admin" : "Other")}</dd><dt className="text-muted-foreground">Verification</dt><dd>{VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>
-            : e.kind === "transfer" && <><dt className="text-muted-foreground">Cash provider</dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin direct funding" : ctx.name(r.manager_user_id)}</dd>{r.responded_at && <><dt className="text-muted-foreground">Responded at</dt><dd>{formatPmTime(r.responded_at)}</dd></>}</>}
-            {e.kind === "return" && <><dt className="text-muted-foreground">Returned to</dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin own return" : ctx.name(r.manager_user_id)}</dd></>}
-            {e.kind === "purchase" && r.verified_at && <><dt className="text-muted-foreground">Verified at</dt><dd>{formatPmTime(r.verified_at)}</dd></>}
-            <dt className="text-muted-foreground">Transaction ref</dt><dd className="font-mono">{e.id.slice(0, 8).toUpperCase()}</dd>
-            <dt className="text-muted-foreground">Ledger</dt><dd>{locked ? "Locked" : "Open"}</dd>
-            {r.reference && <><dt className="text-muted-foreground">Reference</dt><dd>{r.reference}</dd></>}
-            {e.kind === "purchase" && <><dt className="text-muted-foreground">Company</dt><dd>{companyName(r.company_id)}</dd><dt className="text-muted-foreground">Payment</dt><dd>{PM_PAY_LABEL[r.payment_type ?? "cash"]}{r.bank_reference ? ` · Ref ${r.bank_reference}` : ""}</dd><dt className="text-muted-foreground">Invoice no.</dt><dd>{r.invoice_number ?? "—"}</dd><dt className="text-muted-foreground">Verification</dt><dd>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>}
-            {e.kind === "return" && r.counted_halalas != null && <><dt className="text-muted-foreground">Manager counted</dt><dd>{formatSAR(r.counted_halalas)}</dd><dt className="text-muted-foreground">Difference</dt><dd className={r.counted_halalas !== r.amount_halalas ? "font-bold text-destructive" : ""}>{formatSAR(r.amount_halalas - r.counted_halalas)}</dd></>}
-            {e.note && <><dt className="text-muted-foreground">Note</dt><dd>{e.note}</dd></>}
-            {(r.dispute_reason || r.dispute_note) && <><dt className="text-muted-foreground">Dispute</dt><dd className="text-destructive">{r.dispute_reason || r.dispute_note}</dd></>}
-            {(r.cancel_reason || r.void_reason) && <><dt className="text-muted-foreground">Reason</dt><dd>{r.cancel_reason || r.void_reason}</dd></>}
+            <dt className="text-muted-foreground">Created by<FeatureHint id="pm.entry.identity" /></dt><dd>{ctx.name(e.by)}{e.by !== e.purchaser && e.kind !== "transfer" && e.kind !== "request" ? " (Admin)" : ""}</dd>
+            <dt className="text-muted-foreground">Ledger owner<FeatureHint id="pm.entry.identity" /></dt><dd>{ctx.name(e.purchaser)}</dd>
+            <dt className="text-muted-foreground">Shop<FeatureHint id="pm.f.shop" /></dt><dd>{ctx.shopName(e.shop)}</dd>
+            <dt className="text-muted-foreground">Status<FeatureHint id="pm.entry.status" /></dt><dd>{STATUS_LABEL[e.status]}</dd>
+            <dt className="text-muted-foreground">Business date<FeatureHint id="pm.date" /></dt><dd>{r.business_date}</dd>
+            <dt className="text-muted-foreground">Created at<FeatureHint id="pm.entry.time" /></dt><dd>{formatPmTime(e.at)}</dd>
+            {e.kind === "transfer" && r.entry_method === "self_recorded" ? <><dt className="text-muted-foreground">Entry method<FeatureHint id="pm.entry.transfer" /></dt><dd>Self Recorded (not Manager-confirmed)</dd><dt className="text-muted-foreground">Received from<FeatureHint id="pm.money.source" /></dt><dd>{r.received_source === "manager" ? `Manager · ${ctx.name(r.received_from_user)}` : (r.received_source === "shop_cash" ? "Shop Cash" : r.received_source === "admin" ? "Admin" : "Other")}</dd><dt className="text-muted-foreground">Verification<FeatureHint id="pm.entry.status" /></dt><dd>{VERIFY_LABEL[r.verification_status] ?? "Pending Verification"}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>
+            : e.kind === "transfer" && <><dt className="text-muted-foreground">Cash provider<FeatureHint id="pm.entry.transfer" /></dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin direct funding" : ctx.name(r.manager_user_id)}</dd>{r.responded_at && <><dt className="text-muted-foreground">Responded at<FeatureHint id="pm.entry.time" /></dt><dd>{formatPmTime(r.responded_at)}</dd></>}</>}
+            {e.kind === "return" && <><dt className="text-muted-foreground">Returned to<FeatureHint id="pm.entry.return" /></dt><dd>{r.manager_user_id === r.purchaser_user_id ? "Admin own return" : ctx.name(r.manager_user_id)}</dd></>}
+            {e.kind === "purchase" && r.verified_at && <><dt className="text-muted-foreground">Verified at<FeatureHint id="pm.v.verified" /></dt><dd>{formatPmTime(r.verified_at)}</dd></>}
+            <dt className="text-muted-foreground">Transaction ref<FeatureHint id="pm.entry.reference" /></dt><dd className="font-mono">{e.id.slice(0, 8).toUpperCase()}</dd>
+            <dt className="text-muted-foreground">Ledger<FeatureHint id="pm.closing.status" /></dt><dd>{locked ? "Locked" : "Open"}</dd>
+            {r.reference && <><dt className="text-muted-foreground">Reference<FeatureHint id="pm.field.reference" /></dt><dd>{r.reference}</dd></>}
+            {e.kind === "purchase" && <><dt className="text-muted-foreground">Company<FeatureHint id="pm.new.company" /></dt><dd>{companyName(r.company_id)}</dd><dt className="text-muted-foreground">Payment<FeatureHint id="pm.new.pay" /></dt><dd>{PM_PAY_LABEL[r.payment_type ?? "cash"]}{r.bank_reference ? ` · Ref ${r.bank_reference}` : ""}</dd><dt className="text-muted-foreground">Invoice no.<FeatureHint id="pm.new.invoiceno" /></dt><dd>{r.invoice_number ?? "—"}</dd><dt className="text-muted-foreground">Verification<FeatureHint id="pm.entry.status" /></dt><dd>{r.admin_override ? "Admin Override Verified" : VERIFY_LABEL[r.verification_status]}{r.verified_by ? ` · ${ctx.name(r.verified_by)}` : ""}{r.verification_note ? ` · ${r.verification_note}` : ""}</dd></>}
+            {e.kind === "return" && r.counted_halalas != null && <><dt className="text-muted-foreground">Manager counted<FeatureHint id="pm.field.counted" /></dt><dd>{formatSAR(r.counted_halalas)}</dd><dt className="text-muted-foreground">Difference<FeatureHint id="pm.field.counted" /></dt><dd className={r.counted_halalas !== r.amount_halalas ? "font-bold text-destructive" : ""}>{formatSAR(r.amount_halalas - r.counted_halalas)}</dd></>}
+            {e.note && <><dt className="text-muted-foreground">Note<FeatureHint id="pm.field.note" /></dt><dd>{e.note}</dd></>}
+            {(r.dispute_reason || r.dispute_note) && <><dt className="text-muted-foreground">Dispute<FeatureHint id="pm.transfer.dispute" /></dt><dd className="text-destructive">{r.dispute_reason || r.dispute_note}</dd></>}
+            {(r.cancel_reason || r.void_reason) && <><dt className="text-muted-foreground">Reason<FeatureHint id="pm.field.reason" /></dt><dd>{r.cancel_reason || r.void_reason}</dd></>}
           </dl>
-          {r.invoice_path && <Button size="sm" variant="outline" className="rounded-lg" onClick={openInvoice}><FileImage className="mr-1 h-3.5 w-3.5" />View invoice attachment</Button>}
+          {r.invoice_path && <Button size="sm" variant="outline" className="rounded-lg" onClick={openInvoice}><FileImage className="mr-1 h-3.5 w-3.5" />View invoice attachment<FeatureHint id="pm.d.attachment" /></Button>}
           <div className="flex flex-wrap gap-2">
             {e.kind === "transfer" && r.entry_method === "self_recorded" && r.status === "confirmed" && r.verification_status !== "verified" && !locked
               && (ctx.acc?.is_admin || ((ctx.keys.has("verification.verify_cash") || ctx.keys.has("verification.verify")) && ctx.me !== r.created_by && ctx.me !== r.purchaser_user_id)) && <>
               <Button size="sm" className="rounded-lg" onClick={() => (ctx.me === r.created_by || ctx.me === r.purchaser_user_id)
                 ? setReason({ title: "Admin Override Verify", desc: formatSAR(e.amount), label: "Override reason", required: true, action: "Verify", ok: "Money Received verified (override)", fn: (x: string) => rpc("pm_verify_cash", { _id: e.id, _approve: true, _note: x }) })
-                : act("pm_verify_cash", { _id: e.id, _approve: true, _note: null }, "Money Received verified")}>Verify</Button>
-              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(e.amount), label: "Reason", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: e.id, _approve: false, _note: x }) })}>Reject</Button>
+                : act("pm_verify_cash", { _id: e.id, _approve: true, _note: null }, "Money Received verified")}>Verify<FeatureHint id="pm.v.detail.cash" /></Button>
+              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(e.amount), label: "Reason", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: e.id, _approve: false, _note: x }) })}>Reject<FeatureHint id="pm.v.reject.cash" /></Button>
             </>}
             {e.kind === "transfer" && isMine && r.status === "pending" && <>
-              <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: e.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm Received</Button>
-              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Dispute Transfer", desc: formatSAR(e.amount), label: "What is wrong?", required: true, action: "Dispute", ok: "Transfer disputed", fn: (x: string) => rpc("pm_respond_transfer", { _id: e.id, _action: "dispute", _reason: x }) })}>Dispute</Button>
+              <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: e.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm Received<FeatureHint id="pm.transfer.confirm" /></Button>
+              <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setReason({ title: "Dispute Transfer", desc: formatSAR(e.amount), label: "What is wrong?", required: true, action: "Dispute", ok: "Transfer disputed", fn: (x: string) => rpc("pm_respond_transfer", { _id: e.id, _action: "dispute", _reason: x }) })}>Dispute<FeatureHint id="pm.transfer.dispute" /></Button>
             </>}
-            {e.kind === "transfer" && isMine && r.status === "disputed" && <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: e.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm after all</Button>}
-            {e.kind === "return" && isMine && r.status === "disputed" && <Button size="sm" className="rounded-lg" onClick={() => setFixR(r)}>Submit corrected return</Button>}
+            {e.kind === "transfer" && isMine && r.status === "disputed" && <Button size="sm" className="rounded-lg" onClick={() => act("pm_respond_transfer", { _id: e.id, _action: "confirm", _reason: null }, "Cash receipt confirmed")}>Confirm after all<FeatureHint id="pm.transfer.confirm" /></Button>}
+            {e.kind === "return" && isMine && r.status === "disputed" && <Button size="sm" className="rounded-lg" onClick={() => setFixR(r)}>Submit corrected return<FeatureHint id="pm.return.correct" /></Button>}
             {ctx.acc?.is_admin && e.kind === "transfer" && ["pending", "disputed"].includes(r.status) && !isMine &&
-              <Button size="sm" variant="outline" className="rounded-lg border-primary/40 text-primary" onClick={() => setReason({ title: "Admin Override: Confirm Receipt", desc: `${formatSAR(e.amount)} to ${ctx.name(e.purchaser)}. Confirms on the Purchaser's behalf; recorded as an Admin override.`, label: "Override reason", required: true, action: "Confirm (Admin Override)", ok: "Transfer confirmed by Admin override", fn: (x: string) => rpc("pm_admin_confirm_transfer", { _id: e.id, _reason: x }) })}>Admin confirm</Button>}
+              <Button size="sm" variant="outline" className="rounded-lg border-primary/40 text-primary" onClick={() => setReason({ title: "Admin Override: Confirm Receipt", desc: `${formatSAR(e.amount)} to ${ctx.name(e.purchaser)}. Confirms on the Purchaser's behalf; recorded as an Admin override.`, label: "Override reason", required: true, action: "Confirm (Admin Override)", ok: "Transfer confirmed by Admin override", fn: (x: string) => rpc("pm_admin_confirm_transfer", { _id: e.id, _reason: x }) })}>Admin confirm<FeatureHint id="pm.admin.confirm" /></Button>}
             {ctx.acc?.is_admin && e.kind === "return" && r.status === "pending" && r.manager_user_id !== ctx.me && !isMine &&
-              <Button size="sm" variant="outline" className="rounded-lg border-primary/40 text-primary" onClick={() => setReview(r)}>Admin count & confirm</Button>}
+              <Button size="sm" variant="outline" className="rounded-lg border-primary/40 text-primary" onClick={() => setReview(r)}>Admin count & confirm<FeatureHint id="pm.return.review" /></Button>}
             {ctx.acc?.is_admin && e.kind === "return" && r.status === "disputed" && <>
-              {!!r.counted_halalas && <Button size="sm" variant="outline" className="rounded-lg border-primary/40 text-primary" onClick={() => setReason({ title: "Resolve: Accept Counted Amount", desc: `Declared ${formatSAR(r.amount_halalas)}, counted ${formatSAR(r.counted_halalas)}. The original stays as cancelled and a confirmed return of ${formatSAR(r.counted_halalas)} is created. The ${formatSAR(r.amount_halalas - r.counted_halalas)} difference stays in the Purchaser's balance.`, label: "Reason", required: true, action: "Accept counted amount", ok: "Dispute resolved", fn: (x: string) => rpc("pm_admin_resolve_return", { _id: e.id, _action: "accept_counted", _reason: x }) })}>Accept counted</Button>}
-              <Button size="sm" variant="ghost" className="rounded-lg text-destructive" onClick={() => setReason({ title: "Resolve: Cancel Return", desc: "The disputed return is cancelled; its amount goes back to the Purchaser's balance.", label: "Reason", required: true, action: "Cancel return", ok: "Dispute resolved", fn: (x: string) => rpc("pm_admin_resolve_return", { _id: e.id, _action: "cancel", _reason: x }) })}>Admin cancel</Button>
+              {!!r.counted_halalas && <Button size="sm" variant="outline" className="rounded-lg border-primary/40 text-primary" onClick={() => setReason({ title: "Resolve: Accept Counted Amount", desc: `Declared ${formatSAR(r.amount_halalas)}, counted ${formatSAR(r.counted_halalas)}. The original stays as cancelled and a confirmed return of ${formatSAR(r.counted_halalas)} is created. The ${formatSAR(r.amount_halalas - r.counted_halalas)} difference stays in the Purchaser's balance.`, label: "Reason", required: true, action: "Accept counted amount", ok: "Dispute resolved", fn: (x: string) => rpc("pm_admin_resolve_return", { _id: e.id, _action: "accept_counted", _reason: x }) })}>Accept counted<FeatureHint id="pm.admin.return.resolve" /></Button>}
+              <Button size="sm" variant="ghost" className="rounded-lg text-destructive" onClick={() => setReason({ title: "Resolve: Cancel Return", desc: "The disputed return is cancelled; its amount goes back to the Purchaser's balance.", label: "Reason", required: true, action: "Cancel return", ok: "Dispute resolved", fn: (x: string) => rpc("pm_admin_resolve_return", { _id: e.id, _action: "cancel", _reason: x }) })}>Admin cancel<FeatureHint id="pm.admin.return.resolve" /></Button>
             </>}
-            {e.kind === "request" && isMine && r.status === "open" && <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => act("pm_close_request", { _id: e.id, _status: "cancelled" }, "Request cancelled")}>Cancel request</Button>}
+            {e.kind === "request" && isMine && r.status === "open" && <Button size="sm" variant="ghost" className="rounded-lg" onClick={() => act("pm_close_request", { _id: e.id, _status: "cancelled" }, "Request cancelled")}>Cancel request<FeatureHint id="pm.request.decline" /></Button>}
           </div>
           {(isAdm || ctx.keys.has("daily.view_edit_history")) && <EditHistory audit={audit ?? []} companyName={companyName} />}
         </div>
         <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <Button variant="outline" className="h-11 rounded-xl" disabled={!canEdit} title={editWhy} onClick={() => setEditP(r)}><Pencil className="mr-1 h-4 w-4" />Edit</Button>
-          <Button variant="destructive" className="h-11 rounded-xl" disabled={!delAction} title={delWhy} onClick={() => delAction && setReason(delAction)}><Trash2 className="mr-1 h-4 w-4" />Delete</Button>
-          <Button className="h-11 rounded-xl" disabled={!isAdm && !ctx.keys.has("daily.share_entry") && !ctx.keys.has("daily.export_entry")} title="Needs Share Individual Entry permission" onClick={() => setShareOpen(true)}><Share2 className="mr-1 h-4 w-4" />Share</Button>
+          <Button variant="outline" className="h-11 rounded-xl" disabled={!canEdit} title={editWhy} onClick={() => setEditP(r)}><Pencil className="mr-1 h-4 w-4" />Edit<FeatureHint id="pm.d.edit" /></Button>
+          <Button variant="destructive" className="h-11 rounded-xl" disabled={!delAction} title={delWhy} onClick={() => delAction && setReason(delAction)}><Trash2 className="mr-1 h-4 w-4" />Delete<FeatureHint id="pm.d.delete" /></Button>
+          <Button className="h-11 rounded-xl" disabled={!isAdm && !ctx.keys.has("daily.share_entry") && !ctx.keys.has("daily.export_entry")} title="Needs Share Individual Entry permission" onClick={() => setShareOpen(true)}><Share2 className="mr-1 h-4 w-4" />Share<FeatureHint id="pm.d.share" /></Button>
         </div>
         {(!canEdit || !delAction) && (editWhy || delWhy) && <p className="px-4 pb-3 text-center text-[10px] text-muted-foreground">{locked ? "This day is locked — an Admin must reopen it to change entries." : editWhy || delWhy}</p>}
         </DialogContent>
@@ -522,7 +522,7 @@ function CompanySummary({ purchases, companyName, date }: { purchases: Purchase[
 const PAY_TONE: Record<string, string> = { cash: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", bank: "bg-sky-500/10 text-sky-700 dark:text-sky-400", due: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
 function PayBadge({ t }: { t?: string | null }) {
   const k = t ?? "cash";
-  return <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", PAY_TONE[k])}>{PM_PAY_LABEL[k]}</span>;
+  return <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", PAY_TONE[k])}>{PM_PAY_LABEL[k]}<FeatureHint id={`pm.s.${k}`} /></span>;
 }
 
 export function SummaryCard({ given, cash, bank, due, remaining, single, returned, today, loaded }: { given?: number; cash: number; bank: number; due: number; remaining?: number; single: boolean; returned?: number; today: boolean; loaded: boolean }) {
@@ -533,7 +533,7 @@ export function SummaryCard({ given, cash, bank, due, remaining, single, returne
   const neg = (remaining ?? 0) < 0;
   return (
     <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-      <p className="px-3 pt-1.5 text-[11px] font-semibold uppercase text-muted-foreground">{today ? "Today's" : "Day's"} Financial Summary</p>
+      <p className="px-3 pt-1.5 text-[11px] font-semibold uppercase text-muted-foreground">{today ? "Today's" : "Day's"} Financial Summary<FeatureHint id="pm.summary" /></p>
       <div className="divide-y divide-border/40 px-3">
         {rows.map(([l, val, h, strong]) => (
           <div key={l} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-0.5 text-xs">
@@ -609,9 +609,9 @@ function ShareEntryDialog({ open, onClose, e, companyName }: { open: boolean; on
       <DialogContent className="max-w-sm">
         <DialogHeader><DialogTitle className="flex items-center gap-1">Share Entry<FeatureHint id="pm.d.share" /></DialogTitle></DialogHeader>
         <div className="grid gap-2">
-          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={() => share([new File([buildPmPdf(input)], input.fileName, { type: "application/pdf" })])}><FileImage className="mr-2 h-4 w-4" />Share as PDF</Button>
-          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={async () => share(await statementImages(input, ctx.name(e.purchaser), r.business_date, input.fileName.replace(/\.pdf$/, "")))}><FileImage className="mr-2 h-4 w-4" />Share as Image</Button>
-          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={() => share(null)}><Share2 className="mr-2 h-4 w-4" />Share Text Summary</Button>
+          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={() => share([new File([buildPmPdf(input)], input.fileName, { type: "application/pdf" })])}><FileImage className="mr-2 h-4 w-4" />Share as PDF<FeatureHint id="pm.d.pdf" /></Button>
+          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={async () => share(await statementImages(input, ctx.name(e.purchaser), r.business_date, input.fileName.replace(/\.pdf$/, "")))}><FileImage className="mr-2 h-4 w-4" />Share as Image<FeatureHint id="pm.d.images" /></Button>
+          <Button variant="outline" className="h-11 justify-start rounded-xl" disabled={busy} onClick={() => share(null)}><Share2 className="mr-2 h-4 w-4" />Share Text Summary<FeatureHint id="pm.d.share.text" /></Button>
         </div>
         <p className="text-[11px] text-muted-foreground">Opens your device's share screen so you can pick WhatsApp or another app and the recipient.</p>
       </DialogContent>
@@ -629,12 +629,12 @@ export function QuickDates({ date, onPick }: { date: string; onPick: (d: string)
   const pill = (on: boolean) => cn("h-9 min-w-0 rounded-full px-2 text-xs font-semibold transition", on ? "border-primary bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:bg-muted");
   return (
     <div className="grid w-full grid-cols-[minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1fr)] items-center gap-1.5">
-      <Button variant="outline" className={pill(date === yest)} onClick={() => onPick(yest)}>Yesterday</Button>
-      <Button variant="outline" className={pill(date === today)} onClick={() => onPick(today)}>Today</Button>
+      <Button variant="outline" className={pill(date === yest)} onClick={() => onPick(yest)}>Yesterday<FeatureHint id="pm.date.yesterday" /></Button>
+      <Button variant="outline" className={pill(date === today)} onClick={() => onPick(today)}>Today<FeatureHint id="pm.date.today" /></Button>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button variant="outline" aria-label="Pick a date" title={custom ? `Selected ${fmtShort(date)}` : "Calendar"} className={cn(pill(custom), "relative justify-center px-0")}>
-            <CalendarDays className="h-4 w-4 shrink-0" />{custom && <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-primary-foreground" />}
+            <CalendarDays className="h-4 w-4 shrink-0" /><FeatureHint id="pm.date.calendar" />{custom && <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-primary-foreground" />}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="z-[60] w-auto rounded-2xl p-1.5">
@@ -711,8 +711,8 @@ export function useStatementShare(exportRights: { pdf: boolean; images: boolean;
       <DialogContent className="max-w-xs">
         <DialogHeader><DialogTitle>Share {pickFmt?.base}</DialogTitle></DialogHeader>
         <div className="grid gap-2">
-          <Button onClick={() => pickFmt && runShare(pickFmt, "pdf")}><Share2 className="h-4 w-4" />Share as PDF</Button>
-          <Button variant="outline" onClick={() => pickFmt && runShare(pickFmt, "images")}><FileImage className="h-4 w-4" />Share as Images</Button>
+          <Button onClick={() => pickFmt && runShare(pickFmt, "pdf")}><Share2 className="h-4 w-4" />Share as PDF<FeatureHint id="pm.d.pdf" /></Button>
+          <Button variant="outline" onClick={() => pickFmt && runShare(pickFmt, "images")}><FileImage className="h-4 w-4" />Share as Images<FeatureHint id="pm.d.images" /></Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -722,10 +722,10 @@ export function useStatementShare(exportRights: { pdf: boolean; images: boolean;
         {ready?.unsupported ? <>
           <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
           <div className="grid gap-2">
-            <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>
-            <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
+            <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}<FeatureHint id="pm.d.download" /></Button>
+            <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary<FeatureHint id="pm.d.copy" /></Button>
           </div>
-        </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now</Button>}
+        </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now<FeatureHint id="pm.d.share.now" /></Button>}
       </DialogContent>
     </Dialog>
   </>;

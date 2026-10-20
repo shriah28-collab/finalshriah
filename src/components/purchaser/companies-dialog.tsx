@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Building2, ChevronRight, Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
+import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,7 +38,7 @@ export function matchCompanies(input: string, list: PmCompany[], limit = 8): Com
 }
 
 const Status = ({ on }: { on: boolean }) => (
-  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{on ? "Active" : "Inactive"}</span>
+  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold", on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{on ? "Active" : "Inactive"}<FeatureHint id="pm.co.active" /></span>
 );
 
 export function CompaniesDialog({ open, onClose, canCreate, canEdit }: { open: boolean; onClose: () => void; canCreate: boolean; canEdit: boolean }) {
@@ -51,7 +52,7 @@ export function CompaniesDialog({ open, onClose, canCreate, canEdit }: { open: b
       <Dialog open={open && !edit} onOpenChange={(o) => { if (!o) { setDetail(null); onClose(); } }}>
         <DialogContent className="flex max-h-[90dvh] max-w-md flex-col overflow-hidden">
           <DialogHeader>
-            <DialogTitle>Companies</DialogTitle>
+            <DialogTitle>Companies<FeatureHint id="pm.co.popup" /></DialogTitle>
             <DialogDescription className="sr-only">Add a company or browse existing companies.</DialogDescription>
           </DialogHeader>
           {detail ? (
@@ -59,8 +60,8 @@ export function CompaniesDialog({ open, onClose, canCreate, canEdit }: { open: b
           ) : (
             <>
               <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1 text-sm">
-                {canCreate && <button onClick={() => setTab("add")} className={cn("rounded-full py-1.5 font-medium", tab === "add" ? "bg-background shadow-sm" : "text-muted-foreground")}>Add Company</button>}
-                <button onClick={() => setTab("list")} className={cn("rounded-full py-1.5 font-medium", !canCreate && "col-span-2", tab === "list" || !canCreate ? "bg-background shadow-sm" : "text-muted-foreground")}>Added Companies</button>
+                {canCreate && <button onClick={() => setTab("add")} className={cn("rounded-full py-1.5 font-medium", tab === "add" ? "bg-background shadow-sm" : "text-muted-foreground")}>Add Company<FeatureHint id="pm.co.addtab" /></button>}
+                <button onClick={() => setTab("list")} className={cn("rounded-full py-1.5 font-medium", !canCreate && "col-span-2", tab === "list" || !canCreate ? "bg-background shadow-sm" : "text-muted-foreground")}>Added Companies<FeatureHint id="pm.co.list" /></button>
               </div>
               <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
                 {tab === "add" && canCreate
@@ -108,7 +109,7 @@ function AddForm({ companies, onOpen, onDone }: { companies: PmCompany[]; onOpen
   return (
     <div className="space-y-3 pt-1">
       <div className="relative">
-        <Label>Company Name *</Label>
+        <Label>Company Name *<FeatureHint id="pm.co.name" /></Label>
         <Input value={form.name} maxLength={160} autoComplete="off" onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
           onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1" placeholder="Start typing to check existing companies" />
         {focus && matches.length > 0 && (
@@ -116,7 +117,7 @@ function AddForm({ companies, onOpen, onDone }: { companies: PmCompany[]; onOpen
             {matches.map(({ company: c, exact: ex }) => (
               <button key={c.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onOpen(c)}
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
-                <span className="min-w-0 flex-1 truncate">{c.name}{c.code && <span className="text-xs text-muted-foreground"> — {c.code}</span>}</span>
+                <span className="min-w-0 flex-1 truncate">{c.name}<FeatureHint id="pm.co.matches" />{c.code && <span className="text-xs text-muted-foreground"> — {c.code}</span>}</span>
                 {ex && <span className="text-[10px] font-semibold text-destructive">Exact</span>}
                 <Status on={c.is_active} />
               </button>
@@ -125,20 +126,20 @@ function AddForm({ companies, onOpen, onDone }: { companies: PmCompany[]; onOpen
         )}
         {exact ? (
           <button type="button" onClick={() => onOpen(exact)} className="mt-1 flex w-full items-center gap-1 text-left text-xs text-destructive">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />This company already exists: <b className="truncate">{exact.name}</b> — view
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />This company already exists: <FeatureHint id="pm.co.duplicate" /><b className="truncate">{exact.name}</b> — view
           </button>
         ) : similar ? (
-          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />A similar company already exists. Please check before adding.</p>
+          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><AlertTriangle className="h-3.5 w-3.5 shrink-0" />A similar company already exists. Please check before adding.<FeatureHint id="pm.co.duplicate" /></p>
         ) : form.name && nameErr ? <p className="mt-1 text-xs text-destructive">{nameErr}</p> : null}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div><Label>Company Code</Label><Input value={form.code} maxLength={40} onChange={(e) => setForm({ ...form, code: e.target.value })} className="mt-1" />
+        <div><Label>Company Code<FeatureHint id="pm.co.code" /></Label><Input value={form.code} maxLength={40} onChange={(e) => setForm({ ...form, code: e.target.value })} className="mt-1" />
           {codeHit && <p className="mt-1 text-xs text-destructive">Code used by {codeHit.name}</p>}</div>
-        <div><Label>Phone</Label><Input value={form.phone} maxLength={40} inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1" /></div>
+        <div><Label>Phone<FeatureHint id="pm.co.phone" /></Label><Input value={form.phone} maxLength={40} inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1" /></div>
       </div>
-      <div><Label>Description</Label><Textarea rows={2} maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1" /></div>
-      <label className="flex items-center justify-between rounded-xl border border-border p-3 text-sm">Active <Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></label>
-      <Button className="h-11 w-full rounded-xl" disabled={saving || !!nameErr || !!exact || !!codeHit} onClick={save}>{saving ? "Saving…" : "Add Company"}</Button>
+      <div><Label>Description<FeatureHint id="pm.co.description" /></Label><Textarea rows={2} maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1" /></div>
+      <label className="flex items-center justify-between rounded-xl border border-border p-3 text-sm">Active <FeatureHint id="pm.co.active" /><Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></label>
+      <Button className="h-11 w-full rounded-xl" disabled={saving || !!nameErr || !!exact || !!codeHit} onClick={save}>{saving ? "Saving…" : "Add Company"}<FeatureHint id="pm.co.save" /></Button>
     </div>
   );
 }
@@ -155,9 +156,9 @@ function List({ companies, onOpen }: { companies: PmCompany[]; onOpen: (c: PmCom
     <div className="space-y-2 pt-1">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, code or phone" className="h-9 rounded-full pl-9" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, code or phone" className="h-9 rounded-full pl-9 pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pm.co.search" /></span>
       </div>
-      <p className="text-xs text-muted-foreground">{list.length === companies.length ? `${companies.length} companies` : `${list.length} of ${companies.length} companies`}</p>
+      <p className="text-xs text-muted-foreground">{list.length === companies.length ? `${companies.length} companies` : `${list.length} of ${companies.length} companies`}<FeatureHint id="pm.co.list" /></p>
       {!list.length ? (
         <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           <Building2 className="mx-auto mb-1 h-6 w-6 opacity-50" />{companies.length ? "No companies match." : "No companies yet."}
@@ -179,7 +180,7 @@ function List({ companies, onOpen }: { companies: PmCompany[]; onOpen: (c: PmCom
 
 function Details({ c, canEdit, onBack, onEdit }: { c: PmCompany; canEdit: boolean; onBack: () => void; onEdit: () => void }) {
   const row = (k: string, v: string | null) => (
-    <div className="flex gap-3 py-2 text-sm"><span className="w-24 shrink-0 text-muted-foreground">{k}</span><span className="min-w-0 flex-1 break-words">{v || "—"}</span></div>
+    <div className="flex gap-3 py-2 text-sm"><span className="w-24 shrink-0 text-muted-foreground">{k}<FeatureHint id={({Name:"pm.co.name",Code:"pm.co.code",Phone:"pm.co.phone",Description:"pm.co.description"} as Record<string,string>)[k] ?? "pm.co.details"} /></span><span className="min-w-0 flex-1 break-words">{v || "—"}</span></div>
   );
   return (
     <div className="space-y-2">
@@ -188,8 +189,8 @@ function Details({ c, canEdit, onBack, onEdit }: { c: PmCompany; canEdit: boolea
         <div className="flex gap-3 py-2 text-sm"><span className="w-24 shrink-0 text-muted-foreground">Status</span><Status on={c.is_active} /></div>
       </div>
       <div className="flex gap-2">
-        <Button variant="outline" className="flex-1 rounded-xl" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" />Back</Button>
-        {canEdit && <Button variant="outline" className="flex-1 rounded-xl" onClick={onEdit}><Pencil className="mr-1 h-4 w-4" />Edit</Button>}
+        <Button variant="outline" className="flex-1 rounded-xl" onClick={onBack}><ArrowLeft className="mr-1 h-4 w-4" />Back<FeatureHint id="pm.co.back" /></Button>
+        {canEdit && <Button variant="outline" className="flex-1 rounded-xl" onClick={onEdit}><Pencil className="mr-1 h-4 w-4" />Edit<FeatureHint id="pm.co.edit" /></Button>}
       </div>
     </div>
   );

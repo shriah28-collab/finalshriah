@@ -1,6 +1,7 @@
 // Step 2 transaction dialogs. Each submit sends one idempotency key so repeated taps never create duplicates;
 // the server re-checks permission, shop scope and balance on every call.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { FeatureHint } from "@/components/feature-hint";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -43,22 +44,37 @@ function useIdem(open: boolean) {
   return k;
 }
 
+const CashHelpContext = createContext("cash");
+
 function Shell({ open, onClose, title, desc, children, embedded }: { open: boolean; onClose: () => void; title: string; desc?: string; children: ReactNode; embedded?: boolean }) {
   // Embedded: render the same form inline (e.g. inside the New Entry sheet) — same fields, same submit logic.
-  if (embedded) return open ? <div className="space-y-3">{desc && <p className="text-[11px] text-muted-foreground">{desc}</p>}{children}</div> : null;
+  if (embedded) return open ? <CashHelpContext.Provider value={title}><div className="space-y-3">{desc && <p className="text-[11px] text-muted-foreground">{desc}</p>}{children}</div></CashHelpContext.Provider> : null;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-        <DialogHeader><DialogTitle>{title}</DialogTitle>{desc && <DialogDescription className="whitespace-pre-line">{desc}</DialogDescription>}</DialogHeader>
-        <div className="space-y-3">{children}</div>
+        <DialogHeader><DialogTitle>{title}<FeatureHint id={title.includes("Purchase") ? "pm.d.edit" : title.includes("Return") ? "pm.return" : title.includes("Cash") ? "pm.give" : "pm.field.reason"} /></DialogTitle>{desc && <DialogDescription className="whitespace-pre-line">{desc}</DialogDescription>}</DialogHeader>
+        <CashHelpContext.Provider value={title}><div className="space-y-3">{children}</div></CashHelpContext.Provider>
       </DialogContent>
     </Dialog>
   );
 }
 
-const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) => (
-  <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}{hint && <span className="block text-[11px] text-muted-foreground">{hint}</span>}</label>
-);
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+  const title = useContext(CashHelpContext);
+  const id = label.includes("correction") || label.includes("reason") || label.includes("Reason") || label.includes("mismatch") || label.includes("wrong") ? "pm.field.reason"
+    : label.includes("counted") ? "pm.field.counted"
+    : label.includes("Source of funds") ? "pm.field.funding.source"
+    : label.includes("destination") ? "pm.field.destination"
+    : label.includes("amount") || label === "Amount" ? title.includes("Request") ? "pm.field.request.amount" : title.includes("Give") ? "pm.field.give.amount" : title.includes("Return") ? "pm.field.return.amount" : title.includes("Purchase") ? "pm.new.amount" : "pm.money.amount"
+    : label.includes("Manager") ? title.includes("Return") || title.includes("Request") ? "pm.field.manager" : "pm.money.manager"
+    : label.includes("Purchaser") ? title.includes("Give") ? "pm.give" : "pm.new.owner"
+    : label.includes("Shop") ? title.includes("Purchase") ? "pm.new.shop" : "pm.money.shop"
+    : label.includes("date") ? "pm.date" : label.includes("Company") ? "pm.new.company"
+    : label.includes("attachment") ? "pm.new.invoice" : label.includes("Invoice number") ? "pm.new.invoiceno"
+    : label.includes("Payment") ? "pm.new.pay" : label.includes("Bank") ? "pm.new.bankref"
+    : label.includes("Reference") ? "pm.field.reference" : "pm.field.note";
+  return <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">{label}<FeatureHint id={id} /></span>{children}{hint && <span className="block text-[11px] text-muted-foreground">{hint}</span>}</label>;
+}
 const Select = (p: React.ComponentProps<typeof PickSelect>) => <PickSelect {...p} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />;
 
 function AmountInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -71,7 +87,9 @@ function AmountInput({ value, onChange }: { value: string; onChange: (v: string)
 }
 
 function Submit({ busy, disabled, children, onClick, variant }: { busy: boolean; disabled?: boolean; children: ReactNode; onClick: () => void; variant?: "destructive" }) {
-  return <Button className="h-11 w-full rounded-xl" variant={variant} disabled={busy || disabled} onClick={onClick}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{children}</Button>;
+  const title = useContext(CashHelpContext);
+  const help = title.includes("Purchase") ? "pm.d.edit" : title.includes("Request") ? "pm.entry.request" : title.includes("Give") ? "pm.give" : title.includes("Return") ? "pm.return" : "pm.action.submit";
+  return <Button className="h-11 w-full rounded-xl" variant={variant} disabled={busy || disabled} onClick={onClick}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{children}<FeatureHint id={help} /></Button>;
 }
 
 function useRun(onDone: () => void) {

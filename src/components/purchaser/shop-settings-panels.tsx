@@ -21,7 +21,7 @@ export function ShopAccessPanel() {
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         <p className="flex items-center gap-1 text-xs text-muted-foreground">Shop scope is edited inside each assignment. <FeatureHint id="pm.shop" /></p>
-        <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
+        <FeatureHint id="pm.shop" /><PickSelect value={shop} onChange={(e) => setShop(e.target.value)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
           <option value="">All shops</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </PickSelect>
       </div>
@@ -82,7 +82,7 @@ export function ModuleSettingsPanel() {
       <div className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card">
         {rows.map(([k, v, d]) => (
           <div key={k} className="flex items-start gap-3 p-3">
-            <div className="min-w-0 flex-1"><p className="text-sm font-medium">{k}</p><p className="text-xs text-muted-foreground">{d}</p></div>
+            <div className="min-w-0 flex-1"><p className="text-sm font-medium">{k}<FeatureHint id="pm.settings" /></p><p className="text-xs text-muted-foreground">{d}</p></div>
             <span className={cn("shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold")}>{v}</span>
           </div>
         ))}

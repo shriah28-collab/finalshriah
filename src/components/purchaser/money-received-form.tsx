@@ -1,6 +1,7 @@
 // New Entry → Money Received: self-recorded cash receipt. Saves through pm_self_receive (server rechecks permission
 // "cash.create_own", Shop-wise Entry Access, lock, duplicates and idempotency). Starts as Pending Verification.
 import { useEffect, useMemo, useState } from "react";
+import { FeatureHint } from "@/components/feature-hint";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { toast } from "sonner";
 import { Loader2, Lock } from "lucide-react";
@@ -68,32 +69,32 @@ export function MoneyReceivedForm({ onDone, shop: s0, purchaser: p0 }: { onDone:
   return (
     <div className="space-y-2.5">
       <div className="grid grid-cols-2 gap-2">
-        <label className="min-w-0"><Lbl>{isAdmin ? "Entry for" : "Received by"}</Lbl>
+        <label className="min-w-0"><Lbl>{isAdmin ? "Entry for" : "Received by"}<FeatureHint id={isAdmin ? "pm.money.owner.admin" : "pm.money.owner"} /></Lbl>
           {isAdmin
             ? <div className="relative"><PickSelect aria-label="Entry for" title="Entry for" value={owner} onChange={(e) => { setMode(e.target.value === ctx.me ? "own" : "for"); setPid(e.target.value === ctx.me ? "" : e.target.value); }} className={`${sel}${mode === "own" ? " pr-16" : ""}`}><option value={ctx.me ?? ""}>{ctx.name(ctx.me ?? "")}</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</PickSelect>{mode === "own" && <span className="pointer-events-none absolute right-7 top-1/2 -translate-y-1/2 rounded-full bg-primary/10 px-1.5 text-[9px] font-bold uppercase text-primary">Own</span>}</div>
             : <ReadOnly>{ctx.name(owner)}</ReadOnly>}
         </label>
-        <label className="min-w-0"><Lbl>Shop</Lbl>
+        <label className="min-w-0"><Lbl>Shop<FeatureHint id="pm.money.shop" /></Lbl>
           {shops.length === 1 ? <ReadOnly>{ctx.shopName(shops[0])}</ReadOnly>
             : <PickSelect value={shop} onChange={(e) => setShop(e.target.value)} disabled={!owner} className={sel}><option value="">{owner ? "Select shop" : "Pick purchaser"}</option>{shops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect>}
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="min-w-0"><Lbl>Received date</Lbl><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" /></label>
-        <label className="min-w-0"><Lbl>Received from</Lbl>
+        <label className="min-w-0"><Lbl>Received date<FeatureHint id="pm.money.date" /></Lbl><Input type="date" value={date} max={riyadhToday()} onChange={(e) => setDate(e.target.value || riyadhToday())} className="h-10 rounded-xl" /></label>
+        <label className="min-w-0"><Lbl>Received from<FeatureHint id="pm.money.source" /></Lbl>
           <PickSelect value={src} onChange={(e) => { setSrc(e.target.value); setFromUser(""); }} className={sel}><option value="">Select source</option>{SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</PickSelect>
         </label>
       </div>
-      {src === "manager" && <label className="block"><Lbl>Manager</Lbl><PickSelect value={fromUser} onChange={(e) => setFromUser(e.target.value)} className={sel}><option value="">Select manager</option>{managers.map((id) => <option key={id} value={id}>{ctx.name(id)}</option>)}</PickSelect></label>}
-      {src === "other" && <label className="block"><Lbl>Source description</Lbl><Input value={srcNote} onChange={(e) => setSrcNote(e.target.value)} placeholder="Who gave the money?" className="h-10 rounded-xl" /></label>}
-      <label className="block"><Lbl>Amount (SAR)</Lbl><Input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className="h-11 rounded-xl text-lg font-semibold tabular-nums" /></label>
+      {src === "manager" && <label className="block"><Lbl>Manager<FeatureHint id="pm.money.manager" /></Lbl><PickSelect value={fromUser} onChange={(e) => setFromUser(e.target.value)} className={sel}><option value="">Select manager</option>{managers.map((id) => <option key={id} value={id}>{ctx.name(id)}</option>)}</PickSelect></label>}
+      {src === "other" && <label className="block"><Lbl>Source description<FeatureHint id="pm.money.description" /></Lbl><Input value={srcNote} onChange={(e) => setSrcNote(e.target.value)} placeholder="Who gave the money?" className="h-10 rounded-xl" /></label>}
+      <label className="block"><Lbl>Amount (SAR)<FeatureHint id="pm.money.amount" /></Lbl><Input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className="h-11 rounded-xl text-lg font-semibold tabular-nums" /></label>
       <div className="grid grid-cols-2 gap-2">
-        <label className="min-w-0"><Lbl>Reference (optional)</Lbl><Input value={ref} onChange={(e) => setRef(e.target.value)} className="h-10 rounded-xl" /></label>
-        <label className="min-w-0"><Lbl>Notes (optional)</Lbl><Input value={notes} onChange={(e) => setNotes(e.target.value)} className="h-10 rounded-xl" /></label>
+        <label className="min-w-0"><Lbl>Reference (optional)<FeatureHint id="pm.money.reference" /></Lbl><Input value={ref} onChange={(e) => setRef(e.target.value)} className="h-10 rounded-xl" /></label>
+        <label className="min-w-0"><Lbl>Notes (optional)<FeatureHint id="pm.money.notes" /></Lbl><Input value={notes} onChange={(e) => setNotes(e.target.value)} className="h-10 rounded-xl" /></label>
       </div>
       {locked && <p className="flex items-center gap-1.5 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"><Lock className="h-3.5 w-3.5" />This day is closed. Admin must reopen it first.</p>}
-      {bal && !locked && <p className="text-[11px] text-muted-foreground">Cash in hand now: <b className="tabular-nums">{formatSAR(bal.available)}</b> · after save: <b className="tabular-nums">{formatSAR(bal.available + (cents ?? 0))}</b></p>}
-      <Button className="h-11 w-full rounded-xl" disabled={!ready || busy} onClick={save}>{busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Save Money Received</Button>
+      {bal && !locked && <p className="text-[11px] text-muted-foreground">Cash in hand now: <FeatureHint id="pm.money.preview" /><b className="tabular-nums">{formatSAR(bal.available)}</b> · after save: <b className="tabular-nums">{formatSAR(bal.available + (cents ?? 0))}</b></p>}
+      <Button className="h-11 w-full rounded-xl" disabled={!ready || busy} onClick={save}>{busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Save Money Received<FeatureHint id="pm.money.save" /></Button>
     </div>
   );
 }

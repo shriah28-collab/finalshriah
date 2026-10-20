@@ -57,14 +57,14 @@ export function CompaniesPanel({ keys }: { keys: Set<string> }) {
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, code or phone" className="h-10 rounded-full pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, code or phone" className="h-10 rounded-full pl-9 pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pm.co.search" /></span>
         </div>
         {canCreate && <Button className="h-10 rounded-full" onClick={() => setEdit("new")}><Plus className="mr-1 h-4 w-4" />Add<FeatureHint id="pm.company.add" className="ml-1 text-primary-foreground/70" /></Button>}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {(["all", "active", "inactive"] as Filter[]).map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={cn("rounded-full border px-3 py-1 text-xs font-medium capitalize", filter === f ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
-            {f === "all" ? "All Companies" : f} <span className="opacity-70">{counts[f]}</span>
+            {f === "all" ? "All Companies" : f} <span className="opacity-70">{counts[f]}</span><FeatureHint id="pm.co.filter" />
           </button>
         ))}
         <PickSelect value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
@@ -89,8 +89,8 @@ export function CompaniesPanel({ keys }: { keys: Set<string> }) {
                   <p className="truncate text-xs text-muted-foreground">{c.phone || "No phone"} · Added {new Date(c.created_at).toLocaleDateString()}</p>
                 </div>
                 <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", c.is_active ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground")}>{c.is_active ? "Active" : "Inactive"}</span>
-                {canEdit && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit" onClick={() => setEdit(c)}><Pencil className="h-4 w-4" /></Button>}
-                {canStatus && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={c.is_active ? "Deactivate" : "Activate"} onClick={() => toggle(c)}><Power className="h-4 w-4" /></Button>}
+                {canEdit && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit" onClick={() => setEdit(c)}><Pencil className="h-4 w-4" /><FeatureHint id="pm.co.edit" /></Button>}
+                {canStatus && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={c.is_active ? "Deactivate" : "Activate"} onClick={() => toggle(c)}><Power className="h-4 w-4" /><FeatureHint id="pm.co.toggle" /></Button>}
               </div>
             ))}
           </div>
@@ -138,19 +138,19 @@ export function CompanyDialog({ value, onClose }: { value: PmCompany | "new" | n
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{isNew ? "Add Company" : "Edit Company"}</DialogTitle>
+          <DialogTitle>{isNew ? "Add Company" : "Edit Company"}<FeatureHint id="pm.co.popup" /></DialogTitle>
           <DialogDescription>Companies Purchasers can record purchases from.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div><Label>Company Name *</Label><Input value={form.name} maxLength={160} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1" />
+          <div><Label>Company Name *<FeatureHint id="pm.co.name" /></Label><Input value={form.name} maxLength={160} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1" />
             {form.name && nameErr && <p className="mt-1 text-xs text-destructive">{nameErr}</p>}</div>
           <div className="grid grid-cols-2 gap-2">
-            <div><Label>Company Code</Label><Input value={form.code} maxLength={40} onChange={(e) => setForm({ ...form, code: e.target.value })} className="mt-1" /></div>
-            <div><Label>Phone</Label><Input value={form.phone} maxLength={40} inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1" /></div>
+            <div><Label>Company Code<FeatureHint id="pm.co.code" /></Label><Input value={form.code} maxLength={40} onChange={(e) => setForm({ ...form, code: e.target.value })} className="mt-1" /></div>
+            <div><Label>Phone<FeatureHint id="pm.co.phone" /></Label><Input value={form.phone} maxLength={40} inputMode="tel" onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1" /></div>
           </div>
-          <div><Label>Description</Label><Textarea rows={2} maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1" /></div>
-          {isNew && <label className="flex items-center justify-between rounded-xl border border-border p-3 text-sm">Active <Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></label>}
-          <Button className="h-11 w-full rounded-xl" disabled={saving || !!nameErr} onClick={save}>{saving ? "Saving…" : isNew ? "Add Company" : "Save Changes"}</Button>
+          <div><Label>Description<FeatureHint id="pm.co.description" /></Label><Textarea rows={2} maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1" /></div>
+          {isNew && <label className="flex items-center justify-between rounded-xl border border-border p-3 text-sm">Active <FeatureHint id="pm.co.active" /><Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></label>}
+          <Button className="h-11 w-full rounded-xl" disabled={saving || !!nameErr} onClick={save}>{saving ? "Saving…" : isNew ? "Add Company" : "Save Changes"}<FeatureHint id="pm.co.save" /></Button>
         </div>
       </DialogContent>
     </Dialog>

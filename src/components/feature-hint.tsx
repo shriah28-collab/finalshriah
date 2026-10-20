@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { HelpCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export function FeatureHint({ id, className }: Props) {
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setHint(data); } }}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); setHint(data); }}
       className={cn(
-        "inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full align-middle text-muted-foreground/50 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary",
+        "relative inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full align-middle text-muted-foreground/50 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary after:absolute after:-inset-1 after:content-['']",
         className,
       )}
     >
@@ -57,9 +57,10 @@ export function FeatureHint({ id, className }: Props) {
 
 export function FeatureHintHost() {
   const hint = useSyncExternalStore(subscribe, () => current, () => null);
+  const dismissRef = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={!!hint} onOpenChange={(v) => { if (!v) setHint(null); }}>
-      <DialogContent className="max-w-sm max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
+      <DialogContent onOpenAutoFocus={(e) => { e.preventDefault(); dismissRef.current?.focus({ preventScroll: true }); }} className="z-[100] max-w-sm max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
         {hint && <>
           <DialogHeader>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-primary">Feature Hint</p>
@@ -72,7 +73,7 @@ export function FeatureHintHost() {
             {hint.after?.map((p, i) => <p key={`a${i}`}>{p}</p>)}
             {hint.note && <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">{hint.note}</p>}
           </div>
-          <Button className="w-full" onClick={() => setHint(null)}>Got it</Button>
+          <Button ref={dismissRef} className="w-full" onClick={() => setHint(null)}>Got it</Button>
         </>}
       </DialogContent>
     </Dialog>

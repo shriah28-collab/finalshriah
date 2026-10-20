@@ -4,6 +4,8 @@
  */
 export type FeatureHintContent = { title: string; body: string[]; bullets?: string[]; after?: string[]; note?: string };
 
+import { PURCHASER_HELP } from "@/lib/purchaser/feature-help";
+
 const ADMIN = "Only Admins see this action. Other users keep their current access rules.";
 
 export const FEATURE_HINTS: Record<string, FeatureHintContent> = {
@@ -130,5 +132,6 @@ export const FEATURE_HINTS: Record<string, FeatureHintContent> = {
   "pm.daily": { title: "Daily Entries", body: ["Every cash transfer, purchase, cash return and cash request for the chosen Saudi business date, newest first by default. Tap an entry to see details, invoice photo, actions and its change history."], bullets: ["Give Cash: Managers hand cash to a Purchaser; it counts only after the Purchaser confirms.", "Return Cash: Record the remaining money being handed back to the Manager. The return affects the official balance only after Manager confirmation.", "If the Manager counts a different amount, the return becomes Disputed with the difference shown; the Purchaser can submit a corrected return.", "Purchases can be corrected or voided until verification; original values stay in History."] },
   "pm.verify": { title: "Entry verification", body: ["Verify, reject or request correction on purchase entries. Admins can do this for any Purchaser without a Verifier assignment; assigned Verifiers can do it only for their linked Purchasers and never for their own entries."], bullets: ["Bulk Verify checks every selected entry on the server one by one; voided, already-reviewed or not-allowed entries are skipped and listed.", "Admin's own entries need an explicit override reason and are labelled Admin Override Verified — never shown as an independent review.", "A corrected entry goes back to Pending Verification."] },
   "pm.closing": { title: "Daily reconciliation & closing", body: ["A day can close with remaining cash when no cash transfer or return is pending or disputed and every required entry is verified. Actual remaining cash stays in closing history; the next day starts at zero."], bullets: ["Locked days refuse any change to their transactions.", "Only an Admin can reopen a locked day, with a required reason. It must then be reconciled and locked again.", "Every close and reopen is recorded in the audit history."] },
+  ...PURCHASER_HELP,
   "pm.company_summary": { title: "Company-wise purchases", body: ["How much was bought from each company on the selected day, using valid purchases only (voided entries excluded). Follows the date, shop and purchaser filters above. Tap a company to see its entries."] },
 };
