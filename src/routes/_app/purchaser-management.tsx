@@ -6,6 +6,7 @@ import {
   PackagePlus, Settings2, ShieldCheck, ShoppingBasket, Store, Users, Wallet,
 } from "lucide-react";
 import { FeatureHint } from "@/components/feature-hint";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { businessDate, useAssignments, useCompanies, usePmAccess, usePmSettings, usePmShops, usePmUsers, userLabel } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
@@ -36,19 +37,21 @@ export const Route = createFileRoute("/_app/purchaser-management")({
   component: PurchaserPage,
 });
 
-type Tab = "overview" | "daily" | "verification" | "history" | "management";
+type Tab = "overview" | "daily" | "verification" | "history";
 const TABS: { key: Tab; label: string; perm: string; icon: any }[] = [
   { key: "overview", label: "Overview", perm: "overview.view", icon: Wallet },
   { key: "daily", label: "Daily Entries", perm: "daily.view", icon: ClipboardList },
   { key: "verification", label: "Verification", perm: "verification.view", icon: ClipboardCheck },
   { key: "history", label: "Purchase Reports", perm: "history.view", icon: History },
-  { key: "management", label: "Management", perm: "management.view", icon: Settings2 },
 ];
 
 function PurchaserPage() {
   const { data: acc, isLoading, error } = usePmAccess();
   const keys = useMemo(() => new Set(acc?.keys ?? []), [acc]);
   const tabs = TABS.filter((t) => keys.has(t.perm));
+  // Management tab removed from navigation; its non-company sections stay reachable via a compact settings icon for authorized users.
+  const canSetup = keys.has("management.view") && (keys.has("assignments.view") || keys.has("shop_scope.view") || keys.has("verification.manage_verifiers") || keys.has("settings.view") || keys.has("companies.edit") || keys.has("companies.status"));
+  const [setupOpen, setSetupOpen] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
   const cur = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]?.key;
   const { data: settings } = usePmSettings(keys.has("view"));
@@ -75,19 +78,29 @@ function PurchaserPage() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
           <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
         </div>
+        <div className="flex items-center gap-1.5">
+        {canSetup && <button type="button" aria-label="Purchaser setup" title="Purchaser setup" onClick={() => setSetupOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /></button>}
         {shopList.length > 0 ? (
           <PickSelect aria-label="Shop" value={hShop} onChange={(e) => setHShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
             {shopList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </PickSelect>
         ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
+        </div>
       </div>
+      {canSetup && (
+        <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
+          <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+            <DialogHeader><DialogTitle>Purchaser Setup</DialogTitle></DialogHeader>
+            <Management keys={keys} />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {cur !== "daily" && cur !== "verification" && nav}
       {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} headerShop={hShop} />}
       {cur === "daily" && <DailyEntriesTab nav={nav} headerShop={hShop} onHeaderShop={setHShop} />}
       {cur === "verification" && <VerificationTab headerShop={hShop} nav={nav} />}
       {cur === "history" && <HistoryRecords />}
-      {cur === "management" && <Management keys={keys} />}
     </div>
   );
 }
@@ -211,7 +224,7 @@ function Overview({ keys, onDaily, headerShop }: { keys: Set<string>; onDaily: (
           <Row icon={Building2} label="Active companies" value={keys.has("companies.view") ? String(activeCompanies) : "—"} />
           <Row icon={ShieldCheck} label="My responsibilities" value={acc?.is_admin ? "Admin" : (acc?.responsibilities ?? []).join(", ") || null} />
         </div>
-        {done < steps.length && <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">Setup required: assign a Purchaser with shops, a Manager and a Verifier, and add at least one active company in Management.</p>}
+        {done < steps.length && <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">Setup required: assign a Purchaser with shops, a Manager and a Verifier, and add at least one active company (Purchase Reports → Add Company).</p>}
       </section>
     </div>
   );

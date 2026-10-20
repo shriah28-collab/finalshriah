@@ -106,7 +106,7 @@ export function CompaniesPanel({ keys }: { keys: Set<string> }) {
   );
 }
 
-function CompanyDialog({ value, onClose }: { value: PmCompany | "new" | null; onClose: () => void }) {
+export function CompanyDialog({ value, onClose }: { value: PmCompany | "new" | null; onClose: () => void }) {
   const isNew = value === "new";
   const c = value && value !== "new" ? value : null;
   const qc = useQueryClient();
