@@ -113,28 +113,24 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
     ["Cash Received", formatSAR(sum("received"))], ["Total Purchases", formatSAR(sum("purchases"))], ["Cash Returned", formatSAR(sum("returned"))], ["Remaining Balance", formatSAR(sum("official")), "pm.bal.remaining"],
   ];
 
-  const verify = (p: Purchase) => {
-    if (own(p)) {
-      if (!isAdmin) return toast.error("You cannot verify your own entry.");
-      return setReason({ title: "Admin Override Verification", desc: `This is your own entry (${formatSAR(p.amount_halalas)}, ${cName(p.company_id)}). It will be marked "Admin Override Verified", not as an independent review.`, label: "Override reason (required)", required: true, action: "Verify with override", ok: "Verified (Admin Override)", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: x, _override: true }) });
-    }
-    setReason({ title: "Verify Entry", desc: `${cName(p.company_id)} · ${formatSAR(p.amount_halalas)} · ${ctx.name(p.purchaser_user_id)}. Verifying confirms the entry; it does not deduct the amount again.`, label: "Verification note (optional)", required: false, action: "Verify", ok: "Entry verified", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: x || null, _override: false }) });
+  // One-click verify: no note, no confirmation — the server re-checks permission, shop scope, lock and eligibility.
+  const verify = async (p: Purchase) => {
+    if (busy) return; setBusy(true);
+    try { await rpc("pm_verify_one", { _id: p.id, _action: "verify", _reason: null, _override: false }); toast.success("Entry verified successfully."); }
+    catch (e) { toast.error(friendlyLedgerError(e)); }
+    finally { setBusy(false); }
   };
-  const bulk = (rows: Purchase[]) => {
-    const ids = rows.map((p) => p.id); const total = rows.reduce((a, p) => a + p.amount_halalas, 0);
-    const hasOwn = rows.some(own);
-    const go = async (r: string | null) => {
-      if (busy) return; setBusy(true);
-      try {
-        const res: any = await rpc("pm_bulk_verify", { _ids: ids, _override_reason: r || null });
-        const sk: any[] = res?.skipped ?? [];
-        toast.success(`${res?.verified ?? 0} of ${ids.length} verified${sk.length ? `, ${sk.length} not verified` : ""}`);
-        if (sk.length) toast.message("Not verified", { duration: 12000, description: sk.map((s) => { const p = rows.find((x) => x.id === s.id); return `${p ? `${cName(p.company_id)} ${formatSAR(p.amount_halalas)}` : "Entry"}: ${String(s.reason).replace(/\d+ halalas/, "")}`; }).join("\n") });
-        setPicked(new Set());
-      } finally { setBusy(false); }
-    };
-    setReason({ title: "Bulk Verify", desc: `${ids.length} entries · total ${formatSAR(total)}. Each entry is checked individually on the server; ineligible ones are skipped and listed.${hasOwn ? " Includes your own entries — they will be marked Admin Override Verified." : ""}`,
-      label: hasOwn ? "Override reason (required for your own entries)" : "Note (optional)", required: hasOwn, action: `Verify ${ids.length} entries`, ok: "Bulk verification finished", fn: (x: string) => go(x) });
+  const bulk = async (rows: Purchase[]) => {
+    if (busy) return; setBusy(true);
+    const ids = rows.map((p) => p.id);
+    try {
+      const res: any = await rpc("pm_bulk_verify", { _ids: ids, _override_reason: null });
+      const sk: any[] = res?.skipped ?? [];
+      toast.success(`${res?.verified ?? 0} of ${ids.length} verified${sk.length ? `, ${sk.length} not verified` : ""}`);
+      if (sk.length) toast.message("Not verified", { duration: 12000, description: sk.map((s) => { const p = rows.find((x) => x.id === s.id); return `${p ? `${cName(p.company_id)} ${formatSAR(p.amount_halalas)}` : "Entry"}: ${String(s.reason).replace(/\d+ halalas/, "")}`; }).join("\n") });
+      setPicked(new Set());
+    } catch (e) { toast.error(friendlyLedgerError(e)); }
+    finally { setBusy(false); }
   };
 
   const empty = (msg: string) => <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{msg}</div>;
@@ -173,8 +169,8 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         {needsFix && p.verification_note && <span className="min-w-0 truncate text-[10px] text-destructive">{p.verification_note}</span>}
         <span className="ml-auto flex gap-1">
           {canVerify && pending && !lk && (!mine || isAdmin) && <>
-            <Button size="sm" variant="ghost" className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
-            <Button size="sm" className={btn} onClick={() => verify(p)}><CheckCircle2 className="mr-1 h-3 w-3" />{mine ? "Verify (override)" : "Verify"}</Button>
+            <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
+            <Button size="sm" disabled={busy} className={btn} onClick={() => verify(p)}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
           </>}
           {needsFix && !lk && (isAdmin || p.purchaser_user_id === ctx.me) && <Button size="sm" variant="outline" className={btn} onClick={() => setCorrect(p)}>Submit correction</Button>}
         </span>
