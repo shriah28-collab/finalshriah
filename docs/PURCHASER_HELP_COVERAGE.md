@@ -43,4 +43,7 @@ Documentation-only additions. No financial writes, query changes, permission cha
 
 - Existing closing, closed-report, export, company and role-registry tests: 42 passed.
 - Authenticated desktop/mobile preview: real 20 October entries displayed; Cash Remaining help opened and dismissed without changing amounts.
-- Further nested-window, keyboard and guide checks are recorded in the task verification output, not inferred from source alone.
+- Authenticated nested-window checks: mobile filter help dismissed outside while preserving the filter window; Purchase Amount and Received From help opened above New Entry without submission.
+- Keyboard checks: help focuses Got it, Escape closes it; the Purchaser header Feature Guide opens successfully.
+- Existing 20 October report remained SAR 2,000 (Almarai SAR 1,000 + Harafain SAR 1,000). No financial/evidence/verification writes were submitted. Verification was viewed on the selected Aklas shop with its existing empty state; no claim of exercising a verify action is made.
+- Current preview validation reported build OK with no browser page errors.

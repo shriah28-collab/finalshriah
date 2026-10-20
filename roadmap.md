@@ -1,9 +1,9 @@
 # Roadmap — Delivery & Sales polish
 
 ## Purchase Management documentation
-- [ ] Inspect each visible and conditional control against current behavior
-- [ ] Add shared Feature Hints and a source-linked page guide across daily entries, forms, verification, closing, reports, companies and setup
-- [ ] Audit coverage and check desktop/mobile help, dismissal and unchanged workflows without financial writes
+- [x] Inspect visible and conditional controls against current component, API, permission and ledger behavior; separate review and closing rules
+- [x] Add shared Feature Hints and a source-linked page guide across daily entries, forms, verification, closing, reports, companies and setup
+- [x] Audit coverage; 42 regression tests passed; authenticated desktop/mobile help, nested filters/forms, outside dismissal, keyboard focus and real SAR 2,000 report checked without financial writes
 
 ## Daily Closing cash independence
 - [x] Remove only the zero-remaining closing restriction and preserve closing snapshots and date-isolated cash
