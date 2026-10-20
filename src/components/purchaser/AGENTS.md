@@ -1,5 +1,7 @@
 # Purchaser Management rules
 
+- Purchase Reports include only currently locked ledgers with the matching persisted closing version and valid verified purchases; Final Verification alone never closes a ledger. Paginate reads and share the eligible dataset across totals and exports — preserves closed-only reporting without duplicate shared-ledger amounts.
+
 - Admin New Entry owner selectors drive the existing own/on-behalf state in both forms; keep existing shop derivation, validation and save RPCs unchanged — presentation must not introduce a second ownership path.
 
 - Self-recorded Money Received is a purchaser_cash_transfers row with entry_method=self_recorded, status confirmed (counts in cash at once) and its own verification_status; created only via pm_self_receive (key cash.create_own + role Shop-wise Entry Access) and verified via pm_verify_cash — reuses the one cash ledger so nothing is counted twice.
