@@ -1,5 +1,10 @@
 # Roadmap — Delivery & Sales polish
 
+## Daily Closing cash independence
+- [ ] Remove only the zero-remaining closing restriction and preserve closing snapshots and date-isolated cash
+- [ ] Verify real Azzouz 20 October closing with SAR 3,000 remaining, reports and PDF/Excel
+- [ ] Test next-day zero cash, explicit new receipt, shared balance and reopen/version safeguards without fake financial entries
+
 ## Purchase Reports missing 20 October
 - [x] Trace actual purchases, final verification and daily closing records without mutating financial data: Azzouz 20 Oct has verified SAR 2,000 purchases, Final Verified revision 2, open ledger and no closing; SAR 3,000 remains unreturned
 - [x] Improve paginated retrieval, current closing-version recognition, refresh and accurate error/empty states without including open days
