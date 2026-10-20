@@ -15,6 +15,11 @@ test("only valid verified purchases qualify and shared purchases count once", ()
   expect(ps.map((p) => p.id)).toEqual(["p"]);
   expect(ps.reduce((n, p) => n + p.amount_halalas, 0)).toBe(100000);
 });
+test("a closing with SAR 3000 remaining reports SAR 2000 purchases, not closing cash", () => {
+  const closed = completedLedgers([ledger], [{ ledger_id: "shared", version: 2, final_balance_halalas: 300000 }]);
+  const rows = eligiblePurchases(closed, [{ ...purchase, amount_halalas: 200000 }]);
+  expect(rows.reduce((sum, p) => sum + p.amount_halalas, 0)).toBe(200000);
+});
 test.each([ ["daily", "2026-10-20", "2026-10-20"], ["weekly", "2026-10-17", "2026-10-23"], ["monthly", "2026-10-01", "2026-10-31"], ["custom", "2026-10-19", "2026-10-21"] ] as const)("%s uses transaction business dates", (p, from, to) => {
   expect(periodRange(p, "2026-10-20", "2026-10-19", "2026-10-21")).toMatchObject({ from, to });
 });
