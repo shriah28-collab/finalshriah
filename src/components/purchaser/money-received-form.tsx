@@ -7,7 +7,7 @@ import { Loader2, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EntryModeToggle, usePmCtx } from "@/components/purchaser/ledger-dialogs";
+import { usePmCtx } from "@/components/purchaser/ledger-dialogs";
 import { friendlyLedgerError, useBalance, useLedgerRpc } from "@/lib/purchaser/ledger-api";
 import { pmSb } from "@/lib/purchaser/api";
 import { formatSAR, parseSAR, riyadhToday } from "@/lib/purchaser/money";
@@ -67,11 +67,10 @@ export function MoneyReceivedForm({ onDone, shop: s0, purchaser: p0 }: { onDone:
 
   return (
     <div className="space-y-2.5">
-      {isAdmin && <EntryModeToggle mode={mode} onChange={(m) => { setMode(m); setPid(""); }} />}
       <div className="grid grid-cols-2 gap-2">
-        <label className="min-w-0"><Lbl>Received by</Lbl>
-          {isAdmin && mode === "for"
-            ? <PickSelect value={pid} onChange={(e) => setPid(e.target.value)} className={sel}><option value="">Select purchaser</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</PickSelect>
+        <label className="min-w-0"><Lbl>{isAdmin ? "Entry for" : "Received by"}</Lbl>
+          {isAdmin
+            ? <div className="relative"><PickSelect aria-label="Entry for" title="Entry for" value={owner} onChange={(e) => { setMode(e.target.value === ctx.me ? "own" : "for"); setPid(e.target.value === ctx.me ? "" : e.target.value); }} className={`${sel}${mode === "own" ? " pr-16" : ""}`}><option value={ctx.me ?? ""}>{ctx.name(ctx.me ?? "")}</option>{ctx.purchaserAsg.filter((a) => a.user_id !== ctx.me).map((a) => <option key={a.id} value={a.user_id}>{ctx.name(a.user_id)}</option>)}</PickSelect>{mode === "own" && <span className="pointer-events-none absolute right-7 top-1/2 -translate-y-1/2 rounded-full bg-primary/10 px-1.5 text-[9px] font-bold uppercase text-primary">Own</span>}</div>
             : <ReadOnly>{ctx.name(owner)}</ReadOnly>}
         </label>
         <label className="min-w-0"><Lbl>Shop</Lbl>
