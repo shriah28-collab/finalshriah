@@ -20,3 +20,7 @@
 - [x] Phase 4: Wholesale Expenses page + tables + ledger sync + activity log + dashboard net line
 - [x] Phase 5: purchase-rate privacy (safe product view, cost-table RLS, sale cost stripping, Price Compare/Purchases locked)
 - [x] Free qty on Invoice V2 + AM80 (print, image, PDF, share)
+
+## Verification one-click simplify
+- [x] One-click Verify (no note/confirmation) for individual, bulk and Money Received; Reject keeps mandatory note; dead dialog-based components removed
+- [x] Tested as Purchase 2 (Purchaser + Verifier): self-verified both Azzouz 10 Oct entries in one click, no dialog, success toast, verified_by/audit recorded; Reject empty-note block confirmed in UI code and server
