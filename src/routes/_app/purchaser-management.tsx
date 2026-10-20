@@ -78,11 +78,14 @@ function PurchaserPage() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
           <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
         </div>
+        <div className="flex items-center gap-1.5">
+        {canSetup && <button type="button" aria-label="Purchaser setup" title="Purchaser setup" onClick={() => setSetupOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /></button>}
         {shopList.length > 0 ? (
           <PickSelect aria-label="Shop" value={hShop} onChange={(e) => setHShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
             {shopList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </PickSelect>
         ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
+        </div>
       </div>
       {canSetup && (
         <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
