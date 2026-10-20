@@ -94,7 +94,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
   const eligible = list.filter((p) => p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p)));
   const pickedRows = list.filter((p) => picked.has(p.id));
   const allPicked = eligible.length > 0 && eligible.every((p) => picked.has(p.id));
-  const selAllBtn = (cls: string) => <button type="button" className={cls} onClick={() => setPicked(allPicked ? new Set() : new Set(eligible.map((p) => p.id)))}>{allPicked ? "Deselect All" : `Select All (${eligible.length})`}</button>;
+  const selAllBtn = (cls: string) => <button type="button" className={cls} onClick={() => setPicked(allPicked ? new Set() : new Set(eligible.map((p) => p.id)))}>{allPicked ? "Deselect All" : `Select All (${eligible.length})`}<FeatureHint id="pm.v.selectall" /></button>;
   const pickedSum = pickedRows.reduce((a, p) => a + p.amount_halalas, 0);
 
   const exportRights = pmExportAccess(ctx.keys, isAdmin, "daily");
@@ -169,10 +169,10 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         {needsFix && p.verification_note && <span className="min-w-0 truncate text-[10px] text-destructive">{p.verification_note}</span>}
         <span className="ml-auto flex gap-1">
           {canVerify && pending && !lk && (!mine || isAdmin) && <>
-            <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
-            <Button size="sm" disabled={busy} className={btn} onClick={() => verify(p)}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
+            <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject<FeatureHint id="pm.v.reject" /></Button>
+            <Button size="sm" disabled={busy} className={btn} onClick={() => verify(p)}><CheckCircle2 className="mr-1 h-3 w-3" />Verify<FeatureHint id="pm.v.one" /></Button>
           </>}
-          {needsFix && !lk && (isAdmin || p.purchaser_user_id === ctx.me) && <Button size="sm" variant="outline" className={btn} onClick={() => setCorrect(p)}>Submit correction</Button>}
+          {needsFix && !lk && (isAdmin || p.purchaser_user_id === ctx.me) && <Button size="sm" variant="outline" className={btn} onClick={() => setCorrect(p)}>Submit correction<FeatureHint id="pm.v.correction" /></Button>}
         </span>
       </div>
     );
@@ -190,8 +190,8 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-2.5 py-1.5">
         {vBadge(vOf(t))}
         {can && <span className="ml-auto flex gap-1">
-          <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(t.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: false, _note: x }) })}>Reject</Button>
-          <Button size="sm" disabled={busy} className={btn} onClick={verifyCash}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
+          <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(t.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: false, _note: x }) })}>Reject<FeatureHint id="pm.v.reject.cash" /></Button>
+          <Button size="sm" disabled={busy} className={btn} onClick={verifyCash}><CheckCircle2 className="mr-1 h-3 w-3" />Verify<FeatureHint id="pm.v.one" /></Button>
         </span>}
       </div>
     );
@@ -217,11 +217,11 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pm.v.search" /></span>
         </div>
-        <Button onClick={shareNow} disabled={isLoading || statementShare.sharing} aria-label="Share" title={exportRights.any ? "Share filtered entries" : "Share restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{statementShare.sharing ? "…" : "Share"}</span></Button>
+        <Button onClick={shareNow} disabled={isLoading || statementShare.sharing} aria-label="Share" title={exportRights.any ? "Share filtered entries" : "Share restricted"} className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{statementShare.sharing ? "…" : "Share"}</span><FeatureHint id="pm.v.share" /></Button>
         <Button variant="outline" size="icon" onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-lg">
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-4 w-4" /><FeatureHint id="pm.v.filters" className="absolute -right-1 -top-1 bg-background after:inset-0" />
           {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
         </Button>
       </div>
@@ -234,7 +234,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
           <span className="truncate text-[11px] text-muted-foreground">{date === riyadhToday() ? "Today" : fmtShort(date)}{rows.length ? ` · ${rows.length}` : ""}</span>
         </div>
         {!isLoading && statuses.length > 0 && <>
-          <p className="text-[11px] text-muted-foreground"><b className="text-foreground">{nVer}/{statuses.length}</b> verified · {nPend} pending{nFix ? ` · ${nFix} correction` : ""}{shop && day ? ` · ${{ pending: "Pending", in_progress: "In Progress", final_verified: "Final Verified", review_required: "Review Required" }[day.status]}` : ""}</p>
+          <p className="text-[11px] text-muted-foreground"><b className="text-foreground">{nVer}/{statuses.length}</b> verified<FeatureHint id="pm.v.progress" /> · {nPend} pending{nFix ? ` · ${nFix} correction` : ""}{shop && day ? ` · ${{ pending: "Pending", in_progress: "In Progress", final_verified: "Final Verified", review_required: "Review Required" }[day.status]}` : ""}</p>
           <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
         </>}
         {canBulk && eligible.length > 0 && selAllBtn("text-[11px] font-semibold text-primary")}
@@ -245,7 +245,7 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         : <div className="space-y-1.5">{rows.map(({ e, p, t }) => {
             const pickable = !!p && canBulk && p.verification_status === "pending" && !locked.has(p.ledger_id) && (isAdmin || !own(p));
             return <EntryCard key={e.kind + e.id} e={e} companyName={cName}
-              lead={pickable ? <input type="checkbox" aria-label="Select entry" className="h-4 w-4 shrink-0 accent-[var(--primary)]" checked={picked.has(p!.id)} onChange={(x) => { const n = new Set(picked); x.target.checked ? n.add(p!.id) : n.delete(p!.id); setPicked(n); }} /> : undefined}
+              lead={pickable ? <input type="checkbox" aria-label="Select entry" aria-description="Select this pending unlocked purchase for bulk verification; this does not verify yet." className="h-4 w-4 shrink-0 accent-[var(--primary)]" checked={picked.has(p!.id)} onChange={(x) => { const n = new Set(picked); x.target.checked ? n.add(p!.id) : n.delete(p!.id); setPicked(n); }} /> : undefined}
               extra={p ? purchaseExtra(p) : t ? cashExtra(t) : undefined} />;
           })}</div>}
 
@@ -269,8 +269,8 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
           {selAllBtn("shrink-0 text-[11px] font-semibold text-primary")}
           <span className="min-w-0 flex-1 truncate font-semibold">{picked.size} selected · {formatSAR(pickedSum)}</span>
           <FeatureHint id="pm.v.bulk" />
-          <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2" onClick={() => setPicked(new Set())}>Clear</Button>
-          <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify Selected</Button>
+          <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2" onClick={() => setPicked(new Set())}>Clear<FeatureHint id="pm.v.clear" /></Button>
+          <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify Selected<FeatureHint id="pm.v.bulk" /></Button>
         </div>
       )}
 
@@ -279,16 +279,16 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
         <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Business date (Asia/Riyadh)</span><Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-11 rounded-xl" /></label>
-            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Shop</span><PickSelect value={shop} onChange={(e) => { setShop(e.target.value); setPicked(new Set()); }} className={sheetSel}><option value="">All authorized shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect></label>
-            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Purchaser</span><OwnerSelect value={pur} ids={purchaserIds} onChange={(v) => { setPur(v); setPicked(new Set()); }} /></label>
-            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Transaction type</span>
+            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Business date (Asia/Riyadh)<FeatureHint id="pm.date" /></span><Input type="date" value={date} max={riyadhToday()} onChange={(e) => { setDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-11 rounded-xl" /></label>
+            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Shop<FeatureHint id="pm.f.shop" /></span><PickSelect value={shop} onChange={(e) => { setShop(e.target.value); setPicked(new Set()); }} className={sheetSel}><option value="">All authorized shops</option>{shopOpts.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}</PickSelect></label>
+            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Purchaser<FeatureHint id="pm.f.purchaser" /></span><OwnerSelect value={pur} ids={purchaserIds} onChange={(v) => { setPur(v); setPicked(new Set()); }} /></label>
+            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Transaction type<FeatureHint id="pm.f.type" /></span>
               <div className="grid grid-cols-2 gap-1.5">{([["all", "All Entries"], ["transfer", "Money Received"], ["purchase", "Purchases"], ["return", "Cash Returned"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setType(k)} className={pillBtn(type === k)}>{l}</button>)}</div></div>
-            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Verification status</span>
+            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Verification status<FeatureHint id="pm.v.f.status" /></span>
               <div className="grid grid-cols-3 gap-1.5">{([["", "All"], ["pending", "Pending"], ["verified", "Verified"], ["correction_requested", "Correction"], ["rejected", "Rejected"]] as const).map(([k, l]) => <button key={k || "all"} type="button" onClick={() => { setVs(k); setPicked(new Set()); }} className={pillBtn(vs === k)}>{l}</button>)}</div></div>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setPur(""); setType("all"); setVs(""); setPicked(new Set()); }}>Reset</Button>
-              <Button className="h-11 rounded-xl" onClick={() => setFilterOpen(false)}>Apply</Button>
+              <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setPur(""); setType("all"); setVs(""); setPicked(new Set()); }}>Reset<FeatureHint id="pm.v.f.reset" /></Button>
+              <Button className="h-11 rounded-xl" onClick={() => setFilterOpen(false)}>Apply<FeatureHint id="pm.v.f.apply" /></Button>
             </div>
           </div>
         </DialogContent>
@@ -309,7 +309,7 @@ function AuditList({ rows }: { rows: { id: string; action: string; actor: string
   if (!rows.length) return null;
   return (
     <div className="mt-1 border-t border-border/60 pt-1">
-      <p className="font-semibold">History</p>
+      <p className="font-semibold">History<FeatureHint id="pm.d.history" /></p>
       {rows.map((a) => (
         <p key={a.id} className="text-muted-foreground">
           {formatPmTime(a.created_at)} · <b className="text-foreground">{ACTION_LABEL[a.action] ?? a.action.replace(/_/g, " ")}</b> by {ctx.name(a.actor)}
@@ -354,21 +354,21 @@ export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: 
         {l.status === "locked" ? <Lock className="h-4 w-4 text-emerald-600" /> : ready ? <ShieldCheck className="h-4 w-4 text-emerald-600" /> : <ShieldAlert className="h-4 w-4 text-amber-600" />}
         <button className="min-w-0 flex-1 text-left" onClick={() => setOpen((o) => !o)}>
           <span className="block truncate font-semibold">{owner} · {ctx.shopName(l.shop_id)}</span>
-          <span className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">{l.business_date} <Badge tone={status.tone}>{status.label}</Badge>{status.key === "ready" && <FeatureHint id="pm.v.ready" />}
+          <span className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">{l.business_date} <Badge tone={status.tone}>{status.label}<FeatureHint id="pm.closing.status" /></Badge>{status.key === "ready" && <FeatureHint id="pm.v.ready" />}
             {l.status === "locked" && l.locked_by && <span>by {ctx.name(l.locked_by)}{l.locked_at ? ` · ${formatPmTime(l.locked_at)}` : ""}</span>}</span>
         </button>
-        {l.status === "open" && canClose && <Button size="sm" className="rounded-lg" disabled={!ready} onClick={confirmClose}><Lock className="mr-1 h-3.5 w-3.5" />Close & Lock</Button>}
-        {l.status === "locked" && isAdmin && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => onReason({ title: "Reopen Locked Day", desc: "The original closing record stays in history. Corrected entries need re-verification, and the day must be reconciled and closed again.", label: "Reason (required)", required: true, action: "Reopen day", ok: "Day reopened", fn: (x: string) => rpc("pm_reopen_day", { _ledger: l.id, _reason: x }) })}><LockOpen className="mr-1 h-3.5 w-3.5" />Reopen</Button>}
+        {l.status === "open" && canClose && <Button size="sm" className="rounded-lg" disabled={!ready} onClick={confirmClose}><Lock className="mr-1 h-3.5 w-3.5" />Close & Lock<FeatureHint id="pm.v.close" /></Button>}
+        {l.status === "locked" && isAdmin && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => onReason({ title: "Reopen Locked Day", desc: "The original closing record stays in history. Corrected entries need re-verification, and the day must be reconciled and closed again.", label: "Reason (required)", required: true, action: "Reopen day", ok: "Day reopened", fn: (x: string) => rpc("pm_reopen_day", { _ledger: l.id, _reason: x }) })}><LockOpen className="mr-1 h-3.5 w-3.5" />Reopen<FeatureHint id="pm.v.reopen" /></Button>}
       </div>
       {l.reopened_at && <p className="mt-1 rounded-lg bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-400">Reopened by Admin {ctx.name(l.reopened_by)} · {formatPmTime(l.reopened_at)}{l.reopen_reason ? ` · "${l.reopen_reason}"` : ""}</p>}
       {st && (
         <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-muted-foreground sm:grid-cols-3">
-          <span>Opening <b className="text-foreground">{formatSAR(st.opening ?? 0)}</b></span>
-          <span>Received <b className="text-foreground">{formatSAR(st.received)}</b></span>
-          <span>Purchases <b className="text-foreground">{formatSAR(st.purchases)}</b></span>
-          <span>Expected return <b className="text-foreground">{formatSAR(expected)}</b></span>
-          <span>Returned <b className="text-foreground">{formatSAR(st.returned)}</b></span>
-          <span>Remaining <b className="text-foreground">{formatSAR(st.official)}</b></span>
+          <span>Opening <FeatureHint id="pm.bal.opening" /><b className="text-foreground">{formatSAR(st.opening ?? 0)}</b></span>
+          <span>Received <FeatureHint id="pm.bal.received" /><b className="text-foreground">{formatSAR(st.received)}</b></span>
+          <span>Purchases <FeatureHint id="pm.closing.cashpurchase" /><b className="text-foreground">{formatSAR(st.purchases)}</b></span>
+          <span>Expected return <FeatureHint id="pm.closing.expected" /><b className="text-foreground">{formatSAR(expected)}</b></span>
+          <span>Returned <FeatureHint id="pm.bal.returned" /><b className="text-foreground">{formatSAR(st.returned)}</b></span>
+          <span>Remaining <FeatureHint id="pm.bal.remaining" /><b className="text-foreground">{formatSAR(st.official)}</b></span>
           <span className="col-span-2 sm:col-span-3">Entries: {Number(st.verified) + Number(st.unverified)} · verified {st.verified} · pending {st.pending} · correction {st.rejected} · disputes {Number(st.disputed_returns) + Number(st.disputed_transfers)}</span>
         </div>
       )}
@@ -382,7 +382,7 @@ export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: 
       {issues.length > 0 && <ul className="mt-2 list-disc pl-5 text-[11px] text-amber-700 dark:text-amber-400">{issues.map((i) => <li key={i}>{i}</li>)}</ul>}
       {open && (
         <div className="mt-2 space-y-1 rounded-xl bg-muted/40 p-2 text-[11px]">
-          <p className="font-semibold">Closing history</p>
+          <p className="font-semibold">Closing history<FeatureHint id="pm.closing.history" /></p>
           {!closings.length ? <p className="text-muted-foreground">Not closed yet.</p> : closings.map((c) => (
             <p key={c.id} className="text-muted-foreground">v{c.version} · {formatPmTime(c.closed_at)} by <b className="text-foreground">{ctx.name(c.closed_by)}</b> · received {formatSAR(c.totals?.received)} · purchases {formatSAR(c.totals?.purchases)} · returned {formatSAR(c.totals?.returned)} · final {formatSAR(c.final_balance_halalas)} · {c.verification_snapshot?.verified ?? 0} verified{c.note ? ` · "${c.note}"` : ""}</p>
           ))}

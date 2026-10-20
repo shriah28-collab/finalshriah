@@ -66,11 +66,11 @@ function PurchaserPage() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShoppingBasket className="h-[18px] w-[18px]" /></div>
-          <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1>
+          <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchaser Management</h1><FeatureHint id="pm.header" />
         </div>
         <div className="flex items-center gap-1.5">
-        {canSetup && <button type="button" aria-label="Purchaser setup" title="Purchaser setup" onClick={() => setSetupOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /></button>}
-        {shopList.length > 0 ? (
+        {canSetup && <button type="button" aria-label="Purchaser setup" title="Purchaser setup" onClick={() => setSetupOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /><FeatureHint id="pm.header.setup" /></button>}
+        <FeatureHint id="pm.header.shop" />{shopList.length > 0 ? (
           <PickSelect aria-label="Shop" value={hShop} onChange={(e) => setHShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
             {shopList.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </PickSelect>
@@ -100,7 +100,7 @@ function TabBar({ tabs, cur, onPick }: { tabs: typeof TABS; cur?: Tab; onPick: (
         {tabs.map((t) => (
           <button key={t.key} onClick={() => onPick(t.key)}
             className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition", cur === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>
-            <t.icon className="h-3.5 w-3.5" />{t.label}
+            <t.icon className="h-3.5 w-3.5" />{t.label}<FeatureHint id={`pm.tab.${t.key}`} />
           </button>
         ))}
       </div>

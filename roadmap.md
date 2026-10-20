@@ -1,5 +1,10 @@
 # Roadmap — Delivery & Sales polish
 
+## Purchase Management documentation
+- [ ] Inspect each visible and conditional control against current behavior
+- [ ] Add shared Feature Hints and a source-linked page guide across daily entries, forms, verification, closing, reports, companies and setup
+- [ ] Audit coverage and check desktop/mobile help, dismissal and unchanged workflows without financial writes
+
 ## Daily Closing cash independence
 - [x] Remove only the zero-remaining closing restriction and preserve closing snapshots and date-isolated cash
 - [x] Verify real Azzouz 20 October closing with SAR 3,000 remaining, reports and PDF/Excel: real UI closing saved version 1, eligible purchases SAR 2,000, both downloaded files reconciled

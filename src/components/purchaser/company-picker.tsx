@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -31,14 +32,14 @@ export function CompanyPicker({ value, onChange, activeOnly = true, placeholder 
           <span className="flex items-center gap-1">
             {selected && (
               <span role="button" aria-label="Clear" className="rounded p-0.5 hover:bg-muted"
-                onClick={(e) => { e.stopPropagation(); onChange(null); }}><X className="h-3.5 w-3.5" /></span>
+                onClick={(e) => { e.stopPropagation(); onChange(null); }}><X className="h-3.5 w-3.5" /><FeatureHint id="pm.company.clear" /></span>
             )}
-            <ChevronsUpDown className="h-4 w-4 opacity-50" />
+            <FeatureHint id="pm.new.company" /><ChevronsUpDown className="h-4 w-4 opacity-50" />
           </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-2" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" className="mb-2 h-9" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" className="mb-2 h-9" /><FeatureHint id="pm.new.company" />
         <div className="max-h-64 overflow-y-auto">
           {isLoading ? <p className="p-3 text-center text-xs text-muted-foreground">Loading…</p>
             : !list.length ? <p className="p-3 text-center text-xs text-muted-foreground">No companies found.</p>

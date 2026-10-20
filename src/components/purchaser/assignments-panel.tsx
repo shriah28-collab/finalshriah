@@ -58,7 +58,7 @@ export function AssignmentsPanel({ keys }: { keys: Set<string> }) {
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" className="h-10 rounded-full pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" className="h-10 rounded-full pl-9 pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pm.setup.people.search" /></span>
         </div>
         {keys.has("assignments.create") && <Button className="h-10 rounded-full" onClick={() => setEdit("new")}><Plus className="mr-1 h-4 w-4" />Assign<FeatureHint id="pm.assign.add" className="ml-1 text-primary-foreground/70" /></Button>}
       </div>
@@ -94,7 +94,7 @@ export function AssignmentsPanel({ keys }: { keys: Set<string> }) {
                     </div>
                     <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", RESP_TONE[a.responsibility])}>{RESP_LABEL[a.responsibility]}</span>
                     <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", a.is_active ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground")}>{a.is_active ? "Active" : "Inactive"}</span>
-                    {(keys.has("assignments.edit") || keys.has("assignments.deactivate")) && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit assignment" onClick={() => setEdit(a)}><Pencil className="h-4 w-4" /></Button>}
+                    {(keys.has("assignments.edit") || keys.has("assignments.deactivate")) && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit assignment" onClick={() => setEdit(a)}><Pencil className="h-4 w-4" /><FeatureHint id="pm.setup.save" /></Button>}
                   </div>
                   <div className="mt-2 grid gap-0.5 text-[11px] text-muted-foreground">
                     <p><b className="text-foreground/80">Shops:</b> {a.shop_ids.map((s) => sMap.get(s) ?? "Hidden shop").join(", ") || "Not assigned"}</p>
@@ -261,7 +261,7 @@ function AssignmentDialog({ value, onClose, keys, users }: { value: PmAssignment
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <Label>User</Label>
+            <Label>User<FeatureHint id="pm.setup.user" /></Label>
             {isNew ? (
               <div className="mt-1 rounded-xl border border-border">
                 <Input value={uq} onChange={(e) => setUq(e.target.value)} placeholder="Search existing users" className="h-9 rounded-b-none border-0 border-b" />
@@ -278,7 +278,7 @@ function AssignmentDialog({ value, onClose, keys, users }: { value: PmAssignment
             ) : <p className="mt-1 rounded-xl bg-muted/50 px-3 py-2 text-sm">{userLabel(uMap.get(userId))}</p>}
           </div>
           <div>
-            <Label>Responsibility</Label>
+            <Label>Responsibility<FeatureHint id="pm.setup.responsibility" /></Label>
             <div className="mt-1 grid grid-cols-3 gap-1.5">
               {(["purchaser", "manager", "verifier"] as PmResp[]).map((r) => (
                 <button key={r} type="button" disabled={!isNew} onClick={() => setResp(r)}
@@ -302,14 +302,14 @@ function AssignmentDialog({ value, onClose, keys, users }: { value: PmAssignment
             <div><Label className="flex items-center gap-1">Verifier(s) <FeatureHint id="pm.verifier" /></Label>
               <MultiPick disabled={!canEdit} value={vers} onChange={setVers} placeholder="No verifier" options={opt(activeOf("verifier"))} /></div>
           </> : (
-            <div><Label>{resp === "manager" ? "Supervised Purchasers" : "Purchasers to verify"}</Label>
+            <div><Label>{resp === "manager" ? "Supervised Purchasers" : "Purchasers to verify"}<FeatureHint id="pm.setup.linked" /></Label>
               <MultiPick disabled={!canEdit} value={purch} onChange={setPurch} placeholder="No purchasers" options={opt(activeOf("purchaser"))} /></div>
           )}
           <label className="flex items-center justify-between rounded-xl border border-border p-3 text-sm">
-            Active <Switch checked={active} disabled={!!a && a.is_active && !keys.has("assignments.deactivate")} onCheckedChange={setActive} />
+            Active <FeatureHint id="pm.setup.active" /><Switch checked={active} disabled={!!a && a.is_active && !keys.has("assignments.deactivate")} onCheckedChange={setActive} />
           </label>
-          <div><Label>Notes</Label><Textarea rows={2} maxLength={1000} disabled={!canEdit} value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1" /></div>
-          <Button className="h-11 w-full rounded-xl" disabled={saving || !userId || dup} onClick={save}>{saving ? "Saving…" : "Save Assignment"}</Button>
+          <div><Label>Notes<FeatureHint id="pm.field.note" /></Label><Textarea rows={2} maxLength={1000} disabled={!canEdit} value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1" /></div>
+          <Button className="h-11 w-full rounded-xl" disabled={saving || !userId || dup} onClick={save}>{saving ? "Saving…" : "Save Assignment"}<FeatureHint id="pm.setup.save" /></Button>
         </div>
       </DialogContent>
     </Dialog>

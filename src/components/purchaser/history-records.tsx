@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { pmExportAccess } from "@/lib/purchaser/export-access";
 import { buildReportPdf, buildReportXlsx, deliver, type ReportDoc } from "@/lib/purchaser/purchase-report-export";
 import { supabase } from "@/integrations/supabase/client";
+import { FeatureHint } from "@/components/feature-hint";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -102,19 +103,19 @@ export function HistoryRecords() {
   return (
     <div className="space-y-3">
       <div className="space-y-2 rounded-2xl border border-border/60 bg-card p-2.5">
-        <PickSelect aria-label="Shop" value={shop} onChange={(e) => setShop(e.target.value)} className="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm">
+        <div className="relative"><span className="absolute right-8 top-2.5 z-10"><FeatureHint id="pm.r.shop" /></span><PickSelect aria-label="Shop" value={shop} onChange={(e) => setShop(e.target.value)} className="h-9 w-full rounded-xl border border-border bg-background px-3 text-sm">
           <option value="">All Shops</option>{ctx.allShops.map((s) => <option key={s} value={s}>{ctx.shopName(s)}</option>)}
-        </PickSelect>
+        </PickSelect></div>
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1">
-          {(["daily", "weekly", "monthly", "custom"] as Period[]).map((p) => <button key={p} onClick={() => setPeriod(p)} className={cn("rounded-lg py-1.5 text-xs font-semibold capitalize", period === p ? "bg-background shadow-sm" : "text-muted-foreground")}>{p}</button>)}
+          {(["daily", "weekly", "monthly", "custom"] as Period[]).map((p) => <button key={p} onClick={() => setPeriod(p)} className={cn("rounded-lg py-1.5 text-xs font-semibold capitalize", period === p ? "bg-background shadow-sm" : "text-muted-foreground")}>{p}<FeatureHint id={`pm.r.${p}`} /></button>)}
         </div>
         {period === "custom" ? (
-          <div className="grid grid-cols-2 gap-2"><Input type="date" aria-label="Start date" value={cf} max={today} onChange={(e) => setCf(e.target.value)} className="h-9 rounded-xl" /><Input type="date" aria-label="End date" value={ct} max={today} onChange={(e) => setCt(e.target.value)} className="h-9 rounded-xl" /></div>
+          <div className="grid grid-cols-2 gap-2"><span><FeatureHint id="pm.r.start" /><Input type="date" aria-label="Start date" value={cf} max={today} onChange={(e) => setCf(e.target.value)} className="h-9 rounded-xl" /></span><span><FeatureHint id="pm.r.end" /><Input type="date" aria-label="End date" value={ct} max={today} onChange={(e) => setCt(e.target.value)} className="h-9 rounded-xl" /></span></div>
         ) : (
           <div className="flex items-center gap-1">
-            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Previous" onClick={() => setAnchor(shift(period, anchor, -1))}><ChevronLeft className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Previous" onClick={() => setAnchor(shift(period, anchor, -1))}><ChevronLeft className="h-4 w-4" /><FeatureHint id="pm.r.previous" /></Button>
             <p className="flex flex-1 items-center justify-center gap-1 text-xs font-semibold"><CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />{r.label}</p>
-            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Next" disabled={r.to >= today} onClick={() => setAnchor(shift(period, anchor, 1) > today ? today : shift(period, anchor, 1))}><ChevronRight className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Next" disabled={r.to >= today} onClick={() => setAnchor(shift(period, anchor, 1) > today ? today : shift(period, anchor, 1))}><ChevronRight className="h-4 w-4" /><FeatureHint id="pm.r.next" /></Button>
           </div>
         )}
       </div>
@@ -123,13 +124,13 @@ export function HistoryRecords() {
 
       <div className="rounded-2xl border border-border/60 bg-card px-3 py-2.5">
         <div className="flex items-start justify-between gap-2">
-          <div><p className="text-xs text-muted-foreground">Total Valid Purchase</p><p className="font-display text-xl font-semibold tabular-nums">{error ? "Unavailable" : isLoading ? "…" : formatSAR(total)}</p>
-            <p className="text-[11px] text-muted-foreground">{ps.length} entries · {data?.ledgers.length ?? 0} closed shop-days</p></div>
+          <div><p className="text-xs text-muted-foreground">Total Valid Purchase<FeatureHint id="pm.r.valid" /></p><p className="font-display text-xl font-semibold tabular-nums">{error ? "Unavailable" : isLoading ? "…" : formatSAR(total)}</p>
+            <p className="text-[11px] text-muted-foreground">{ps.length} entries · {data?.ledgers.length ?? 0} closed shop-days<FeatureHint id="pm.r.count" /></p></div>
           <div className="flex shrink-0 items-center gap-1">
             {canAddCo && (
               <TooltipProvider><Tooltip><TooltipTrigger asChild>
                 <Button size="icon" variant="outline" className="relative h-8 w-8 rounded-full" aria-label="Add Company" onClick={() => setAddCo(true)}>
-                  <Building2 className="h-4 w-4" /><Plus className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary text-primary-foreground" />
+                  <FeatureHint id="pm.co.popup" /><Building2 className="h-4 w-4" /><Plus className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary text-primary-foreground" />
                 </Button>
               </TooltipTrigger><TooltipContent>Add Company</TooltipContent></Tooltip></TooltipProvider>
             )}
@@ -140,7 +141,7 @@ export function HistoryRecords() {
       </div>
 
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
-        {([["company", "Company-wise"], ["shop", "Shop-wise"], ["closing", "Daily Closing"]] as [Tab, string][]).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-lg py-1.5 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>)}
+        {([["company", "Company-wise"], ["shop", "Shop-wise"], ["closing", "Daily Closing"]] as [Tab, string][]).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-lg py-1.5 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}<FeatureHint id={k === "company" ? "pm.r.company" : k === "shop" ? "pm.r.shopwise" : "pm.r.closing"} /></button>)}
       </div>
 
       {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : error ? null : tab === "company" ? (
@@ -152,7 +153,7 @@ export function HistoryRecords() {
           {dates.map(([d, ls]) => (
             <div key={d} className="border-b border-border/60 last:border-0">
               <button onClick={() => setOpenDate(openDate === d ? null : d)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm">
-                <span className="flex-1 font-semibold">{fmtDate(d)}</span>
+                <span className="flex-1 font-semibold">{fmtDate(d)}<FeatureHint id="pm.r.closing" /></span>
                 <span className="text-[11px] text-muted-foreground">{ls.length} shop{ls.length > 1 ? "s" : ""}</span>
                 <span className="tabular-nums text-xs font-medium">{formatSAR(ls.reduce((a, l) => a + (perLedger.get(l.id) ?? 0), 0))}</span>
                 <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition", openDate === d && "rotate-180")} />
@@ -160,7 +161,7 @@ export function HistoryRecords() {
               {openDate === d && <div className="space-y-1 px-2 pb-2">{ls.map((l) => (
                 <button key={l.id} onClick={() => setDetail(l)} className="flex w-full items-center gap-2 rounded-xl bg-muted/40 px-2.5 py-2 text-left text-sm hover:bg-muted">
                   <Lock className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{ctx.shopName(l.shop_id)}</span><span className="block truncate text-[11px] text-muted-foreground">Closed · {ownerLabel(l)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{ctx.shopName(l.shop_id)}</span><span className="block truncate text-[11px] text-muted-foreground">Closed · {ownerLabel(l)}<FeatureHint id="pm.closing.snapshot" /></span></span>
                   <span className="tabular-nums font-semibold">{formatSAR(perLedger.get(l.id) ?? 0)}</span>
                 </button>
               ))}</div>}
@@ -173,8 +174,8 @@ export function HistoryRecords() {
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">
           {drill && (() => { const rows = drillRows(drill); const t = rows.reduce((a, p) => a + p.amount_halalas, 0); const sub = drill.kind === "shop" ? byCompany(rows, cName) : [];
             return <>
-              <DialogHeader><DialogTitle>{drill.name}</DialogTitle><DialogDescription>{drill.kind === "company" ? "Company" : "Shop"} report · {shop ? ctx.shopName(shop) : "All Shops"} · {r.label}</DialogDescription></DialogHeader>
-              <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2"><div><p className="text-xs text-muted-foreground">Total Valid Purchase</p><p className="font-display text-base font-semibold tabular-nums">{formatSAR(t)}</p><p className="text-[11px] text-muted-foreground">{rows.length} entries</p></div>
+              <DialogHeader><DialogTitle>{drill.name}<FeatureHint id="pm.r.details" /></DialogTitle><DialogDescription>{drill.kind === "company" ? "Company" : "Shop"} report · {shop ? ctx.shopName(shop) : "All Shops"} · {r.label}</DialogDescription></DialogHeader>
+              <div className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2"><div><p className="text-xs text-muted-foreground">Total Valid Purchase<FeatureHint id="pm.r.valid" /></p><p className="font-display text-base font-semibold tabular-nums">{formatSAR(t)}</p><p className="text-[11px] text-muted-foreground">{rows.length} entries</p></div>
                 {exp.pdf && <ExportMenu build={() => reportDoc(drill)} />}</div>
               {sub.length > 0 && <div className="text-sm"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Companies</p>{sub.map((c) => <p key={c.id} className="flex justify-between py-0.5"><span className="truncate">{c.name}</span><span className="tabular-nums">{formatSAR(c.amount)}</span></p>)}</div>}
               <div className="space-y-1">{rows.map((p) => (
@@ -202,12 +203,12 @@ function ClosingDetail({ l, closing, onClose, purchases, cName, isAdmin, ownerLa
     <>
       <Dialog open={!reason} onOpenChange={(o) => !o && onClose()}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-md">
-          <DialogHeader><DialogTitle>Daily Closing Details</DialogTitle><DialogDescription>{ctx.shopName(l.shop_id)} · {fmtDate(l.business_date)} · {ownerLabel}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Daily Closing Details<FeatureHint id="pm.r.closing" /></DialogTitle><DialogDescription>{ctx.shopName(l.shop_id)} · {fmtDate(l.business_date)} · {ownerLabel}</DialogDescription></DialogHeader>
           <div className="space-y-3 text-sm">
-            <div className="flex items-baseline justify-between rounded-xl bg-muted/50 px-3 py-2"><span className="text-xs text-muted-foreground">Valid Purchase Total</span><span className="font-display text-base font-semibold tabular-nums">{formatSAR(total)}</span></div>
-            {comps.length > 0 && <div><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Company-wise Purchases</p>
+            <div className="flex items-baseline justify-between rounded-xl bg-muted/50 px-3 py-2"><span className="text-xs text-muted-foreground">Valid Purchase Total<FeatureHint id="pm.r.valid" /></span><span className="font-display text-base font-semibold tabular-nums">{formatSAR(total)}</span></div>
+            {comps.length > 0 && <div><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Company-wise Purchases<FeatureHint id="pm.r.company" /></p>
               {comps.map((c) => <p key={c.id} className="flex justify-between py-0.5"><span className="truncate">{c.name}</span><span className="tabular-nums">{formatSAR(c.amount)}</span></p>)}</div>}
-            <div><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Purchase Entries ({purchases.length})</p>
+            <div><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Purchase Entries ({purchases.length})<FeatureHint id="pm.r.details" /></p>
               <div className="space-y-1">{[...purchases].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => (
                 <div key={p.id} className="rounded-xl border border-border/60 px-2.5 py-1.5">
                   <p className="flex justify-between gap-2 font-medium"><span className="truncate">{cName(p.company_id)}</span><span className="tabular-nums">{formatSAR(p.amount_halalas)}</span></p>
@@ -216,16 +217,16 @@ function ClosingDetail({ l, closing, onClose, purchases, cName, isAdmin, ownerLa
               ))}{!purchases.length && <p className="text-xs text-muted-foreground">No valid purchases on this closing.</p>}</div>
             </div>
             <div className="space-y-0.5 rounded-xl bg-muted/40 px-3 py-2 text-xs">
-              <p><span className="text-muted-foreground">Status:</span> Closed{l.lock_count > 1 ? ` (closed ${l.lock_count} times)` : ""}</p>
-              {closing && <><p><span className="text-muted-foreground">Cash Received:</span> {formatSAR(closing.totals?.received)}</p><p><span className="text-muted-foreground">Cash Returned:</span> {formatSAR(closing.totals?.returned)}</p><p><span className="text-muted-foreground">Remaining Cash at Closing:</span> {formatSAR(closing.final_balance_halalas)}</p></>}
+              <p><span className="text-muted-foreground">Status:<FeatureHint id="pm.closing.status" /></span> Closed{l.lock_count > 1 ? ` (closed ${l.lock_count} times)` : ""}</p>
+              {closing && <><p><span className="text-muted-foreground">Cash Received:<FeatureHint id="pm.closing.snapshot" /></span> {formatSAR(closing.totals?.received)}</p><p><span className="text-muted-foreground">Cash Returned:<FeatureHint id="pm.closing.snapshot" /></span> {formatSAR(closing.totals?.returned)}</p><p><span className="text-muted-foreground">Remaining Cash at Closing:<FeatureHint id="pm.closing.snapshot" /></span> {formatSAR(closing.final_balance_halalas)}</p></>}
               <p><span className="text-muted-foreground">Closed by:</span> {ctx.name(l.locked_by)}</p>
-              <p><span className="text-muted-foreground">Closed at:</span> {l.locked_at ? formatPmTime(l.locked_at) : "—"}</p>
+              <p><span className="text-muted-foreground">Closed at:<FeatureHint id="pm.closing.snapshot" /></span> {l.locked_at ? formatPmTime(l.locked_at) : "—"}</p>
               {l.reopened_at && <p><span className="text-muted-foreground">Last reopened:</span> {ctx.name(l.reopened_by)} · {formatPmTime(l.reopened_at)}</p>}
             </div>
             {isAdmin && <Button variant="outline" className="w-full rounded-xl text-destructive" onClick={() => setReason({
               title: "Reopen Daily Closing", desc: `${ctx.shopName(l.shop_id)} · ${fmtDate(l.business_date)}\nThis completed Daily Closing will be reopened. The closing history and entries stay; the day must be reconciled and closed again.`,
               label: "Reason (required)", required: true, action: "Reopen Daily Closing", ok: "Daily Closing reopened", fn: (x: string) => rpc("pm_reopen_day", { _ledger: l.id, _reason: x }),
-            })}><LockOpen className="mr-1.5 h-4 w-4" />Reopen Daily Closing</Button>}
+            })}><LockOpen className="mr-1.5 h-4 w-4" />Reopen Daily Closing<FeatureHint id="pm.v.reopen" /></Button>}
           </div>
         </DialogContent>
       </Dialog>
@@ -240,11 +241,11 @@ function Table({ rows, total, icon: Icon, empty, onOpen }: { rows: { id: string;
     <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
       {rows.map((x) => (
         <button key={x.id} onClick={() => onOpen(x)} className="flex w-full items-center gap-2 border-b border-border/60 px-3 py-2.5 text-left text-sm hover:bg-muted/50">
-          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.name}</span><span className="text-[11px] text-muted-foreground">{x.n} entries</span></span>
+          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.name}<FeatureHint id="pm.r.details" /></span><span className="text-[11px] text-muted-foreground">{x.n} entries</span></span>
           <span className="tabular-nums font-semibold">{formatSAR(x.amount)}</span><ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
       ))}
-      <div className="flex justify-between px-3 py-2 text-sm font-semibold"><span>Total</span><span className="tabular-nums">{formatSAR(total)}</span></div>
+      <div className="flex justify-between px-3 py-2 text-sm font-semibold"><span>Total<FeatureHint id="pm.r.total" /></span><span className="tabular-nums">{formatSAR(total)}</span></div>
     </div>
   );
 }
@@ -258,10 +259,10 @@ function ExportMenu({ build, disabled }: { build: () => ReportDoc; disabled?: bo
   };
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button size="sm" className="h-8 shrink-0 rounded-lg" disabled={disabled || busy}><Download className="mr-1 h-3.5 w-3.5" />Export Report</Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button size="sm" className="h-8 shrink-0 rounded-lg" disabled={disabled || busy}><Download className="mr-1 h-3.5 w-3.5" />Export Report<FeatureHint id="pm.r.export" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => go("pdf")}><FileText className="mr-2 h-4 w-4" />Export PDF</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => go("xlsx")}><FileSpreadsheet className="mr-2 h-4 w-4" />Export Excel (.xlsx)</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => go("pdf")}><FileText className="mr-2 h-4 w-4" />Export PDF<FeatureHint id="pm.r.pdf" /></DropdownMenuItem>
+        <DropdownMenuItem onClick={() => go("xlsx")}><FileSpreadsheet className="mr-2 h-4 w-4" />Export Excel (.xlsx)<FeatureHint id="pm.r.xlsx" /></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
