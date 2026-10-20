@@ -2,7 +2,7 @@
 
 ## Admin New Entry simplification
 - [x] Replace duplicate mode toggles with one Admin Entry for selector in Purchase and Money Received, preserving owner/shop/save rules
-- [ ] Check signed-in selector switching and compact layout without creating financial entries
+- [ ] Check signed-in selector switching and compact layout without creating financial entries — blocked: requester has no matching login account; requires Admin sign-in in preview
 
 ## Daily Entries compaction and Export repair
 - [x] Compact summary, dates, search and entries; remove Daily Entries company section; prevent Add overlap
