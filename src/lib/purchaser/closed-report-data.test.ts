@@ -16,7 +16,8 @@ test("only valid verified purchases qualify and shared purchases count once", ()
   expect(ps.reduce((n, p) => n + p.amount_halalas, 0)).toBe(100000);
 });
 test("a closing with SAR 3000 remaining reports SAR 2000 purchases, not closing cash", () => {
-  const closed = completedLedgers([ledger], [{ ledger_id: "shared", version: 2, final_balance_halalas: 300000 }]);
+  const snapshot = { ledger_id: "shared", version: 2, final_balance_halalas: 300000 };
+  const closed = completedLedgers([ledger], [snapshot]);
   const rows = eligiblePurchases(closed, [{ ...purchase, amount_halalas: 200000 }]);
   expect(rows.reduce((sum, p) => sum + p.amount_halalas, 0)).toBe(200000);
 });

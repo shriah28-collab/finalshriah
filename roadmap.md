@@ -1,14 +1,14 @@
 # Roadmap — Delivery & Sales polish
 
 ## Daily Closing cash independence
-- [ ] Remove only the zero-remaining closing restriction and preserve closing snapshots and date-isolated cash
-- [ ] Verify real Azzouz 20 October closing with SAR 3,000 remaining, reports and PDF/Excel
-- [ ] Test next-day zero cash, explicit new receipt, shared balance and reopen/version safeguards without fake financial entries
+- [x] Remove only the zero-remaining closing restriction and preserve closing snapshots and date-isolated cash
+- [x] Verify real Azzouz 20 October closing with SAR 3,000 remaining, reports and PDF/Excel: real UI closing saved version 1, eligible purchases SAR 2,000, both downloaded files reconciled
+- [x] Test next-day zero cash, explicit new receipt, shared balance and reopen/version safeguards: authenticated zero balance read; isolated rollback-only SAR 2,000 receipt/reopen/reclose tests; both purchaser accounts read SAR 3,000 on 20 Oct; no test entries persisted
 
 ## Purchase Reports missing 20 October
 - [x] Trace actual purchases, final verification and daily closing records without mutating financial data: Azzouz 20 Oct has verified SAR 2,000 purchases, Final Verified revision 2, open ledger and no closing; SAR 3,000 remains unreturned
 - [x] Improve paginated retrieval, current closing-version recognition, refresh and accurate error/empty states without including open days
-- [ ] Verify real closed-day totals and PDF/Excel on screen — blocked: no 20 October Daily Closing exists; existing cash reconciliation must finish without artificial transactions
+- [x] Verify real closed-day totals and PDF/Excel on screen — Azzouz 20 October closed through the UI under the authorized nonzero-cash rule, SAR 2,000 purchases and SAR 3,000 saved historical remaining; exports verified
 
 ## Admin New Entry simplification
 - [x] Replace duplicate mode toggles with one Admin Entry for selector in Purchase and Money Received, preserving owner/shop/save rules
