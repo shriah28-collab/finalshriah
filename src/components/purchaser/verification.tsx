@@ -179,14 +179,19 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
   };
   const cashExtra = (t: Transfer) => {
     if (!isSelf(t)) return null;
-    const self = false;
-    const can = canVerifyCash && vOf(t) === "pending" && !locked.has(t.ledger_id) && (isAdmin || !self);
+    const can = canVerifyCash && vOf(t) === "pending" && !locked.has(t.ledger_id);
+    const verifyCash = async () => {
+      if (busy) return; setBusy(true);
+      try { await rpc("pm_verify_cash", { _id: t.id, _approve: true, _note: null }); toast.success("Money Received verified"); }
+      catch (e) { toast.error(friendlyLedgerError(e)); }
+      finally { setBusy(false); }
+    };
     return (
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-2.5 py-1.5">
         {vBadge(vOf(t))}
         {can && <span className="ml-auto flex gap-1">
-          <Button size="sm" variant="ghost" className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(t.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: false, _note: x }) })}>Reject</Button>
-          <Button size="sm" className={btn} onClick={() => setReason({ title: self ? "Admin Override Verify" : "Verify Money Received", desc: `${formatSAR(t.amount_halalas)} · ${ctx.name(t.purchaser_user_id)} · ${ctx.shopName(t.shop_id)}. Verifying is review-only; the balance does not change.`, label: self ? "Override reason (required)" : "Note (optional)", required: self, action: "Verify", ok: "Money Received verified", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: true, _note: x || null }) })}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
+          <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: "Reject Money Received", desc: formatSAR(t.amount_halalas), label: "Reason (required)", required: true, action: "Reject", ok: "Money Received rejected", fn: (x: string) => rpc("pm_verify_cash", { _id: t.id, _approve: false, _note: x }) })}>Reject</Button>
+          <Button size="sm" disabled={busy} className={btn} onClick={verifyCash}><CheckCircle2 className="mr-1 h-3 w-3" />Verify</Button>
         </span>}
       </div>
     );
@@ -290,58 +295,6 @@ export function VerificationTab({ headerShop = "", nav }: { headerShop?: string;
       </Dialog>
       <ReasonDialog state={reason} onClose={() => setReason(null)} />
       <PurchaseDialog open={!!correct} onClose={() => setCorrect(null)} edit={correct} />
-    </div>
-  );
-}
-
-function PurchaseCard({ p, cName, locked, canVerify, canBulk, own, isAdmin, picked, onPick, onVerify, onReason, onCorrect }: {
-  p: Purchase; cName: (id: string) => string; locked: boolean; canVerify: boolean; canBulk: boolean; own: boolean; isAdmin: boolean; picked: boolean;
-  onPick: (v: boolean) => void; onVerify: () => void; onReason: (s: any) => void; onCorrect: () => void;
-}) {
-  const ctx = usePmCtx(); const rpc = useLedgerRpc();
-  const [open, setOpen] = useState(false);
-  const { data: audit = [] } = useAudit(open ? p.id : undefined);
-  const pending = p.verification_status === "pending";
-  const needsFix = ["rejected", "correction_requested"].includes(p.verification_status);
-  const canFix = !locked && (isAdmin || p.purchaser_user_id === ctx.me);
-  const vTone = p.verification_status === "verified" ? (p.admin_override ? "warn" : "ok") : pending ? "muted" : "bad";
-  const openInvoice = async () => { try { window.open(await invoiceUrl(p.invoice_path!), "_blank", "noopener"); } catch (x) { toast.error(friendlyLedgerError(x)); } };
-  return (
-    <div className={cn("rounded-xl border bg-card p-3 text-sm shadow-sm transition", picked ? "border-primary/50 ring-1 ring-primary/30" : "border-border/60")}>
-      <div className="flex items-start gap-2.5">
-        {canBulk && pending && !locked && (isAdmin || !own) && <input type="checkbox" aria-label="Select entry" className="mt-1 h-4 w-4 shrink-0 accent-[var(--primary)]" checked={picked} onChange={(e) => onPick(e.target.checked)} />}
-        <button className="min-w-0 flex-1 text-left" onClick={() => setOpen((o) => !o)}>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
-            <p className="truncate font-semibold">{cName(p.company_id)}</p>
-            <p className="font-display text-[15px] font-semibold tabular-nums">{formatSAR(p.amount_halalas)}</p>
-          </div>
-          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{ctx.name(p.purchaser_user_id)} · {formatPmTime(p.created_at)}{p.invoice_number ? ` · #${p.invoice_number}` : ""}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            <Badge tone={vTone as any}>{p.verification_status === "verified" && <CheckCircle2 className="-mt-px mr-0.5 inline h-2.5 w-2.5" />}{p.admin_override && p.verification_status === "verified" ? "Admin Override Verified" : needsFix ? "Correction Required" : VERIFY_LABEL[p.verification_status]}</Badge>
-            {p.owner_type === "admin" ? <Badge tone="warn">Admin Own Entry</Badge> : p.created_by !== p.purchaser_user_id && <Badge tone="muted">Added by Admin</Badge>}
-            {locked && <Badge tone="ok">Locked</Badge>}
-            <span className="truncate text-[10px] text-muted-foreground">{ctx.shopName(p.shop_id)}</span>
-          </div>
-          {needsFix && p.verification_note && <p className="mt-1.5 rounded-lg bg-destructive/10 px-2 py-1 text-[11px] text-destructive">Reason: {p.verification_note}</p>}
-        </button>
-        <ChevronDown className={cn("mt-1 h-4 w-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
-      </div>
-      {open && (
-        <div className="mt-2 space-y-1 rounded-xl bg-muted/40 p-2 text-[11px]">
-          <p>Ledger owner: <b>{ctx.name(p.purchaser_user_id)}</b>{p.owner_type === "admin" ? " (Admin Own Ledger)" : ""} · Created by: <b>{ctx.name(p.created_by)}</b></p>
-          {p.verified_by && <p>{p.verification_status === "verified" ? "Verified" : "Reviewed"} by <b>{ctx.name(p.verified_by)}</b>{p.verified_at ? ` · ${formatPmTime(p.verified_at)}` : ""}{p.verification_note ? ` · "${p.verification_note}"` : ""}</p>}
-          {p.notes && <p>Notes: {p.notes}</p>}
-          {p.invoice_path && <button className="font-semibold text-primary" onClick={openInvoice}>View invoice photo</button>}
-          <AuditList rows={audit} />
-        </div>
-      )}
-      <div className="mt-2 flex flex-wrap justify-end gap-1.5 empty:hidden">
-        {canVerify && pending && !locked && (!own || isAdmin) && <>
-          <Button size="sm" className="h-8 rounded-lg" onClick={onVerify}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />{own ? "Verify (override)" : "Verify"}</Button>
-          <Button size="sm" variant="ghost" className="h-8 rounded-lg text-destructive" onClick={() => onReason({ title: "Reject Entry", desc: "The entry becomes Correction Required. The amount stays deducted until it is corrected or voided, so cash is never restored or deducted twice.", label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected — correction required", fn: (x: string) => rpc("pm_verify_one", { _id: p.id, _action: "reject", _reason: x, _override: false }) })}>Reject</Button>
-        </>}
-        {needsFix && canFix && <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={onCorrect}>Submit correction</Button>}
-      </div>
     </div>
   );
 }
