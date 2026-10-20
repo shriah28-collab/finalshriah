@@ -20,21 +20,11 @@ import { friendlyLedgerError, useLedgerRpc, type Ledger, type Purchase } from "@
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { VS_LABEL } from "@/lib/purchaser/reports";
 import { cn } from "@/lib/utils";
+import { addDays, fmtDate, periodRange, allReportRows, completedLedgers, eligiblePurchases, type Period } from "@/lib/purchaser/closed-report-data";
+import type { Closing } from "@/lib/purchaser/ledger-api";
 
 const sb = supabase as any;
 const PAY: Record<string, string> = { cash: "Cash", bank: "Bank", due: "Due" };
-type Period = "daily" | "weekly" | "monthly" | "custom";
-const addDays = (d: string, n: number) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-const fmtDate = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
-
-/** Period window. Weeks start Saturday (same as the existing reports calendar). */
-export function periodRange(p: Period, anchor: string, cf: string, ct: string) {
-  if (p === "daily") return { from: anchor, to: anchor, label: fmtDate(anchor) };
-  if (p === "weekly") { const dow = new Date(anchor + "T00:00:00Z").getUTCDay(); const s = addDays(anchor, -((dow + 1) % 7)); const e = addDays(s, 6); return { from: s, to: e, label: `${fmtDate(s)} – ${fmtDate(e)}` }; }
-  if (p === "monthly") { const s = anchor.slice(0, 7) + "-01"; const n = new Date(s + "T00:00:00Z"); n.setUTCMonth(n.getUTCMonth() + 1); const e = addDays(n.toISOString().slice(0, 10), -1);
-    return { from: s, to: e, label: new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(s + "T00:00:00Z")) }; }
-  const a = cf <= ct ? cf : ct, b = cf <= ct ? ct : cf; return { from: a, to: b, label: `${fmtDate(a)} – ${fmtDate(b)}` };
-}
 function shift(p: Period, anchor: string, dir: 1 | -1) {
   if (p === "daily") return addDays(anchor, dir);
   if (p === "weekly") return addDays(anchor, 7 * dir);
@@ -42,15 +32,22 @@ function shift(p: Period, anchor: string, dir: 1 | -1) {
 }
 
 async function fetchClosed(from: string, to: string, shop: string) {
-  let q = sb.from("purchaser_daily_ledgers").select("*").eq("status", "locked").gte("business_date", from).lte("business_date", to).order("business_date", { ascending: false }).limit(2000);
-  if (shop) q = q.eq("shop_id", shop);
-  const { data: ledgers, error } = await q; if (error) throw error;
-  const ids: string[] = (ledgers ?? []).map((l: Ledger) => l.id); const purchases: Purchase[] = [];
+  const ledgers = await allReportRows<Ledger>((a, b) => {
+    let q = sb.from("purchaser_daily_ledgers").select("*").gte("business_date", from).lte("business_date", to).order("business_date", { ascending: false }).order("id").range(a, b);
+    if (shop) q = q.eq("shop_id", shop);
+    return q;
+  });
+  const closings = await allReportRows<Closing>((a, b) => {
+    let q = sb.from("purchaser_ledger_closings").select("ledger_id,version").gte("business_date", from).lte("business_date", to).order("id").range(a, b);
+    if (shop) q = q.eq("shop_id", shop);
+    return q;
+  });
+  const closed = completedLedgers(ledgers, closings);
+  const ids = closed.map((l) => l.id); const purchases: Purchase[] = [];
   for (let i = 0; i < ids.length; i += 150) {
-    const { data, error: e } = await sb.from("purchaser_purchase_entries").select("*").in("ledger_id", ids.slice(i, i + 150)).eq("status", "valid").eq("verification_status", "verified").limit(10000);
-    if (e) throw e; purchases.push(...(data ?? []));
+    purchases.push(...await allReportRows<Purchase>((a, b) => sb.from("purchaser_purchase_entries").select("*").in("ledger_id", ids.slice(i, i + 150)).eq("status", "valid").eq("verification_status", "verified").order("id").range(a, b)));
   }
-  return { ledgers: (ledgers ?? []) as Ledger[], purchases };
+  return { ledgers: closed, purchases: eligiblePurchases(closed, purchases), openCount: ledgers.filter((l) => l.status !== "locked").length, missingClosing: ledgers.filter((l) => l.status === "locked").length - closed.length };
 }
 
 const byCompany = (ps: Purchase[], name: (id: string) => string) => {
@@ -74,9 +71,10 @@ export function HistoryRecords() {
   const [tab, setTab] = useState<Tab>("company"); const [drill, setDrill] = useState<Drill>(null);
   const exp = pmExportAccess(ctx.acc?.keys ?? [], isAdmin, "statement");
   const r = periodRange(period, anchor, cf, ct);
-  const { data, isLoading, error } = useQuery({ queryKey: ["pm", "ledger", "history-records", r.from, r.to, shop], queryFn: () => fetchClosed(r.from, r.to, shop) });
+  const { data, isLoading, error } = useQuery({ queryKey: ["pm", "ledger", "history-records", r.from, r.to, shop], queryFn: () => fetchClosed(r.from, r.to, shop), refetchInterval: 15_000, refetchOnMount: "always" });
   const ps = data?.purchases ?? [];
   const total = ps.reduce((a, p) => a + p.amount_halalas, 0);
+  const emptyMessage = data?.missingClosing ? "A locked ledger has no matching closing record. Report data is incomplete." : data?.ledgers.length ? "Completed Daily Closings have no eligible verified purchases in this period." : data?.openCount ? "No completed Daily Closing in this period. Entries are still in open ledgers; Final Verification does not close the cash ledger." : shop ? "No completed Daily Closing matches this shop and period." : "No completed Daily Closings in this period.";
   const comps = useMemo(() => byCompany(ps, cName), [ps, companies]); // eslint-disable-line react-hooks/exhaustive-deps
   const perLedger = useMemo(() => { const m = new Map<string, number>(); for (const p of ps) m.set(p.ledger_id, (m.get(p.ledger_id) ?? 0) + p.amount_halalas); return m; }, [ps]);
   const dates = useMemo(() => { const m = new Map<string, Ledger[]>(); for (const l of data?.ledgers ?? []) m.set(l.business_date, [...(m.get(l.business_date) ?? []), l]); return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])); }, [data]);
@@ -121,9 +119,9 @@ export function HistoryRecords() {
 
       <div className="rounded-2xl border border-border/60 bg-card px-3 py-2.5">
         <div className="flex items-start justify-between gap-2">
-          <div><p className="text-xs text-muted-foreground">Total Valid Purchase</p><p className="font-display text-xl font-semibold tabular-nums">{isLoading ? "…" : formatSAR(total)}</p>
+          <div><p className="text-xs text-muted-foreground">Total Valid Purchase</p><p className="font-display text-xl font-semibold tabular-nums">{error ? "Unavailable" : isLoading ? "…" : formatSAR(total)}</p>
             <p className="text-[11px] text-muted-foreground">{ps.length} entries · {data?.ledgers.length ?? 0} closed shop-days</p></div>
-          {exp.pdf && <ExportMenu disabled={isLoading || !!error} build={() => reportDoc(drill)} />}
+          {exp.pdf && <ExportMenu disabled={isLoading || !!error || !!data?.missingClosing} build={() => reportDoc(drill)} />}
         </div>
       </div>
 
@@ -131,11 +129,11 @@ export function HistoryRecords() {
         {([["company", "Company-wise"], ["shop", "Shop-wise"], ["closing", "Daily Closing"]] as [Tab, string][]).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-lg py-1.5 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>)}
       </div>
 
-      {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : tab === "company" ? (
-        <Table rows={comps.map((c) => ({ id: c.id, name: c.name, amount: c.amount, n: c.rows.length }))} total={total} icon={Building2} empty="No valid purchases in closed days for this period." onOpen={(x) => setDrill({ kind: "company", id: x.id, name: x.name })} />
+      {isLoading ? <div className="h-20 animate-pulse rounded-2xl bg-muted" /> : error ? null : tab === "company" ? (
+        <Table rows={comps.map((c) => ({ id: c.id, name: c.name, amount: c.amount, n: c.rows.length }))} total={total} icon={Building2} empty={emptyMessage} onOpen={(x) => setDrill({ kind: "company", id: x.id, name: x.name })} />
       ) : tab === "shop" ? (
-        <Table rows={shopsAgg} total={total} icon={Store} empty="No valid purchases in closed days for this period." onOpen={(x) => setDrill({ kind: "shop", id: x.id, name: x.name })} />
-      ) : !dates.length ? <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">No completed Daily Closings in this period.</p> : (
+        <Table rows={shopsAgg} total={total} icon={Store} empty={emptyMessage} onOpen={(x) => setDrill({ kind: "shop", id: x.id, name: x.name })} />
+      ) : !dates.length ? <p className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">{emptyMessage}</p> : (
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
           {dates.map(([d, ls]) => (
             <div key={d} className="border-b border-border/60 last:border-0">
