@@ -4,7 +4,7 @@
 // Reopen uses the existing pm_reopen_day RPC (backend checks Admin + lock state + audit).
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Lock, LockOpen, Store } from "lucide-react";
+import { Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Lock, LockOpen, Plus, Store } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { pmExportAccess } from "@/lib/purchaser/export-access";
@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ReasonDialog, usePmCtx } from "@/components/purchaser/ledger-dialogs";
 import { useCompanies } from "@/lib/purchaser/api";
+import { CompanyDialog } from "@/components/purchaser/companies-panel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { friendlyLedgerError, useLedgerRpc, type Ledger, type Purchase } from "@/lib/purchaser/ledger-api";
 import { formatPmTime, formatSAR, riyadhToday } from "@/lib/purchaser/money";
 import { VS_LABEL } from "@/lib/purchaser/reports";
@@ -61,6 +63,8 @@ type Drill = { kind: "company" | "shop"; id: string; name: string } | null;
 
 export function HistoryRecords() {
   const ctx = usePmCtx(); const isAdmin = !!ctx.acc?.is_admin;
+  const canAddCo = isAdmin || (ctx.acc?.keys ?? []).includes("companies.create");
+  const [addCo, setAddCo] = useState(false);
   const { data: companies = [] } = useCompanies();
   const cName = (id: string) => companies.find((c) => c.id === id)?.name ?? "Company";
   const today = riyadhToday();
@@ -121,8 +125,18 @@ export function HistoryRecords() {
         <div className="flex items-start justify-between gap-2">
           <div><p className="text-xs text-muted-foreground">Total Valid Purchase</p><p className="font-display text-xl font-semibold tabular-nums">{error ? "Unavailable" : isLoading ? "…" : formatSAR(total)}</p>
             <p className="text-[11px] text-muted-foreground">{ps.length} entries · {data?.ledgers.length ?? 0} closed shop-days</p></div>
-          {exp.pdf && <ExportMenu disabled={isLoading || !!error || !!data?.missingClosing} build={() => reportDoc(drill)} />}
+          <div className="flex shrink-0 items-center gap-1">
+            {canAddCo && (
+              <Tooltip><TooltipTrigger asChild>
+                <Button size="icon" variant="outline" className="relative h-8 w-8 rounded-full" aria-label="Add Company" onClick={() => setAddCo(true)}>
+                  <Building2 className="h-4 w-4" /><Plus className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary text-primary-foreground" />
+                </Button>
+              </TooltipTrigger><TooltipContent>Add Company</TooltipContent></Tooltip>
+            )}
+            {exp.pdf && <ExportMenu disabled={isLoading || !!error || !!data?.missingClosing} build={() => reportDoc(drill)} />}
+          </div>
         </div>
+        {canAddCo && <CompanyDialog value={addCo ? "new" : null} onClose={() => setAddCo(false)} />}
       </div>
 
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
