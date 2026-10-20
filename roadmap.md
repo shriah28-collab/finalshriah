@@ -1,8 +1,9 @@
 # Roadmap — Delivery & Sales polish
 
 ## Purchase Reports missing 20 October
-- [ ] Trace actual purchases, final verification and daily closing records without mutating financial data
-- [ ] Correct genuinely required retrieval, refresh and empty-state handling; test dates and exports against real records
+- [x] Trace actual purchases, final verification and daily closing records without mutating financial data: Azzouz 20 Oct has verified SAR 2,000 purchases, Final Verified revision 2, open ledger and no closing; SAR 3,000 remains unreturned
+- [x] Improve paginated retrieval, current closing-version recognition, refresh and accurate error/empty states without including open days
+- [ ] Verify real closed-day totals and PDF/Excel on screen — blocked: no 20 October Daily Closing exists; existing cash reconciliation must finish without artificial transactions
 
 ## Admin New Entry simplification
 - [x] Replace duplicate mode toggles with one Admin Entry for selector in Purchase and Money Received, preserving owner/shop/save rules
