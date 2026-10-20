@@ -14,7 +14,7 @@ import { ModuleSettingsPanel, ShopAccessPanel } from "@/components/purchaser/sho
 import { ShopVerifiersPanel } from "@/components/purchaser/shop-verifiers-panel";
 import { BalanceCards, DailyEntriesTab, PendingInbox } from "@/components/purchaser/daily-entries";
 import { VerificationTab } from "@/components/purchaser/verification";
-import { HistoryTab } from "@/components/purchaser/reports";
+import { HistoryRecords } from "@/components/purchaser/history-records";
 import { AdminOwnFundDialog, AdminOwnReturnDialog, AdminRecordReturnDialog, GiveCashDialog, PurchaseDialog, RequestCashDialog, ReturnCashDialog } from "@/components/purchaser/ledger-dialogs";
 import { useBalance, useLedgerEntries, useMe } from "@/lib/purchaser/ledger-api";
 import { formatSAR } from "@/lib/purchaser/money";
@@ -41,7 +41,7 @@ const TABS: { key: Tab; label: string; perm: string; icon: any }[] = [
   { key: "overview", label: "Overview", perm: "overview.view", icon: Wallet },
   { key: "daily", label: "Daily Entries", perm: "daily.view", icon: ClipboardList },
   { key: "verification", label: "Verification", perm: "verification.view", icon: ClipboardCheck },
-  { key: "history", label: "History & Reports", perm: "history.view", icon: History },
+  { key: "history", label: "History Records", perm: "history.view", icon: History },
   { key: "management", label: "Management", perm: "management.view", icon: Settings2 },
 ];
 
@@ -86,7 +86,7 @@ function PurchaserPage() {
       {cur === "overview" && <Overview keys={keys} onDaily={() => setTab("daily")} headerShop={hShop} />}
       {cur === "daily" && <DailyEntriesTab nav={nav} headerShop={hShop} onHeaderShop={setHShop} />}
       {cur === "verification" && <VerificationTab headerShop={hShop} nav={nav} />}
-      {cur === "history" && <HistoryTab />}
+      {cur === "history" && <HistoryRecords />}
       {cur === "management" && <Management keys={keys} />}
     </div>
   );
