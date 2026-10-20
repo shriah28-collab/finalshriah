@@ -77,6 +77,7 @@ function PurchaserPage() {
         ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
         </div>
       </div>
+      {nav}
       {canSetup && (
         <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
           <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -86,9 +87,8 @@ function PurchaserPage() {
         </Dialog>
       )}
 
-      {cur !== "daily" && cur !== "verification" && nav}
-      {cur === "daily" && <DailyEntriesTab nav={nav} headerShop={hShop} onHeaderShop={setHShop} />}
-      {cur === "verification" && <VerificationTab headerShop={hShop} nav={nav} />}
+      {cur === "daily" && <DailyEntriesTab headerShop={hShop} onHeaderShop={setHShop} />}
+      {cur === "verification" && <VerificationTab headerShop={hShop} />}
       {cur === "history" && <HistoryRecords />}
     </div>
   );
