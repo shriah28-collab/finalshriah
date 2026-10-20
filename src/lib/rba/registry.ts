@@ -110,7 +110,6 @@ export const RBA_PAGES: RbaPage[] = [
     // Global — read-only; never grants actions.
     { key: "", label: "View All", actions: ["view_all"] },
     // Overview tab
-    { key: "overview", label: "Overview", actions: ["view", "view_financial", "view_cash_received", "view_purchase", "view_remaining", "view_company", "view_closing"] },
     // Daily Entries tab
     { key: "daily", label: "Daily Entries · Page", actions: ["view", "view_details", "view_payment_type", "view_edit_history", "share_entry", "export_entry", "view_invoice", "upload_invoice", "view_same_shop_entries", "view_same_shop_balance"] },
     { key: "daily_export", label: "Daily Entries · Export & Sharing", actions: ["export_pdf", "export_images", "share_statement"] },
@@ -199,7 +198,6 @@ export const PM_LABEL: Record<string, string> = {
 
 /** Tab groups in the role editor, in display order. `parent` = the tab's View key every other key needs. */
 export const PM_GROUPS: { id: string; label: string; parent: string; features: string[] }[] = [
-  { id: "overview", label: "Overview Tab", parent: P + "overview.view", features: ["overview"] },
   { id: "daily", label: "Daily Entries Tab", parent: P + "daily.view", features: ["daily", "daily_export", "purchases", "cash", "returns"] },
   { id: "verification", label: "Verification Tab", parent: P + "verification.view", features: ["verification", "closing"] },
   { id: "history", label: "History Tab", parent: P + "history.view", features: ["history", "audit"] },
