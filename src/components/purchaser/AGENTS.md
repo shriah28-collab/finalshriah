@@ -1,5 +1,7 @@
 # Purchaser Management rules
 
+- Daily Closing preserves the authoritative nonzero final cash snapshot; remaining cash never gates closing or carries forward. Existing ledger/date-scoped totals and zero defaults remain the only cash source; never synthesize settlement transactions.
+
 - Purchase Reports include only currently locked ledgers with the matching persisted closing version and valid verified purchases; Final Verification alone never closes a ledger. Paginate reads and share the eligible dataset across totals and exports — preserves closed-only reporting without duplicate shared-ledger amounts.
 
 - Admin New Entry owner selectors drive the existing own/on-behalf state in both forms; keep existing shop derivation, validation and save RPCs unchanged — presentation must not introduce a second ownership path.

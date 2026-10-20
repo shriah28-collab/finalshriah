@@ -333,11 +333,10 @@ export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: 
   const status = ledgerStatus(l, st, today);
   const issues: string[] = [];
   if (st && l.status !== "locked") {
-    if (Number(st.official) !== 0) issues.push(`Remaining balance ${formatSAR(st.official)} must be returned and confirmed`);
     if (Number(st.open_transfers) > 0) issues.push(`${st.open_transfers} cash transfer(s) pending or disputed`);
     if (Number(st.open_returns) > 0) issues.push(`${st.open_returns} cash return(s) pending or disputed`);
     if (Number(st.rejected) > 0) issues.push(`${st.rejected} entr${Number(st.rejected) === 1 ? "y needs" : "ies need"} correction`);
-    if (Number(st.pending) > 0) issues.push(`${st.pending} purchase(s) not verified`);
+    if (Number(st.unverified) > 0) issues.push(`${st.unverified} entr${Number(st.unverified) === 1 ? "y is" : "ies are"} not verified`);
     if (!isAdmin && l.business_date >= today) issues.push("Only past days can be closed (Admins can close today)");
   }
   const ready = !!st && l.status !== "locked" && !issues.length;
@@ -369,7 +368,7 @@ export function LedgerRow({ l, onReason, returns = [] }: { l: Ledger; onReason: 
           <span>Purchases <b className="text-foreground">{formatSAR(st.purchases)}</b></span>
           <span>Expected return <b className="text-foreground">{formatSAR(expected)}</b></span>
           <span>Returned <b className="text-foreground">{formatSAR(st.returned)}</b></span>
-          <span>Remaining <b className={cn(Number(st.official) !== 0 ? "text-destructive" : "text-foreground")}>{formatSAR(st.official)}</b></span>
+          <span>Remaining <b className="text-foreground">{formatSAR(st.official)}</b></span>
           <span className="col-span-2 sm:col-span-3">Entries: {Number(st.verified) + Number(st.unverified)} · verified {st.verified} · pending {st.pending} · correction {st.rejected} · disputes {Number(st.disputed_returns) + Number(st.disputed_transfers)}</span>
         </div>
       )}
