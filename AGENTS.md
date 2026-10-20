@@ -1,5 +1,7 @@
 # Project rules
 
+- Daily Report keeps date/shop state above its tab panels, queries stored business-date strings with user-scoped cache keys and paginated shop-scoped reads, and aggregates through the existing shop-summary helper — switching tabs cannot reset filters or introduce separate accounting rules.
+
 - Run both Vite build scripts with an explicit 8 GiB Node heap; the full server bundle exceeds the build environment's default 3 GiB limit, and a CLI heap flag overrides that inherited limit without changing application runtime behavior.
 - Permission-denied feedback goes through `showPermissionWarning` / `showActionError` in `src/lib/permission-warning.tsx` — one consistent top-of-screen warning and friendly mapping of database permission errors.
 - Delivery & Sales settings live in the single `app_settings` row (id = 1); `ensure_app_settings()` creates it if missing — keeps one source of truth with no duplicates.
