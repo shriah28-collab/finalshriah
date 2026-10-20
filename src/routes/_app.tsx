@@ -61,6 +61,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/summary",       label: "Home",       icon: Home,        pageKey: pageKeyFromPath("/summary") ?? undefined },
       { to: "/shop",          label: "Shop",       icon: Store,       pageKey: pageKeyFromPath("/shop") ?? undefined },
+      { to: "/daily-report",  label: "Daily Report", icon: FileBarChart, pageKey: pageKeyFromPath("/shop") ?? undefined },
       { to: "/store-admin",   label: "Wholesale",  icon: Globe,       pageKey: pageKeyFromPath("/store-admin") ?? undefined },
       { to: "/salesman-management", label: "Salesman Management", icon: Users, pageKey: "salesman-management" },
       { to: "/reports",       label: "Reports",    icon: FileBarChart, pageKey: "reports" },
