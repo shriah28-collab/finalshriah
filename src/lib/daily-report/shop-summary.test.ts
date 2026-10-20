@@ -25,4 +25,15 @@ describe("summarizeShopDay", () => {
   it("uses Dhaka date", () => {
     expect(dhakaToday(new Date("2026-10-20T19:00:00Z"))).toBe("2026-10-21");
   });
+  it("keeps Due Receivable separate without changing Total Sale", () => {
+    const s = summarizeShopDay("A", [{ id: "due", shop_id: "A", pos_sale: 100, cash_sale: 200, bank_sale: 300, credit_sale: 400, due_receivable: 50, difference: -20 }]);
+    expect(s.dueReceivable).toBe(50);
+    expect(s.credit).toBe(400);
+    expect(s.totalSale).toBe(1000);
+    expect(s.minus).toBe(20);
+  });
+  it("uses the Dhaka day boundary regardless of UTC date", () => {
+    expect(dhakaToday(new Date("2026-10-20T17:59:59Z"))).toBe("2026-10-20");
+    expect(dhakaToday(new Date("2026-10-20T18:00:00Z"))).toBe("2026-10-21");
+  });
 });
