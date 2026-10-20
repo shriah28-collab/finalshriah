@@ -1,5 +1,9 @@
 # Roadmap — Delivery & Sales polish
 
+## Purchase Reports missing 20 October
+- [ ] Trace actual purchases, final verification and daily closing records without mutating financial data
+- [ ] Correct genuinely required retrieval, refresh and empty-state handling; test dates and exports against real records
+
 ## Admin New Entry simplification
 - [x] Replace duplicate mode toggles with one Admin Entry for selector in Purchase and Money Received, preserving owner/shop/save rules
 - [ ] Check signed-in selector switching and compact layout without creating financial entries — blocked: requester has no matching login account; requires Admin sign-in in preview
