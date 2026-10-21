@@ -125,11 +125,12 @@ function TxnRow({
 
 /** Nested per-entity (employee / category) collapsible group. */
 function Group({
-  name, total, tone, children,
+  name, total, tone, hint, children,
 }: {
   name: string;
   total: number;
   tone: Tone;
+  hint?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -144,6 +145,7 @@ function Group({
         <span className="flex min-w-0 items-center gap-1.5">
           <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
           <span className="truncate text-[13px] font-semibold">{name}</span>
+          {hint && <FeatureHint id={hint} />}
         </span>
         <SARAmount value={total} size="sm" className={cn("shrink-0", TONE_TEXT[tone])} />
       </button>
@@ -241,6 +243,9 @@ export function WholesaleDailyTab({ date }: { date: string }) {
 
   return (
     <section aria-label="Wholesale daily summary">
+      <p className="mb-2 flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
+        Each row shows name, amount, time, invoice/reference and entry creator <FeatureHint id="dr.wholesale.txn" />
+      </p>
       <Accordion type="single" collapsible className="space-y-2">
         <Section value="sale" icon={TrendingUp} label="Sale" hint="dr.wholesale.sale" total={saleTotal} count={sales.length} tone="success">
           <div className="divide-y divide-border/50">
@@ -346,7 +351,7 @@ export function EmployeeDailyTab({ date }: { date: string }) {
         const name = list[0]?.employees?.name || "Unknown Employee";
         const total = list.reduce((s, r) => s + Number(r.amount ?? 0), 0);
         return (
-          <Group key={empId} name={name} total={total} tone={tone}>
+          <Group key={empId} name={name} total={total} tone={tone} hint="dr.emp.group">
             {list.map((e) => (
               <TxnRow
                 key={e.id}
@@ -423,7 +428,7 @@ export function CompanyDailyTab({ date }: { date: string }) {
       {[...map.entries()].map(([cat, list]) => {
         const total = list.reduce((s, r) => s + Number(r.amount ?? 0), 0);
         return (
-          <Group key={cat} name={cat} total={total} tone={tone}>
+          <Group key={cat} name={cat} total={total} tone={tone} hint="dr.company.group">
             {list.map((t) => (
               <TxnRow
                 key={t.id}
