@@ -2912,6 +2912,7 @@ export type Database = {
           phone: string | null
           updated_at: string
           updated_by: string | null
+          vat_number: string | null
         }
         Insert: {
           code?: string | null
@@ -2926,6 +2927,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           updated_by?: string | null
+          vat_number?: string | null
         }
         Update: {
           code?: string | null
@@ -2940,6 +2942,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           updated_by?: string | null
+          vat_number?: string | null
         }
         Relationships: []
       }
