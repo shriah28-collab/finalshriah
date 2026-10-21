@@ -13,7 +13,8 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { usePmShops, useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchaser/money";
-import { summarizeTax, type TaxEntry } from "@/lib/purchase-tax/summary";
+import { summarizeTax, computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
+import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
 
 export const Route = createFileRoute("/_app/purchase-tax")({
   head: () => ({
@@ -30,10 +31,9 @@ export const Route = createFileRoute("/_app/purchase-tax")({
 });
 
 const sb = supabase as any;
-type Tab = "daily" | "verification" | "ledger" | "reports" | "companies" | "settings";
+type Tab = "daily" | "verification" | "companies" | "ledger";
 const TABS: { key: Tab; label: string }[] = [
-  { key: "daily", label: "Daily Entries" }, { key: "verification", label: "Verification" }, { key: "ledger", label: "Tax Ledger" },
-  { key: "reports", label: "VAT Reports" }, { key: "companies", label: "Companies" }, { key: "settings", label: "Settings" },
+  { key: "daily", label: "Daily Entries" }, { key: "verification", label: "Verification" }, { key: "companies", label: "Companies" }, { key: "ledger", label: "Tax Ledger" },
 ];
 const err = (e: any) => toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, ""));
 
@@ -77,12 +77,7 @@ function PurchaseTaxPage() {
       {tab === "daily" && shopId && <DailyTab shopId={shopId} date={date} />}
       {tab === "verification" && shopId && <VerificationTab shopId={shopId} date={date} />}
       {tab === "companies" && <CompaniesTab />}
-      {tab === "settings" && <SettingsTab />}
-      {(tab === "ledger" || tab === "reports") && (
-        <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          {tab === "ledger" ? "Company-wise Input VAT Ledger" : "VAT reports by tax period"} arrives in the next stage, built on the verified entries recorded here.
-        </div>
-      )}
+      {tab === "ledger" && <TaxLedgerTab shops={shops} />}
     </div>
   );
 }
@@ -175,7 +170,12 @@ const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-s
 function EntryDialog({ kind, shopId, date, onClose }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: companies = [] } = useCompanies();
-  const [f, setF] = useState({ company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "" });
+  const [f, setF] = useState({ company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false });
+  const pickCompany = (id: string) => { const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
+  const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
+  const amtC = parseSAR(f.amount) ?? 0;
+  const calc = computeVat(amtC, f.amount_mode as any, rateBp);
+  const curCo: any = companies.find((x) => x.id === f.company_id);
   const set = (k: keyof typeof f, v: any) => setF((p) => ({ ...p, [k]: v }));
   const m = useMutation({
     mutationFn: async () => {
@@ -184,10 +184,13 @@ function EntryDialog({ kind, shopId, date, onClose }: { kind: "purchase" | "cash
       const row: any = { shop_id: shopId, entry_date: date, entry_type: kind, entered_halalas: amt, notes: f.notes || null };
       if (kind === "purchase") {
         if (!f.company_id) throw new Error("Choose a company");
+        if (f.vat_treatment === "standard" && (!(rateBp > 0) || rateBp > 10000)) throw new Error("VAT rate must be above 0 and at most 100%");
+        row.vat_rate_bp = rateBp;
         Object.assign(row, { company_id: f.company_id, amount_mode: f.amount_mode, vat_treatment: f.vat_treatment, classification: f.classification, recoverable: f.recoverable, payment_type: f.payment_type, supplier_vat_no: f.supplier_vat_no.trim() || null, invoice_no: f.invoice_no.trim() || null, invoice_date: f.invoice_date || null });
       }
       const { error } = await sb.from("pt_entries").insert(row);
       if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
+      if (kind === "purchase" && f.save_vat && f.supplier_vat_no.trim()) await sb.from("purchaser_companies").update({ vat_number: f.supplier_vat_no.trim() }).eq("id", f.company_id);
     },
     onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); onClose(); },
     onError: err,
@@ -198,20 +201,27 @@ function EntryDialog({ kind, shopId, date, onClose }: { kind: "purchase" | "cash
         <DialogHeader><DialogTitle>{kind === "purchase" ? "New VAT Purchase" : "Cash Received"}</DialogTitle></DialogHeader>
         <div className="space-y-2.5">
           {kind === "purchase" && <>
-            <Field label="Company"><select className={sel} value={f.company_id} onChange={(e) => set("company_id", e.target.value)}><option value="">Choose…</option>{companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+            <Field label="Company"><select className={sel} value={f.company_id} onChange={(e) => pickCompany(e.target.value)}><option value="">Choose…</option>{companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Supplier VAT No." hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
-              <Field label="Invoice No." hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
+              <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
+              <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
             </div>
-            <Field label="Invoice Date"><Input type="date" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
+            {f.supplier_vat_no && f.supplier_vat_no !== (curCo?.vat_number ?? "") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.save_vat} onChange={(e) => set("save_vat", e.target.checked)} />Save this VAT number for {curCo?.name ?? "this company"}<FeatureHint id="pt.f.savevat" /></label>}
+            <Field label="Tax Invoice Date" hint="pt.f.invdate"><Input type="date" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
           </>}
-          <Field label="Amount (SAR)"><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>
+          <Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>
           {kind === "purchase" && <>
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Amount includes VAT?" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
+              <Field label="VAT Calculation Type" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
               <Field label="VAT Treatment" hint="pt.f.treat"><select className={sel} value={f.vat_treatment} onChange={(e) => set("vat_treatment", e.target.value)}>{Object.entries(TREAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
               <Field label="Classification" hint="pt.f.class"><select className={sel} value={f.classification} onChange={(e) => set("classification", e.target.value)}>{Object.entries(CLASS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
               <Field label="Payment Type" hint="pt.f.pay"><select className={sel} value={f.payment_type} onChange={(e) => set("payment_type", e.target.value)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="due">Due</option></select></Field>
+            </div>
+            <Field label="VAT Rate (%)" hint="pt.f.rate"><Input inputMode="decimal" disabled={f.vat_treatment !== "standard"} value={f.vat_treatment === "standard" ? f.rate : "0"} onChange={(e) => set("rate", e.target.value.replace(/[^\d.]/g, ""))} /></Field>
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/50 p-2 text-center text-[11px]">
+              <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Before Tax<FeatureHint id="pt.f.before" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.net)}</div></div>
+              <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">VAT Amount<FeatureHint id="pt.f.vatamt" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.vat)}</div></div>
+              <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">After Tax<FeatureHint id="pt.f.after" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.gross)}</div></div>
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recoverable} onChange={(e) => set("recoverable", e.target.checked)} />Input VAT is recoverable<FeatureHint id="pt.f.rec" /></label>
           </>}
@@ -261,24 +271,3 @@ function CompaniesTab() {
   return <CompaniesPanel keys={keys} />;
 }
 
-function SettingsTab() {
-  const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ["pt", "settings"], queryFn: async () => (await sb.from("pt_settings").select("*").eq("id", 1).single()).data });
-  const [rate, setRate] = useState<string | null>(null);
-  const cur = rate ?? (data ? String(data.standard_rate_bp / 100) : "");
-  const save = useMutation({
-    mutationFn: async () => {
-      const bp = Math.round(Number(cur) * 100);
-      if (!Number.isFinite(bp) || bp < 0 || bp > 10000) throw new Error("Rate must be between 0 and 100");
-      const { error } = await sb.from("pt_settings").update({ standard_rate_bp: bp, updated_at: new Date().toISOString() }).eq("id", 1);
-      if (error) throw error;
-    },
-    onSuccess: () => { toast.success("Rate saved"); setRate(null); qc.invalidateQueries({ queryKey: ["pt"] }); }, onError: err,
-  });
-  return (
-    <div className="max-w-sm space-y-2 rounded-2xl border border-border bg-card p-4">
-      <Field label="Standard VAT Rate (%)" hint="pt.settings.rate"><Input inputMode="decimal" value={cur} onChange={(e) => setRate(e.target.value)} /></Field>
-      <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Save</Button>
-    </div>
-  );
-}
