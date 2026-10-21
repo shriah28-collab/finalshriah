@@ -48,6 +48,7 @@ type NavItem = {
   label: string;
   icon: any;
   pageKey?: PageKey;
+  adminOnly?: boolean;
   search?: Record<string, string>;
 };
 
@@ -75,6 +76,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/finance-workflow",  label: "Finance Workflow",  icon: Workflow,      pageKey: "finance-workflow" },
       { to: "/purchaser-management", label: "Purchaser Management", icon: ShoppingBasket, pageKey: "purchaser-management" },
+      { to: "/purchase-tax", label: "Purchase Tax Management", icon: Receipt, adminOnly: true },
       { to: "/company-vault",     label: "Company Vault",     icon: FolderLock,    pageKey: "company-vault" },
       { to: "/daily-closing",     label: "Daily Closing",     icon: CalendarCheck, pageKey: "daily-closing" },
       { to: "/monthly-snapshot",  label: "Monthly Snapshot",  icon: CalendarRange, pageKey: "reports" },
@@ -142,10 +144,10 @@ function AppLayout() {
     const hasAccess = (key?: PageKey) => !key || access.hasPage(key);
     const B = BOTTOM_NAV.filter((it) => hasAccess(pageKeyFromPath(it.to) ?? undefined));
     const G = NAV_GROUPS
-      .map((g) => ({ ...g, items: g.items.filter((it) => hasAccess(it.pageKey)) }))
+      .map((g) => ({ ...g, items: g.items.filter((it) => (!it.adminOnly || access.isAdmin) && hasAccess(it.pageKey)) }))
       .filter((g) => g.items.length > 0);
     return { BOTTOM: B, GROUPS: G };
-  }, [access.hasPage]);
+  }, [access.hasPage, access.isAdmin]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">{t("common.loading")}</div>;
   if (!user) return <Navigate to="/login" />;
