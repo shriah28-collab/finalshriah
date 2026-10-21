@@ -97,7 +97,7 @@ function PurchaseTaxPage() {
         ))}
       </div>
       {tab === "daily" && shopId && <DailyTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
-      {tab === "verification" && shopId && <VerificationTab shopId={shopId} date={date} onDate={setDate} />}
+      {tab === "verification" && shopId && <VerificationTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
       {tab === "companies" && <CompaniesTab />}
       {tab === "ledger" && <TaxLedgerTab shops={shops} />}
     </div>
@@ -327,8 +327,8 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
   );
 }
 
-/** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. */
-function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void }) {
+/** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. Optional lead (bulk-select checkbox) and extra (verification action row). */
+function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, extra }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void; lead?: ReactNode; extra?: ReactNode }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<any>(null);
