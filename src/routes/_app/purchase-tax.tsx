@@ -192,7 +192,7 @@ function EntryDialog({ kind, shopId, date, onClose }: { kind: "purchase" | "cash
       if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
       if (kind === "purchase" && f.save_vat && f.supplier_vat_no.trim()) await sb.from("purchaser_companies").update({ vat_number: f.supplier_vat_no.trim() }).eq("id", f.company_id);
     },
-    onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); onClose(); },
+    onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
     onError: err,
   });
   return (
