@@ -2362,6 +2362,48 @@ export type Database = {
         }
         Relationships: []
       }
+      pt_daily_ledgers: {
+        Row: {
+          business_date: string
+          created_at: string
+          id: string
+          lock_count: number
+          locked_at: string | null
+          locked_by: string | null
+          reopen_reason: string | null
+          reopened_at: string | null
+          reopened_by: string | null
+          shop_id: string
+          status: string
+        }
+        Insert: {
+          business_date: string
+          created_at?: string
+          id?: string
+          lock_count?: number
+          locked_at?: string | null
+          locked_by?: string | null
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          shop_id: string
+          status?: string
+        }
+        Update: {
+          business_date?: string
+          created_at?: string
+          id?: string
+          lock_count?: number
+          locked_at?: string | null
+          locked_by?: string | null
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          shop_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       pt_entries: {
         Row: {
           amount_mode: string
@@ -2378,6 +2420,7 @@ export type Database = {
           invoice_date: string | null
           invoice_no: string | null
           is_deleted: boolean
+          ledger_id: string | null
           net_halalas: number
           notes: string | null
           payment_type: string | null
@@ -2389,6 +2432,7 @@ export type Database = {
           vat_halalas: number
           vat_rate_bp: number
           vat_treatment: string
+          void_reason: string | null
         }
         Insert: {
           amount_mode?: string
@@ -2405,6 +2449,7 @@ export type Database = {
           invoice_date?: string | null
           invoice_no?: string | null
           is_deleted?: boolean
+          ledger_id?: string | null
           net_halalas?: number
           notes?: string | null
           payment_type?: string | null
@@ -2416,6 +2461,7 @@ export type Database = {
           vat_halalas?: number
           vat_rate_bp?: number
           vat_treatment?: string
+          void_reason?: string | null
         }
         Update: {
           amount_mode?: string
@@ -2432,6 +2478,7 @@ export type Database = {
           invoice_date?: string | null
           invoice_no?: string | null
           is_deleted?: boolean
+          ledger_id?: string | null
           net_halalas?: number
           notes?: string | null
           payment_type?: string | null
@@ -2443,6 +2490,7 @@ export type Database = {
           vat_halalas?: number
           vat_rate_bp?: number
           vat_treatment?: string
+          void_reason?: string | null
         }
         Relationships: [
           {
@@ -2450,6 +2498,63 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "purchaser_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pt_entries_ledger_id_fkey"
+            columns: ["ledger_id"]
+            isOneToOne: false
+            referencedRelation: "pt_daily_ledgers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pt_ledger_closings: {
+        Row: {
+          business_date: string
+          closed_at: string
+          closed_by: string
+          final_balance_halalas: number
+          id: string
+          ledger_id: string
+          note: string | null
+          shop_id: string
+          totals: Json
+          verification_snapshot: Json
+          version: number
+        }
+        Insert: {
+          business_date: string
+          closed_at?: string
+          closed_by: string
+          final_balance_halalas: number
+          id?: string
+          ledger_id: string
+          note?: string | null
+          shop_id: string
+          totals: Json
+          verification_snapshot: Json
+          version: number
+        }
+        Update: {
+          business_date?: string
+          closed_at?: string
+          closed_by?: string
+          final_balance_halalas?: number
+          id?: string
+          ledger_id?: string
+          note?: string | null
+          shop_id?: string
+          totals?: Json
+          verification_snapshot?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pt_ledger_closings_ledger_id_fkey"
+            columns: ["ledger_id"]
+            isOneToOne: false
+            referencedRelation: "pt_daily_ledgers"
             referencedColumns: ["id"]
           },
         ]
@@ -9331,7 +9436,17 @@ export type Database = {
             }
             Returns: string
           }
+      pt_balance: { Args: { _date: string; _shop: string }; Returns: Json }
+      pt_close_day: {
+        Args: { _ledger: string; _note: string }
+        Returns: undefined
+      }
+      pt_get_ledger: { Args: { _date: string; _shop: string }; Returns: string }
       pt_is_admin: { Args: never; Returns: boolean }
+      pt_reopen_day: {
+        Args: { _ledger: string; _reason: string }
+        Returns: undefined
+      }
       rba_access_of: { Args: { _uid: string }; Returns: Json }
       rba_allows: { Args: { _key: string; _uid: string }; Returns: boolean }
       rba_allows_shop: {
