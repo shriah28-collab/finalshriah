@@ -37,6 +37,7 @@ import { Route as AppMyExpensesRouteImport } from './routes/_app/my-expenses'
 import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppPriceCompareRouteImport } from './routes/_app/price-compare'
 import { Route as AppProfitSummaryRouteImport } from './routes/_app/profit-summary'
+import { Route as AppPurchaseTaxRouteImport } from './routes/_app/purchase-tax'
 import { Route as AppPurchaserManagementRouteImport } from './routes/_app/purchaser-management'
 import { Route as AppPushTestRouteImport } from './routes/_app/push-test'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
@@ -238,6 +239,11 @@ const AppPriceCompareRoute = AppPriceCompareRouteImport.update({
 const AppProfitSummaryRoute = AppProfitSummaryRouteImport.update({
   id: '/profit-summary',
   path: '/profit-summary',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchaseTaxRoute = AppPurchaseTaxRouteImport.update({
+  id: '/purchase-tax',
+  path: '/purchase-tax',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPurchaserManagementRoute = AppPurchaserManagementRouteImport.update({
@@ -607,6 +613,7 @@ export interface FileRoutesByFullPath {
   '/overview': typeof AppOverviewRoute
   '/price-compare': typeof AppPriceCompareRoute
   '/profit-summary': typeof AppProfitSummaryRoute
+  '/purchase-tax': typeof AppPurchaseTaxRoute
   '/purchaser-management': typeof AppPurchaserManagementRoute
   '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
@@ -699,6 +706,7 @@ export interface FileRoutesByTo {
   '/overview': typeof AppOverviewRoute
   '/price-compare': typeof AppPriceCompareRoute
   '/profit-summary': typeof AppProfitSummaryRoute
+  '/purchase-tax': typeof AppPurchaseTaxRoute
   '/purchaser-management': typeof AppPurchaserManagementRoute
   '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
@@ -790,6 +798,7 @@ export interface FileRoutesById {
   '/_app/overview': typeof AppOverviewRoute
   '/_app/price-compare': typeof AppPriceCompareRoute
   '/_app/profit-summary': typeof AppProfitSummaryRoute
+  '/_app/purchase-tax': typeof AppPurchaseTaxRoute
   '/_app/purchaser-management': typeof AppPurchaserManagementRoute
   '/_app/push-test': typeof AppPushTestRoute
   '/_app/reports': typeof AppReportsRoute
@@ -884,6 +893,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/price-compare'
     | '/profit-summary'
+    | '/purchase-tax'
     | '/purchaser-management'
     | '/push-test'
     | '/reports'
@@ -976,6 +986,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/price-compare'
     | '/profit-summary'
+    | '/purchase-tax'
     | '/purchaser-management'
     | '/push-test'
     | '/reports'
@@ -1066,6 +1077,7 @@ export interface FileRouteTypes {
     | '/_app/overview'
     | '/_app/price-compare'
     | '/_app/profit-summary'
+    | '/_app/purchase-tax'
     | '/_app/purchaser-management'
     | '/_app/push-test'
     | '/_app/reports'
@@ -1340,6 +1352,13 @@ declare module '@tanstack/react-router' {
       path: '/profit-summary'
       fullPath: '/profit-summary'
       preLoaderRoute: typeof AppProfitSummaryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchase-tax': {
+      id: '/_app/purchase-tax'
+      path: '/purchase-tax'
+      fullPath: '/purchase-tax'
+      preLoaderRoute: typeof AppPurchaseTaxRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/purchaser-management': {
@@ -1929,6 +1948,7 @@ interface AppRouteChildren {
   AppOverviewRoute: typeof AppOverviewRoute
   AppPriceCompareRoute: typeof AppPriceCompareRoute
   AppProfitSummaryRoute: typeof AppProfitSummaryRoute
+  AppPurchaseTaxRoute: typeof AppPurchaseTaxRoute
   AppPurchaserManagementRoute: typeof AppPurchaserManagementRoute
   AppPushTestRoute: typeof AppPushTestRoute
   AppReportsRoute: typeof AppReportsRoute
@@ -1975,6 +1995,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOverviewRoute: AppOverviewRoute,
   AppPriceCompareRoute: AppPriceCompareRoute,
   AppProfitSummaryRoute: AppProfitSummaryRoute,
+  AppPurchaseTaxRoute: AppPurchaseTaxRoute,
   AppPurchaserManagementRoute: AppPurchaserManagementRoute,
   AppPushTestRoute: AppPushTestRoute,
   AppReportsRoute: AppReportsRoute,
