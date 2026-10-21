@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownCircle, BookOpen, Building2, Check, ClipboardCheck, ClipboardList, Download, FileImage, Lock, PackagePlus, Pencil, Plus, Receipt, Search, Share2, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, ImageIcon, Loader2, Lock, LockOpen, PackagePlus, Pencil, Plus, Receipt, Search, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
-import { usePmShops, useCompanies, usePmAccess } from "@/lib/purchaser/api";
+import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchaser/daily-entries";
@@ -55,7 +58,11 @@ const pct = (bp?: number) => `${((bp ?? 0) / 100).toFixed((bp ?? 0) % 100 ? 2 : 
 function PurchaseTaxPage() {
   const access = useUserAccess();
   const [tab, setTab] = useState<Tab>("daily");
-  const { data: shops = [] } = usePmShops(access.isAdmin);
+  // Admin-only module: its own shop list, independent of Purchaser Management permissions.
+  const { data: shops = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["pt", "shops"], enabled: access.isAdmin, staleTime: 60_000,
+    queryFn: async () => { const { data, error } = await sb.rpc("pt_list_shops"); if (error) throw error; return data ?? []; },
+  });
   const [shop, setShop] = useState("");
   const [date, setDate] = useState(riyadhToday());
   const shopId = shop || shops[0]?.id || "";
@@ -94,7 +101,7 @@ function PurchaseTaxPage() {
         ))}
       </div>
       {tab === "daily" && shopId && <DailyTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
-      {tab === "verification" && shopId && <VerificationTab shopId={shopId} date={date} onDate={setDate} />}
+      {tab === "verification" && shopId && <VerificationTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
       {tab === "companies" && <CompaniesTab />}
       {tab === "ledger" && <TaxLedgerTab shops={shops} />}
     </div>
@@ -324,8 +331,8 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
   );
 }
 
-/** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. */
-function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void }) {
+/** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. Optional lead (bulk-select checkbox) and extra (verification action row). */
+function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, extra }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void; lead?: ReactNode; extra?: ReactNode }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<any>(null);
@@ -367,16 +374,20 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject }: { e: Ta
   ];
   return (
     <div className="rounded-xl border border-border/60 bg-card">
-      <Button variant="ghost" className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{title}<FeatureHint id={e.entry_type === "cash_in" ? "pt.entry.cash_in" : "pt.entry.purchase"} /></span>
-          <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]}{e.invoice_no ? ` · Inv ${e.invoice_no}` : ""}{!e.recoverable && e.vat_halalas > 0 ? " · Non-recoverable" : ""}</>}</span>
-        </span>
-        <span className="shrink-0 text-right">
-          <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : "− "}{formatSAR(e.gross_halalas)}</span>
-          <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.entry_type === "cash_in" ? "Received" : "Purchase"}</span>
-        </span>
-      </Button>
+      <div className="flex items-center gap-1.5">
+        {lead && <span className="pl-2.5">{lead}</span>}
+        <Button variant="ghost" className="grid h-auto w-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{title}<FeatureHint id={e.entry_type === "cash_in" ? "pt.entry.cash_in" : "pt.entry.purchase"} /></span>
+            <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]}{e.invoice_no ? ` · Inv ${e.invoice_no}` : ""}{!e.recoverable && e.vat_halalas > 0 ? " · Non-recoverable" : ""}</>}</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : "− "}{formatSAR(e.gross_halalas)}</span>
+            <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.entry_type === "cash_in" ? "Received" : "Purchase"}</span>
+          </span>
+        </Button>
+      </div>
+      {extra}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
@@ -606,32 +617,322 @@ function usePtShare() {
   return { start: (job: { inp: PdfInput; base: string }) => setPickFmt(job), sharing, dialogs };
 }
 
-function VerificationTab({ shopId, date, onDate }: { shopId: string; date: string; onDate: (d: string) => void }) {
-  const qc = useQueryClient();
-  const { data = [], isLoading } = useEntries(shopId, date);
-  const { data: bal } = usePtBalance(shopId, date);
-  const locked = bal?.ledger_status === "locked";
-  const list = data.filter((e) => e.entry_type === "purchase");
-  const upd = useMutation({
-    mutationFn: async ({ id, status, notes }: { id: string; status: string; notes?: string }) => {
-      const { error } = await sb.from("pt_entries").update(notes !== undefined ? { status, notes } : { status }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pt"] }), onError: err,
+/** Shared shop+date Final Verification state (mirror of pm_day_verification). */
+function usePtDayVerification(shop?: string, date?: string) {
+  return useQuery<any>({
+    queryKey: ["pt", "day-verify", shop, date], enabled: !!shop && !!date, refetchInterval: 15_000,
+    queryFn: async () => { const { data, error } = await sb.rpc("pt_day_verification", { _shop: shop, _date: date }); if (error) throw error; return data; },
   });
-  const reject = (e: TaxEntry) => {
-    const n = window.prompt("Reason for rejecting (required)")?.trim();
-    if (n) upd.mutate({ id: e.id, status: "rejected", notes: e.notes ? `${e.notes} | Rejected: ${n}` : `Rejected: ${n}` });
+}
+
+const VT_TONE = { ok: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", warn: "bg-amber-500/10 text-amber-700 dark:text-amber-400", bad: "bg-destructive/10 text-destructive", muted: "bg-muted text-muted-foreground" };
+
+/** Verification tab — 100% replica of Purchaser Management → Verification, backed by the pt_* tables and RPCs. */
+function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; shopName: string; date: string; onDate: (d: string) => void }) {
+  const qc = useQueryClient();
+  const { data = [], isLoading, error, refetch } = useEntries(shopId, date);
+  const { data: bal } = usePtBalance(shopId, date);
+  const { data: day } = usePtDayVerification(shopId, date);
+  const locked = bal?.ledger_status === "locked";
+  const [search, setSearch] = useState(""); const [filterOpen, setFilterOpen] = useState(false);
+  const [ftype, setFtype] = useState<"all" | "purchase" | "cash_in">("all");
+  const [vs, setVs] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [reason, setReason] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const share = usePtShare();
+
+  const call = async (fn: string, args: any) => {
+    const { error } = await sb.rpc(fn, args);
+    if (error) throw error;
+    qc.invalidateQueries({ queryKey: ["pt"] });
   };
-  return (
-    <div className="space-y-2 pb-8">
-      <QuickDates date={date} onPick={onDate} />
-      {locked && <p className="flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1 text-center text-[11px] font-semibold text-muted-foreground"><Lock className="h-3 w-3" />This day is closed and locked<FeatureHint id="pt.entry.lock" /></p>}
-      <div className="flex items-center gap-1 text-sm font-semibold">Purchases to verify<FeatureHint id="pt.verify" /></div>
-      {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div> : list.length === 0
-        ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No purchases for this shop and date.</div>
-        : <div className="space-y-1.5">{list.map((e) => <PtEntryCard key={e.id} e={e} locked={locked} onVerify={(x) => upd.mutate({ id: x.id, status: "verified" })} onReject={reject} />)}</div>}
+  // One-click verify: no note, no confirmation — the server re-checks permission, lock and eligibility.
+  const verify = async (e: TaxEntry) => {
+    if (busy) return; setBusy(true);
+    try { await call("pt_verify_one", { _id: e.id, _action: "verify", _reason: null }); toast.success("Entry verified successfully."); }
+    catch (e2) { err(e2); }
+    finally { setBusy(false); }
+  };
+  const bulk = async (rows: TaxEntry[]) => {
+    if (busy) return; setBusy(true);
+    const ids = rows.map((p) => p.id);
+    try {
+      const { data: res, error } = await sb.rpc("pt_bulk_verify", { _ids: ids });
+      if (error) throw error;
+      const sk: any[] = res?.skipped ?? [];
+      toast.success(`${res?.verified ?? 0} of ${ids.length} verified${sk.length ? `, ${sk.length} not verified` : ""}`);
+      if (sk.length) toast.message("Not verified", { duration: 12000, description: sk.map((s) => { const p = rows.find((x) => x.id === s.id); return `${p ? `${p.purchaser_companies?.name ?? "Entry"} ${formatSAR(p.gross_halalas)}` : "Entry"}: ${s.reason}`; }).join("\n") });
+      setPicked(new Set()); qc.invalidateQueries({ queryKey: ["pt"] });
+    } catch (e2) { err(e2); }
+    finally { setBusy(false); }
+  };
+
+  const term = search.trim().toLowerCase();
+  const list = useMemo(() => data
+    .filter((e) => ftype === "all" || e.entry_type === ftype)
+    .filter((e) => !vs || e.status === vs)
+    .filter((e) => !term || [e.purchaser_companies?.name, e.invoice_no, e.supplier_vat_no, e.notes].filter(Boolean).join(" ").toLowerCase().includes(term))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)), [data, ftype, vs, term]);
+  // Cards always count every verification-eligible entry in the date/shop scope — the status filter narrows the list only.
+  const scoped = data.filter((e) => ftype === "all" || e.entry_type === ftype);
+  const statuses = scoped.map((e) => e.status);
+  const nVer = statuses.filter((s) => s === "verified").length;
+  const nPend = statuses.filter((s) => s === "pending").length;
+  const nFix = statuses.filter((s) => s === "rejected").length;
+  const pctDone = statuses.length ? Math.round((nVer / statuses.length) * 100) : 0;
+  // Bulk verify covers purchases only; Cash Received is verified individually (same rule as Purchaser Management).
+  const eligible = list.filter((e) => e.entry_type === "purchase" && e.status === "pending" && !locked);
+  const pickedRows = list.filter((e) => picked.has(e.id));
+  const allPicked = eligible.length > 0 && eligible.every((e) => picked.has(e.id));
+  const pickedSum = pickedRows.reduce((a, e) => a + e.gross_halalas, 0);
+  const selAllBtn = (cls: string) => <button type="button" className={cls} onClick={() => setPicked(allPicked ? new Set() : new Set(eligible.map((e) => e.id)))}>{allPicked ? "Deselect All" : `Select All (${eligible.length})`}<FeatureHint id="pt.v.selectall" /></button>;
+  const activeCount = [ftype !== "all", !!vs].filter(Boolean).length;
+
+  const shareNow = () => {
+    if (!list.length) { toast.message("No transactions found for the selected filters."); return; }
+    const paySum = (t: string) => list.filter((e) => e.entry_type === "purchase" && e.status !== "rejected" && e.payment_type === t).reduce((a, e) => a + Number(e.gross_halalas), 0);
+    const inSum = list.filter((e) => e.entry_type === "cash_in" && e.status !== "rejected").reduce((a, e) => a + Number(e.gross_halalas), 0);
+    const filters = [ftype !== "all" ? `Type: ${ftype === "purchase" ? "Purchases" : "Cash Received"}` : "", vs ? `Verification: ${vs}` : "", search ? `Search: "${search}"` : ""].filter(Boolean) as string[];
+    const base = `PT_Verification_${safeName(shopName || "Shop")}_${date}`;
+    const inp: PdfInput = {
+      title: "Purchase Tax Verification Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
+      summary: [["Entries", String(list.length)], ["Verified", String(list.filter((e) => e.status === "verified").length)], ["Pending", String(list.filter((e) => e.status === "pending").length)], ["Cash Received", formatSAR(inSum)], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
+      head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
+      body: list.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.payment_type?.toUpperCase() ?? "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
+      fileName: `${base}.pdf`,
+    };
+    share.start({ inp, base });
+  };
+
+  const btn = "h-7 rounded-lg px-2.5 text-[11px]";
+  const vBadge = (s: string) => (
+    <span className={cn("rounded-full px-1.5 py-px text-[9px] font-bold uppercase", s === "verified" ? VT_TONE.ok : s === "pending" ? VT_TONE.muted : VT_TONE.bad)}>
+      {s === "verified" && <CheckCircle2 className="-mt-px mr-0.5 inline h-2.5 w-2.5" />}{s}
+    </span>
+  );
+  const entryExtra = (e: TaxEntry) => (
+    <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-2.5 py-1.5">
+      {vBadge(e.status)}
+      {locked && <span className={cn("rounded-full px-1.5 py-px text-[9px] font-bold uppercase", VT_TONE.ok)}>Locked</span>}
+      <span className="ml-auto flex gap-1">
+        {e.status === "pending" && !locked && <>
+          <Button size="sm" variant="ghost" disabled={busy} className={cn(btn, "text-destructive")} onClick={() => setReason({ title: `Reject ${KIND_META[e.entry_type].label}`, desc: `${formatSAR(e.gross_halalas)} — rejected entries are excluded from all totals and block Final Verification and Daily Closing until corrected or deleted.`, label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected", fn: (x: string) => call("pt_verify_one", { _id: e.id, _action: "reject", _reason: x }) })}>Reject<FeatureHint id="pt.v.reject" /></Button>
+          <Button size="sm" disabled={busy} className={btn} onClick={() => verify(e)}><CheckCircle2 className="mr-1 h-3 w-3" />Verify<FeatureHint id="pt.v.one" /></Button>
+        </>}
+      </span>
     </div>
+  );
+  const empty = (msg: string) => <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{msg}</div>;
+  const sheetSel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
+  const pillBtn = (on: boolean) => cn("rounded-xl border px-2 py-2 text-xs font-semibold", on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground");
+
+  return (
+    <div className="space-y-2 pb-24">
+      <TaxSummaryCard bal={bal} date={date} />
+      {locked && <p className="flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1 text-center text-[11px] font-semibold text-muted-foreground"><Lock className="h-3 w-3" />This day is closed and locked<FeatureHint id="pt.entry.lock" /></p>}
+
+      <QuickDates date={date} onPick={(d) => { onDate(d); setPicked(new Set()); }} />
+
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 text-sm pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pt.v.search" /></span>
+        </div>
+        <Button onClick={shareNow} disabled={isLoading || share.sharing} aria-label="Share" title="Share filtered entries" className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{share.sharing ? "…" : "Share"}</span><FeatureHint id="pt.v.share" /></Button>
+        <Button variant="outline" size="icon" onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-lg">
+          <SlidersHorizontal className="h-4 w-4" /><FeatureHint id="pt.v.filters" className="absolute -right-1 -top-1 bg-background after:inset-0" />
+          {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
+        </Button>
+      </div>
+
+      {error && <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Unable to load verification entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>}
+
+      <div className="space-y-1 pt-0.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1 text-[13px] font-semibold">Entries to Verify<FeatureHint id="pt.verify" /></p>
+          <span className="truncate text-[11px] text-muted-foreground">{date === riyadhToday() ? "Today" : fmtShort(date)}{list.length ? ` · ${list.length}` : ""}</span>
+        </div>
+        {!isLoading && statuses.length > 0 && <>
+          <p className="text-[11px] text-muted-foreground"><b className="text-foreground">{nVer}/{statuses.length}</b> verified<FeatureHint id="pt.v.progress" /> · {nPend} pending{nFix ? ` · ${nFix} rejected` : ""}{day ? ` · ${{ pending: "Pending", in_progress: "In Progress", final_verified: "Final Verified", review_required: "Review Required" }[day.status as string]}` : ""}</p>
+          <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pctDone}%` }} /></div>
+        </>}
+        {eligible.length > 0 && selAllBtn("text-[11px] font-semibold text-primary")}
+      </div>
+
+      {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>
+        : error ? null : !list.length ? empty(search ? "No entries match your search." : "No entries found for the selected date and filters.")
+        : <div className="space-y-1.5">{list.map((e) => {
+            const pickable = e.entry_type === "purchase" && e.status === "pending" && !locked;
+            return <PtEntryCard key={e.id} e={e} locked={locked} onVerify={verify} onReject={(x) => setReason({ title: `Reject ${KIND_META[x.entry_type].label}`, desc: `${formatSAR(x.gross_halalas)} — rejected entries are excluded from all totals and block Final Verification and Daily Closing until corrected or deleted.`, label: "Rejection reason (required)", required: true, action: "Reject", ok: "Entry rejected", fn: (r: string) => call("pt_verify_one", { _id: x.id, _action: "reject", _reason: r }) })}
+              lead={pickable ? <input type="checkbox" aria-label="Select entry" aria-description="Select this pending unlocked purchase for bulk verification; this does not verify yet." className="h-4 w-4 shrink-0 accent-[var(--primary)]" checked={picked.has(e.id)} onChange={(x) => { const n = new Set(picked); x.target.checked ? n.add(e.id) : n.delete(e.id); setPicked(n); }} /> : undefined}
+              extra={entryExtra(e)} />;
+          })}</div>}
+
+      {bal?.ledger_id && (
+        <Collapsible>
+          <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-left text-[13px] font-semibold">
+            <Lock className="h-4 w-4 text-muted-foreground" /><span className="flex-1">Daily Closing</span><FeatureHint id="pt.v.recon" />
+            <ChevronDown className="h-4 w-4 text-muted-foreground transition group-data-[state=open]:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-1.5">
+            <DailyClosingCard bal={bal} date={date} shopName={shopName} />
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+
+      <PtDayFinalVerification shop={shopId} shopName={shopName} date={date} locked={locked} />
+
+      {picked.size > 0 && (
+        <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl border border-primary/30 bg-card p-2 pl-3 text-xs shadow-lg md:bottom-6">
+          {selAllBtn("shrink-0 text-[11px] font-semibold text-primary")}
+          <span className="min-w-0 flex-1 truncate font-semibold">{picked.size} selected · {formatSAR(pickedSum)}</span>
+          <FeatureHint id="pt.v.bulk" />
+          <Button size="sm" variant="ghost" className="h-8 rounded-lg px-2" onClick={() => setPicked(new Set())}>Clear<FeatureHint id="pt.v.clear" /></Button>
+          <Button size="sm" className="h-8 rounded-lg" disabled={busy} onClick={() => bulk(pickedRows)}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Verify Selected<FeatureHint id="pt.v.bulk" /></Button>
+        </div>
+      )}
+
+      {share.dialogs}
+      <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
+        <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+          <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Business date (Asia/Riyadh)<FeatureHint id="pt.date" /></span><Input type="date" value={date} max={riyadhToday()} onChange={(e) => { onDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-11 rounded-xl" /></label>
+            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Transaction type<FeatureHint id="pt.v.f.type" /></span>
+              <div className="grid grid-cols-3 gap-1.5">{([["all", "All Entries"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFtype(k)} className={pillBtn(ftype === k)}>{l}</button>)}</div></div>
+            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Verification status<FeatureHint id="pt.v.f.status" /></span>
+              <div className="grid grid-cols-4 gap-1.5">{([["", "All"], ["pending", "Pending"], ["verified", "Verified"], ["rejected", "Rejected"]] as const).map(([k, l]) => <button key={k || "all"} type="button" onClick={() => { setVs(k); setPicked(new Set()); }} className={pillBtn(vs === k)}>{l}</button>)}</div></div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setFtype("all"); setVs(""); setPicked(new Set()); }}>Reset<FeatureHint id="pt.v.f.reset" /></Button>
+              <Button className="h-11 rounded-xl" onClick={() => setFilterOpen(false)}>Apply<FeatureHint id="pt.v.f.apply" /></Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <ReasonDialog state={reason} onClose={() => setReason(null)} />
+    </div>
+  );
+}
+
+const PT_BUCKET = "purchase-tax-verification";
+const PT_IMG_MAX = 10 * 1024 * 1024;
+const PT_IMG_OK = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+
+/** Final Verification with one mandatory evidence photo — mirror of Purchaser Management's DayFinalVerification, on pt_* records. */
+function PtDayFinalVerification({ shop, shopName, date, locked }: { shop: string; shopName: string; date: string; locked?: boolean }) {
+  const qc = useQueryClient();
+  const profiles = useProfileMap();
+  const { data: d } = usePtDayVerification(shop, date);
+  const cam = useRef<HTMLInputElement>(null); const gal = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null); const [preview, setPreview] = useState("");
+  const [path, setPath] = useState(""); const [busy, setBusy] = useState<"" | "upload" | "final" | "reopen">("");
+  const [confirm, setConfirm] = useState(false); const [img, setImg] = useState("");
+  if (!d) return null;
+  const name = (id: string) => displayProfile(profiles[id]);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["pt"] });
+
+  const pick = async (f?: File | null) => {
+    if (!f) return;
+    if (!PT_IMG_OK.includes(f.type)) return toast.error("Choose a JPG, PNG, WEBP or HEIC image.");
+    if (f.size > PT_IMG_MAX) return toast.error("Image must be 10 MB or smaller.");
+    setFile(f); setPreview(URL.createObjectURL(f)); setPath(""); setBusy("upload");
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const p = `${u.user?.id}/${shop}/${date}/${crypto.randomUUID()}.${f.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg"}`;
+      const { error } = await supabase.storage.from(PT_BUCKET).upload(p, f, { contentType: f.type, upsert: false });
+      if (error) throw error;
+      setPath(p); toast.success("Image uploaded");
+    } catch (e: any) { toast.error(`Upload failed: ${e?.message ?? e}`); setFile(null); setPreview(""); }
+    finally { setBusy(""); }
+  };
+  const clear = () => { setFile(null); setPreview(""); setPath(""); };
+  const finalize = async () => {
+    setBusy("final");
+    const { error } = await sb.rpc("pt_final_verify_day", { _shop: shop, _date: date, _image: path });
+    setBusy(""); setConfirm(false); refresh();
+    if (error) return err(error);
+    toast.success("Daily verification completed successfully."); clear();
+  };
+  const reopen = async () => {
+    const r = window.prompt("Reason for reopening this Final Verification?");
+    if (!r?.trim()) return;
+    setBusy("reopen");
+    const { error } = await sb.rpc("pt_reopen_day_verification", { _shop: shop, _date: date, _reason: r });
+    setBusy(""); refresh();
+    if (error) err(error); else toast.success("Final Verification reopened. History is kept.");
+  };
+  const viewImage = async () => {
+    const { data, error } = await supabase.storage.from(PT_BUCKET).createSignedUrl(d.final.image_path, 600);
+    if (error) return toast.error(error.message); setImg(data.signedUrl);
+  };
+
+  const f = d.final;
+  const ready = d.total > 0 && d.pending === 0 && d.rejected === 0;
+  const blocker = locked ? "This day is closed and locked." : !d.total ? "No entries for this shop and date." : d.pending ? `${d.pending} entries still pending.` : d.rejected ? `${d.rejected} entries are rejected.` : !path ? "Attach a verification image." : "";
+
+  return (
+    <section className="space-y-3 rounded-xl border border-border/60 bg-card p-3 shadow-sm">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Final Verification<FeatureHint id="pt.final" /></p>
+          <p className="truncate text-[11px] text-muted-foreground">Attach daily verification evidence<FeatureHint id="pt.final.evidence" /></p>
+        </div>
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{d.verified}/{d.total} verified<FeatureHint id="pt.final.progress" /></span>
+      </div>
+      <p className="truncate text-[11px] text-muted-foreground">{shopName} · {date} · {d.pending} pending</p>
+
+      {f ? (
+        <div className={cn("rounded-xl border-l-2 bg-muted/40 p-3 text-xs", d.status === "review_required" ? "border-destructive" : "border-emerald-500")}>
+          <p className={cn("flex items-center gap-1.5 font-semibold", d.status === "review_required" ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>
+            {d.status === "review_required" ? <ShieldAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+            {d.status === "review_required" ? "Review Required — entries changed after Final Verification" : "Final Verified"}<FeatureHint id="pt.final.status" />
+          </p>
+          <p className="mt-1 text-muted-foreground">By {name(f.final_by)} · {formatPmTime(f.final_at)} · {f.total_entries} entries · revision {f.revision}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {d.can_view_image && <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={viewImage}><ImageIcon className="mr-1 h-3.5 w-3.5" />View Image<FeatureHint id="pt.final.view" /></Button>}
+            {d.can_reopen && <Button size="sm" variant="outline" className="h-8 rounded-lg" disabled={!!busy} onClick={reopen}><LockOpen className="mr-1 h-3.5 w-3.5" />Reopen<FeatureHint id="pt.final.reopen" /></Button>}
+          </div>
+        </div>
+      ) : d.can_final ? (
+        <>
+          <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+          <input ref={gal} type="file" accept="image/*" className="hidden" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+          {preview ? (
+            <div className="relative overflow-hidden rounded-xl border border-border">
+              <img src={preview} alt="Verification evidence" className="max-h-48 w-full bg-muted object-contain" />
+              {busy === "upload" && <div className="absolute inset-0 flex items-center justify-center bg-background/70 text-xs font-semibold"><Loader2 className="mr-1 h-4 w-4 animate-spin" />Uploading…</div>}
+              <button aria-label="Remove image" onClick={clear} className="absolute right-2 top-2 rounded-full bg-background/90 p-1"><X className="h-4 w-4" /><FeatureHint id="pt.final.remove" /></button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" className="h-auto flex-col gap-1 rounded-xl py-3 text-xs" onClick={() => cam.current?.click()} disabled={!!locked}><Camera className="h-5 w-5 text-primary" />Take Photo<FeatureHint id="pt.final.camera" /></Button>
+              <Button variant="outline" className="h-auto flex-col gap-1 rounded-xl py-3 text-xs" onClick={() => gal.current?.click()} disabled={!!locked}><ImageIcon className="h-5 w-5 text-primary" />Choose Image<FeatureHint id="pt.final.gallery" /></Button>
+            </div>
+          )}
+          {preview && busy !== "upload" && <Button variant="ghost" size="sm" className="h-8" onClick={() => gal.current?.click()}>Replace image<FeatureHint id="pt.final.replace" /></Button>}
+          <Button className="h-11 w-full rounded-xl" disabled={!ready || !path || !!busy || !!locked} onClick={() => setConfirm(true)}>Final Verify Day<FeatureHint id="pt.final" /></Button>
+          {blocker && <p className="text-center text-[11px] text-muted-foreground">{blocker}</p>}
+        </>
+      ) : <p className="text-xs text-muted-foreground">You don't have permission to complete Final Verification for this shop.</p>}
+
+      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Complete Daily Verification?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Shop: {shopName} · Date: {date} · Verified Entries: {d.verified}/{d.total} · Evidence: {file ? 1 : 0} Image Attached.
+              <br />All required entries have been verified. Are you sure you want to complete the final verification for this shop and date?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel<FeatureHint id="pt.close.dialog" /></AlertDialogCancel>
+            <AlertDialogAction disabled={busy === "final"} onClick={(e) => { e.preventDefault(); finalize(); }}>Confirm Final Verification<FeatureHint id="pt.final" /></AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {img && <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4" onClick={() => setImg("")}><img src={img} alt="Final verification evidence" className="max-h-full max-w-full rounded-xl" /></div>}
+    </section>
   );
 }
 

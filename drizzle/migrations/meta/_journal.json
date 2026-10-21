@@ -421,6 +421,20 @@
       "when": 1792576429003,
       "tag": "0059_purchase_tax_verified_delete_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1792577370331,
+      "tag": "0060_purchase_tax_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1792577769214,
+      "tag": "0061_purchase_tax_list_shops",
+      "breakpoints": true
     }
   ]
 }

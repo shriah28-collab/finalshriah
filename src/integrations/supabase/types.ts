@@ -2404,6 +2404,57 @@ export type Database = {
         }
         Relationships: []
       }
+      pt_day_verifications: {
+        Row: {
+          business_date: string
+          final_at: string
+          final_by: string
+          id: string
+          image_path: string
+          image_uploaded_at: string | null
+          reopen_reason: string | null
+          reopened_at: string | null
+          reopened_by: string | null
+          revision: number
+          shop_id: string
+          snapshot: Json
+          status: string
+          total_entries: number
+        }
+        Insert: {
+          business_date: string
+          final_at?: string
+          final_by: string
+          id?: string
+          image_path: string
+          image_uploaded_at?: string | null
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          revision?: number
+          shop_id: string
+          snapshot?: Json
+          status?: string
+          total_entries: number
+        }
+        Update: {
+          business_date?: string
+          final_at?: string
+          final_by?: string
+          id?: string
+          image_path?: string
+          image_uploaded_at?: string | null
+          reopen_reason?: string | null
+          reopened_at?: string | null
+          reopened_by?: string | null
+          revision?: number
+          shop_id?: string
+          snapshot?: Json
+          status?: string
+          total_entries?: number
+        }
+        Relationships: []
+      }
       pt_entries: {
         Row: {
           amount_mode: string
@@ -9437,14 +9488,39 @@ export type Database = {
             Returns: string
           }
       pt_balance: { Args: { _date: string; _shop: string }; Returns: Json }
+      pt_bulk_verify: { Args: { _ids: string[] }; Returns: Json }
       pt_close_day: {
         Args: { _ledger: string; _note: string }
         Returns: undefined
       }
+      pt_day_counts: { Args: { _date: string; _shop: string }; Returns: Json }
+      pt_day_verification: {
+        Args: { _date: string; _shop: string }
+        Returns: Json
+      }
+      pt_final_verify_day: {
+        Args: { _date: string; _image: string; _shop: string }
+        Returns: string
+      }
       pt_get_ledger: { Args: { _date: string; _shop: string }; Returns: string }
       pt_is_admin: { Args: never; Returns: boolean }
+      pt_list_shops: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
       pt_reopen_day: {
         Args: { _ledger: string; _reason: string }
+        Returns: undefined
+      }
+      pt_reopen_day_verification: {
+        Args: { _date: string; _reason: string; _shop: string }
+        Returns: undefined
+      }
+      pt_verify_one: {
+        Args: { _action: string; _id: string; _reason?: string }
         Returns: undefined
       }
       rba_access_of: { Args: { _uid: string }; Returns: Json }

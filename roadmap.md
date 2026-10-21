@@ -50,7 +50,7 @@
 - [x] Stage 1: page, six tabs, VAT purchase + Cash Received entries, six summary cards, separate cash, verify/reject, VAT rate setting, duplicate invoice block, audit log (Admin only)
 - [x] Tax Ledger tab (company-wise input VAT, filters, PDF/share); PM-mirrored Daily Entries UI
 - [x] Parity Stage 1: pt_daily_ledgers + pt_ledger_closings, pt_balance/pt_close_day/pt_reopen_day, lock guards, Daily Closing card, entry Edit/Delete/Share/Audit, authoritative Cash Remaining (browser-tested: close/lock/reopen cycle)
-- [ ] Parity Stage 2: Verification parity — pt_day_verifications, final verification with evidence image, bulk verify, progress, history
+- [x] Parity Stage 2: Verification parity — pt_day_verifications, one-click verify, reason-required reject, bulk verify (purchases only), progress, Final Verification with private evidence photo + reopen history, pt_list_shops, lock restrictions (browser-tested full cycle)
 - [ ] Parity Stage 3: Purchase Reports tab — closed-only Company/Shop/Daily Closing reports, PDF/Excel export
 - [ ] Parity Stage 4 (optional): Money Returned, shared-ledger modes, shop verifiers
 - [ ] Later: invoice attachments, QR reading, returns/credit notes, VAT reports by tax period, Rules By Ahsan permissions
