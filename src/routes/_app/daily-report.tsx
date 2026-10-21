@@ -117,7 +117,7 @@ function DailyReportPage() {
             </SelectContent>
           </Select>
           <span className="col-span-2 flex items-center gap-3 sm:col-span-1">
-            <FeatureHint id="dr.date" aria-label="Date help" />
+            <FeatureHint id="dr.date" />
             <FeatureHint id="dr.shop" />
           </span>
         </div>
