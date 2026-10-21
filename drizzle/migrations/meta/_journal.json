@@ -407,6 +407,13 @@
       "when": 1792571685788,
       "tag": "0057_purchase_tax_vat_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1792576288195,
+      "tag": "0058_purchase_tax_ledger_closing",
+      "breakpoints": true
     }
   ]
 }
