@@ -9504,6 +9504,13 @@ export type Database = {
       }
       pt_get_ledger: { Args: { _date: string; _shop: string }; Returns: string }
       pt_is_admin: { Args: never; Returns: boolean }
+      pt_list_shops: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
       pt_reopen_day: {
         Args: { _ledger: string; _reason: string }
         Returns: undefined
