@@ -596,7 +596,7 @@ function RecentEntryCard({ onOpen }: { onOpen: (e: Entry) => void }) {
 
 /* ============ PURCHASE / PAYMENT DETAIL DIALOG ============ */
 
-function PurchaseDetailDialog({
+export function PurchaseDetailDialog({
   open, onOpenChange, purchaseId,
 }: { open: boolean; onOpenChange: (v: boolean) => void; purchaseId: string | null }) {
   const qc = useQueryClient();

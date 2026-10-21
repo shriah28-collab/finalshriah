@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { summarizeShopDay, dhakaToday, type ShopDaySummary } from "@/lib/daily-report/shop-summary";
+import { WholesaleDailyTab, EmployeeDailyTab, CompanyDailyTab } from "@/components/daily-report/daily-report-tabs";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/daily-report")({
@@ -143,9 +144,15 @@ function DailyReportPage() {
         )}
       </section>
       </TabsContent>
-      {["wholesale", "employees", "company"].map((value) => (
-        <TabsContent key={value} value={value} className="py-12 text-center text-sm text-muted-foreground">Coming Soon</TabsContent>
-      ))}
+      <TabsContent value="wholesale" className="mt-4">
+        <WholesaleDailyTab date={date} />
+      </TabsContent>
+      <TabsContent value="employees" className="mt-4">
+        <EmployeeDailyTab date={date} />
+      </TabsContent>
+      <TabsContent value="company" className="mt-4">
+        <CompanyDailyTab date={date} />
+      </TabsContent>
       </Tabs>
     </div>
   );

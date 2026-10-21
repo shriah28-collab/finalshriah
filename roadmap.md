@@ -4,6 +4,7 @@
 - [x] Fix calendar selection and exact-date reads; preserve access and existing totals
 - [x] Add four tabs and compact nine-row shop reports, with three Coming Soon placeholders
 - [x] Test historical dates, shop filtering and tab persistence on desktop and mobile — signed-in 5/7 October amounts reconciled row-by-row (Total Sale SAR 19,500/SAR 1,950); calendar checked at 384px; five tests passed
+- [x] Activate Wholesale (Sale/Purchase/Expense accordions), Employee (Given/Receivable grouped per employee) and Company (Income/Expense grouped by category) tabs — verified signed-in against real records: 8 Oct Given SAR 14,700 / Receivable SAR 11,700, 7 Oct Sale SAR 114 (3 invoices), 5 Oct Sale SAR 380 + Expense SAR 100; Shop tab unchanged
 
 ## Purchase Management documentation
 - [x] Inspect visible and conditional controls against current component, API, permission and ledger behavior; separate review and closing rules

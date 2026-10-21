@@ -9,6 +9,15 @@ import { PURCHASER_HELP } from "@/lib/purchaser/feature-help";
 const ADMIN = "Only Admins see this action. Other users keep their current access rules.";
 
 export const FEATURE_HINTS: Record<string, FeatureHintContent> = {
+  // ---------- Daily Report ----------
+  "dr.wholesale.sale": { title: "Wholesale Sale", body: ["Total of all wholesale (POS) sales recorded on the selected business date. Cancelled and deleted sales are excluded; sales returns are recorded separately and never counted here as sales.", "Expand to see every sale with customer, amount, time, invoice number and who entered it. Tap a sale to open its full details."] },
+  "dr.wholesale.purchase": { title: "Wholesale Purchase", body: ["Total of all wholesale purchase records for the selected business date. Cancelled and deleted purchases are excluded.", "Expand to see supplier, amount, time, invoice number and entry creator. Tap a purchase to open its full details."] },
+  "dr.wholesale.expense": { title: "Wholesale Expense", body: ["Total of wholesale expenses dated on the selected business date, from the Wholesale Expenses module.", "Expand to see category, description/reference, amount, time and who entered each expense."] },
+  "dr.emp.given": { title: "Today Given", body: ["Total money given to employees on the selected date (the date picked above, not necessarily today).", "Expand to see each employee's combined amount, then expand an employee to see every individual transaction with time and entry creator."] },
+  "dr.emp.received": { title: "Today Receivable", body: ["Money actually received FROM employees on the selected date. This is not the outstanding employee balance — only what came in on this date.", "Expand to see the employee-wise received amounts and each individual transaction."] },
+  "dr.company.income": { title: "Company Income", body: ["Total head-office income recorded in Company Transactions on the selected date, grouped by category.", "Expand to see the category-wise totals, then each individual income entry with time and entry creator."] },
+  "dr.company.expense": { title: "Company Expense", body: ["Total head-office expense recorded in Company Transactions on the selected date, grouped by category.", "Expand to see the category-wise totals and individual expense entries."] },
+
   // ---------- Employee list ----------
   "emp.add": { title: "Add Employee", body: ["Creates a new employee record. Employee details, Login Username/Password, Roles, Shop/Cashier Scope and Employee Status can be set during creation.", "Every new employee automatically gets one Employee Wallet. Login is created only when Allow App Login is switched on."] },
   "emp.menu": { title: "Employee Page Menu", body: ["Contains extra Employee Page tools and summary information that are kept off the main screen to keep the page clean."] },
