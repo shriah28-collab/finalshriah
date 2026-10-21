@@ -5,6 +5,7 @@ export type TaxEntry = {
   gross_halalas: number; vat_halalas: number; net_halalas: number;
   vat_treatment: string; classification: string; invoice_no: string | null; notes: string | null; created_at: string;
   entry_date?: string; shop_id?: string; supplier_vat_no?: string | null; invoice_date?: string | null; amount_mode?: string; vat_rate_bp?: number;
+  company_id?: string | null; entered_halalas?: number; ledger_id?: string | null; void_reason?: string | null;
   purchaser_companies?: { name: string } | null;
 };
 
