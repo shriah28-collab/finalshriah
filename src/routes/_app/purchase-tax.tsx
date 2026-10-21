@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownCircle, BookOpen, Building2, Check, ClipboardCheck, ClipboardList, Download, FileImage, PackagePlus, Plus, Receipt, Search, Share2, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownCircle, BookOpen, Building2, Check, ClipboardCheck, ClipboardList, Download, FileImage, Lock, PackagePlus, Pencil, Plus, Receipt, Search, Share2, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
@@ -14,9 +14,10 @@ import { usePmShops, useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchaser/daily-entries";
+import { ReasonDialog } from "@/components/purchaser/ledger-dialogs";
 import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchaser/money";
-import { summarizeTax, computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
+import { computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
 
 export const Route = createFileRoute("/_app/purchase-tax")({
@@ -111,21 +112,48 @@ function useEntries(shopId: string, date: string) {
   });
 }
 
-/** Same six-row Financial Summary layout as Purchaser Management, fed by this module's own entries. */
-function TaxSummaryCard({ entries, date }: { entries?: TaxEntry[]; date: string }) {
-  const loaded = !!entries;
-  const s = useMemo(() => summarizeTax(entries ?? []), [entries]);
-  const pay = (t: string) => (entries ?? []).filter((e) => e.entry_type === "purchase" && e.status !== "rejected" && e.payment_type === t).reduce((a, e) => a + Number(e.gross_halalas), 0);
-  const cash = pay("cash"), bank = pay("bank"), due = pay("due");
+type PtBalance = { received: number; cash_purchases: number; bank_purchases: number; due_purchases: number; purchases: number; vat: number; pending: number; verified: number; rejected: number; cash_remaining: number; ledger_id: string | null; ledger_status: string | null; lock_count: number; closings: number };
+
+function usePtBalance(shopId: string, date: string) {
+  return useQuery<PtBalance>({
+    queryKey: ["pt", "balance", shopId, date], enabled: !!shopId && !!date, refetchInterval: 15_000,
+    queryFn: async () => {
+      const { data, error } = await sb.rpc("pt_balance", { _shop: shopId, _date: date });
+      if (error) throw error;
+      const n = (k: string) => Number(data?.[k] ?? 0);
+      return {
+        received: n("received"), cash_purchases: n("cash_purchases"), bank_purchases: n("bank_purchases"), due_purchases: n("due_purchases"),
+        purchases: n("purchases"), vat: n("vat"), pending: n("pending"), verified: n("verified"), rejected: n("rejected"),
+        cash_remaining: n("cash_remaining"), ledger_id: data?.ledger_id ?? null, ledger_status: data?.ledger_status ?? null,
+        lock_count: n("lock_count"), closings: n("closings"),
+      };
+    },
+  });
+}
+
+function usePtClosings(ledgerId?: string | null) {
+  return useQuery<any[]>({
+    queryKey: ["pt", "closings", ledgerId], enabled: !!ledgerId,
+    queryFn: async () => {
+      const { data, error } = await sb.from("pt_ledger_closings").select("*").eq("ledger_id", ledgerId).order("version", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** Same six-row Financial Summary layout as Purchaser Management, fed by the authoritative pt_balance. */
+function TaxSummaryCard({ bal, date }: { bal?: PtBalance; date: string }) {
+  const loaded = !!bal;
   const v = (n: number) => (loaded ? formatSAR(n) : "…");
   const rows: [string, string, string, boolean?][] = [
-    ["Total Cash Received", v(s.cashIn), "pt.s.received"],
-    ["Cash Purchase", v(cash), "pt.s.cashp"],
-    ["Bank Purchase", v(bank), "pt.s.bankp"],
-    ["Due Purchase", v(due), "pt.s.duep"],
-    ["Total Purchase", v(cash + bank + due), "pt.s.total", true],
+    ["Total Cash Received", v(bal?.received ?? 0), "pt.s.received"],
+    ["Cash Purchase", v(bal?.cash_purchases ?? 0), "pt.s.cashp"],
+    ["Bank Purchase", v(bal?.bank_purchases ?? 0), "pt.s.bankp"],
+    ["Due Purchase", v(bal?.due_purchases ?? 0), "pt.s.duep"],
+    ["Total Purchase", v(bal?.purchases ?? 0), "pt.s.total", true],
   ];
-  const neg = s.cashRemaining < 0;
+  const neg = (bal?.cash_remaining ?? 0) < 0;
   return (
     <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
       <p className="px-3 pt-1.5 text-[11px] font-semibold uppercase text-muted-foreground">{date === riyadhToday() ? "Today's" : "Day's"} Financial Summary<FeatureHint id="pt.page" /></p>
@@ -140,8 +168,8 @@ function TaxSummaryCard({ entries, date }: { entries?: TaxEntry[]; date: string 
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5", neg ? "bg-destructive/10" : "bg-primary/10")}>
         <span className="flex items-center gap-1 text-xs font-semibold">Cash Remaining<FeatureHint id="pt.s.cash" /></span>
         <span className="text-right">
-          <span className={cn("block text-lg font-bold leading-tight tabular-nums", neg ? "text-destructive" : "text-primary")}>{v(s.cashRemaining)}</span>
-          <span className="text-[10px] text-muted-foreground">of {formatSAR(s.cashIn)} received</span>
+          <span className={cn("block text-lg font-bold leading-tight tabular-nums", neg ? "text-destructive" : "text-primary")}>{v(bal?.cash_remaining ?? 0)}</span>
+          <span className="text-[10px] text-muted-foreground">of {formatSAR(bal?.received ?? 0)} received</span>
         </span>
       </div>
     </section>
@@ -153,9 +181,12 @@ const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highe
 
 function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName: string; date: string; onDate: (d: string) => void }) {
   const { data, isLoading, error, refetch } = useEntries(shopId, date);
+  const { data: bal } = usePtBalance(shopId, date);
+  const locked = bal?.ledger_status === "locked";
   const [q, setQ] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [edit, setEdit] = useState<TaxEntry | null>(null);
   const defaults: PtFilters = { sub: "all", pay: "", status: "", sort: "new" };
   const [f, setF] = useState<PtFilters>(defaults);
   const share = usePtShare();
@@ -187,9 +218,30 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
     share.start({ inp, base });
   };
 
+  const shareEntry = (e: TaxEntry) => {
+    const base = `PT_Entry_${e.id.slice(0, 8).toUpperCase()}`;
+    const inp: PdfInput = {
+      title: `Purchase Tax Entry — ${KIND_META[e.entry_type].label}`, subtitle: `Business date ${e.entry_date ?? date} · Shop: ${shopName}`, filters: [],
+      summary: [
+        ["Type", KIND_META[e.entry_type].label],
+        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"] as [string, string], ["Payment", (e.payment_type ?? "").toUpperCase()] as [string, string], ["VAT", formatSAR(e.vat_halalas)] as [string, string]] : []),
+        ["Amount", formatSAR(e.gross_halalas)], ["Status", e.status],
+      ],
+      head: ["Field", "Value"], rightCols: [],
+      body: [
+        ["Time", formatPmTime(e.created_at)],
+        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"], ["Invoice", e.invoice_no || "—"], ["Supplier VAT", e.supplier_vat_no || "—"], ["Before tax", formatSAR(e.net_halalas)], ["VAT", formatSAR(e.vat_halalas)]] : []),
+        ["Amount", formatSAR(e.gross_halalas)], ["Status", e.status], ...(e.notes ? [["Note", e.notes]] : []),
+      ],
+      fileName: `${base}.pdf`,
+    };
+    share.start({ inp, base });
+  };
+
   return (
     <div className="space-y-2 pb-24">
-      <TaxSummaryCard entries={data} date={date} />
+      <TaxSummaryCard bal={bal} date={date} />
+      {locked && <p className="flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1 text-center text-[11px] font-semibold text-muted-foreground"><Lock className="h-3 w-3" />This day is closed and locked<FeatureHint id="pt.entry.lock" /></p>}
       <QuickDates date={date} onPick={onDate} />
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
@@ -212,23 +264,86 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
       {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>
         : error ? <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Could not load entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>
         : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries {q ? "match your search" : `for ${date}`}.</div>
-        : <div className="space-y-1.5">{entries.map((e) => <PtEntryCard key={e.id} e={e} />)}</div>}
+        : <div className="space-y-1.5">{entries.map((e) => <PtEntryCard key={e.id} e={e} locked={locked} onEdit={(x) => { setEdit(x); setNewOpen(true); }} onShare={shareEntry} />)}</div>}
+
+      <DailyClosingCard bal={bal} date={date} shopName={shopName} />
 
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} />
-      <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shopId={shopId} date={date} />
+      <NewEntrySheet open={newOpen} onClose={() => { setNewOpen(false); setEdit(null); }} shopId={shopId} date={date} locked={locked} edit={edit} />
       {share.dialogs}
 
-      <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.new" /></span></Button>
+      <Button onClick={() => locked ? toast.message("This day is closed and locked. Reopen it from Daily Closing to add entries.") : setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.new" /></span></Button>
     </div>
   );
 }
 
-/** Entry card + details dialog — same layout as Purchaser Management's EntryCard. */
-function PtEntryCard({ e, onVerify, onReject }: { e: TaxEntry; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void }) {
+/** Daily Closing — same rules as Purchaser Management: close only when nothing is pending/rejected; remaining cash is recorded, never carried forward. */
+function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: string; shopName: string }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState<any>(null);
+  const { data: closings = [] } = usePtClosings(bal?.ledger_id);
+  if (!bal?.ledger_id) return null;
+  const locked = bal.ledger_status === "locked";
+  const ready = bal.pending === 0 && bal.rejected === 0;
+  const call = (fn: string, args: any) => sb.rpc(fn, args).then(({ error }: any) => { if (error) throw error; qc.invalidateQueries({ queryKey: ["pt"] }); });
+  return (
+    <section className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1 text-sm font-semibold">Daily Closing<FeatureHint id="pt.close" /></p>
+        <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold", locked ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : ready ? "bg-primary/10 text-primary" : "bg-amber-500/10 text-amber-700 dark:text-amber-400")}>
+          {locked && <Lock className="h-3 w-3" />}{locked ? "Verified & Locked" : ready ? "Ready to Close" : "Open"}<FeatureHint id="pt.close.status" />
+        </span>
+      </div>
+      <p className="text-[11px] text-muted-foreground">{bal.verified} verified · {bal.pending} pending · {bal.rejected} rejected · Cash Remaining <b className="text-foreground">{formatSAR(bal.cash_remaining)}</b></p>
+      {!locked && !ready && <p className="rounded-xl bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">Verify every purchase and resolve rejected entries before closing this day.</p>}
+      {!locked && (
+        <Button className="w-full rounded-xl" disabled={!ready}
+          onClick={() => setReason({ title: "Close & Lock this day?", desc: `${shopName} · ${date} · Cash Remaining ${formatSAR(bal.cash_remaining)} is recorded in history, not carried forward.`, label: "Note (optional)", required: false, action: "Close & Lock", ok: "Day closed and locked", fn: (n: string) => call("pt_close_day", { _ledger: bal.ledger_id, _note: n }) })}>
+          <Lock className="mr-1 h-4 w-4" />Close & Lock Day<FeatureHint id="pt.close.action" />
+        </Button>
+      )}
+      {locked && (
+        <Button variant="outline" className="w-full rounded-xl"
+          onClick={() => setReason({ title: "Reopen this day?", desc: `${shopName} · ${date} — the day becomes editable again. All closings stay in history.`, label: "Reason (required)", required: true, action: "Reopen Day", ok: "Day reopened", fn: (r: string) => call("pt_reopen_day", { _ledger: bal.ledger_id, _reason: r }) })}>
+          Reopen Day<FeatureHint id="pt.close.reopen" />
+        </Button>
+      )}
+      {closings.length > 0 && (
+        <div className="space-y-1 border-t border-border/50 pt-2">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">Closing History<FeatureHint id="pt.close.history" /></p>
+          {closings.map((c) => (
+            <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px]">
+              <span className="font-semibold">Version {c.version}{c.note ? ` · ${c.note}` : ""}</span>
+              <span className="shrink-0 text-muted-foreground">{formatPmTime(c.closed_at)} · <b className="text-foreground">{formatSAR(c.final_balance_halalas)}</b></span>
+            </div>
+          ))}
+        </div>
+      )}
+      <ReasonDialog state={reason} onClose={() => setReason(null)} />
+    </section>
+  );
+}
+
+/** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. */
+function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void }) {
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<any>(null);
+  const { data: audit = [] } = useQuery<any[]>({
+    queryKey: ["pt", "audit", e.id], enabled: open,
+    queryFn: async () => {
+      const { data, error } = await sb.from("pt_audit").select("*").eq("entry_id", e.id).order("created_at");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const M = KIND_META[e.entry_type];
   const statusTone = e.status === "verified" ? "bg-emerald-500/10 text-emerald-700" : e.status === "rejected" ? "bg-muted text-muted-foreground line-through" : "bg-amber-500/10 text-amber-700";
   const title = e.entry_type === "cash_in" ? "Cash Received" : e.purchaser_companies?.name ?? "Purchase";
+  const canChange = e.status === "pending" && !locked;
+  const del = (r: string) => sb.from("pt_entries").update({ is_deleted: true, void_reason: r }).eq("id", e.id)
+    .then(({ error }: any) => { if (error) throw error; setOpen(false); qc.invalidateQueries({ queryKey: ["pt"] }); });
+  const AUDIT_LABEL: Record<string, string> = { create: "Created", update: "Updated", delete: "Deleted (voided)" };
   const dl: [string, ReactNode, string?][] = [
     ["Business date", e.entry_date ?? "—", "pt.date"],
     ["Created at", formatPmTime(e.created_at)],
@@ -272,6 +387,7 @@ function PtEntryCard({ e, onVerify, onReject }: { e: TaxEntry; onVerify?: (e: Ta
               {e.entry_type === "purchase" && e.payment_type && <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", PAY_TONE[e.payment_type])}>{e.payment_type}</span>}
               <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", statusTone)}>{e.status}<FeatureHint id="pt.entry.status" /></span>
               {e.entry_type === "purchase" && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{TREAT[e.vat_treatment]}</span>}
+              {locked && <span className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold"><Lock className="h-3 w-3" />Day locked<FeatureHint id="pt.entry.lock" /></span>}
             </div>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-xs">
@@ -280,8 +396,26 @@ function PtEntryCard({ e, onVerify, onReject }: { e: TaxEntry; onVerify?: (e: Ta
                 <div key={i} className="contents"><dt className="flex items-center gap-1 text-muted-foreground">{k}{h && <FeatureHint id={h} />}</dt><dd className="text-right font-medium tabular-nums">{val}</dd></div>
               ))}
             </dl>
+            {(onEdit || onShare || canChange) && (
+              <div className="flex flex-wrap gap-2">
+                {onEdit && <Button size="sm" variant="outline" className="rounded-lg" disabled={!canChange} title={canChange ? "Edit this entry" : locked ? "Day is locked" : "Verified entries cannot be edited"} onClick={() => { setOpen(false); onEdit(e); }}><Pencil className="mr-1 h-3.5 w-3.5" />Edit<FeatureHint id="pt.entry.edit" /></Button>}
+                {canChange && <Button size="sm" variant="outline" className="rounded-lg text-destructive" onClick={() => setReason({ title: "Delete this entry?", desc: `${M.label} · ${formatSAR(e.gross_halalas)} — it is removed from all totals and kept in the audit history.`, label: "Reason (required)", required: true, action: "Delete entry", ok: "Entry deleted", fn: del })}><Trash2 className="mr-1 h-3.5 w-3.5" />Delete<FeatureHint id="pt.entry.delete" /></Button>}
+                {onShare && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => { setOpen(false); onShare(e); }}><Share2 className="mr-1 h-3.5 w-3.5" />Share<FeatureHint id="pt.entry.share" /></Button>}
+              </div>
+            )}
+            {audit.length > 0 && (
+              <div className="space-y-1 border-t border-border/50 pt-2">
+                <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">Audit History<FeatureHint id="pt.entry.audit" /></p>
+                {audit.map((a) => (
+                  <div key={a.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px]">
+                    <span className="font-semibold">{AUDIT_LABEL[a.action] ?? a.action}</span>
+                    <span className="shrink-0 text-muted-foreground">{formatPmTime(a.created_at)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          {onVerify && onReject && e.status === "pending" && e.entry_type === "purchase" && (
+          {onVerify && onReject && e.status === "pending" && e.entry_type === "purchase" && !locked && (
             <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
               <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setOpen(false); onReject(e); }}><X className="mr-1 h-4 w-4" />Reject</Button>
               <Button className="h-11 rounded-xl" onClick={() => { setOpen(false); onVerify(e); }}><Check className="mr-1 h-4 w-4" />Verify</Button>
@@ -289,6 +423,7 @@ function PtEntryCard({ e, onVerify, onReject }: { e: TaxEntry; onVerify?: (e: Ta
           )}
         </DialogContent>
       </Dialog>
+      <ReasonDialog state={reason} onClose={() => setReason(null)} />
     </div>
   );
 }
@@ -321,20 +456,28 @@ function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolea
   );
 }
 
-/** New Entry — Purchase (default) and Cash Received, same sheet layout as Purchaser Management. */
-function NewEntrySheet({ open, onClose, shopId, date }: { open: boolean; onClose: () => void; shopId: string; date: string }) {
+/** New Entry — Purchase (default) and Cash Received, same sheet layout as Purchaser Management. Also hosts Edit. */
+function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: boolean; onClose: () => void; shopId: string; date: string; locked?: boolean; edit?: TaxEntry | null }) {
   const [tab, setTab] = useState<"purchase" | "cash_in">("purchase");
-  useEffect(() => { if (open) setTab("purchase"); }, [open]);
+  useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-        <DialogHeader><DialogTitle>New Entry<FeatureHint id="pt.new" /></DialogTitle></DialogHeader>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
-          {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
-            <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
-          ))}
-        </div>
-        {open && <EntryForm key={tab} kind={tab} shopId={shopId} date={date} onClose={onClose} />}
+        <DialogHeader><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
+        {locked && !edit ? (
+          <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
+        ) : (
+          <>
+            {!edit && (
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+                {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
+                  <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
+                ))}
+              </div>
+            )}
+            {open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} />}
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -345,10 +488,15 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
-function EntryForm({ kind, shopId, date, onClose }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void }) {
+function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null }) {
   const qc = useQueryClient();
   const { data: companies = [] } = useCompanies();
-  const [f, setF] = useState({ company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false });
+  const [f, setF] = useState(() => edit ? {
+    company_id: edit.company_id ?? "", amount: ((edit.entered_halalas ?? 0) / 100).toFixed(2), amount_mode: edit.amount_mode ?? "inclusive",
+    vat_treatment: edit.vat_treatment, classification: edit.classification, recoverable: edit.recoverable, payment_type: edit.payment_type ?? "cash",
+    supplier_vat_no: edit.supplier_vat_no ?? "", invoice_no: edit.invoice_no ?? "", invoice_date: edit.invoice_date ?? date, notes: edit.notes ?? "",
+    rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false,
+  } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false });
   const pickCompany = (id: string) => { const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
   const amtC = parseSAR(f.amount) ?? 0;
@@ -366,11 +514,11 @@ function EntryForm({ kind, shopId, date, onClose }: { kind: "purchase" | "cash_i
         row.vat_rate_bp = rateBp;
         Object.assign(row, { company_id: f.company_id, amount_mode: f.amount_mode, vat_treatment: f.vat_treatment, classification: f.classification, recoverable: f.recoverable, payment_type: f.payment_type, supplier_vat_no: f.supplier_vat_no.trim() || null, invoice_no: f.invoice_no.trim() || null, invoice_date: f.invoice_date || null });
       }
-      const { error } = await sb.from("pt_entries").insert(row);
+      const { error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id) : await sb.from("pt_entries").insert(row);
       if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
       if (kind === "purchase" && f.save_vat && f.supplier_vat_no.trim()) await sb.from("purchaser_companies").update({ vat_number: f.supplier_vat_no.trim() }).eq("id", f.company_id);
     },
-    onSuccess: () => { toast.success("Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
+    onSuccess: () => { toast.success(edit ? "Entry updated" : "Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
     onError: err,
   });
   return (
@@ -403,7 +551,7 @@ function EntryForm({ kind, shopId, date, onClose }: { kind: "purchase" | "cash_i
       <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button disabled={m.isPending} onClick={() => m.mutate()}>Save</Button>
+        <Button disabled={m.isPending} onClick={() => m.mutate()}>{edit ? "Save Changes" : "Save"}</Button>
       </div>
     </div>
   );
@@ -461,6 +609,8 @@ function usePtShare() {
 function VerificationTab({ shopId, date, onDate }: { shopId: string; date: string; onDate: (d: string) => void }) {
   const qc = useQueryClient();
   const { data = [], isLoading } = useEntries(shopId, date);
+  const { data: bal } = usePtBalance(shopId, date);
+  const locked = bal?.ledger_status === "locked";
   const list = data.filter((e) => e.entry_type === "purchase");
   const upd = useMutation({
     mutationFn: async ({ id, status, notes }: { id: string; status: string; notes?: string }) => {
@@ -476,10 +626,11 @@ function VerificationTab({ shopId, date, onDate }: { shopId: string; date: strin
   return (
     <div className="space-y-2 pb-8">
       <QuickDates date={date} onPick={onDate} />
+      {locked && <p className="flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1 text-center text-[11px] font-semibold text-muted-foreground"><Lock className="h-3 w-3" />This day is closed and locked<FeatureHint id="pt.entry.lock" /></p>}
       <div className="flex items-center gap-1 text-sm font-semibold">Purchases to verify<FeatureHint id="pt.verify" /></div>
       {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div> : list.length === 0
         ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No purchases for this shop and date.</div>
-        : <div className="space-y-1.5">{list.map((e) => <PtEntryCard key={e.id} e={e} onVerify={(x) => upd.mutate({ id: x.id, status: "verified" })} onReject={reject} />)}</div>}
+        : <div className="space-y-1.5">{list.map((e) => <PtEntryCard key={e.id} e={e} locked={locked} onVerify={(x) => upd.mutate({ id: x.id, status: "verified" })} onReject={reject} />)}</div>}
     </div>
   );
 }
