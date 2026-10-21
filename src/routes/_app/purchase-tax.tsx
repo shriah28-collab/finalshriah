@@ -370,16 +370,20 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
   ];
   return (
     <div className="rounded-xl border border-border/60 bg-card">
-      <Button variant="ghost" className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{title}<FeatureHint id={e.entry_type === "cash_in" ? "pt.entry.cash_in" : "pt.entry.purchase"} /></span>
-          <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]}{e.invoice_no ? ` · Inv ${e.invoice_no}` : ""}{!e.recoverable && e.vat_halalas > 0 ? " · Non-recoverable" : ""}</>}</span>
-        </span>
-        <span className="shrink-0 text-right">
-          <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : "− "}{formatSAR(e.gross_halalas)}</span>
-          <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.entry_type === "cash_in" ? "Received" : "Purchase"}</span>
-        </span>
-      </Button>
+      <div className="flex items-center gap-1.5">
+        {lead && <span className="pl-2.5">{lead}</span>}
+        <Button variant="ghost" className="grid h-auto w-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{title}<FeatureHint id={e.entry_type === "cash_in" ? "pt.entry.cash_in" : "pt.entry.purchase"} /></span>
+            <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]}{e.invoice_no ? ` · Inv ${e.invoice_no}` : ""}{!e.recoverable && e.vat_halalas > 0 ? " · Non-recoverable" : ""}</>}</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : "− "}{formatSAR(e.gross_halalas)}</span>
+            <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.entry_type === "cash_in" ? "Received" : "Purchase"}</span>
+          </span>
+        </Button>
+      </div>
+      {extra}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
