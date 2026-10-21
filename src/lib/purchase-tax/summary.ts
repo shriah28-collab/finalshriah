@@ -1,0 +1,24 @@
+// Purchase Tax Management summary — integer halalas; amounts come from DB-computed columns only.
+export type TaxEntry = {
+  id: string; entry_type: "purchase" | "cash_in"; status: "pending" | "verified" | "rejected";
+  payment_type: "cash" | "bank" | "due" | null; recoverable: boolean;
+  gross_halalas: number; vat_halalas: number; net_halalas: number;
+  vat_treatment: string; classification: string; invoice_no: string | null; notes: string | null; created_at: string;
+  purchaser_companies?: { name: string } | null;
+};
+
+export function summarizeTax(rows: TaxEntry[]) {
+  const s = { totalGross: 0, totalVat: 0, eligibleVat: 0, nonRecoverableVat: 0, pendingCount: 0, pendingVat: 0, cashIn: 0, cashOut: 0, cashRemaining: 0 };
+  for (const r of rows) {
+    if (r.status === "rejected") continue;
+    const g = Number(r.gross_halalas), v = Number(r.vat_halalas);
+    if (r.entry_type === "cash_in") { s.cashIn += g; continue; }
+    s.totalGross += g; s.totalVat += v;
+    if (!r.recoverable) s.nonRecoverableVat += v;
+    else if (r.status === "verified") s.eligibleVat += v;
+    if (r.status === "pending") { s.pendingCount++; s.pendingVat += v; }
+    if (r.payment_type === "cash") s.cashOut += g;
+  }
+  s.cashRemaining = s.cashIn - s.cashOut;
+  return s;
+}

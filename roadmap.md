@@ -45,3 +45,9 @@
 ## Verification one-click simplify
 - [x] One-click Verify (no note/confirmation) for individual, bulk and Money Received; Reject keeps mandatory note; dead dialog-based components removed
 - [x] Tested as Purchase 2 (Purchaser + Verifier): self-verified both Azzouz 10 Oct entries in one click, no dialog, success toast, verified_by/audit recorded; Reject empty-note block confirmed in UI code and server
+
+## Purchase Tax Management (staged)
+- [x] Stage 1: page, six tabs, VAT purchase + Cash Received entries, six summary cards, separate cash, verify/reject, VAT rate setting, duplicate invoice block, audit log (Admin only)
+- [ ] Stage 2: Tax Ledger (company-wise input VAT), invoice attachments, QR reading
+- [ ] Stage 3: returns/credit notes, VAT reports by tax period, period locking, return preparation
+- [ ] Stage 4: daily closing, shared ledger, purchaser assignment, exports, Rules By Ahsan permissions

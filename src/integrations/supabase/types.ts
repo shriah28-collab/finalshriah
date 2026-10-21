@@ -2332,6 +2332,149 @@ export type Database = {
         }
         Relationships: []
       }
+      pt_audit: {
+        Row: {
+          action: string
+          actor: string | null
+          created_at: string
+          entry_id: string | null
+          id: string
+          new_data: Json | null
+          old_data: Json | null
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          created_at?: string
+          entry_id?: string | null
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+        }
+        Relationships: []
+      }
+      pt_entries: {
+        Row: {
+          amount_mode: string
+          attachment_path: string | null
+          classification: string
+          company_id: string | null
+          created_at: string
+          created_by: string
+          entered_halalas: number
+          entry_date: string
+          entry_type: string
+          gross_halalas: number
+          id: string
+          invoice_date: string | null
+          invoice_no: string | null
+          is_deleted: boolean
+          net_halalas: number
+          notes: string | null
+          payment_type: string | null
+          recoverable: boolean
+          shop_id: string
+          status: string
+          supplier_vat_no: string | null
+          updated_at: string
+          vat_halalas: number
+          vat_rate_bp: number
+          vat_treatment: string
+        }
+        Insert: {
+          amount_mode?: string
+          attachment_path?: string | null
+          classification?: string
+          company_id?: string | null
+          created_at?: string
+          created_by?: string
+          entered_halalas: number
+          entry_date: string
+          entry_type: string
+          gross_halalas?: number
+          id?: string
+          invoice_date?: string | null
+          invoice_no?: string | null
+          is_deleted?: boolean
+          net_halalas?: number
+          notes?: string | null
+          payment_type?: string | null
+          recoverable?: boolean
+          shop_id: string
+          status?: string
+          supplier_vat_no?: string | null
+          updated_at?: string
+          vat_halalas?: number
+          vat_rate_bp?: number
+          vat_treatment?: string
+        }
+        Update: {
+          amount_mode?: string
+          attachment_path?: string | null
+          classification?: string
+          company_id?: string | null
+          created_at?: string
+          created_by?: string
+          entered_halalas?: number
+          entry_date?: string
+          entry_type?: string
+          gross_halalas?: number
+          id?: string
+          invoice_date?: string | null
+          invoice_no?: string | null
+          is_deleted?: boolean
+          net_halalas?: number
+          notes?: string | null
+          payment_type?: string | null
+          recoverable?: boolean
+          shop_id?: string
+          status?: string
+          supplier_vat_no?: string | null
+          updated_at?: string
+          vat_halalas?: number
+          vat_rate_bp?: number
+          vat_treatment?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pt_entries_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pt_settings: {
+        Row: {
+          id: number
+          standard_rate_bp: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: number
+          standard_rate_bp?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          standard_rate_bp?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       purchaser_assignment_shops: {
         Row: {
           assignment_id: string
@@ -9185,6 +9328,7 @@ export type Database = {
             }
             Returns: string
           }
+      pt_is_admin: { Args: never; Returns: boolean }
       rba_access_of: { Args: { _uid: string }; Returns: Json }
       rba_allows: { Args: { _key: string; _uid: string }; Returns: boolean }
       rba_allows_shop: {
