@@ -58,7 +58,11 @@ const pct = (bp?: number) => `${((bp ?? 0) / 100).toFixed((bp ?? 0) % 100 ? 2 : 
 function PurchaseTaxPage() {
   const access = useUserAccess();
   const [tab, setTab] = useState<Tab>("daily");
-  const { data: shops = [] } = usePmShops(access.isAdmin);
+  // Admin-only module: its own shop list, independent of Purchaser Management permissions.
+  const { data: shops = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["pt", "shops"], enabled: access.isAdmin, staleTime: 60_000,
+    queryFn: async () => { const { data, error } = await sb.rpc("pt_list_shops"); if (error) throw error; return data ?? []; },
+  });
   const [shop, setShop] = useState("");
   const [date, setDate] = useState(riyadhToday());
   const shopId = shop || shops[0]?.id || "";
