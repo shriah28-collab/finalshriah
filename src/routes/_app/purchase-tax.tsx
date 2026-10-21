@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Receipt, ShieldCheck, Plus, Check, X, Wallet } from "lucide-react";
+import { ArrowDownCircle, BookOpen, Building2, Check, ClipboardCheck, ClipboardList, Download, FileImage, PackagePlus, Plus, Receipt, Search, Share2, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { usePmShops, useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
+import { PickSelect } from "@/components/purchaser/pick-select";
+import { QuickDates, fmtShort } from "@/components/purchaser/daily-entries";
+import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchaser/money";
 import { summarizeTax, computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
@@ -32,10 +35,21 @@ export const Route = createFileRoute("/_app/purchase-tax")({
 
 const sb = supabase as any;
 type Tab = "daily" | "verification" | "companies" | "ledger";
-const TABS: { key: Tab; label: string }[] = [
-  { key: "daily", label: "Daily Entries" }, { key: "verification", label: "Verification" }, { key: "companies", label: "Companies" }, { key: "ledger", label: "Tax Ledger" },
+const TABS: { key: Tab; label: string; icon: any }[] = [
+  { key: "daily", label: "Daily Entries", icon: ClipboardList },
+  { key: "verification", label: "Verification", icon: ClipboardCheck },
+  { key: "companies", label: "Companies", icon: Building2 },
+  { key: "ledger", label: "Tax Ledger", icon: BookOpen },
 ];
 const err = (e: any) => toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, ""));
+const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
+const CLASS: Record<string, string> = { domestic: "Domestic", import: "Import", reverse_charge: "Reverse charge" };
+const PAY_TONE: Record<string, string> = { cash: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", bank: "bg-sky-500/10 text-sky-700 dark:text-sky-400", due: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+const KIND_META = {
+  cash_in: { label: "Cash Received", icon: ArrowDownCircle, tone: "text-emerald-600 bg-emerald-500/10" },
+  purchase: { label: "Purchase", icon: PackagePlus, tone: "text-orange-600 bg-orange-500/10" },
+} as const;
+const pct = (bp?: number) => `${((bp ?? 0) / 100).toFixed((bp ?? 0) % 100 ? 2 : 0)}%`;
 
 function PurchaseTaxPage() {
   const access = useUserAccess();
@@ -44,6 +58,7 @@ function PurchaseTaxPage() {
   const [shop, setShop] = useState("");
   const [date, setDate] = useState(riyadhToday());
   const shopId = shop || shops[0]?.id || "";
+  const shopName = shops.find((s) => s.id === shopId)?.name ?? "";
 
   if (!access.isAdmin) return (
     <div className="mx-auto max-w-md p-8 text-center">
@@ -55,27 +70,30 @@ function PurchaseTaxPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-2.5 pb-8 sm:px-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Receipt className="h-[18px] w-[18px]" /></div>
           <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchase Tax Management</h1><FeatureHint id="pt.page" />
         </div>
+        <div className="flex items-center gap-1.5">
+          <FeatureHint id="pt.shop" />
+          {shops.length > 0 ? (
+            <PickSelect aria-label="Shop" value={shopId} onChange={(e) => setShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">
+              {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </PickSelect>
+          ) : <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">No Shop Access</span>}
+        </div>
       </div>
-      <div className="flex gap-1.5 overflow-x-auto">
+      <div className="flex min-w-0 gap-1.5 overflow-x-auto">
         {TABS.map((t) => (
-          <button key={t.key} onClick={() => setTab(t.key)} className={cn("shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold", tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>{t.label}</button>
+          <button key={t.key} onClick={() => setTab(t.key)}
+            className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition", tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>
+            <t.icon className="h-3.5 w-3.5" />{t.label}<FeatureHint id={`pt.tab.${t.key}`} />
+          </button>
         ))}
       </div>
-      {(tab === "daily" || tab === "verification") && (
-        <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Shop" value={shopId} onChange={(e) => setShop(e.target.value)} className="h-9 rounded-full border border-border bg-card px-3 text-xs font-semibold">
-            {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select><FeatureHint id="pt.shop" />
-          <input type="date" aria-label="Business date" value={date} max={riyadhToday()} onChange={(e) => e.target.value && setDate(e.target.value)} className="h-9 rounded-full border border-border bg-card px-3 text-xs font-semibold" /><FeatureHint id="pt.date" />
-        </div>
-      )}
-      {tab === "daily" && shopId && <DailyTab shopId={shopId} date={date} />}
-      {tab === "verification" && shopId && <VerificationTab shopId={shopId} date={date} />}
+      {tab === "daily" && shopId && <DailyTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
+      {tab === "verification" && shopId && <VerificationTab shopId={shopId} date={date} onDate={setDate} />}
       {tab === "companies" && <CompaniesTab />}
       {tab === "ledger" && <TaxLedgerTab shops={shops} />}
     </div>
@@ -93,81 +111,241 @@ function useEntries(shopId: string, date: string) {
   });
 }
 
-function Card({ label, value, hint, sub }: { label: string; value: string; hint: string; sub?: string }) {
+/** Same six-row Financial Summary layout as Purchaser Management, fed by this module's own entries. */
+function TaxSummaryCard({ entries, date }: { entries?: TaxEntry[]; date: string }) {
+  const loaded = !!entries;
+  const s = useMemo(() => summarizeTax(entries ?? []), [entries]);
+  const pay = (t: string) => (entries ?? []).filter((e) => e.entry_type === "purchase" && e.status !== "rejected" && e.payment_type === t).reduce((a, e) => a + Number(e.gross_halalas), 0);
+  const cash = pay("cash"), bank = pay("bank"), due = pay("due");
+  const v = (n: number) => (loaded ? formatSAR(n) : "…");
+  const rows: [string, string, string, boolean?][] = [
+    ["Total Cash Received", v(s.cashIn), "pt.s.received"],
+    ["Cash Purchase", v(cash), "pt.s.cashp"],
+    ["Bank Purchase", v(bank), "pt.s.bankp"],
+    ["Due Purchase", v(due), "pt.s.duep"],
+    ["Total Purchase", v(cash + bank + due), "pt.s.total", true],
+  ];
+  const neg = s.cashRemaining < 0;
   return (
-    <div className="rounded-2xl border border-border bg-card p-3">
-      <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">{label}<FeatureHint id={hint} /></div>
-      <div className="mt-1 font-display text-base font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-[11px] text-muted-foreground">{sub}</div>}
+    <section className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+      <p className="px-3 pt-1.5 text-[11px] font-semibold uppercase text-muted-foreground">{date === riyadhToday() ? "Today's" : "Day's"} Financial Summary<FeatureHint id="pt.page" /></p>
+      <div className="divide-y divide-border/40 px-3">
+        {rows.map(([l, val, h, strong]) => (
+          <div key={l} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-0.5 text-xs">
+            <span className="flex min-w-0 items-center gap-1 text-muted-foreground">{l}<FeatureHint id={h} /></span>
+            <span className={cn("shrink-0 tabular-nums", strong ? "font-bold text-foreground" : "font-semibold")}>{val}</span>
+          </div>
+        ))}
+      </div>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5", neg ? "bg-destructive/10" : "bg-primary/10")}>
+        <span className="flex items-center gap-1 text-xs font-semibold">Cash Remaining<FeatureHint id="pt.s.cash" /></span>
+        <span className="text-right">
+          <span className={cn("block text-lg font-bold leading-tight tabular-nums", neg ? "text-destructive" : "text-primary")}>{v(s.cashRemaining)}</span>
+          <span className="text-[10px] text-muted-foreground">of {formatSAR(s.cashIn)} received</span>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+type PtFilters = { sub: "all" | "purchase" | "cash_in"; pay: string; status: string; sort: string };
+const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highest amount"], ["low", "Lowest amount"]] as const;
+
+function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName: string; date: string; onDate: (d: string) => void }) {
+  const { data, isLoading, error, refetch } = useEntries(shopId, date);
+  const [q, setQ] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
+  const defaults: PtFilters = { sub: "all", pay: "", status: "", sort: "new" };
+  const [f, setF] = useState<PtFilters>(defaults);
+  const share = usePtShare();
+
+  const entries = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (data ?? [])
+      .filter((e) => f.sub === "all" || e.entry_type === f.sub)
+      .filter((e) => !f.pay || e.payment_type === f.pay)
+      .filter((e) => !f.status || e.status === f.status)
+      .filter((e) => !term || [e.purchaser_companies?.name, e.invoice_no, e.supplier_vat_no, e.notes].filter(Boolean).join(" ").toLowerCase().includes(term))
+      .sort((a, b) => f.sort === "old" ? a.created_at.localeCompare(b.created_at) : f.sort === "high" ? b.gross_halalas - a.gross_halalas : f.sort === "low" ? a.gross_halalas - b.gross_halalas : b.created_at.localeCompare(a.created_at));
+  }, [data, q, f]);
+  const activeCount = [f.sub !== "all", !!f.pay, !!f.status, f.sort !== "new"].filter(Boolean).length;
+
+  const openShare = () => {
+    if (!entries.length) { toast.message("No transactions found for the selected filters."); return; }
+    const paySum = (t: string) => entries.filter((e) => e.entry_type === "purchase" && e.status !== "rejected" && e.payment_type === t).reduce((a, e) => a + Number(e.gross_halalas), 0);
+    const inSum = entries.filter((e) => e.entry_type === "cash_in" && e.status !== "rejected").reduce((a, e) => a + Number(e.gross_halalas), 0);
+    const filters = [f.sub !== "all" ? `Type: ${f.sub === "purchase" ? "Purchases" : "Cash Received"}` : "", f.pay ? `Payment: ${f.pay.toUpperCase()}` : "", f.status ? `Status: ${f.status}` : "", q ? `Search: "${q}"` : "", `Sort: ${SORTS.find((x) => x[0] === f.sort)?.[1]}`].filter(Boolean) as string[];
+    const base = `PT_Daily_${safeName(shopName || "Shop")}_${date}`;
+    const inp: PdfInput = {
+      title: "Purchase Tax Daily Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
+      summary: [["Entries", String(entries.length)], ["Cash Received", formatSAR(inSum)], ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
+      head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
+      body: entries.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.payment_type?.toUpperCase() ?? "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
+      fileName: `${base}.pdf`,
+    };
+    share.start({ inp, base });
+  };
+
+  return (
+    <div className="space-y-2 pb-24">
+      <TaxSummaryCard entries={data} date={date} />
+      <QuickDates date={date} onPick={onDate} />
+
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search entries" className="h-9 rounded-xl pl-8 pr-7 text-sm" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pt.d.search" /></span>
+        </div>
+        <Button variant="outline" size="icon" onClick={() => setFilterOpen(true)} aria-label="Filters" className="relative h-9 w-9 shrink-0 rounded-lg">
+          <SlidersHorizontal className="h-4 w-4" /><FeatureHint id="pt.d.filters" className="absolute -right-1 -top-1 bg-background after:inset-0" />
+          {activeCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">{activeCount}</span>}
+        </Button>
+        <Button onClick={openShare} disabled={isLoading || share.sharing} aria-label="Share" title="Share filtered entries" className="h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold"><Share2 className="h-4 w-4" /><span>{share.sharing ? "…" : "Share"}</span><FeatureHint id="pt.d.share" /></Button>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <p className="flex items-center gap-1 text-[13px] font-semibold">Recent Entries<FeatureHint id="pt.daily" /></p>
+        <span className="truncate text-[11px] text-muted-foreground">{date === riyadhToday() ? "Today" : fmtShort(date)}{entries.length ? ` · ${entries.length}` : ""}</span>
+      </div>
+
+      {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>
+        : error ? <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Could not load entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>
+        : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries {q ? "match your search" : `for ${date}`}.</div>
+        : <div className="space-y-1.5">{entries.map((e) => <PtEntryCard key={e.id} e={e} />)}</div>}
+
+      <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} />
+      <NewEntrySheet open={newOpen} onClose={() => setNewOpen(false)} shopId={shopId} date={date} />
+      {share.dialogs}
+
+      <Button onClick={() => setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.new" /></span></Button>
     </div>
   );
 }
 
-function DailyTab({ shopId, date }: { shopId: string; date: string }) {
-  const { data = [], isLoading, error } = useEntries(shopId, date);
-  const s = useMemo(() => summarizeTax(data), [data]);
-  const [open, setOpen] = useState<null | "purchase" | "cash_in">(null);
-  if (error) return <p className="text-sm text-destructive">Entries could not be loaded — figures are unavailable, not zero.</p>;
+/** Entry card + details dialog — same layout as Purchaser Management's EntryCard. */
+function PtEntryCard({ e, onVerify, onReject }: { e: TaxEntry; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void }) {
+  const [open, setOpen] = useState(false);
+  const M = KIND_META[e.entry_type];
+  const statusTone = e.status === "verified" ? "bg-emerald-500/10 text-emerald-700" : e.status === "rejected" ? "bg-muted text-muted-foreground line-through" : "bg-amber-500/10 text-amber-700";
+  const title = e.entry_type === "cash_in" ? "Cash Received" : e.purchaser_companies?.name ?? "Purchase";
+  const dl: [string, ReactNode, string?][] = [
+    ["Business date", e.entry_date ?? "—", "pt.date"],
+    ["Created at", formatPmTime(e.created_at)],
+    ["Status", <span className="capitalize">{e.status}</span>, "pt.entry.status"],
+    ...(e.entry_type === "purchase" ? ([
+      ["Company", e.purchaser_companies?.name ?? "—"],
+      ["Payment", e.payment_type?.toUpperCase() ?? "—", "pt.f.pay"],
+      ["Supplier VAT No.", e.supplier_vat_no || "—", "pt.f.vatno"],
+      ["Tax invoice", e.invoice_no || "—", "pt.f.invoice"],
+      ["Invoice date", e.invoice_date || "—", "pt.f.invdate"],
+      ["Treatment", TREAT[e.vat_treatment], "pt.f.treat"],
+      ["Classification", CLASS[e.classification], "pt.f.class"],
+      ["Calculation", e.amount_mode === "inclusive" ? "Inclusive" : "Exclusive", "pt.f.mode"],
+      ["VAT rate", e.vat_treatment === "standard" ? pct(e.vat_rate_bp) : "0%", "pt.f.rate"],
+      ["Before tax", formatSAR(e.net_halalas), "pt.f.before"],
+      ["VAT amount", formatSAR(e.vat_halalas), "pt.f.vatamt"],
+      ["After tax", formatSAR(e.gross_halalas), "pt.f.after"],
+      ["Recoverable", e.recoverable ? "Yes" : "No", "pt.f.rec"],
+    ] as [string, ReactNode, string?][]) : []),
+    ...(e.notes ? [["Note", e.notes] as [string, ReactNode, string?]] : []),
+  ];
   return (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Card label="Total Purchase Amount" value={formatSAR(s.totalGross)} hint="pt.s.total" />
-        <Card label="Total Input VAT" value={formatSAR(s.totalVat)} hint="pt.s.vat" />
-        <Card label="Eligible Input VAT" value={formatSAR(s.eligibleVat)} hint="pt.s.eligible" />
-        <Card label="Non-Recoverable VAT" value={formatSAR(s.nonRecoverableVat)} hint="pt.s.nonrec" />
-        <Card label="Pending Verification" value={String(s.pendingCount)} sub={formatSAR(s.pendingVat) + " VAT"} hint="pt.s.pending" />
-        <Card label="VAT Adjustments" value={formatSAR(0)} hint="pt.s.adj" />
-      </div>
-      <div className="flex items-center justify-between rounded-2xl border border-border bg-card px-3 py-2 text-sm">
-        <span className="flex items-center gap-1 font-semibold">Cash Remaining<FeatureHint id="pt.s.cash" /></span>
-        <span className="font-display font-semibold tabular-nums">{formatSAR(s.cashRemaining)} <span className="text-xs font-normal text-muted-foreground">of {formatSAR(s.cashIn)} received</span></span>
-      </div>
-      <div className="flex gap-2">
-        <Button size="sm" onClick={() => setOpen("purchase")}><Plus className="mr-1 h-4 w-4" />Purchase</Button>
-        <Button size="sm" variant="outline" onClick={() => setOpen("cash_in")}><Wallet className="mr-1 h-4 w-4" />Cash Received</Button><FeatureHint id="pt.cash" />
-      </div>
-      {isLoading ? <div className="h-24 animate-pulse rounded-2xl bg-muted" /> : data.length === 0
-        ? <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No entries for this shop and date.</div>
-        : <div className="space-y-1.5">{data.map((e) => <EntryRow key={e.id} e={e} />)}</div>}
-      {open && <EntryDialog kind={open} shopId={shopId} date={date} onClose={() => setOpen(null)} />}
+    <div className="rounded-xl border border-border/60 bg-card">
+      <Button variant="ghost" className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2.5 py-2 text-left active:bg-muted/50" onClick={() => setOpen(true)}>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold leading-tight sm:text-base">{title}<FeatureHint id={e.entry_type === "cash_in" ? "pt.entry.cash_in" : "pt.entry.purchase"} /></span>
+          <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]}{e.invoice_no ? ` · Inv ${e.invoice_no}` : ""}{!e.recoverable && e.vat_halalas > 0 ? " · Non-recoverable" : ""}</>}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : "− "}{formatSAR(e.gross_halalas)}</span>
+          <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.entry_type === "cash_in" ? "Received" : "Purchase"}</span>
+        </span>
+      </Button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b border-border/60 p-4 text-left">
+            <DialogTitle className="flex items-center gap-2 text-base"><span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", M.tone)}><M.icon className="h-4 w-4" /></span><span className="min-w-0 truncate">{M.label}</span></DialogTitle>
+            <p className="pt-1 text-2xl font-bold tabular-nums">{formatSAR(e.gross_halalas)}</p>
+            <div className="flex flex-wrap gap-1 pt-1">
+              {e.entry_type === "purchase" && e.payment_type && <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase", PAY_TONE[e.payment_type])}>{e.payment_type}</span>}
+              <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", statusTone)}>{e.status}<FeatureHint id="pt.entry.status" /></span>
+              {e.entry_type === "purchase" && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{TREAT[e.vat_treatment]}</span>}
+            </div>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+              {dl.map(([k, val, h], i) => (
+                <div key={i} className="contents"><dt className="flex items-center gap-1 text-muted-foreground">{k}{h && <FeatureHint id={h} />}</dt><dd className="text-right font-medium tabular-nums">{val}</dd></div>
+              ))}
+            </dl>
+          </div>
+          {onVerify && onReject && e.status === "pending" && e.entry_type === "purchase" && (
+            <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <Button variant="outline" className="h-11 rounded-xl" onClick={() => { setOpen(false); onReject(e); }}><X className="mr-1 h-4 w-4" />Reject</Button>
+              <Button className="h-11 rounded-xl" onClick={() => { setOpen(false); onVerify(e); }}><Check className="mr-1 h-4 w-4" />Verify</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
-const CLASS: Record<string, string> = { domestic: "Domestic", import: "Import", reverse_charge: "Reverse charge" };
+function L({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return <label className="block space-y-1"><span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{label}<FeatureHint id={hint} /></span>{children}</label>;
+}
 
-function EntryRow({ e, actions }: { e: TaxEntry; actions?: React.ReactNode }) {
-  const tone = e.status === "verified" ? "bg-success/10 text-success" : e.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground";
+function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolean; onClose: () => void; value: PtFilters; defaults: PtFilters; onApply: (f: PtFilters) => void }) {
+  const [d, setD] = useState(value);
+  useEffect(() => { if (open) setD(value); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
   return (
-    <div className="rounded-2xl border border-border bg-card p-3 text-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate font-semibold">{e.entry_type === "cash_in" ? "Cash Received" : e.purchaser_companies?.name ?? "Purchase"}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]} · {CLASS[e.classification]}{e.invoice_no && <> · Inv {e.invoice_no}</>}{!e.recoverable && e.vat_halalas > 0 && " · Non-recoverable"}</>}
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <L label="Transaction type" hint="pt.f.type"><div className="grid grid-cols-3 gap-1.5">{([["all", "All"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          <L label="Payment type (purchases)" hint="pt.f.pay"><div className="grid grid-cols-4 gap-1.5">{([["", "All"], ["cash", "Cash"], ["bank", "Bank"], ["due", "Due"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, pay: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.pay === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          <L label="Status" hint="pt.f.status"><PickSelect value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></PickSelect></L>
+          <L label="Sort" hint="pt.f.sort"><div className="grid grid-cols-2 gap-1.5">{SORTS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sort: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sort === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <Button variant="ghost" className="h-11 rounded-xl" onClick={onClose}>Close</Button>
+            <Button variant="outline" className="h-11 rounded-xl" onClick={() => { onApply(defaults); onClose(); }}>Reset<FeatureHint id="pt.f.reset" /></Button>
+            <Button className="h-11 rounded-xl" onClick={() => { onApply(d); onClose(); }}>Apply<FeatureHint id="pt.f.apply" /></Button>
           </div>
         </div>
-        <div className="text-right">
-          <div className="font-semibold tabular-nums">{formatSAR(e.gross_halalas)}</div>
-          {e.entry_type === "purchase" && <div className="text-[11px] tabular-nums text-muted-foreground">VAT {formatSAR(e.vat_halalas)}</div>}
-        </div>
-      </div>
-      <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", tone)}>{e.status}</span>
-        {actions}
-      </div>
-      {e.notes && <p className="mt-1 text-[11px] text-muted-foreground">{e.notes}</p>}
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** New Entry — Purchase (default) and Cash Received, same sheet layout as Purchaser Management. */
+function NewEntrySheet({ open, onClose, shopId, date }: { open: boolean; onClose: () => void; shopId: string; date: string }) {
+  const [tab, setTab] = useState<"purchase" | "cash_in">("purchase");
+  useEffect(() => { if (open) setTab("purchase"); }, [open]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>New Entry<FeatureHint id="pt.new" /></DialogTitle></DialogHeader>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+          {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
+            <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
+          ))}
+        </div>
+        {open && <EntryForm key={tab} kind={tab} shopId={shopId} date={date} onClose={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <label className="block space-y-1"><span className="flex items-center gap-1 text-xs font-semibold">{label}{hint && <FeatureHint id={hint} />}</span>{children}</label>;
 }
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
-function EntryDialog({ kind, shopId, date, onClose }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void }) {
+function EntryForm({ kind, shopId, date, onClose }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: companies = [] } = useCompanies();
   const [f, setF] = useState({ company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false });
@@ -196,47 +374,91 @@ function EntryDialog({ kind, shopId, date, onClose }: { kind: "purchase" | "cash
     onError: err,
   });
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
-        <DialogHeader><DialogTitle>{kind === "purchase" ? "New VAT Purchase" : "Cash Received"}</DialogTitle></DialogHeader>
-        <div className="space-y-2.5">
-          {kind === "purchase" && <>
-            <Field label="Company"><select className={sel} value={f.company_id} onChange={(e) => pickCompany(e.target.value)}><option value="">Choose…</option>{companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
-              <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
-            </div>
-            {f.supplier_vat_no && f.supplier_vat_no !== (curCo?.vat_number ?? "") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.save_vat} onChange={(e) => set("save_vat", e.target.checked)} />Save this VAT number for {curCo?.name ?? "this company"}<FeatureHint id="pt.f.savevat" /></label>}
-            <Field label="Tax Invoice Date" hint="pt.f.invdate"><Input type="date" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
-          </>}
-          <Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>
-          {kind === "purchase" && <>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="VAT Calculation Type" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
-              <Field label="VAT Treatment" hint="pt.f.treat"><select className={sel} value={f.vat_treatment} onChange={(e) => set("vat_treatment", e.target.value)}>{Object.entries(TREAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-              <Field label="Classification" hint="pt.f.class"><select className={sel} value={f.classification} onChange={(e) => set("classification", e.target.value)}>{Object.entries(CLASS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-              <Field label="Payment Type" hint="pt.f.pay"><select className={sel} value={f.payment_type} onChange={(e) => set("payment_type", e.target.value)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="due">Due</option></select></Field>
-            </div>
-            <Field label="VAT Rate (%)" hint="pt.f.rate"><Input inputMode="decimal" disabled={f.vat_treatment !== "standard"} value={f.vat_treatment === "standard" ? f.rate : "0"} onChange={(e) => set("rate", e.target.value.replace(/[^\d.]/g, ""))} /></Field>
-            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/50 p-2 text-center text-[11px]">
-              <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Before Tax<FeatureHint id="pt.f.before" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.net)}</div></div>
-              <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">VAT Amount<FeatureHint id="pt.f.vatamt" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.vat)}</div></div>
-              <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">After Tax<FeatureHint id="pt.f.after" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.gross)}</div></div>
-            </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recoverable} onChange={(e) => set("recoverable", e.target.checked)} />Input VAT is recoverable<FeatureHint id="pt.f.rec" /></label>
-          </>}
-          <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button disabled={m.isPending} onClick={() => m.mutate()}>Save</Button>
-          </div>
+    <div className="space-y-2.5 pt-2">
+      {kind === "purchase" && <>
+        <Field label="Company"><select className={sel} value={f.company_id} onChange={(e) => pickCompany(e.target.value)}><option value="">Choose…</option>{companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
+          <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
         </div>
-      </DialogContent>
-    </Dialog>
+        {f.supplier_vat_no && f.supplier_vat_no !== (curCo?.vat_number ?? "") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.save_vat} onChange={(e) => set("save_vat", e.target.checked)} />Save this VAT number for {curCo?.name ?? "this company"}<FeatureHint id="pt.f.savevat" /></label>}
+        <Field label="Tax Invoice Date" hint="pt.f.invdate"><Input type="date" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
+      </>}
+      <Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>
+      {kind === "purchase" && <>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="VAT Calculation Type" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
+          <Field label="VAT Treatment" hint="pt.f.treat"><select className={sel} value={f.vat_treatment} onChange={(e) => set("vat_treatment", e.target.value)}>{Object.entries(TREAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Classification" hint="pt.f.class"><select className={sel} value={f.classification} onChange={(e) => set("classification", e.target.value)}>{Object.entries(CLASS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+          <Field label="Payment Type" hint="pt.f.pay"><select className={sel} value={f.payment_type} onChange={(e) => set("payment_type", e.target.value)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="due">Due</option></select></Field>
+        </div>
+        <Field label="VAT Rate (%)" hint="pt.f.rate"><Input inputMode="decimal" disabled={f.vat_treatment !== "standard"} value={f.vat_treatment === "standard" ? f.rate : "0"} onChange={(e) => set("rate", e.target.value.replace(/[^\d.]/g, ""))} /></Field>
+        <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/50 p-2 text-center text-[11px]">
+          <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Before Tax<FeatureHint id="pt.f.before" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.net)}</div></div>
+          <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">VAT Amount<FeatureHint id="pt.f.vatamt" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.vat)}</div></div>
+          <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">After Tax<FeatureHint id="pt.f.after" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.gross)}</div></div>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recoverable} onChange={(e) => set("recoverable", e.target.checked)} />Input VAT is recoverable<FeatureHint id="pt.f.rec" /></label>
+      </>}
+      <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+      <div className="flex justify-end gap-2 pt-1">
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button disabled={m.isPending} onClick={() => m.mutate()}>Save</Button>
+      </div>
+    </div>
   );
 }
 
-function VerificationTab({ shopId, date }: { shopId: string; date: string }) {
+/** Filtered Daily Entries statement share — same flow as Purchaser Management (format pick, native share, download fallback). */
+function usePtShare() {
+  const [pickFmt, setPickFmt] = useState<{ inp: PdfInput; base: string } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [ready, setReady] = useState<{ files: File[]; base: string; unsupported: boolean; summary: string } | null>(null);
+  const shareFiles = async (files: File[], base: string) => {
+    try { await (navigator as any).share({ files, title: base }); setReady(null); }
+    catch (e: any) { if (e?.name === "AbortError") { setReady(null); return; } throw e; }
+  };
+  const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
+    setPickFmt(null); setSharing(true);
+    try {
+      const files = fmt === "pdf"
+        ? [new File([buildPmPdf(job.inp)], `${job.base}.pdf`, { type: "application/pdf" })]
+        : (await statementImages(job.inp, job.inp.subtitle ?? job.base, job.base.split("_").pop() ?? "", job.base)).map((f, i, a) => new File([f], a.length > 1 ? `${job.base} - ${i + 1}.png` : `${job.base}.png`, { type: "image/png" }));
+      const nav: any = navigator;
+      const summary = [job.base, ...job.inp.summary.map(([k, v]) => `${k}: ${v}`)].join("\n");
+      if (!nav.canShare?.({ files })) { setReady({ files, base: job.base, unsupported: true, summary }); return; }
+      try { await shareFiles(files, job.base); }
+      catch (e: any) { if (e?.name === "NotAllowedError") setReady({ files, base: job.base, unsupported: false, summary }); else throw e; }
+    } catch (e: any) { toast.error(`Could not create the file: ${e?.message ?? e}`); }
+    finally { setSharing(false); }
+  };
+  const dialogs = <>
+    <Dialog open={!!pickFmt} onOpenChange={(o) => !o && setPickFmt(null)}>
+      <DialogContent className="max-w-xs">
+        <DialogHeader><DialogTitle>Share {pickFmt?.base}</DialogTitle></DialogHeader>
+        <div className="grid gap-2">
+          <Button onClick={() => pickFmt && runShare(pickFmt, "pdf")}><Share2 className="h-4 w-4" />Share as PDF<FeatureHint id="pt.d.share" /></Button>
+          <Button variant="outline" onClick={() => pickFmt && runShare(pickFmt, "images")}><FileImage className="h-4 w-4" />Share as Images<FeatureHint id="pt.d.share" /></Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={!!ready} onOpenChange={(o) => !o && setReady(null)}>
+      <DialogContent className="max-w-xs">
+        <DialogHeader><DialogTitle>{ready?.base}</DialogTitle></DialogHeader>
+        {ready?.unsupported ? <>
+          <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
+          <div className="grid gap-2">
+            <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>
+            <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
+          </div>
+        </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now</Button>}
+      </DialogContent>
+    </Dialog>
+  </>;
+  return { start: (job: { inp: PdfInput; base: string }) => setPickFmt(job), sharing, dialogs };
+}
+
+function VerificationTab({ shopId, date, onDate }: { shopId: string; date: string; onDate: (d: string) => void }) {
   const qc = useQueryClient();
   const { data = [], isLoading } = useEntries(shopId, date);
   const list = data.filter((e) => e.entry_type === "purchase");
@@ -252,15 +474,12 @@ function VerificationTab({ shopId, date }: { shopId: string; date: string }) {
     if (n) upd.mutate({ id: e.id, status: "rejected", notes: e.notes ? `${e.notes} | Rejected: ${n}` : `Rejected: ${n}` });
   };
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 pb-8">
+      <QuickDates date={date} onPick={onDate} />
       <div className="flex items-center gap-1 text-sm font-semibold">Purchases to verify<FeatureHint id="pt.verify" /></div>
-      {isLoading ? <div className="h-24 animate-pulse rounded-2xl bg-muted" /> : list.length === 0
-        ? <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No purchases for this shop and date.</div>
-        : list.map((e) => <EntryRow key={e.id} e={e} actions={e.status === "pending" && (
-          <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" className="h-7" onClick={() => reject(e)}><X className="mr-1 h-3.5 w-3.5" />Reject</Button>
-            <Button size="sm" className="h-7" onClick={() => upd.mutate({ id: e.id, status: "verified" })}><Check className="mr-1 h-3.5 w-3.5" />Verify</Button>
-          </div>)} />)}
+      {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div> : list.length === 0
+        ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No purchases for this shop and date.</div>
+        : <div className="space-y-1.5">{list.map((e) => <PtEntryCard key={e.id} e={e} onVerify={(x) => upd.mutate({ id: x.id, status: "verified" })} onReject={reject} />)}</div>}
     </div>
   );
 }
@@ -270,4 +489,3 @@ function CompaniesTab() {
   const keys = useMemo(() => new Set(acc?.keys ?? []), [acc]);
   return <CompaniesPanel keys={keys} />;
 }
-
