@@ -22,3 +22,9 @@ export function summarizeTax(rows: TaxEntry[]) {
   s.cashRemaining = s.cashIn - s.cashOut;
   return s;
 }
+
+/** Client preview of the DB VAT math (pt_entries_compute): integer halalas, half-up rounding. */
+export function computeVat(entered: number, mode: "inclusive" | "exclusive", rateBp: number) {
+  if (mode === "inclusive") { const net = Math.round((entered * 10000) / (10000 + rateBp)); return { net, vat: entered - net, gross: entered }; }
+  const vat = Math.round((entered * rateBp) / 10000); return { net: entered, vat, gross: entered + vat };
+}

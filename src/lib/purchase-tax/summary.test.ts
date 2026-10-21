@@ -24,3 +24,10 @@ describe("summarizeTax", () => {
     expect(s.cashRemaining).toBe(38500);
   });
 });
+
+import { computeVat as cv } from "./summary";
+describe("computeVat", () => {
+  it("exclusive 1,000 at 15% → VAT 150, after tax 1,150", () => expect(cv(100000, "exclusive", 1500)).toEqual({ net: 100000, vat: 15000, gross: 115000 }));
+  it("inclusive 1,150 at 15% → before tax 1,000, VAT 150", () => expect(cv(115000, "inclusive", 1500)).toEqual({ net: 100000, vat: 15000, gross: 115000 }));
+  it("zero rate adds no VAT", () => expect(cv(5000, "exclusive", 0)).toEqual({ net: 5000, vat: 0, gross: 5000 }));
+});
