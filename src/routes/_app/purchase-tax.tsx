@@ -220,7 +220,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
     const base = `PT_Daily_${safeName(shopName || "Shop")}_${date}`;
     const inp: PdfInput = {
       title: "Purchase Tax Daily Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
-      summary: [["Entries", String(entries.length)], ["Cash Received", formatSAR(inSum)], ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
+      summary: [["Entries", String(entries.length)], ["Cash Received", formatSAR(inSum)], ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due") + paySum("partial"))]],
       head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
       body: entries.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.payment_type?.toUpperCase() ?? "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
       fileName: `${base}.pdf`,
@@ -706,7 +706,7 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
     const base = `PT_Verification_${safeName(shopName || "Shop")}_${date}`;
     const inp: PdfInput = {
       title: "Purchase Tax Verification Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
-      summary: [["Entries", String(list.length)], ["Verified", String(list.filter((e) => e.status === "verified").length)], ["Pending", String(list.filter((e) => e.status === "pending").length)], ["Cash Received", formatSAR(inSum)], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
+      summary: [["Entries", String(list.length)], ["Verified", String(list.filter((e) => e.status === "verified").length)], ["Pending", String(list.filter((e) => e.status === "pending").length)], ["Cash Received", formatSAR(inSum)], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due") + paySum("partial"))]],
       head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
       body: list.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.payment_type?.toUpperCase() ?? "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
       fileName: `${base}.pdf`,
