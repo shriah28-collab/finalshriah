@@ -638,19 +638,24 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             </div>
           </CollapsibleContent>
         </Collapsible>
-        <section className="space-y-2" aria-label="Payment Breakdown">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <h3 className="text-xs font-semibold">Payment Breakdown<FeatureHint id="pt.f.pay" /></h3>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{paymentError ? "Check amounts" : payment.status}</span>
+        <section className="space-y-2" aria-label="Payment">
+          <h3 className="text-xs font-semibold">Payment Type<FeatureHint id="pt.f.pay" /></h3>
+          <div role="radiogroup" aria-label="Payment Type" className="grid grid-cols-4 gap-1.5">
+            {(["cash", "bank", "due", "split"] as const).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={payMode === k} onClick={() => pickMode(k)}
+                className={cn("h-9 rounded-full border text-xs font-semibold capitalize transition-colors", payMode === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-muted")}>{k}</button>
+            ))}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Cash Paid (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Paid (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
-            <Field label="Bank Paid (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Paid (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
+          {payMode === "split" && <div className="grid grid-cols-2 gap-2">
+            <Field label="Cash Amount (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Amount (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
+            <Field label="Bank Amount (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Amount (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
+          </div>}
+          <div className={cn("grid grid-cols-3 gap-1.5 rounded-lg px-2 py-1.5 text-center text-[11px]", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10")}>
+            <div><div className="text-muted-foreground">Cash Paid</div><output aria-label="Cash Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.cash)}</output></div>
+            <div><div className="text-muted-foreground">Bank Paid</div><output aria-label="Bank Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.bank)}</output></div>
+            <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Remaining Due<FeatureHint id="pt.f.remainingdue" /></div><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output></div>
           </div>
-          <div className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>
-            <span>Remaining Due (SAR)<FeatureHint id="pt.f.remainingdue" /></span><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output>
-          </div>
-          {paymentError && <p id="pt-payment-error" role="alert" className="text-xs text-destructive">{paymentError}</p>}
+          {paymentError && <p role="alert" className="text-xs text-destructive">{paymentError}</p>}
           {(bankC ?? 0) > 0 && <Collapsible>
             <CollapsibleTrigger asChild><Button type="button" variant="ghost" className="h-7 w-full justify-between px-0 text-xs text-muted-foreground">Bank details (optional)<ChevronDown className="h-3.5 w-3.5" /></Button></CollapsibleTrigger>
             <CollapsibleContent className="space-y-2 pt-1">
