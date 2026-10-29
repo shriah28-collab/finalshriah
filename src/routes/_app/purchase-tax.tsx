@@ -27,6 +27,7 @@ import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purc
 import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchaser/money";
 import { computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
 import { parsePayment, paymentBreakdown, paymentsForEntry, paymentSummary } from "@/lib/purchase-tax/payments";
+import { AttachmentPicker, SavedAttachments, uploadAttachments, type PendingImage } from "@/components/purchase-tax/invoice-attachments";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
 
 export const Route = createFileRoute("/_app/purchase-tax")({
@@ -382,6 +383,7 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
       ["VAT amount", formatSAR(e.vat_halalas), "pt.f.vatamt"],
       ["After tax", formatSAR(e.gross_halalas), "pt.f.after"],
       ["Recoverable", e.recoverable ? "Yes" : "No", "pt.f.rec"],
+      ["Attachments", <SavedAttachments entryId={e.id} />],
     ] as [string, ReactNode, string?][]) : []),
     ...(e.notes ? [["Note", e.notes] as [string, ReactNode, string?]] : []),
   ];
@@ -609,6 +611,9 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false, cash: (paymentsForEntry(edit).cash / 100).toFixed(2), bank: (paymentsForEntry(edit).bank / 100).toFixed(2), bank_payment_method: edit.bank_payment_method ?? "", bank_account: edit.bank_account ?? "", bank_reference: edit.bank_reference ?? "",
   } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false, cash: "", bank: "", bank_payment_method: "", bank_account: "", bank_reference: "" });
   const [vatOpen, setVatOpen] = useState(false);
+  const [atts, setAtts] = useState<PendingImage[]>([]);
+  const [upProg, setUpProg] = useState<number | null>(null);
+  const [invErr, setInvErr] = useState(false);
   const [payMode, setPayMode] = useState<PayMode>(() => {
     if (!edit) return "cash";
     const p = paymentsForEntry(edit);
@@ -631,6 +636,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
   const m = useMutation({
     mutationFn: async () => {
       if (kind === "purchase" && !f.company_id) { reveal("pt-f-company"); throw new Error("Choose a company"); }
+      if (kind === "purchase" && !f.invoice_no.trim()) { setInvErr(true); reveal("pt-f-invoice"); throw new Error("Tax Invoice Number is required."); }
       const amt = parseSAR(f.amount);
       if (!amt) { reveal("pt-f-amount"); throw new Error("Enter a valid amount (up to 2 decimals)"); }
       const row: any = { shop_id: shopId, entry_date: date, entry_type: kind, entered_halalas: amt, notes: f.notes || null };
@@ -645,8 +651,14 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         row.bank_reference = (bankC ?? 0) > 0 ? f.bank_reference.trim() || null : null;
         Object.assign(row, { company_id: f.company_id, amount_mode: f.amount_mode, vat_treatment: f.vat_treatment, classification: f.classification, recoverable: f.recoverable, payment_type: payment.type, supplier_vat_no: f.supplier_vat_no.trim() || null, invoice_no: f.invoice_no.trim() || null, invoice_date: f.invoice_date || null });
       }
-      const { error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id) : await sb.from("pt_entries").insert(row);
-      if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
+      const { data: saved, error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id).select("id").single() : await sb.from("pt_entries").insert(row).select("id").single();
+      if (error) throw error.code === "23505" ? new Error("This supplier already has a purchase with this Tax Invoice Number") : error;
+      if (kind === "purchase" && atts.length) {
+        setUpProg(0);
+        try { await uploadAttachments(saved.id, atts, setUpProg); }
+        catch (e) { qc.invalidateQueries({ queryKey: ["pt"] }); onClose(); throw e; }
+        finally { setUpProg(null); }
+      }
     },
     onSuccess: () => { toast.success(edit ? "Entry updated" : "Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
     onError: err,
@@ -659,7 +671,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         <div id="pt-f-company"><Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Supplier profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
-          <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
+          <div id="pt-f-invoice" className="min-w-0"><Field label="Tax Invoice Number *" hint="pt.f.invoice"><Input value={f.invoice_no} aria-required="true" aria-invalid={invErr} className={cn(invErr && "border-destructive focus-visible:ring-destructive")} onChange={(e) => { set("invoice_no", e.target.value); if (e.target.value.trim()) setInvErr(false); }} /></Field>{invErr && <p role="alert" className="mt-1 text-[11px] text-destructive">Tax Invoice Number is required.</p>}</div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Tax Invoice Date" hint="pt.f.invdate"><InvoiceDatePicker value={f.invoice_date} onChange={(v) => set("invoice_date", v)} /></Field>
@@ -716,13 +728,14 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
           <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">After Tax<FeatureHint id="pt.f.after" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.gross)}</div></div>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recoverable} onChange={(e) => set("recoverable", e.target.checked)} />Input VAT is recoverable<FeatureHint id="pt.f.rec" /></label>
+        <AttachmentPicker items={atts} onChange={setAtts} disabled={m.isPending} />
       </>}
       <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
     </div>
     <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
       <Button className="h-14 w-full rounded-xl text-base font-semibold active:scale-[0.99]" disabled={m.isPending || (kind === "purchase" && !!paymentError)} onClick={() => { if (!m.isPending) m.mutate(); }}>
         {m.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Save className="mr-2 h-5 w-5" />}
-        {m.isPending ? "Saving…" : edit ? "Save Changes" : kind === "purchase" ? "Save Purchase" : "Save"}
+        {m.isPending ? (upProg != null ? `Uploading ${upProg}/${atts.length}…` : "Saving…") : edit ? "Save Changes" : kind === "purchase" ? "Save Purchase" : "Save"}
       </Button>
     </div>
     </>
