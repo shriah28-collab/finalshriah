@@ -4,7 +4,7 @@
 - [x] New-only Registered VAT default, required indicator and existing conditional validation.
 - [x] Compact translation buttons with unchanged direction and safeguards.
 - [x] Single-open sections with preserved values and validation navigation.
-- [ ] Validate save/edit, section behavior and mobile layout; run supplier tests.
+- [x] 19 supplier tests pass; real save/edit readback, both live translations, five single-open sections, retained values, hidden-error focus and mobile/desktop screenshots verified; test supplier removed. Build OK. Physical phone keyboard behavior remains untested.
 
 ## Purchase Tax Management — Redesign Add Company (supplier form) — DONE
 Spec: /mnt/user-uploads/Purchase_Tax_Management_-_Redesign_Add_Company_pasted.md
