@@ -25,6 +25,7 @@ import { ReasonDialog } from "@/components/purchaser/ledger-dialogs";
 import { buildPmPdf, safeName, statementImages, type PdfInput } from "@/lib/purchaser/reports";
 import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchaser/money";
 import { computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
+import { parsePayment, paymentBreakdown, paymentsForEntry, paymentSummary } from "@/lib/purchase-tax/payments";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
 
 export const Route = createFileRoute("/_app/purchase-tax")({
@@ -206,7 +207,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
     const term = q.trim().toLowerCase();
     return (data ?? [])
       .filter((e) => f.sub === "all" || e.entry_type === f.sub)
-      .filter((e) => !f.pay || e.payment_type === f.pay)
+      .filter((e) => !f.pay || (f.pay === "cash" ? paymentsForEntry(e).cash > 0 : f.pay === "bank" ? paymentsForEntry(e).bank > 0 : paymentsForEntry(e).outstanding > 0))
       .filter((e) => !f.status || e.status === f.status)
       .filter((e) => !term || [e.purchaser_companies?.name, e.invoice_no, e.supplier_vat_no, e.notes].filter(Boolean).join(" ").toLowerCase().includes(term))
       .sort((a, b) => f.sort === "old" ? a.created_at.localeCompare(b.created_at) : f.sort === "high" ? b.gross_halalas - a.gross_halalas : f.sort === "low" ? a.gross_halalas - b.gross_halalas : b.created_at.localeCompare(a.created_at));
@@ -215,15 +216,15 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
 
   const openShare = () => {
     if (!entries.length) { toast.message("No transactions found for the selected filters."); return; }
-    const paySum = (t: string) => entries.filter((e) => e.entry_type === "purchase" && e.status !== "rejected" && e.payment_type === t).reduce((a, e) => a + Number(e.gross_halalas), 0);
+    const paySum = (t: "cash" | "bank" | "due") => entries.filter((e) => e.entry_type === "purchase" && e.status !== "rejected").reduce((a, e) => a + paymentsForEntry(e)[t], 0);
     const inSum = entries.filter((e) => e.entry_type === "cash_in" && e.status !== "rejected").reduce((a, e) => a + Number(e.gross_halalas), 0);
     const filters = [f.sub !== "all" ? `Type: ${f.sub === "purchase" ? "Purchases" : "Cash Received"}` : "", f.pay ? `Payment: ${f.pay.toUpperCase()}` : "", f.status ? `Status: ${f.status}` : "", q ? `Search: "${q}"` : "", `Sort: ${SORTS.find((x) => x[0] === f.sort)?.[1]}`].filter(Boolean) as string[];
     const base = `PT_Daily_${safeName(shopName || "Shop")}_${date}`;
     const inp: PdfInput = {
       title: "Purchase Tax Daily Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
-      summary: [["Entries", String(entries.length)], ["Cash Received", formatSAR(inSum)], ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due") + paySum("partial"))]],
+      summary: [["Entries", String(entries.length)], ["Cash Received", formatSAR(inSum)], ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
       head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
-      body: entries.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.payment_type?.toUpperCase() ?? "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
+      body: entries.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.entry_type === "purchase" ? paymentSummary(e) : "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
       fileName: `${base}.pdf`,
     };
     share.start({ inp, base });
@@ -235,13 +236,13 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
       title: `Purchase Tax Entry — ${KIND_META[e.entry_type].label}`, subtitle: `Business date ${e.entry_date ?? date} · Shop: ${shopName}`, filters: [],
       summary: [
         ["Type", KIND_META[e.entry_type].label],
-        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"] as [string, string], ["Payment", (e.payment_type ?? "").toUpperCase()] as [string, string], ["VAT", formatSAR(e.vat_halalas)] as [string, string]] : []),
+        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"] as [string, string], ["Payment", paymentSummary(e)] as [string, string], ["VAT", formatSAR(e.vat_halalas)] as [string, string]] : []),
         ["Amount", formatSAR(e.gross_halalas)], ["Status", e.status],
       ],
       head: ["Field", "Value"], rightCols: [],
       body: [
         ["Time", formatPmTime(e.created_at)],
-        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"], ["Invoice", e.invoice_no || "—"], ["Supplier VAT", e.supplier_vat_no || "—"], ["Before tax", formatSAR(e.net_halalas)], ["VAT", formatSAR(e.vat_halalas)]] : []),
+        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"], ["Invoice", e.invoice_no || "—"], ["Supplier VAT", e.supplier_vat_no || "—"], ["Before tax", formatSAR(e.net_halalas)], ["VAT", formatSAR(e.vat_halalas)], ["Cash Paid", formatSAR(paymentsForEntry(e).cash)], ["Bank Paid", formatSAR(paymentsForEntry(e).bank)], ["Original Due", formatSAR(paymentsForEntry(e).due)], ["Outstanding Due", formatSAR(paymentsForEntry(e).outstanding)]] : []),
         ["Amount", formatSAR(e.gross_halalas)], ["Status", e.status], ...(e.notes ? [["Note", e.notes]] : []),
       ],
       fileName: `${base}.pdf`,
@@ -361,7 +362,14 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
     ["Status", <span className="capitalize">{e.status}</span>, "pt.entry.status"],
     ...(e.entry_type === "purchase" ? ([
       ["Company", e.purchaser_companies?.name ?? "—"],
-      ["Payment", e.payment_type?.toUpperCase() ?? "—", "pt.f.pay"],
+      ["Payment Status", paymentsForEntry(e).status, "pt.f.pay"],
+      ["Cash Paid", formatSAR(paymentsForEntry(e).cash), "pt.f.cashpaid"],
+      ["Bank Paid", formatSAR(paymentsForEntry(e).bank), "pt.f.bankpaid"],
+      ["Original Due", formatSAR(e.original_due_halalas ?? paymentsForEntry(e).due), "pt.f.remainingdue"],
+      ["Outstanding Due", formatSAR(paymentsForEntry(e).outstanding), "pt.f.remainingdue"],
+      ...(e.bank_payment_method ? [["Bank Payment Method", e.bank_payment_method]] : []),
+      ...(e.bank_account ? [["Bank Account", e.bank_account]] : []),
+      ...(e.bank_reference ? [["Transaction Reference", e.bank_reference]] : []),
       ["Supplier VAT No.", e.supplier_vat_no || "—", "pt.f.vatno"],
       ["Tax invoice", e.invoice_no || "—", "pt.f.invoice"],
       ["Invoice date", e.invoice_date || "—", "pt.f.invdate"],
@@ -551,10 +559,10 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
   const { data: companies = [] } = useCompanies();
   const [f, setF] = useState(() => edit ? {
     company_id: edit.company_id ?? "", amount: ((edit.entered_halalas ?? 0) / 100).toFixed(2), amount_mode: edit.amount_mode ?? "inclusive",
-    vat_treatment: edit.vat_treatment, classification: edit.classification, recoverable: edit.recoverable, payment_type: edit.payment_type ?? "cash",
+    vat_treatment: edit.vat_treatment, classification: edit.classification, recoverable: edit.recoverable,
     supplier_vat_no: edit.supplier_vat_no ?? "", invoice_no: edit.invoice_no ?? "", invoice_date: edit.invoice_date ?? date, notes: edit.notes ?? "",
-    rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false, paid: edit.payment_type === "partial" ? ((Number((edit as any).paid_halalas) || 0) / 100).toFixed(2) : "",
-  } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false, paid: "" });
+    rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false, cash: (paymentsForEntry(edit).cash / 100).toFixed(2), bank: (paymentsForEntry(edit).bank / 100).toFixed(2), bank_payment_method: edit.bank_payment_method ?? "", bank_account: edit.bank_account ?? "", bank_reference: edit.bank_reference ?? "",
+  } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false, cash: "", bank: "", bank_payment_method: "", bank_account: "", bank_reference: "" });
   const [vatOpen, setVatOpen] = useState(false);
   const pickCompany = (id: string) => { const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
@@ -562,10 +570,9 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
   const calc = computeVat(amtC, f.amount_mode as any, rateBp);
   const curCo: any = companies.find((x) => x.id === f.company_id);
   const set = (k: keyof typeof f, v: any) => setF((p) => ({ ...p, [k]: v }));
-  const isPartial = f.payment_type === "partial";
-  const paidC = f.paid.trim() === "" ? null : parseSAR(f.paid);
-  const paidErr = !isPartial ? null : f.paid.trim() === "" ? null : paidC == null ? "Enter a valid amount (up to 2 decimals)" : paidC < 0 ? "Paid amount cannot be negative" : paidC > calc.gross ? "Paid amount cannot exceed Purchase After Tax" : null;
-  const remainingC = Math.max(0, calc.gross - (paidC ?? 0));
+  const cashC = parsePayment(f.cash), bankC = parsePayment(f.bank);
+  const payment = paymentBreakdown(calc.gross, cashC ?? 0, bankC ?? 0);
+  const paymentError = cashC == null ? "Cash Paid must be zero or a positive amount with up to 2 decimals." : bankC == null ? "Bank Paid must be zero or a positive amount with up to 2 decimals." : !payment.valid ? "Total Paid cannot exceed Purchase After Tax. Check Cash Paid and Bank Paid." : null;
   const m = useMutation({
     mutationFn: async () => {
       const amt = parseSAR(f.amount);
@@ -575,12 +582,13 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
         if (!f.company_id) throw new Error("Choose a company");
         if (f.vat_treatment === "standard" && (!(rateBp > 0) || rateBp > 10000)) { setVatOpen(true); throw new Error("VAT rate must be above 0 and at most 100%"); }
         row.vat_rate_bp = rateBp;
-        if (f.payment_type === "partial") {
-          if (f.paid.trim() === "" || paidC == null) throw new Error("Enter the paid amount");
-          if (paidErr) throw new Error(paidErr);
-        }
-        row.paid_halalas = f.payment_type === "partial" ? paidC : null;
-        Object.assign(row, { company_id: f.company_id, amount_mode: f.amount_mode, vat_treatment: f.vat_treatment, classification: f.classification, recoverable: f.recoverable, payment_type: f.payment_type, supplier_vat_no: f.supplier_vat_no.trim() || null, invoice_no: f.invoice_no.trim() || null, invoice_date: f.invoice_date || null });
+        if (paymentError) throw new Error(paymentError);
+        row.cash_paid_halalas = cashC;
+        row.bank_paid_halalas = bankC;
+        row.bank_payment_method = (bankC ?? 0) > 0 ? f.bank_payment_method.trim() || null : null;
+        row.bank_account = (bankC ?? 0) > 0 ? f.bank_account.trim() || null : null;
+        row.bank_reference = (bankC ?? 0) > 0 ? f.bank_reference.trim() || null : null;
+        Object.assign(row, { company_id: f.company_id, amount_mode: f.amount_mode, vat_treatment: f.vat_treatment, classification: f.classification, recoverable: f.recoverable, payment_type: payment.type, supplier_vat_no: f.supplier_vat_no.trim() || null, invoice_no: f.invoice_no.trim() || null, invoice_date: f.invoice_date || null });
       }
       const { error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id) : await sb.from("pt_entries").insert(row);
       if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
@@ -620,21 +628,28 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             </div>
           </CollapsibleContent>
         </Collapsible>
-        <Field label="Payment Type" hint="pt.f.pay">
-          <div role="radiogroup" aria-label="Payment Type" className="flex flex-wrap items-center gap-1.5">
-            {([["cash", "Cash"], ["bank", "Bank"], ["due", "Due"], ["partial", "Partial"]] as const).map(([v, l]) => (
-              <button key={v} type="button" role="radio" aria-checked={f.payment_type === v}
-                onClick={() => { if (f.payment_type === v) return; set("payment_type", v); if (v !== "partial") set("paid", ""); }}
-                className={cn("h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors", f.payment_type === v ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background text-foreground hover:bg-muted")}>{l}</button>
-            ))}
-            {isPartial && <Input inputMode="decimal" aria-label="Paid Amount (SAR)" placeholder="Paid Amount" className="h-9 w-32 rounded-full" value={f.paid} onChange={(e) => set("paid", e.target.value.replace(/[^\d.]/g, ""))} aria-invalid={!!paidErr} />}
+        <section className="space-y-2" aria-label="Payment Breakdown">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h3 className="text-xs font-semibold">Payment Breakdown<FeatureHint id="pt.f.pay" /></h3>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{paymentError ? "Check amounts" : payment.status}</span>
           </div>
-        </Field>
-        {isPartial && (
-          <p className={cn("text-[11px]", paidErr ? "text-destructive" : "text-muted-foreground")}>
-            {paidErr ?? <>Remaining <b className="tabular-nums text-foreground">SAR {(remainingC / 100).toFixed(2)}</b> · only the paid amount is taken from cash; the rest is recorded as due.</>}
-          </p>
-        )}
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Cash Paid (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Paid (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
+            <Field label="Bank Paid (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Paid (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
+          </div>
+          <div className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>
+            <span>Remaining Due (SAR)<FeatureHint id="pt.f.remainingdue" /></span><output aria-label="Remaining Due" className="font-semibold tabular-nums">{cashC == null || bankC == null ? "—" : formatSAR(payment.due)}</output>
+          </div>
+          {paymentError && <p id="pt-payment-error" role="alert" className="text-xs text-destructive">{paymentError}</p>}
+          {(bankC ?? 0) > 0 && <Collapsible>
+            <CollapsibleTrigger asChild><Button type="button" variant="ghost" className="h-7 w-full justify-between px-0 text-xs text-muted-foreground">Bank details (optional)<ChevronDown className="h-3.5 w-3.5" /></Button></CollapsibleTrigger>
+            <CollapsibleContent className="space-y-2 pt-1">
+              <Field label="Bank Payment Method"><Input value={f.bank_payment_method} onChange={(e) => set("bank_payment_method", e.target.value)} /></Field>
+              <Field label="Bank Account"><Input value={f.bank_account} onChange={(e) => set("bank_account", e.target.value)} /></Field>
+              <Field label="Transaction Reference"><Input value={f.bank_reference} onChange={(e) => set("bank_reference", e.target.value)} /></Field>
+            </CollapsibleContent>
+          </Collapsible>}
+        </section>
         <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/50 p-2 text-center text-[11px]">
           <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Before Tax<FeatureHint id="pt.f.before" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.net)}</div></div>
           <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">VAT Amount<FeatureHint id="pt.f.vatamt" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.vat)}</div></div>
@@ -645,7 +660,7 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
       <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button disabled={m.isPending} onClick={() => m.mutate()}>{edit ? "Save Changes" : "Save"}</Button>
+        <Button disabled={m.isPending || (kind === "purchase" && !!paymentError)} onClick={() => m.mutate()}>{edit ? "Save Changes" : "Save"}</Button>
       </div>
     </div>
   );
@@ -782,7 +797,7 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
       title: "Purchase Tax Verification Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
       summary: [["Entries", String(list.length)], ["Verified", String(list.filter((e) => e.status === "verified").length)], ["Pending", String(list.filter((e) => e.status === "pending").length)], ["Cash Received", formatSAR(inSum)], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due") + paySum("partial"))]],
       head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
-      body: list.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.payment_type?.toUpperCase() ?? "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
+      body: list.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.entry_type === "purchase" ? paymentSummary(e) : "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
       fileName: `${base}.pdf`,
     };
     share.start({ inp, base });
