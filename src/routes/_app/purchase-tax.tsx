@@ -51,7 +51,7 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
 const err = (e: any) => toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, ""));
 const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
 const CLASS: Record<string, string> = { domestic: "Domestic", import: "Import", reverse_charge: "Reverse charge" };
-const PAY_TONE: Record<string, string> = { cash: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", bank: "bg-sky-500/10 text-sky-700 dark:text-sky-400", due: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+const PAY_TONE: Record<string, string> = { cash: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", bank: "bg-sky-500/10 text-sky-700 dark:text-sky-400", due: "bg-amber-500/15 text-amber-700 dark:text-amber-400", partial: "bg-violet-500/10 text-violet-700 dark:text-violet-400" };
 const KIND_META = {
   cash_in: { label: "Cash Received", icon: ArrowDownCircle, tone: "text-emerald-600 bg-emerald-500/10" },
   purchase: { label: "Purchase", icon: PackagePlus, tone: "text-orange-600 bg-orange-500/10" },
