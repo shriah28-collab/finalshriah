@@ -564,15 +564,25 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
     rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false, cash: (paymentsForEntry(edit).cash / 100).toFixed(2), bank: (paymentsForEntry(edit).bank / 100).toFixed(2), bank_payment_method: edit.bank_payment_method ?? "", bank_account: edit.bank_account ?? "", bank_reference: edit.bank_reference ?? "",
   } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false, cash: "", bank: "", bank_payment_method: "", bank_account: "", bank_reference: "" });
   const [vatOpen, setVatOpen] = useState(false);
+  const [payMode, setPayMode] = useState<PayMode>(() => {
+    if (!edit) return "cash";
+    const p = paymentsForEntry(edit);
+    if (p.cash > 0 && p.bank === 0 && p.due === 0) return "cash";
+    if (p.bank > 0 && p.cash === 0 && p.due === 0) return "bank";
+    if (p.cash === 0 && p.bank === 0) return "due";
+    return "split";
+  });
   const pickCompany = (id: string) => { const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
   const amtC = parseSAR(f.amount) ?? 0;
   const calc = computeVat(amtC, f.amount_mode as any, rateBp);
   const curCo: any = companies.find((x) => x.id === f.company_id);
   const set = (k: keyof typeof f, v: any) => setF((p) => ({ ...p, [k]: v }));
-  const cashC = parsePayment(f.cash), bankC = parsePayment(f.bank);
+  const cashC = payMode === "cash" ? calc.gross : payMode === "split" ? parsePayment(f.cash) : 0;
+  const bankC = payMode === "bank" ? calc.gross : payMode === "split" ? parsePayment(f.bank) : 0;
   const payment = paymentBreakdown(calc.gross, cashC ?? 0, bankC ?? 0);
-  const paymentError = cashC == null ? "Cash Paid must be zero or a positive amount with up to 2 decimals." : bankC == null ? "Bank Paid must be zero or a positive amount with up to 2 decimals." : !payment.valid ? "Total Paid cannot exceed Purchase After Tax. Check Cash Paid and Bank Paid." : null;
+  const paymentError = cashC == null ? "Cash Amount must be zero or a positive amount with up to 2 decimals." : bankC == null ? "Bank Amount must be zero or a positive amount with up to 2 decimals." : !payment.valid ? "Cash + Bank cannot exceed Purchase After Tax." : null;
+  const pickMode = (m: PayMode) => { setPayMode(m); if (m === "split") setF((p) => ({ ...p, cash: "", bank: "" })); };
   const m = useMutation({
     mutationFn: async () => {
       const amt = parseSAR(f.amount);
