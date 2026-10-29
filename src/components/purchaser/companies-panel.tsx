@@ -65,7 +65,8 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd }: {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, code or phone" className="h-10 rounded-full pl-9 pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pm.co.search" /></span>
         </div>
-        {canCreate && <Button className="h-10 rounded-full" onClick={() => setEdit("new")}><Plus className="mr-1 h-4 w-4" />Add<FeatureHint id="pm.company.add" className="ml-1 text-primary-foreground/70" /></Button>}
+        {canCreate && !hideAdd && <Button className="h-10 rounded-full" onClick={() => setEdit("new")}><Plus className="mr-1 h-4 w-4" />Add<FeatureHint id="pm.company.add" className="ml-1 text-primary-foreground/70" /></Button>}
+        {headerActions}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {(["all", "active", "inactive"] as Filter[]).map((f) => (
@@ -107,7 +108,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd }: {
         <CompanyPicker value={pick} onChange={setPick} />
       </div>
 
-      <CompanyDialog value={edit} onClose={() => setEdit(null)} />
+      {renderDialog ? renderDialog(edit, () => setEdit(null), setEdit) : <CompanyDialog value={edit} onClose={() => setEdit(null)} />}
     </div>
   );
 }
