@@ -554,6 +554,7 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
   );
 }
 
+type PayMode = "cash" | "bank" | "due" | "split";
 function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null }) {
   const qc = useQueryClient();
   const { data: companies = [] } = useCompanies();
@@ -564,15 +565,25 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
     rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false, cash: (paymentsForEntry(edit).cash / 100).toFixed(2), bank: (paymentsForEntry(edit).bank / 100).toFixed(2), bank_payment_method: edit.bank_payment_method ?? "", bank_account: edit.bank_account ?? "", bank_reference: edit.bank_reference ?? "",
   } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false, cash: "", bank: "", bank_payment_method: "", bank_account: "", bank_reference: "" });
   const [vatOpen, setVatOpen] = useState(false);
+  const [payMode, setPayMode] = useState<PayMode>(() => {
+    if (!edit) return "cash";
+    const p = paymentsForEntry(edit);
+    if (p.cash > 0 && p.bank === 0 && p.due === 0) return "cash";
+    if (p.bank > 0 && p.cash === 0 && p.due === 0) return "bank";
+    if (p.cash === 0 && p.bank === 0) return "due";
+    return "split";
+  });
   const pickCompany = (id: string) => { const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
   const amtC = parseSAR(f.amount) ?? 0;
   const calc = computeVat(amtC, f.amount_mode as any, rateBp);
   const curCo: any = companies.find((x) => x.id === f.company_id);
   const set = (k: keyof typeof f, v: any) => setF((p) => ({ ...p, [k]: v }));
-  const cashC = parsePayment(f.cash), bankC = parsePayment(f.bank);
+  const cashC = payMode === "cash" ? calc.gross : payMode === "split" ? parsePayment(f.cash) : 0;
+  const bankC = payMode === "bank" ? calc.gross : payMode === "split" ? parsePayment(f.bank) : 0;
   const payment = paymentBreakdown(calc.gross, cashC ?? 0, bankC ?? 0);
-  const paymentError = cashC == null ? "Cash Paid must be zero or a positive amount with up to 2 decimals." : bankC == null ? "Bank Paid must be zero or a positive amount with up to 2 decimals." : !payment.valid ? "Total Paid cannot exceed Purchase After Tax. Check Cash Paid and Bank Paid." : null;
+  const paymentError = cashC == null ? "Cash Amount must be zero or a positive amount with up to 2 decimals." : bankC == null ? "Bank Amount must be zero or a positive amount with up to 2 decimals." : !payment.valid ? "Cash + Bank cannot exceed Purchase After Tax." : null;
+  const pickMode = (m: PayMode) => { setPayMode(m); if (m === "split") setF((p) => ({ ...p, cash: "", bank: "" })); };
   const m = useMutation({
     mutationFn: async () => {
       const amt = parseSAR(f.amount);
@@ -628,19 +639,24 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             </div>
           </CollapsibleContent>
         </Collapsible>
-        <section className="space-y-2" aria-label="Payment Breakdown">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <h3 className="text-xs font-semibold">Payment Breakdown<FeatureHint id="pt.f.pay" /></h3>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{paymentError ? "Check amounts" : payment.status}</span>
+        <section className="space-y-2" aria-label="Payment">
+          <h3 className="text-xs font-semibold">Payment Type<FeatureHint id="pt.f.pay" /></h3>
+          <div role="radiogroup" aria-label="Payment Type" className="grid grid-cols-4 gap-1.5">
+            {(["cash", "bank", "due", "split"] as const).map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={payMode === k} onClick={() => pickMode(k)}
+                className={cn("h-9 rounded-full border text-xs font-semibold capitalize transition-colors", payMode === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-muted")}>{k}</button>
+            ))}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Cash Paid (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Paid (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
-            <Field label="Bank Paid (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Paid (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
+          {payMode === "split" && <div className="grid grid-cols-2 gap-2">
+            <Field label="Cash Amount (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Amount (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
+            <Field label="Bank Amount (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Amount (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
+          </div>}
+          <div className={cn("grid grid-cols-3 gap-1.5 rounded-lg px-2 py-1.5 text-center text-[11px]", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10")}>
+            <div><div className="text-muted-foreground">Cash Paid</div><output aria-label="Cash Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.cash)}</output></div>
+            <div><div className="text-muted-foreground">Bank Paid</div><output aria-label="Bank Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.bank)}</output></div>
+            <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Remaining Due<FeatureHint id="pt.f.remainingdue" /></div><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output></div>
           </div>
-          <div className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>
-            <span>Remaining Due (SAR)<FeatureHint id="pt.f.remainingdue" /></span><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output>
-          </div>
-          {paymentError && <p id="pt-payment-error" role="alert" className="text-xs text-destructive">{paymentError}</p>}
+          {paymentError && <p role="alert" className="text-xs text-destructive">{paymentError}</p>}
           {(bankC ?? 0) > 0 && <Collapsible>
             <CollapsibleTrigger asChild><Button type="button" variant="ghost" className="h-7 w-full justify-between px-0 text-xs text-muted-foreground">Bank details (optional)<ChevronDown className="h-3.5 w-3.5" /></Button></CollapsibleTrigger>
             <CollapsibleContent className="space-y-2 pt-1">
