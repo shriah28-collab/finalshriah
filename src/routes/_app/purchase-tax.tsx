@@ -17,7 +17,7 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SupplierFormDialog, SUPPLIER_TYPES, VAT_STATUSES } from "@/components/purchase-tax/supplier-form";
+import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { SupplierImportDialog, exportSuppliers } from "@/components/purchase-tax/supplier-import";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchaser/daily-entries";
@@ -524,10 +524,10 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0 shadow-lg">
+      <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()} className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0 shadow-lg">
         <div className="flex items-center gap-2 border-b px-2.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, Arabic name, VAT…" className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, Arabic name, VAT…" className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
             onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onChange(list[0].id); setOpen(false); setQ(""); } }} />
         </div>
         <div className="max-h-64 overflow-y-auto overscroll-contain p-1" role="listbox">
@@ -593,12 +593,6 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
     <div className="space-y-2.5 pt-2">
       {kind === "purchase" && <>
         <Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field>
-        {curCo && (curCo.supplier_type || curCo.vat_status) && (
-          <p className="flex items-center gap-1 rounded-lg bg-muted/50 px-2 py-1 text-[11px] text-muted-foreground">
-            {SUPPLIER_TYPES[curCo.supplier_type] ?? curCo.supplier_type}{curCo.vat_status ? ` · ${VAT_STATUSES[curCo.vat_status] ?? curCo.vat_status}` : ""}{curCo.vat_number ? ` · VAT ${curCo.vat_number}` : ""}
-            <FeatureHint id="pt.f.supplierinfo" />
-          </p>
-        )}
         <div className="grid grid-cols-2 gap-2">
           <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
           <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
@@ -626,15 +620,20 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             </div>
           </CollapsibleContent>
         </Collapsible>
-        <Field label="Payment Type" hint="pt.f.pay"><select className={sel} value={f.payment_type} onChange={(e) => set("payment_type", e.target.value)}><option value="cash">Cash</option><option value="bank">Bank</option><option value="due">Due</option><option value="partial">Partial</option></select></Field>
-        {isPartial && (
-          <div className="space-y-1">
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Paid Amount (SAR)"><Input inputMode="decimal" placeholder="0.00" value={f.paid} onChange={(e) => set("paid", e.target.value.replace(/[^\d.]/g, ""))} aria-invalid={!!paidErr} /></Field>
-              <Field label="Remaining (SAR)"><Input readOnly tabIndex={-1} className="bg-muted/50 tabular-nums" value={(remainingC / 100).toFixed(2)} /></Field>
-            </div>
-            {paidErr ? <p className="text-[11px] text-destructive">{paidErr}</p> : <p className="text-[11px] text-muted-foreground">Only the paid amount is taken from cash; the remaining amount is recorded as due.</p>}
+        <Field label="Payment Type" hint="pt.f.pay">
+          <div role="radiogroup" aria-label="Payment Type" className="flex flex-wrap items-center gap-1.5">
+            {([["cash", "Cash"], ["bank", "Bank"], ["due", "Due"], ["partial", "Partial"]] as const).map(([v, l]) => (
+              <button key={v} type="button" role="radio" aria-checked={f.payment_type === v}
+                onClick={() => { if (f.payment_type === v) return; set("payment_type", v); if (v !== "partial") set("paid", ""); }}
+                className={cn("h-9 rounded-full border px-3.5 text-xs font-semibold transition-colors", f.payment_type === v ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background text-foreground hover:bg-muted")}>{l}</button>
+            ))}
+            {isPartial && <Input inputMode="decimal" aria-label="Paid Amount (SAR)" placeholder="Paid Amount" className="h-9 w-32 rounded-full" value={f.paid} onChange={(e) => set("paid", e.target.value.replace(/[^\d.]/g, ""))} aria-invalid={!!paidErr} />}
           </div>
+        </Field>
+        {isPartial && (
+          <p className={cn("text-[11px]", paidErr ? "text-destructive" : "text-muted-foreground")}>
+            {paidErr ?? <>Remaining <b className="tabular-nums text-foreground">SAR {(remainingC / 100).toFixed(2)}</b> · only the paid amount is taken from cash; the rest is recorded as due.</>}
+          </p>
         )}
         <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/50 p-2 text-center text-[11px]">
           <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Before Tax<FeatureHint id="pt.f.before" /></div><div className="font-semibold tabular-nums">{formatSAR(calc.net)}</div></div>
