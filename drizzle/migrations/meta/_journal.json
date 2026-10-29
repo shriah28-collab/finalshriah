@@ -463,6 +463,13 @@
       "when": 1793290075705,
       "tag": "0065_pt_supplier_vat_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1793290216362,
+      "tag": "0066_scope_reads_by_shop_access",
+      "breakpoints": true
     }
   ]
 }
