@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Search, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Save, Search, CalendarDays, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
@@ -546,6 +547,50 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
             </button>
           ))}
         </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const ymdToDate = (v: string) => { const [y, m, d] = (v || "").split("-").map(Number); return y && m && d ? new Date(y, m - 1, d) : undefined; };
+const dateToYmd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Tax Invoice Date — modern calendar popover; value stays a plain YYYY-MM-DD string (no timezone shift). */
+function InvoiceDatePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const d = ymdToDate(value);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-left text-sm tabular-nums">
+          <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}` : "Select date"}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={12} className="w-auto rounded-2xl p-1 shadow-xl">
+        <Calendar mode="single" selected={d} defaultMonth={d} captionLayout="dropdown" startMonth={new Date(2020, 0)} endMonth={new Date(new Date().getFullYear() + 1, 11)}
+          className="[--cell-size:2.6rem]" onSelect={(x) => { if (x) { onChange(dateToYmd(x)); setOpen(false); } }} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+const VAT_MODES = [["inclusive", "Inclusive", "Purchase amount already includes VAT."], ["exclusive", "Exclusive", "VAT will be added to the purchase amount."]] as const;
+/** VAT Calculation Type — compact selection cards; picking one applies immediately and closes. */
+function VatModePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex h-9 w-full min-w-0 items-center justify-between gap-1 rounded-md border border-input bg-background px-2 text-left text-sm">
+          <span className="truncate">{value === "exclusive" ? "Exclusive" : "Inclusive"}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} className="w-72 max-w-[calc(100vw-24px)] space-y-1.5 rounded-2xl p-2 shadow-xl" role="radiogroup" aria-label="VAT Calculation Type">
+        {VAT_MODES.map(([k, l, sub]) => (
+          <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => { onChange(k); setOpen(false); }}
+            className={cn("flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors", value === k ? "border-primary bg-primary/5" : "border-border hover:bg-muted")}>
+            <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", value === k ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>{value === k && <Check className="h-3 w-3" />}</span>
+            <span className="min-w-0"><span className="block text-sm font-semibold">{l}</span><span className="block text-[11px] text-muted-foreground">{sub}</span></span>
+          </button>
+        ))}
       </PopoverContent>
     </Popover>
   );
