@@ -4,9 +4,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Translates a supplier/company name between English and Arabic for the
- * Purchase Tax Management supplier form. Uses the Lovable AI gateway.
- * Throws a clear error when the service is unavailable so the UI can show
- * an appropriate message instead of a fake translation.
+ * Purchase Tax Management supplier form. Uses the Lovable AI gateway
+ * (Responses API, default chat model). Throws a clear error when the
+ * service is unavailable so the UI can show a message instead of a fake
+ * translation.
  */
 export const translateSupplierName = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -21,35 +22,75 @@ export const translateSupplierName = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("Translation service is not configured.");
 
     const targetLang = data.target === "ar" ? "Arabic" : "English";
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "fetch" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
+        model: "openai/gpt-6-astra",
+        input: [
           {
             role: "system",
             content:
               "You translate company and supplier legal names between English and Arabic for Saudi business records. " +
-              "Return STRICT JSON only: {\"translation\": string}. Keep brand names recognizable; transliterate when there is no established translation. No prose, no markdown.",
+              "Keep brand names recognizable; transliterate when there is no established translation.",
           },
           { role: "user", content: `Translate this company name to ${targetLang}: ${data.text}` },
         ],
-        response_format: { type: "json_object" },
+        stream: true,
+        store: false,
+        reasoning: { effort: "low", summary: "auto" },
+        include: ["reasoning.encrypted_content"],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "translation",
+            strict: true,
+            schema: {
+              type: "object",
+              properties: { translation: { type: "string" } },
+              required: ["translation"],
+              additionalProperties: false,
+            },
+          },
+        },
       }),
     });
 
     if (res.status === 429) throw new Error("Translation is busy right now. Try again shortly.");
     if (res.status === 402) throw new Error("Translation service credits are exhausted.");
-    if (!res.ok) throw new Error(`Translation service is unavailable (${res.status}).`);
+    if (!res.ok || !res.body) throw new Error(`Translation service is unavailable (${res.status}).`);
 
-    const json = await res.json();
-    const content: string = json?.choices?.[0]?.message?.content ?? "{}";
+    // Consume the SSE stream and accumulate the output text.
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    let out = "";
+    let streamError: string | null = null;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const events = buf.split("\n\n");
+      buf = events.pop() ?? "";
+      for (const ev of events) {
+        const line = ev.split("\n").find((l) => l.startsWith("data:"));
+        if (!line) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const j = JSON.parse(payload);
+          if (j.type === "response.output_text.delta" && typeof j.delta === "string") out += j.delta;
+          else if (j.type === "response.failed" || j.type === "error") streamError = j.error?.message ?? j.message ?? "Translation failed.";
+        } catch { /* ignore partial chunks */ }
+      }
+    }
+    if (streamError) throw new Error(streamError);
+
     let parsed: any = {};
     try {
-      parsed = JSON.parse(content);
+      parsed = JSON.parse(out);
     } catch {
-      const m = content.match(/\{[\s\S]*\}/);
+      const m = out.match(/\{[\s\S]*\}/);
       parsed = m ? JSON.parse(m[0]) : {};
     }
     const translation = String(parsed?.translation ?? "").trim();
