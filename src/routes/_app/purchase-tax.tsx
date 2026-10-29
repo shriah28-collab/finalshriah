@@ -554,6 +554,7 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
   );
 }
 
+type PayMode = "cash" | "bank" | "due" | "split";
 function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null }) {
   const qc = useQueryClient();
   const { data: companies = [] } = useCompanies();
