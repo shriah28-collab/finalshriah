@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SupplierFormDialog, SUPPLIER_TYPES, VAT_STATUSES } from "@/components/purchase-tax/supplier-form";
 import { SupplierImportDialog, exportSuppliers } from "@/components/purchase-tax/supplier-import";
 import { PickSelect } from "@/components/purchaser/pick-select";
@@ -44,7 +45,7 @@ type Tab = "daily" | "verification" | "companies" | "ledger";
 const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: "daily", label: "Daily Entries", icon: ClipboardList },
   { key: "verification", label: "Verification", icon: ClipboardCheck },
-  { key: "companies", label: "Companies", icon: Building2 },
+  { key: "companies", label: "Suppliers", icon: Building2 },
   { key: "ledger", label: "Tax Ledger", icon: BookOpen },
 ];
 const err = (e: any) => toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, ""));
@@ -955,10 +956,18 @@ function CompaniesTab() {
     <CompaniesPanel
       keys={keys}
       hideAdd
+      supplierMode
       headerActions={<>
-        <Button variant="outline" className="h-10 shrink-0 rounded-full" onClick={() => setImportOpen(true)}><FileSpreadsheet className="mr-1 h-4 w-4" />Import / Export<FeatureHint id="pt.s.import" /></Button>
-         <Button variant="outline" className="h-10 shrink-0 rounded-full" onClick={() => exportSuppliers(companies as any, "xlsx")}><Download className="mr-1 h-4 w-4" />Export<FeatureHint id="pt.s.export" /></Button>
-        <Button className="h-10 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto sm:shrink-0" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add Company<FeatureHint id="pt.s.add" /></Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-full" aria-label="Supplier actions"><MoreVertical className="h-4 w-4" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" collisionPadding={8} className="w-48">
+            <DropdownMenuItem onSelect={() => setImportOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import / Export</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => exportSuppliers(companies as any, "xlsx")}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button onClick={() => setAddOpen(true)} aria-label="Add supplier" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>
         <SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
         {addOpen && <SupplierFormDialog value="new" onClose={() => setAddOpen(false)} />}
       </>}
