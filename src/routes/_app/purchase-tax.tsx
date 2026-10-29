@@ -552,8 +552,10 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
 }
 
 type PayMode = "cash" | "bank" | "due" | "split";
-function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null }) {
+function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode }) {
   const qc = useQueryClient();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const reveal = (id: string) => { const el = scrollRef.current?.querySelector<HTMLElement>(`#${id}`); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.querySelector<HTMLElement>("input,button")?.focus({ preventScroll: true }); };
   const { data: companies = [] } = useCompanies();
   const [f, setF] = useState(() => edit ? {
     company_id: edit.company_id ?? "", amount: ((edit.entered_halalas ?? 0) / 100).toFixed(2), amount_mode: edit.amount_mode ?? "inclusive",
@@ -583,11 +585,11 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
   const pickMode = (m: PayMode) => { setPayMode(m); if (m === "split") setF((p) => ({ ...p, cash: "", bank: "" })); };
   const m = useMutation({
     mutationFn: async () => {
+      if (kind === "purchase" && !f.company_id) { reveal("pt-f-company"); throw new Error("Choose a company"); }
       const amt = parseSAR(f.amount);
-      if (!amt) throw new Error("Enter a valid amount (up to 2 decimals)");
+      if (!amt) { reveal("pt-f-amount"); throw new Error("Enter a valid amount (up to 2 decimals)"); }
       const row: any = { shop_id: shopId, entry_date: date, entry_type: kind, entered_halalas: amt, notes: f.notes || null };
       if (kind === "purchase") {
-        if (!f.company_id) throw new Error("Choose a company");
         if (f.vat_treatment === "standard" && (!(rateBp > 0) || rateBp > 10000)) { setVatOpen(true); throw new Error("VAT rate must be above 0 and at most 100%"); }
         row.vat_rate_bp = rateBp;
         if (paymentError) throw new Error(paymentError);
