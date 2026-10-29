@@ -1,5 +1,10 @@
 # Roadmap
 
+## Purchase Tax split payments
+- [x] Add compatible payment storage and cash-only accounting checks; no historical backfill or VAT changes.
+- [x] Compact payment controls, optional bank-reference metadata, reload/edit/details and existing daily/share export compatibility and help. Tax Ledger and Verification layouts unchanged.
+- [x] 44 tests pass. Seven actual saved combinations reconcile; bank-only UI save/edit/readback, server overpayment/negative rejection, verification without second deduction, verified-edit guard, closing snapshot, legacy mapping and 384px scrolling tested. Temporary transactions removed. Bank is the existing PT tender ledger, not a separate bank-account system.
+
 ## Supplier form improvements
 - [x] New-only Registered VAT default, required indicator and existing conditional validation.
 - [x] Compact translation buttons with unchanged direction and safeguards.

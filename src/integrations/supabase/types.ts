@@ -2503,6 +2503,11 @@ export type Database = {
         Row: {
           amount_mode: string
           attachment_path: string | null
+          bank_account: string | null
+          bank_paid_halalas: number | null
+          bank_payment_method: string | null
+          bank_reference: string | null
+          cash_paid_halalas: number | null
           classification: string
           company_id: string | null
           created_at: string
@@ -2518,7 +2523,10 @@ export type Database = {
           ledger_id: string | null
           net_halalas: number
           notes: string | null
+          original_due_halalas: number | null
+          outstanding_due_halalas: number | null
           paid_halalas: number | null
+          payment_status: string | null
           payment_type: string | null
           recoverable: boolean
           shop_id: string
@@ -2533,6 +2541,11 @@ export type Database = {
         Insert: {
           amount_mode?: string
           attachment_path?: string | null
+          bank_account?: string | null
+          bank_paid_halalas?: number | null
+          bank_payment_method?: string | null
+          bank_reference?: string | null
+          cash_paid_halalas?: number | null
           classification?: string
           company_id?: string | null
           created_at?: string
@@ -2548,7 +2561,10 @@ export type Database = {
           ledger_id?: string | null
           net_halalas?: number
           notes?: string | null
+          original_due_halalas?: number | null
+          outstanding_due_halalas?: number | null
           paid_halalas?: number | null
+          payment_status?: string | null
           payment_type?: string | null
           recoverable?: boolean
           shop_id: string
@@ -2563,6 +2579,11 @@ export type Database = {
         Update: {
           amount_mode?: string
           attachment_path?: string | null
+          bank_account?: string | null
+          bank_paid_halalas?: number | null
+          bank_payment_method?: string | null
+          bank_reference?: string | null
+          cash_paid_halalas?: number | null
           classification?: string
           company_id?: string | null
           created_at?: string
@@ -2578,7 +2599,10 @@ export type Database = {
           ledger_id?: string | null
           net_halalas?: number
           notes?: string | null
+          original_due_halalas?: number | null
+          outstanding_due_halalas?: number | null
           paid_halalas?: number | null
+          payment_status?: string | null
           payment_type?: string | null
           recoverable?: boolean
           shop_id?: string
@@ -9623,6 +9647,14 @@ export type Database = {
           id: string
           name: string
         }[]
+      }
+      pt_payment_bank: {
+        Args: { e: Database["public"]["Tables"]["pt_entries"]["Row"] }
+        Returns: number
+      }
+      pt_payment_cash: {
+        Args: { e: Database["public"]["Tables"]["pt_entries"]["Row"] }
+        Returns: number
       }
       pt_reopen_day: {
         Args: { _ledger: string; _reason: string }

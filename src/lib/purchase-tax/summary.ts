@@ -1,7 +1,10 @@
 // Purchase Tax Management summary — integer halalas; amounts come from DB-computed columns only.
+import { paymentsForEntry } from "./payments";
 export type TaxEntry = {
   id: string; entry_type: "purchase" | "cash_in"; status: "pending" | "verified" | "rejected";
   payment_type: "cash" | "bank" | "due" | "partial" | null; paid_halalas?: number | null; recoverable: boolean;
+  cash_paid_halalas?: number | null; bank_paid_halalas?: number | null; original_due_halalas?: number | null; outstanding_due_halalas?: number | null; payment_status?: string | null;
+  bank_payment_method?: string | null; bank_account?: string | null; bank_reference?: string | null;
   gross_halalas: number; vat_halalas: number; net_halalas: number;
   vat_treatment: string; classification: string; invoice_no: string | null; notes: string | null; created_at: string;
   entry_date?: string; shop_id?: string; supplier_vat_no?: string | null; invoice_date?: string | null; amount_mode?: string; vat_rate_bp?: number;
@@ -19,8 +22,7 @@ export function summarizeTax(rows: TaxEntry[]) {
     if (!r.recoverable) s.nonRecoverableVat += v;
     else if (r.status === "verified") s.eligibleVat += v;
     if (r.status === "pending") { s.pendingCount++; s.pendingVat += v; }
-    if (r.payment_type === "cash") s.cashOut += g;
-    else if (r.payment_type === "partial") s.cashOut += Number(r.paid_halalas ?? 0); // only the paid part leaves purchaser cash
+    s.cashOut += paymentsForEntry(r).cash;
   }
   s.cashRemaining = s.cashIn - s.cashOut;
   return s;
