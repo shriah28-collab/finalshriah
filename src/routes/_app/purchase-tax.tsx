@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Search, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Save, Search, CalendarDays, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
@@ -485,21 +486,18 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
   useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-        <DialogHeader><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 px-6 pb-2 pt-6"><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
         {locked && !edit ? (
-          <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
+          <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          <>
-            {!edit && (
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
-                {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
-                  <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
-                ))}
-              </div>
-            )}
-            {open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} />}
-          </>
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} top={!edit && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+              {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
+                <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
+              ))}
+            </div>
+          )} />
         )}
       </DialogContent>
     </Dialog>
@@ -554,9 +552,55 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
   );
 }
 
+const ymdToDate = (v: string) => { const [y, m, d] = (v || "").split("-").map(Number); return y && m && d ? new Date(y, m - 1, d) : undefined; };
+const dateToYmd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Tax Invoice Date — modern calendar popover; value stays a plain YYYY-MM-DD string (no timezone shift). */
+function InvoiceDatePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const d = ymdToDate(value);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-left text-sm tabular-nums">
+          <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}` : "Select date"}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={12} className="w-auto rounded-2xl p-1 shadow-xl">
+        <Calendar mode="single" selected={d} defaultMonth={d} captionLayout="dropdown" startMonth={new Date(2020, 0)} endMonth={new Date(new Date().getFullYear() + 1, 11)}
+          className="[--cell-size:2.6rem]" onSelect={(x) => { if (x) { onChange(dateToYmd(x)); setOpen(false); } }} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+const VAT_MODES = [["inclusive", "Inclusive", "Purchase amount already includes VAT."], ["exclusive", "Exclusive", "VAT will be added to the purchase amount."]] as const;
+/** VAT Calculation Type — compact selection cards; picking one applies immediately and closes. */
+function VatModePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className="flex h-9 w-full min-w-0 items-center justify-between gap-1 rounded-md border border-input bg-background px-2 text-left text-sm">
+          <span className="truncate">{value === "exclusive" ? "Exclusive" : "Inclusive"}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} className="w-72 max-w-[calc(100vw-24px)] space-y-1.5 rounded-2xl p-2 shadow-xl" role="radiogroup" aria-label="VAT Calculation Type">
+        {VAT_MODES.map(([k, l, sub]) => (
+          <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => { onChange(k); setOpen(false); }}
+            className={cn("flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors", value === k ? "border-primary bg-primary/5" : "border-border hover:bg-muted")}>
+            <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", value === k ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>{value === k && <Check className="h-3 w-3" />}</span>
+            <span className="min-w-0"><span className="block text-sm font-semibold">{l}</span><span className="block text-[11px] text-muted-foreground">{sub}</span></span>
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 type PayMode = "cash" | "bank" | "due" | "split";
-function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null }) {
+function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode }) {
   const qc = useQueryClient();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const reveal = (id: string) => { const el = scrollRef.current?.querySelector<HTMLElement>(`#${id}`); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.querySelector<HTMLElement>("input,button")?.focus({ preventScroll: true }); };
   const { data: companies = [] } = useCompanies();
   const [f, setF] = useState(() => edit ? {
     company_id: edit.company_id ?? "", amount: ((edit.entered_halalas ?? 0) / 100).toFixed(2), amount_mode: edit.amount_mode ?? "inclusive",
@@ -586,11 +630,11 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
   const pickMode = (m: PayMode) => { setPayMode(m); if (m === "split") setF((p) => ({ ...p, cash: "", bank: "" })); };
   const m = useMutation({
     mutationFn: async () => {
+      if (kind === "purchase" && !f.company_id) { reveal("pt-f-company"); throw new Error("Choose a company"); }
       const amt = parseSAR(f.amount);
-      if (!amt) throw new Error("Enter a valid amount (up to 2 decimals)");
+      if (!amt) { reveal("pt-f-amount"); throw new Error("Enter a valid amount (up to 2 decimals)"); }
       const row: any = { shop_id: shopId, entry_date: date, entry_type: kind, entered_halalas: amt, notes: f.notes || null };
       if (kind === "purchase") {
-        if (!f.company_id) throw new Error("Choose a company");
         if (f.vat_treatment === "standard" && (!(rateBp > 0) || rateBp > 10000)) { setVatOpen(true); throw new Error("VAT rate must be above 0 and at most 100%"); }
         row.vat_rate_bp = rateBp;
         if (paymentError) throw new Error(paymentError);
@@ -603,26 +647,26 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
       }
       const { error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id) : await sb.from("pt_entries").insert(row);
       if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
-      if (kind === "purchase" && f.save_vat && f.supplier_vat_no.trim()) await sb.from("purchaser_companies").update({ vat_number: f.supplier_vat_no.trim() }).eq("id", f.company_id);
     },
     onSuccess: () => { toast.success(edit ? "Entry updated" : "Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
     onError: err,
   });
   return (
-    <div className="space-y-2.5 pt-2">
+    <>
+    <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 sm:px-6">
+      {top}
       {kind === "purchase" && <>
-        <Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field>
+        <div id="pt-f-company"><Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
+          <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Supplier profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
           <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
         </div>
-        {f.supplier_vat_no && f.supplier_vat_no !== (curCo?.vat_number ?? "") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.save_vat} onChange={(e) => set("save_vat", e.target.checked)} />Save this VAT number for {curCo?.name ?? "this company"}<FeatureHint id="pt.f.savevat" /></label>}
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Tax Invoice Date" hint="pt.f.invdate"><Input type="date" className="min-w-0 px-2" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
-          <Field label="VAT Calculation Type" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
+          <Field label="Tax Invoice Date" hint="pt.f.invdate"><InvoiceDatePicker value={f.invoice_date} onChange={(v) => set("invoice_date", v)} /></Field>
+          <Field label="VAT Calculation Type" hint="pt.f.mode"><VatModePicker value={f.amount_mode} onChange={(v) => set("amount_mode", v)} /></Field>
         </div>
       </>}
-      <Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>
+      <div id="pt-f-amount"><Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field></div>
       {kind === "purchase" && <>
         <Collapsible open={vatOpen} onOpenChange={setVatOpen} className="rounded-xl border bg-muted/40">
           <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left">
@@ -651,10 +695,10 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             <Field label="Cash Amount (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Amount (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
             <Field label="Bank Amount (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Amount (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
           </div>}
-          <div className={cn("grid grid-cols-3 gap-1.5 rounded-lg px-2 py-1.5 text-center text-[11px]", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10")}>
-            <div><div className="text-muted-foreground">Cash Paid</div><output aria-label="Cash Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.cash)}</output></div>
-            <div><div className="text-muted-foreground">Bank Paid</div><output aria-label="Bank Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.bank)}</output></div>
-            <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Remaining Due<FeatureHint id="pt.f.remainingdue" /></div><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output></div>
+          <div className={cn("grid grid-cols-3 divide-x divide-border/60 rounded-lg py-1 text-center leading-tight", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10")}>
+            <div className="min-w-0 px-1"><div className="truncate text-[10px] text-muted-foreground">Cash Paid</div><output aria-label="Cash Paid" className="block truncate text-[11px] font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.cash)}</output></div>
+            <div className="min-w-0 px-1"><div className="truncate text-[10px] text-muted-foreground">Bank Paid</div><output aria-label="Bank Paid" className="block truncate text-[11px] font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.bank)}</output></div>
+            <div className="min-w-0 px-1"><div className="flex items-center justify-center gap-0.5 text-[10px] text-muted-foreground"><span className="truncate">Remaining Due</span><FeatureHint id="pt.f.remainingdue" /></div><output aria-label="Remaining Due" className="block truncate text-[11px] font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output></div>
           </div>
           {paymentError && <p role="alert" className="text-xs text-destructive">{paymentError}</p>}
           {(bankC ?? 0) > 0 && <Collapsible>
@@ -674,11 +718,14 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recoverable} onChange={(e) => set("recoverable", e.target.checked)} />Input VAT is recoverable<FeatureHint id="pt.f.rec" /></label>
       </>}
       <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-      <div className="flex justify-end gap-2 pt-1">
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button disabled={m.isPending || (kind === "purchase" && !!paymentError)} onClick={() => m.mutate()}>{edit ? "Save Changes" : "Save"}</Button>
-      </div>
     </div>
+    <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
+      <Button className="h-14 w-full rounded-xl text-base font-semibold active:scale-[0.99]" disabled={m.isPending || (kind === "purchase" && !!paymentError)} onClick={() => { if (!m.isPending) m.mutate(); }}>
+        {m.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Save className="mr-2 h-5 w-5" />}
+        {m.isPending ? "Saving…" : edit ? "Save Changes" : kind === "purchase" ? "Save Purchase" : "Save"}
+      </Button>
+    </div>
+    </>
   );
 }
 
