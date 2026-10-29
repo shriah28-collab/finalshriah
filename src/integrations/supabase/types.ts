@@ -2362,6 +2362,50 @@ export type Database = {
         }
         Relationships: []
       }
+      pt_company_documents: {
+        Row: {
+          company_id: string
+          created_at: string
+          doc_type: string
+          file_name: string
+          file_path: string
+          file_size: number | null
+          id: string
+          mime_type: string | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          doc_type: string
+          file_name: string
+          file_path: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          doc_type?: string
+          file_name?: string
+          file_path?: string
+          file_size?: number | null
+          id?: string
+          mime_type?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pt_company_documents_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "purchaser_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pt_daily_ledgers: {
         Row: {
           business_date: string
@@ -3056,49 +3100,115 @@ export type Database = {
       }
       purchaser_companies: {
         Row: {
+          additional_number: string | null
+          arabic_name: string | null
+          building_number: string | null
+          city: string | null
           code: string | null
           code_norm: string | null
+          contact_person: string | null
+          country: string | null
+          cr_number: string | null
           created_at: string
           created_by: string | null
           description: string | null
+          district: string | null
+          email: string | null
+          full_address: string | null
           id: string
           is_active: boolean
+          legal_name: string | null
+          mobile_number: string | null
           name: string
           name_norm: string | null
           phone: string | null
+          postal_code: string | null
+          street_name: string | null
+          supplier_type: string | null
           updated_at: string
           updated_by: string | null
           vat_number: string | null
+          vat_status: string | null
+          verification_notes: string | null
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          website: string | null
+          whatsapp_number: string | null
         }
         Insert: {
+          additional_number?: string | null
+          arabic_name?: string | null
+          building_number?: string | null
+          city?: string | null
           code?: string | null
           code_norm?: string | null
+          contact_person?: string | null
+          country?: string | null
+          cr_number?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
+          district?: string | null
+          email?: string | null
+          full_address?: string | null
           id?: string
           is_active?: boolean
+          legal_name?: string | null
+          mobile_number?: string | null
           name: string
           name_norm?: string | null
           phone?: string | null
+          postal_code?: string | null
+          street_name?: string | null
+          supplier_type?: string | null
           updated_at?: string
           updated_by?: string | null
           vat_number?: string | null
+          vat_status?: string | null
+          verification_notes?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          website?: string | null
+          whatsapp_number?: string | null
         }
         Update: {
+          additional_number?: string | null
+          arabic_name?: string | null
+          building_number?: string | null
+          city?: string | null
           code?: string | null
           code_norm?: string | null
+          contact_person?: string | null
+          country?: string | null
+          cr_number?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
+          district?: string | null
+          email?: string | null
+          full_address?: string | null
           id?: string
           is_active?: boolean
+          legal_name?: string | null
+          mobile_number?: string | null
           name?: string
           name_norm?: string | null
           phone?: string | null
+          postal_code?: string | null
+          street_name?: string | null
+          supplier_type?: string | null
           updated_at?: string
           updated_by?: string | null
           vat_number?: string | null
+          vat_status?: string | null
+          verification_notes?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          website?: string | null
+          whatsapp_number?: string | null
         }
         Relationships: []
       }

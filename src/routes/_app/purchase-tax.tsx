@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, ImageIcon, Loader2, Lock, LockOpen, PackagePlus, Pencil, Plus, Receipt, Search, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, PackagePlus, Pencil, Plus, Receipt, Search, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
+import { SupplierFormDialog, SUPPLIER_TYPES, VAT_STATUSES } from "@/components/purchase-tax/supplier-form";
+import { SupplierImportDialog, exportSuppliers } from "@/components/purchase-tax/supplier-import";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchaser/daily-entries";
 import { ReasonDialog } from "@/components/purchaser/ledger-dialogs";
@@ -536,6 +538,12 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
     <div className="space-y-2.5 pt-2">
       {kind === "purchase" && <>
         <Field label="Company"><select className={sel} value={f.company_id} onChange={(e) => pickCompany(e.target.value)}><option value="">Choose…</option>{companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+        {curCo && (curCo.supplier_type || curCo.vat_status) && (
+          <p className="flex items-center gap-1 rounded-lg bg-muted/50 px-2 py-1 text-[11px] text-muted-foreground">
+            {SUPPLIER_TYPES[curCo.supplier_type] ?? curCo.supplier_type}{curCo.vat_status ? ` · ${VAT_STATUSES[curCo.vat_status] ?? curCo.vat_status}` : ""}{curCo.vat_number ? ` · VAT ${curCo.vat_number}` : ""}
+            <FeatureHint id="pt.f.supplierinfo" />
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
           <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
@@ -937,7 +945,26 @@ function PtDayFinalVerification({ shop, shopName, date, locked }: { shop: string
 }
 
 function CompaniesTab() {
-  const { data: acc } = usePmAccess();
-  const keys = useMemo(() => new Set(acc?.keys ?? []), [acc]);
-  return <CompaniesPanel keys={keys} />;
+  // Purchase Tax Management is Admin-only: grant the full company key set so the shared
+  // directory works without depending on Purchaser Management permissions.
+  const keys = useMemo(() => new Set(["companies.create", "companies.edit", "companies.status"]), []);
+  const { data: companies = [] } = useCompanies();
+  const [importOpen, setImportOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  return (
+    <CompaniesPanel
+      keys={keys}
+      hideAdd
+      headerActions={<>
+        <Button variant="outline" className="h-10 rounded-full" onClick={() => setImportOpen(true)}><FileSpreadsheet className="mr-1 h-4 w-4" />Import / Export<FeatureHint id="pt.s.import" /></Button>
+        <Button variant="outline" className="h-10 rounded-full" onClick={() => exportSuppliers(companies as any, "xlsx")}><Download className="mr-1 h-4 w-4" />Export<FeatureHint id="pt.s.export" /></Button>
+        <Button className="h-10 rounded-full bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add Supplier<FeatureHint id="pt.s.add" /></Button>
+        <SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+        {addOpen && <SupplierFormDialog value="new" onClose={() => setAddOpen(false)} />}
+      </>}
+      renderDialog={(v, close, open) => (
+        <SupplierFormDialog value={v as any} onClose={close} onOpenExisting={(row) => open(row as any)} />
+      )}
+    />
+  );
 }
