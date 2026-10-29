@@ -600,26 +600,26 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
       }
       const { error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id) : await sb.from("pt_entries").insert(row);
       if (error) throw error.code === "23505" ? new Error("This company already has an entry with that invoice number") : error;
-      if (kind === "purchase" && f.save_vat && f.supplier_vat_no.trim()) await sb.from("purchaser_companies").update({ vat_number: f.supplier_vat_no.trim() }).eq("id", f.company_id);
     },
     onSuccess: () => { toast.success(edit ? "Entry updated" : "Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
     onError: err,
   });
   return (
-    <div className="space-y-2.5 pt-2">
+    <>
+    <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 sm:px-6">
+      {top}
       {kind === "purchase" && <>
-        <Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field>
+        <div id="pt-f-company"><Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input inputMode="numeric" maxLength={15} value={f.supplier_vat_no} onChange={(e) => set("supplier_vat_no", e.target.value.replace(/\D/g, ""))} /></Field>
+          <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Supplier profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
           <Field label="Tax Invoice Number" hint="pt.f.invoice"><Input value={f.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
         </div>
-        {f.supplier_vat_no && f.supplier_vat_no !== (curCo?.vat_number ?? "") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.save_vat} onChange={(e) => set("save_vat", e.target.checked)} />Save this VAT number for {curCo?.name ?? "this company"}<FeatureHint id="pt.f.savevat" /></label>}
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Tax Invoice Date" hint="pt.f.invdate"><Input type="date" className="min-w-0 px-2" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
-          <Field label="VAT Calculation Type" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
+          <Field label="Tax Invoice Date" hint="pt.f.invdate"><InvoiceDatePicker value={f.invoice_date} onChange={(v) => set("invoice_date", v)} /></Field>
+          <Field label="VAT Calculation Type" hint="pt.f.mode"><VatModePicker value={f.amount_mode} onChange={(v) => set("amount_mode", v)} /></Field>
         </div>
       </>}
-      <Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>
+      <div id="pt-f-amount"><Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field></div>
       {kind === "purchase" && <>
         <Collapsible open={vatOpen} onOpenChange={setVatOpen} className="rounded-xl border bg-muted/40">
           <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left">
@@ -648,10 +648,10 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             <Field label="Cash Amount (SAR)" hint="pt.f.cashpaid"><Input inputMode="decimal" aria-label="Cash Amount (SAR)" value={f.cash} onChange={(e) => set("cash", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
             <Field label="Bank Amount (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Amount (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} /></Field>
           </div>}
-          <div className={cn("grid grid-cols-3 gap-1.5 rounded-lg px-2 py-1.5 text-center text-[11px]", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10")}>
-            <div><div className="text-muted-foreground">Cash Paid</div><output aria-label="Cash Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.cash)}</output></div>
-            <div><div className="text-muted-foreground">Bank Paid</div><output aria-label="Bank Paid" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.bank)}</output></div>
-            <div><div className="flex items-center justify-center gap-0.5 text-muted-foreground">Remaining Due<FeatureHint id="pt.f.remainingdue" /></div><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output></div>
+          <div className={cn("grid grid-cols-3 divide-x divide-border/60 rounded-lg py-1 text-center leading-tight", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10")}>
+            <div className="min-w-0 px-1"><div className="truncate text-[10px] text-muted-foreground">Cash Paid</div><output aria-label="Cash Paid" className="block truncate text-[11px] font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.cash)}</output></div>
+            <div className="min-w-0 px-1"><div className="truncate text-[10px] text-muted-foreground">Bank Paid</div><output aria-label="Bank Paid" className="block truncate text-[11px] font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.bank)}</output></div>
+            <div className="min-w-0 px-1"><div className="flex items-center justify-center gap-0.5 text-[10px] text-muted-foreground"><span className="truncate">Remaining Due</span><FeatureHint id="pt.f.remainingdue" /></div><output aria-label="Remaining Due" className="block truncate text-[11px] font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output></div>
           </div>
           {paymentError && <p role="alert" className="text-xs text-destructive">{paymentError}</p>}
           {(bankC ?? 0) > 0 && <Collapsible>
@@ -671,11 +671,14 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recoverable} onChange={(e) => set("recoverable", e.target.checked)} />Input VAT is recoverable<FeatureHint id="pt.f.rec" /></label>
       </>}
       <Field label="Notes"><Input value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-      <div className="flex justify-end gap-2 pt-1">
-        <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button disabled={m.isPending || (kind === "purchase" && !!paymentError)} onClick={() => m.mutate()}>{edit ? "Save Changes" : "Save"}</Button>
-      </div>
     </div>
+    <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
+      <Button className="h-14 w-full rounded-xl text-base font-semibold active:scale-[0.99]" disabled={m.isPending || (kind === "purchase" && !!paymentError)} onClick={() => { if (!m.isPending) m.mutate(); }}>
+        {m.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Save className="mr-2 h-5 w-5" />}
+        {m.isPending ? "Saving…" : edit ? "Save Changes" : kind === "purchase" ? "Save Purchase" : "Save"}
+      </Button>
+    </div>
+    </>
   );
 }
 
