@@ -956,9 +956,9 @@ function CompaniesTab() {
       keys={keys}
       hideAdd
       headerActions={<>
-        <Button variant="outline" className="h-10 rounded-full" onClick={() => setImportOpen(true)}><FileSpreadsheet className="mr-1 h-4 w-4" />Import / Export<FeatureHint id="pt.s.import" /></Button>
-        <Button variant="outline" className="h-10 rounded-full" onClick={() => exportSuppliers(companies as any, "xlsx")}><Download className="mr-1 h-4 w-4" />Export<FeatureHint id="pt.s.export" /></Button>
-        <Button className="h-10 rounded-full bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add Supplier<FeatureHint id="pt.s.add" /></Button>
+        <Button variant="outline" className="h-10 shrink-0 rounded-full" onClick={() => setImportOpen(true)}><FileSpreadsheet className="mr-1 h-4 w-4" />Import / Export<FeatureHint id="pt.s.import" /></Button>
+         <Button variant="outline" className="h-10 shrink-0 rounded-full" onClick={() => exportSuppliers(companies as any, "xlsx")}><Download className="mr-1 h-4 w-4" />Export<FeatureHint id="pt.s.export" /></Button>
+        <Button className="h-10 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto sm:shrink-0" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add Company<FeatureHint id="pt.s.add" /></Button>
         <SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
         {addOpen && <SupplierFormDialog value="new" onClose={() => setAddOpen(false)} />}
       </>}
