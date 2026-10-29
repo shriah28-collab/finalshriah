@@ -9835,6 +9835,7 @@ export type Database = {
         Args: { _shop_id: string; _user: string }
         Returns: boolean
       }
+      user_has_any_shop: { Args: { _uid: string }; Returns: boolean }
       vault_add_version: {
         Args: {
           _cost: number
