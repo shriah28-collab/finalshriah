@@ -638,7 +638,7 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
             <Field label="Bank Paid (SAR)" hint="pt.f.bankpaid"><Input inputMode="decimal" aria-label="Bank Paid (SAR)" value={f.bank} onChange={(e) => set("bank", e.target.value)} placeholder="0.00" className="min-w-0 rounded-xl" aria-invalid={!!paymentError} aria-describedby={paymentError ? "pt-payment-error" : undefined} /></Field>
           </div>
           <div className={cn("flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs", paymentError ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary")}>
-            <span>Remaining Due (SAR)<FeatureHint id="pt.f.remainingdue" /></span><output aria-label="Remaining Due" className="font-semibold tabular-nums">{cashC == null || bankC == null ? "—" : formatSAR(payment.due)}</output>
+            <span>Remaining Due (SAR)<FeatureHint id="pt.f.remainingdue" /></span><output aria-label="Remaining Due" className="font-semibold tabular-nums">{paymentError ? "—" : formatSAR(payment.due)}</output>
           </div>
           {paymentError && <p id="pt-payment-error" role="alert" className="text-xs text-destructive">{paymentError}</p>}
           {(bankC ?? 0) > 0 && <Collapsible>
