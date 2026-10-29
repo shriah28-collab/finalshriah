@@ -499,7 +499,7 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return <label className="block space-y-1"><span className="flex items-center gap-1 text-xs font-semibold">{label}{hint && <FeatureHint id={hint} />}</span>{children}</label>;
+  return <label className="block space-y-1"><span className="flex min-w-0 items-center gap-1 text-xs font-semibold"><span className="truncate">{label}</span>{hint && <FeatureHint id={hint} />}</span>{children}</label>;
 }
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
@@ -606,7 +606,7 @@ function EntryForm({ kind, shopId, date, onClose, edit }: { kind: "purchase" | "
         {f.supplier_vat_no && f.supplier_vat_no !== (curCo?.vat_number ?? "") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.save_vat} onChange={(e) => set("save_vat", e.target.checked)} />Save this VAT number for {curCo?.name ?? "this company"}<FeatureHint id="pt.f.savevat" /></label>}
         <div className="grid grid-cols-2 gap-2">
           <Field label="Tax Invoice Date" hint="pt.f.invdate"><Input type="date" className="min-w-0 px-2" value={f.invoice_date} onChange={(e) => set("invoice_date", e.target.value)} /></Field>
-          <Field label="VAT Calculation" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
+          <Field label="VAT Calculation Type" hint="pt.f.mode"><select className={sel} value={f.amount_mode} onChange={(e) => set("amount_mode", e.target.value)}><option value="inclusive">Inclusive</option><option value="exclusive">Exclusive</option></select></Field>
         </div>
       </>}
       <Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field>

@@ -31,3 +31,12 @@ describe("computeVat", () => {
   it("inclusive 1,150 at 15% → before tax 1,000, VAT 150", () => expect(cv(115000, "inclusive", 1500)).toEqual({ net: 100000, vat: 15000, gross: 115000 }));
   it("zero rate adds no VAT", () => expect(cv(5000, "exclusive", 0)).toEqual({ net: 5000, vat: 0, gross: 5000 }));
 });
+
+describe("partial payment", () => {
+  it("only the paid part reduces cash remaining", () => {
+    const s = summarizeTax([e({ entry_type: "cash_in", gross_halalas: 200000 }), e({ payment_type: "partial", gross_halalas: 115000, paid_halalas: 50000 })]);
+    expect(s.cashOut).toBe(50000);
+    expect(s.cashRemaining).toBe(150000);
+    expect(s.totalGross).toBe(115000);
+  });
+});
