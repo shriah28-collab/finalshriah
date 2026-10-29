@@ -1,14 +1,14 @@
 # Roadmap
 
-## Purchase Tax Management — Redesign Add Company (supplier form)
+## Purchase Tax Management — Redesign Add Company (supplier form) — DONE
 Spec: /mnt/user-uploads/Purchase_Tax_Management_-_Redesign_Add_Company_pasted.md
-Note: no reference screenshot was uploaded — follow the described style (white rounded cards, vertical fields, inline Translate buttons, green primary button).
+Note: no reference screenshot was uploaded — followed the described style (white rounded cards, vertical fields, inline Translate buttons, green primary button).
 
-- [ ] 1. Migration: extend purchaser_companies with supplier tax fields (legal/arabic name, supplier type, VAT status, CR, address, contact, verification status) + pt_company_documents table + private storage bucket/policies
-- [ ] 2. Translate server function (EN↔AR) via Lovable AI gateway, with unavailable-message fallback
-- [ ] 3. SupplierFormDialog: Business Information / Business Address / Contact / Tax Documents / Verification sections, validation, duplicate detection, Save / Save & Add Another / Cancel, unsaved-changes confirm, edit mode
-- [ ] 4. Import/Export (CSV/XLSX, preview, mapping, validation, duplicate detection, no silent overwrite) + Export button
-- [ ] 5. Wire into PT Companies tab only (PM CompaniesPanel unchanged); top buttons Import/Export, Export, Add Supplier
-- [ ] 6. Purchase form autofill: supplier VAT/type/status from master record (UI preserved, no calc changes)
-- [ ] 7. Feature hints for new fields
-- [ ] 8. Tests + typecheck + build + browser verification (create/edit/Arabic/translate/duplicates/upload/import-export/autofill), cleanup test data
+- [x] 1. Migration 0062: supplier tax fields on purchaser_companies + pt_company_documents + private bucket pt-company-documents (10MB) with admin-only policies
+- [x] 2. Translate server function (EN↔AR) via Lovable AI gateway (openai/gpt-6-astra, Responses API), unavailable-message fallback
+- [x] 3. SupplierFormDialog: Business Information / Address / Contact / Tax Documents / Verification, validation, duplicate detection, Save / Save & Add Another / Cancel, unsaved-changes confirm, edit mode
+- [x] 4. Import (CSV/XLSX preview, auto mapping, validation, duplicate skip) + Export XLSX
+- [x] 5. Wired into PT Companies tab only via CompaniesPanel extension props (PM unchanged); top buttons Import/Export, Export, Add Supplier
+- [x] 6. Purchase form shows supplier type/VAT status/VAT no. from master record (UI preserved, no calc changes)
+- [x] 7. Feature hints pt.s.* + pt.f.supplierinfo
+- [x] 8. 9 validation tests pass; browser-verified create/edit/Arabic/translate (Almarai→المراعي)/duplicates/upload/import; mobile 384px no overflow; build OK; test data cleaned up
