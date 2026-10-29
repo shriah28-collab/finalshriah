@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, Power, Search } from "lucide-react";
@@ -18,7 +18,13 @@ import { CompanyPicker } from "./company-picker";
 type Filter = "all" | "active" | "inactive";
 type Sort = "alpha" | "added" | "updated";
 
-export function CompaniesPanel({ keys }: { keys: Set<string> }) {
+/** Optional extension points let Purchase Tax Management reuse this directory with its own supplier form and header actions, without changing Purchase Management behavior (defaults keep the original dialog and Add button). */
+export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd }: {
+  keys: Set<string>;
+  renderDialog?: (value: PmCompany | "new" | null, onClose: () => void, onOpen: (v: PmCompany | "new") => void) => ReactNode;
+  headerActions?: ReactNode;
+  hideAdd?: boolean;
+}) {
   const { data = [], isLoading, error } = useCompanies();
   const qc = useQueryClient();
   const confirm = useConfirm();
