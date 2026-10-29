@@ -2631,6 +2631,47 @@ export type Database = {
           },
         ]
       }
+      pt_entry_attachments: {
+        Row: {
+          content_type: string | null
+          created_at: string
+          created_by: string
+          entry_id: string
+          file_name: string | null
+          id: string
+          path: string
+          size_bytes: number | null
+        }
+        Insert: {
+          content_type?: string | null
+          created_at?: string
+          created_by?: string
+          entry_id: string
+          file_name?: string | null
+          id?: string
+          path: string
+          size_bytes?: number | null
+        }
+        Update: {
+          content_type?: string | null
+          created_at?: string
+          created_by?: string
+          entry_id?: string
+          file_name?: string | null
+          id?: string
+          path?: string
+          size_bytes?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pt_entry_attachments_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "pt_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pt_ledger_closings: {
         Row: {
           business_date: string

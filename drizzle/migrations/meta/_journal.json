@@ -470,6 +470,13 @@
       "when": 1793290216362,
       "tag": "0066_scope_reads_by_shop_access",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1793291053544,
+      "tag": "0067_pt_invoice_attachments_and_security",
+      "breakpoints": true
     }
   ]
 }
