@@ -524,10 +524,10 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0 shadow-lg">
+      <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()} className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0 shadow-lg">
         <div className="flex items-center gap-2 border-b px-2.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, Arabic name, VAT…" className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, Arabic name, VAT…" className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
             onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); onChange(list[0].id); setOpen(false); setQ(""); } }} />
         </div>
         <div className="max-h-64 overflow-y-auto overscroll-contain p-1" role="listbox">
