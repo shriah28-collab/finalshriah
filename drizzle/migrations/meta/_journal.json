@@ -456,6 +456,13 @@
       "when": 1793284716361,
       "tag": "0064_purchase_tax_split_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1793290075705,
+      "tag": "0065_pt_supplier_vat_snapshot",
+      "breakpoints": true
     }
   ]
 }
