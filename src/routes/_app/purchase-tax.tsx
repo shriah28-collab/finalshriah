@@ -485,21 +485,18 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
   useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
-        <DialogHeader><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 px-6 pb-2 pt-6"><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
         {locked && !edit ? (
-          <p className="flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
+          <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          <>
-            {!edit && (
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
-                {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
-                  <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
-                ))}
-              </div>
-            )}
-            {open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} />}
-          </>
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} top={!edit && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
+              {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
+                <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
+              ))}
+            </div>
+          )} />
         )}
       </DialogContent>
     </Dialog>
