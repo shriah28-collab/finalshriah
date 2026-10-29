@@ -1,5 +1,10 @@
 # Roadmap
 
+## Purchase Tax split payments
+- [ ] Add compatible payment storage and cash-only accounting checks.
+- [ ] Replace only the purchase payment controls; reload/edit/details/export compatibility and help.
+- [ ] Test seven combinations, invalid values, historical mapping, VAT, actual save/edit/verify/closing, and mobile scrolling.
+
 ## Supplier form improvements
 - [x] New-only Registered VAT default, required indicator and existing conditional validation.
 - [x] Compact translation buttons with unchanged direction and safeguards.
