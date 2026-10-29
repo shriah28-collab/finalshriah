@@ -32,9 +32,13 @@ export const translateSupplierName = createServerFn({ method: "POST" })
             role: "system",
             content:
               "You translate company and supplier legal names between English and Arabic for Saudi business records. " +
-              "Keep brand names recognizable; transliterate when there is no established translation.",
+              "Rules: use the established official name of well-known Saudi/Gulf brands when it exists (e.g. 'Almarai Company' <-> 'شركة المراعي'). " +
+              "Never translate a brand name into its literal meaning; transliterate proper nouns naturally with correct spelling. " +
+              "Translate legal/business terms correctly (Company=شركة, Establishment=مؤسسة, Trading=للتجارة/التجارية, LLC/Limited=ذات مسؤولية محدودة) and keep their position natural for the target language. " +
+              "Handle mixed Arabic/English input. Never add words, legal suffixes or information that are not in the original. " +
+              "Return only the translated name.",
           },
-          { role: "user", content: `Translate this company name to ${targetLang}: ${data.text}` },
+          { role: "user", content: `Translate this company legal name to ${targetLang}: ${data.text}` },
         ],
         stream: true,
         store: false,
