@@ -17,7 +17,7 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { useCompanies, usePmAccess } from "@/lib/purchaser/api";
 import { CompaniesPanel } from "@/components/purchaser/companies-panel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SupplierFormDialog, SUPPLIER_TYPES, VAT_STATUSES } from "@/components/purchase-tax/supplier-form";
+import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { SupplierImportDialog, exportSuppliers } from "@/components/purchase-tax/supplier-import";
 import { PickSelect } from "@/components/purchaser/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchaser/daily-entries";
