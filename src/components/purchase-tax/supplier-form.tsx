@@ -280,16 +280,16 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
           <F label="Short Name" required hint="pt.s.code" error={errors.code}>
             <Input className={inputCls} maxLength={40} placeholder="e.g. ALM" value={form.code} onChange={(e) => set("code", e.target.value)} />
           </F>
-          <F label="Full Legal Name" required hint="pt.s.legal" error={errors.legal_name}>
+          <F label="English Legal Name" required hint="pt.s.legal" error={errors.legal_name}>
             <div className="flex gap-2">
-              <Input className={inputCls} maxLength={300} value={form.legal_name} onChange={(e) => set("legal_name", e.target.value)} />
-              <TranslateBtn target="ar" hint="pt.s.translate" />
+              <Input className={inputCls} dir="ltr" maxLength={300} value={form.legal_name} onChange={(e) => set("legal_name", e.target.value)} />
+              <TranslateBtn target="en" hint="pt.s.translate" />
             </div>
           </F>
           <F label="Arabic Legal Name" hint="pt.s.arabic">
             <div className="flex gap-2">
               <Input className={inputCls} dir="rtl" maxLength={300} value={form.arabic_name} onChange={(e) => set("arabic_name", e.target.value)} />
-              <TranslateBtn target="en" hint="pt.s.translate" />
+              <TranslateBtn target="ar" hint="pt.s.translate" />
             </div>
           </F>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
