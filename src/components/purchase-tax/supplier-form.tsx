@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Download, Eye, FileText, Languages, Loader2, Paperclip, Plus, Trash2, Upload, X } from "lucide-react";
+import { Building2, ChevronDown, Download, Eye, FileText, Languages, Loader2, Paperclip, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase as sb } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ type Form = {
   verification_status: string; verification_notes: string; is_active: boolean; description: string;
 };
 const EMPTY: Form = {
-  code: "", legal_name: "", arabic_name: "", supplier_type: "saudi_company", vat_status: "unknown",
+  code: "", legal_name: "", arabic_name: "", supplier_type: "saudi_company", vat_status: "registered",
   vat_number: "", cr_number: "",
   country: "Saudi Arabia", building_number: "", street_name: "", district: "", city: "",
   postal_code: "", additional_number: "", full_address: "",
@@ -90,12 +90,57 @@ const EMPTY: Form = {
 const inputCls = "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm";
 const cardCls = "rounded-2xl border border-border/60 bg-card p-4 shadow-sm space-y-3";
 
+export function supplierVatStatus(value?: SupplierRow | null) {
+  return value ? value.vat_status ?? "unknown" : EMPTY.vat_status;
+}
+
+export function supplierVatError(status: string, number: string, isSaudi: boolean) {
+  const vat = number.trim();
+  if (status === "registered" && !vat) return "VAT number is required for a VAT Registered supplier.";
+  return vat && isSaudi ? saudiVatFormat(vat).error : undefined;
+}
+
+function SupplierSection({ id, title, hint, openSection, onOpenChange, children }: {
+  id: string; title: string; hint: string; openSection: string; onOpenChange: (section: string) => void; children: React.ReactNode;
+}) {
+  const open = openSection === id;
+  return (
+    <Collapsible open={open} onOpenChange={(expanded) => onOpenChange(expanded ? id : "")}>
+      <section className={cn(cardCls, "space-y-0")}>
+        <div className="flex items-center gap-1">
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" className="h-auto min-h-11 min-w-0 flex-1 justify-between p-0 text-sm font-bold hover:bg-transparent">
+              {title}<ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+            </Button>
+          </CollapsibleTrigger>
+          <FeatureHint id={hint} />
+        </div>
+        <CollapsibleContent forceMount className="grid transition-[grid-template-rows] duration-200 data-[state=closed]:grid-rows-[0fr] data-[state=open]:grid-rows-[1fr] motion-reduce:transition-none">
+          <div className="min-h-0 overflow-hidden" inert={!open} aria-hidden={!open}>
+            <div className="space-y-3 pt-3">{children}</div>
+          </div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
+  );
+}
+
 function F({ label, hint, required, error, children }: { label: string; hint?: string; required?: boolean; error?: string | null; children: React.ReactNode }) {
+  const fieldId = `supplier-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <div className="space-y-1">
-      <Label className="flex items-center gap-1 text-xs font-semibold">{label}{required && <span className="text-destructive">*</span>}{hint && <FeatureHint id={hint} />}</Label>
-      {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <Label htmlFor={fieldId} className="flex items-center gap-1 text-xs font-semibold">{label}{required && <span className="text-destructive">*</span>}{hint && <FeatureHint id={hint} />}</Label>
+      <div data-supplier-field={label} ref={(node) => {
+        const control = node?.querySelector("input, select, textarea");
+        if (control) {
+          control.id = fieldId;
+          control.setAttribute("aria-invalid", String(!!error));
+          control.setAttribute("aria-required", String(!!required));
+          if (error) control.setAttribute("aria-describedby", `${fieldId}-error`);
+          else control.removeAttribute("aria-describedby");
+        }
+      }}>{children}</div>
+      {error && <p id={`${fieldId}-error`} className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -141,13 +186,15 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
   const [initial, setInitial] = useState<Form>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [translating, setTranslating] = useState<"ar" | "en" | null>(null);
+  const [openSection, setOpenSection] = useState("business");
+  const dialogRef = useRef<HTMLDivElement>(null);
   const [key, setKey] = useState<string | null>(null);
   const k = isNew ? "new" : c?.id ?? null;
   if (k !== key) {
     setKey(k);
     const base: Form = c ? {
       code: c.code ?? "", legal_name: c.legal_name ?? c.name ?? "", arabic_name: c.arabic_name ?? "",
-      supplier_type: c.supplier_type ?? "saudi_company", vat_status: c.vat_status ?? "unknown",
+      supplier_type: c.supplier_type ?? "saudi_company", vat_status: supplierVatStatus(c),
       vat_number: c.vat_number ?? "", cr_number: c.cr_number ?? "",
       country: c.country ?? "Saudi Arabia", building_number: c.building_number ?? "", street_name: c.street_name ?? "",
       district: c.district ?? "", city: c.city ?? "", postal_code: c.postal_code ?? "",
@@ -157,7 +204,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
       verification_status: c.verification_status ?? "not_checked", verification_notes: c.verification_notes ?? "",
       is_active: c.is_active ?? true, description: c.description ?? "",
     } : EMPTY;
-    setForm(base); setInitial(base);
+    setForm(base); setInitial(base); setOpenSection("business");
   }
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const set = <K extends keyof Form>(kk: K, v: Form[K]) => setForm((p) => ({ ...p, [kk]: v }));
@@ -168,12 +215,11 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
   const errors = useMemo(() => {
     const e: Partial<Record<keyof Form, string>> = {};
     if (!form.code.trim()) e.code = "Short name is required.";
-    if (!form.legal_name.trim()) e.legal_name = "Full legal name is required.";
+    if (!form.legal_name.trim()) e.legal_name = "English legal name is required.";
     if (!form.supplier_type) e.supplier_type = "Choose a supplier type.";
     if (!form.vat_status) e.vat_status = "Choose a VAT status.";
-    const vat = form.vat_number.trim();
-    if (form.vat_status === "registered" && !vat) e.vat_number = "VAT number is required for a VAT Registered supplier.";
-    else if (vat && isSaudi) { const r = saudiVatFormat(vat); if (r.error) e.vat_number = r.error; }
+    const vatError = supplierVatError(form.vat_status, form.vat_number, isSaudi);
+    if (vatError) e.vat_number = vatError;
     const cr = form.cr_number.trim();
     if (cr) { const r = saudiCrFormat(cr); if (r.error) e.cr_number = r.error; }
     if (form.email.trim() && !EMAIL_RE.test(form.email.trim())) e.email = "Enter a valid email address.";
@@ -208,8 +254,19 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
   }
 
   async function save(addAnother: boolean) {
-    const firstErr = Object.values(errors)[0];
-    if (firstErr) return toast.error(firstErr);
+    const firstError = Object.entries(errors)[0];
+    if (firstError) {
+      const [field, message] = firstError;
+      const labels: Record<string, string> = { code: "Short Name", legal_name: "English Legal Name", supplier_type: "Supplier Type", vat_status: "VAT Status", vat_number: "VAT Number", cr_number: "CR Number", email: "Email Address" };
+      setOpenSection(field === "email" ? "contact" : "business");
+      requestAnimationFrame(() => {
+        const control = dialogRef.current?.querySelector<HTMLElement>(`[data-supplier-field="${labels[field]}"] input, [data-supplier-field="${labels[field]}"] select`);
+        control?.focus({ preventScroll: true });
+        control?.scrollIntoView({ block: "center", behavior: "instant" });
+      });
+      return toast.error(message);
+    }
+    if (!isNew && !c) return;
     if (dupes.length && isNew) {
       const ok = await confirm({
         title: "Possible duplicate supplier",
@@ -239,7 +296,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     }
     const res = isNew
       ? await sb.from("purchaser_companies").insert({ ...row, is_active: form.is_active })
-      : await sb.from("purchaser_companies").update(row).eq("id", c!.id);
+      : await sb.from("purchaser_companies").update(row).eq("id", c?.id ?? "");
     setSaving(false);
     if (res.error) {
       const msg = res.error.code === "23505" ? "A supplier with this exact name or short name already exists." : res.error.message;
@@ -247,7 +304,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     }
     toast.success(isNew ? "Supplier saved" : "Supplier updated");
     qc.invalidateQueries({ queryKey: ["pm"] });
-    if (addAnother) { setForm(EMPTY); setInitial(EMPTY); setKey("new"); }
+    if (addAnother) { setForm(EMPTY); setInitial(EMPTY); setKey("new"); setOpenSection("business"); }
     else onClose();
   }
 
@@ -260,35 +317,37 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
   }
 
   const TranslateBtn = ({ target, hint }: { target: "ar" | "en"; hint: string }) => (
-    <Button type="button" variant="outline" size="sm" className="h-11 shrink-0 rounded-xl px-3 text-xs" disabled={translating !== null} onClick={() => translate(target)}>
-      {translating === target ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Languages className="mr-1 h-3.5 w-3.5" />}
-      Translate<FeatureHint id={hint} />
-    </Button>
+    <div className="flex shrink-0 items-center gap-1">
+      <Button type="button" variant="outline" size="sm" aria-label={target === "ar" ? "Translate English name to Arabic" : "Translate Arabic name to English"} title={target === "ar" ? "Translate English name to Arabic" : "Translate Arabic name to English"} className="h-11 min-w-11 shrink-0 gap-1 rounded-xl px-2 text-xs" disabled={translating !== null} onClick={() => translate(target)}>
+        {translating === target ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
+        <span className="hidden sm:inline">Translate</span>
+      </Button>
+      <FeatureHint id={hint} />
+    </div>
   );
 
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && tryClose()}>
-      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-2xl p-4 sm:p-6">
+      <DialogContent ref={dialogRef} className="max-h-[92dvh] max-w-lg overflow-y-auto rounded-2xl p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-emerald-600" />{isNew ? "Add Supplier" : "Edit Supplier"}<FeatureHint id="pt.s.form" /></DialogTitle>
           <DialogDescription>Supplier master record for Saudi VAT recordkeeping and tax invoice verification.</DialogDescription>
         </DialogHeader>
 
         {/* Business Information */}
-        <section className={cardCls}>
-          <h3 className="text-sm font-bold">Business Information<FeatureHint id="pt.s.business" /></h3>
+        <SupplierSection id="business" title="Business Information" hint="pt.s.business" openSection={openSection} onOpenChange={setOpenSection}>
           <F label="Short Name" required hint="pt.s.code" error={errors.code}>
             <Input className={inputCls} maxLength={40} placeholder="e.g. ALM" value={form.code} onChange={(e) => set("code", e.target.value)} />
           </F>
           <F label="English Legal Name" required hint="pt.s.legal" error={errors.legal_name}>
             <div className="flex gap-2">
-              <Input className={inputCls} dir="ltr" maxLength={300} value={form.legal_name} onChange={(e) => set("legal_name", e.target.value)} />
+              <Input className={cn(inputCls, "min-w-0 flex-1")} dir="ltr" maxLength={300} value={form.legal_name} onChange={(e) => set("legal_name", e.target.value)} />
               <TranslateBtn target="en" hint="pt.s.translate" />
             </div>
           </F>
           <F label="Arabic Legal Name" hint="pt.s.arabic">
             <div className="flex gap-2">
-              <Input className={inputCls} dir="rtl" maxLength={300} value={form.arabic_name} onChange={(e) => set("arabic_name", e.target.value)} />
+              <Input className={cn(inputCls, "min-w-0 flex-1")} dir="rtl" maxLength={300} value={form.arabic_name} onChange={(e) => set("arabic_name", e.target.value)} />
               <TranslateBtn target="ar" hint="pt.s.translate" />
             </div>
           </F>
@@ -304,7 +363,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
               </select>
             </F>
           </div>
-          <F label="VAT Number" hint="pt.s.vatno" error={errors.vat_number}>
+          <F label="VAT Number" required={form.vat_status === "registered"} hint="pt.s.vatno" error={errors.vat_number}>
             <Input className={inputCls} inputMode="numeric" maxLength={15} placeholder="15-digit Saudi VAT number" value={form.vat_number} onChange={(e) => set("vat_number", e.target.value.replace(/[^\d\s]/g, ""))} />
             {warnings.vat_number && <p className="text-xs text-amber-600">{warnings.vat_number}</p>}
           </F>
@@ -312,7 +371,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
             <Input className={inputCls} inputMode="numeric" maxLength={20} placeholder="Commercial Registration Number" value={form.cr_number} onChange={(e) => set("cr_number", e.target.value.replace(/[^\d\s]/g, ""))} />
             {warnings.cr_number && <p className="text-xs text-amber-600">{warnings.cr_number}</p>}
           </F>
-        </section>
+        </SupplierSection>
 
         {/* Duplicate suggestions */}
         {dupes.length > 0 && (
@@ -331,8 +390,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
         )}
 
         {/* Business Address */}
-        <section className={cardCls}>
-          <h3 className="text-sm font-bold">Business Address<FeatureHint id="pt.s.address" /></h3>
+        <SupplierSection id="address" title="Business Address" hint="pt.s.address" openSection={openSection} onOpenChange={setOpenSection}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <F label="Country" hint="pt.s.country"><Input className={inputCls} maxLength={80} value={form.country} onChange={(e) => set("country", e.target.value)} /></F>
             <F label="City" hint="pt.s.city"><Input className={inputCls} maxLength={120} value={form.city} onChange={(e) => set("city", e.target.value)} /></F>
@@ -344,11 +402,10 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
             <F label="Additional Number" hint="pt.s.additional"><Input className={inputCls} maxLength={40} inputMode="numeric" value={form.additional_number} onChange={(e) => set("additional_number", e.target.value)} /></F>
           </div>
           <F label="Full Business Address" hint="pt.s.fulladdr"><Textarea rows={2} maxLength={500} className="rounded-xl" value={form.full_address} onChange={(e) => set("full_address", e.target.value)} /></F>
-        </section>
+        </SupplierSection>
 
         {/* Contact Information */}
-        <section className={cardCls}>
-          <h3 className="text-sm font-bold">Contact Information<FeatureHint id="pt.s.contact" /></h3>
+        <SupplierSection id="contact" title="Contact Information" hint="pt.s.contact" openSection={openSection} onOpenChange={setOpenSection}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <F label="Contact Person" hint="pt.s.person"><Input className={inputCls} maxLength={160} value={form.contact_person} onChange={(e) => set("contact_person", e.target.value)} /></F>
             <F label="Mobile Number" hint="pt.s.mobile"><Input className={inputCls} inputMode="tel" maxLength={40} placeholder="+966 5x xxx xxxx" value={form.mobile_number} onChange={(e) => set("mobile_number", e.target.value)} /></F>
@@ -356,24 +413,15 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
             <F label="Email Address" hint="pt.s.email" error={errors.email}><Input className={inputCls} type="email" maxLength={200} value={form.email} onChange={(e) => set("email", e.target.value)} /></F>
             <F label="Website" hint="pt.s.website"><Input className={inputCls} maxLength={300} placeholder="https://…" value={form.website} onChange={(e) => set("website", e.target.value)} /></F>
           </div>
-        </section>
+        </SupplierSection>
 
         {/* Tax Documents — edit mode only (needs a saved supplier) */}
-        <Collapsible>
-          <section className={cn(cardCls, "space-y-0")}>
-            <CollapsibleTrigger className="flex w-full items-center justify-between text-sm font-bold">
-              Tax Documents<FeatureHint id="pt.s.docs" />
-              <Plus className="h-4 w-4 text-muted-foreground" />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-3">
+        <SupplierSection id="documents" title="Tax Documents" hint="pt.s.docs" openSection={openSection} onOpenChange={setOpenSection}>
               {c ? <SupplierDocuments companyId={c.id} /> : <p className="text-xs text-muted-foreground">Save the supplier first, then attach VAT / CR certificates and supporting documents here.</p>}
-            </CollapsibleContent>
-          </section>
-        </Collapsible>
+        </SupplierSection>
 
         {/* Supplier Tax Verification Status */}
-        <section className={cardCls}>
-          <h3 className="text-sm font-bold">Supplier Tax Verification<FeatureHint id="pt.s.verification" /></h3>
+        <SupplierSection id="verification" title="Supplier Tax Verification" hint="pt.s.verification" openSection={openSection} onOpenChange={setOpenSection}>
           <F label="Verification Status" hint="pt.s.vstatus">
             <select className={inputCls} value={form.verification_status} onChange={(e) => set("verification_status", e.target.value)}>
               {Object.entries(VERIFICATION_STATUSES).map(([k2, v]) => <option key={k2} value={k2}>{v}</option>)}
@@ -383,7 +431,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
             <p className="text-xs text-muted-foreground">Manually verified on {new Date(c.verified_at).toLocaleDateString()} — internal review only, not an official ZATCA verification.</p>
           )}
           <F label="Verification Notes" hint="pt.s.vnotes"><Textarea rows={2} maxLength={1000} className="rounded-xl" value={form.verification_notes} onChange={(e) => set("verification_notes", e.target.value)} /></F>
-        </section>
+        </SupplierSection>
 
         {/* Actions */}
         <div className="flex flex-col gap-2 sm:flex-row">

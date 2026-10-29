@@ -1,5 +1,11 @@
 # Roadmap
 
+## Supplier form improvements
+- [x] New-only Registered VAT default, required indicator and existing conditional validation.
+- [x] Compact translation buttons with unchanged direction and safeguards.
+- [x] Single-open sections with preserved values and validation navigation.
+- [ ] Validate save/edit, section behavior and mobile layout; run supplier tests.
+
 ## Purchase Tax Management — Redesign Add Company (supplier form) — DONE
 Spec: /mnt/user-uploads/Purchase_Tax_Management_-_Redesign_Add_Company_pasted.md
 Note: no reference screenshot was uploaded — followed the described style (white rounded cards, vertical fields, inline Translate buttons, green primary button).
