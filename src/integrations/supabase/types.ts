@@ -2518,6 +2518,7 @@ export type Database = {
           ledger_id: string | null
           net_halalas: number
           notes: string | null
+          paid_halalas: number | null
           payment_type: string | null
           recoverable: boolean
           shop_id: string
@@ -2547,6 +2548,7 @@ export type Database = {
           ledger_id?: string | null
           net_halalas?: number
           notes?: string | null
+          paid_halalas?: number | null
           payment_type?: string | null
           recoverable?: boolean
           shop_id: string
@@ -2576,6 +2578,7 @@ export type Database = {
           ledger_id?: string | null
           net_halalas?: number
           notes?: string | null
+          paid_halalas?: number | null
           payment_type?: string | null
           recoverable?: boolean
           shop_id?: string

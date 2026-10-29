@@ -442,6 +442,13 @@
       "when": 1793259439629,
       "tag": "0062_purchase_tax_supplier_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1793281618069,
+      "tag": "0063_purchase_tax_partial_payment",
+      "breakpoints": true
     }
   ]
 }
