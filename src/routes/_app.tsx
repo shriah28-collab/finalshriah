@@ -55,7 +55,7 @@ type NavItem = {
 type NavGroup = { title: string; items: NavItem[] };
 
 // Minimal sidebar — only the essential workspaces. All other features remain
-// accessible from inside their related pages (Shop, WholeSale, Finance Workflow).
+// accessible from inside their related pages (Shop and WholeSale).
 const NAV_GROUPS: NavGroup[] = [
   {
     title: "Main",
@@ -74,8 +74,6 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "Workspace",
     items: [
-      { to: "/finance-workflow",  label: "Finance Workflow",  icon: Workflow,      pageKey: "finance-workflow" },
-      { to: "/purchaser-management", label: "Purchaser Management", icon: ShoppingBasket, pageKey: "purchaser-management" },
       { to: "/purchase-tax", label: "Purchase Tax Management", icon: Receipt, adminOnly: true },
       { to: "/company-vault",     label: "Company Vault",     icon: FolderLock,    pageKey: "company-vault" },
       { to: "/daily-closing",     label: "Daily Closing",     icon: CalendarCheck, pageKey: "daily-closing" },
@@ -464,7 +462,7 @@ function AppLayout() {
       >
         <div className={cn(
           "mx-auto flex max-w-7xl min-w-0 flex-col overflow-visible md:max-w-none md:gap-6 md:p-6 xl:p-8",
-          isSalesmanOnly ? "gap-0 p-0" : pathname === "/purchaser-management" ? "gap-2 px-3 py-2 md:px-6 md:py-3 xl:px-8 xl:py-3" : "gap-4 p-4",
+          isSalesmanOnly ? "gap-0 p-0" : "gap-4 p-4",
         )}>
           <Outlet />
         </div>

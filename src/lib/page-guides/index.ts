@@ -4,9 +4,8 @@ import { WHOLESALE_GUIDES } from "./wholesale";
 import { FINANCE_GUIDES } from "./finance";
 import { ADMIN_GUIDES } from "./admin";
 import { GUIDE_DETAILS } from "./details";
-import { PURCHASER_GUIDES } from "./purchaser";
 
-const ALL: PageGuide[] = [...EMPLOYEE_GUIDES, ...WHOLESALE_GUIDES, ...FINANCE_GUIDES, ...ADMIN_GUIDES, ...PURCHASER_GUIDES].map(g => ({
+const ALL: PageGuide[] = [...EMPLOYEE_GUIDES, ...WHOLESALE_GUIDES, ...FINANCE_GUIDES, ...ADMIN_GUIDES].map(g => ({
   ...g,
   sections: g.sections.map(s => ({ ...s, entries: s.entries.map(e => ({ ...GUIDE_DETAILS[`${g.route}|${e.name}`], ...e })) })),
 }));
