@@ -123,7 +123,7 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [openSection, setOpenSection] = useState<SectionId>("identity");
+  const [openSection, setOpenSection] = useState<SectionId | null>("identity");
   const fileRef = useRef<HTMLInputElement>(null);
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLDivElement | null>>>({});
 
@@ -192,7 +192,7 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
     setLogoPreview(URL.createObjectURL(file));
   };
 
-  const validate = (): boolean => {
+  const validate = (): Record<string, string> => {
     const next: Record<string, string> = {};
     if (!trim(form.name)) next.name = "Shop Display Name is required.";
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trim(form.email))) next.email = "Enter a valid email address.";
@@ -200,18 +200,8 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
     if (form.vat_number && !/^\d{15}$/.test(trim(form.vat_number))) next.vat_number = "Saudi VAT numbers are 15 digits.";
     if (form.cr_number && !/^\d{10}$/.test(trim(form.cr_number))) next.cr_number = "CR numbers are 10 digits.";
     setErrors(next);
-    return Object.keys(next).length === 0;
+    return next;
   };
-
-  const revealFirstError = () => {
-    const first = SECTIONS.find((s) => sectionErrorsHas(s.id));
-    if (!first) return;
-    setOpenSection(first.id);
-    requestAnimationFrame(() => {
-      sectionRefs.current[first.id]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  };
-  const sectionErrorsHas = (id: SectionId) => (sectionErrors.get(id) ?? 0) > 0;
 
   const uploadLogo = async (shopId: string): Promise<string | null | undefined> => {
     if (!logoFile) return undefined; // unchanged
