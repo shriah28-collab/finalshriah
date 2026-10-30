@@ -893,15 +893,7 @@ export function GlobalSearch({
       return;
     }
     if (h.source === "warehouse") {
-      const search = { tab: "cash-flow", highlight: h.recordId, date: h.date ?? undefined, shop: (h.raw as any).shop_id ?? "__wh__" } as any;
-      debugMagicSearch("navigate", {
-        searchResultId: h.key,
-        sourceTable: h.sourceTable,
-        sourceRecordId: h.sourceRecordId,
-        target: "/finance-workflow",
-        search,
-      });
-      navigate({ to: "/finance-workflow", search });
+      navigate({ to: "/warehouse-ledger", search: { highlight: h.recordId } as any });
       return;
     }
     // transaction

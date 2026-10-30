@@ -111,8 +111,6 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
   const parties = data.parties ?? [];
   const employees = data.employees ?? [];
   const closings = data.daily_closings ?? [];
-  const cfPurch = data.cash_flow_purchases ?? [];
-  const cfCashIn = data.cash_flow_cash_in ?? [];
   const overview = data.overview_entries ?? [];
   const salesmanSales = (data as any).salesman_sales ?? [];
   const salesmanPayments = (data as any).salesman_payments ?? [];

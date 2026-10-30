@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { useConfirm } from "@/hooks/use-confirm";
 import { showActionError } from "@/lib/permission-warning";
-import { ACTION_LABEL, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey } from "@/lib/rba/registry";
+import { ACTION_LABEL, ALL_KEYS, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey } from "@/lib/rba/registry";
 
 export const db = supabase as any;
 export type Shop = { id: string; name: string };
@@ -39,7 +39,7 @@ export async function loadRbaAdmin(): Promise<Data> {
   for (const r of [profiles, roles, rp, ur, ss, cs, shops, cashiers]) chk(r);
   const admins = new Set((legacy.data ?? []).filter((r: any) => r.role === "admin" || r.role === "super_admin").map((r: any) => r.user_id));
   const keysBy: Record<string, Set<string>> = {};
-  for (const r of rp.data) (keysBy[r.role_id] ??= new Set()).add(r.permission_key);
+  for (const r of rp.data) if (ALL_KEYS.includes(r.permission_key)) (keysBy[r.role_id] ??= new Set()).add(r.permission_key);
   const assigns: Assign[] = ur.data.map((a: any) => ({
     id: a.id, userId: a.user_id, roleId: a.role_id, status: a.status, allShops: a.all_shops, scope: (a.shop_scope ?? (a.all_shops ? "all_view" : "specific")) as Scope,
     shopIds: ss.data.filter((x: any) => x.user_role_id === a.id).map((x: any) => x.shop_id),

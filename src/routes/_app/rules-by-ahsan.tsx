@@ -22,7 +22,6 @@ import { showActionError } from "@/lib/permission-warning";
 import { uploadProductImage } from "@/lib/image-upload";
 import { ACTION_LABEL, ALL_KEYS, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey, registryRows, type RbaPage } from "@/lib/rba/registry";
 import { createRbaUser, updateRbaUser } from "@/lib/rba/rba.functions";
-import { PurchaserPermissionsSection, loadPmShops, savePmShops, type PmShopSel } from "@/components/rba/purchaser-permissions";
 
 export const Route = createFileRoute("/_app/rules-by-ahsan")({
   head: () => ({
@@ -44,7 +43,7 @@ function RulesByAhsanPage() {
   const access = useUserAccess();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["rba-admin"], queryFn: load, enabled: access.isAdmin });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["rba-admin"] }); qc.invalidateQueries({ queryKey: ["rba-self"] }); qc.invalidateQueries({ queryKey: ["pm"] }); qc.invalidateQueries({ queryKey: ["pm-access"] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["rba-admin"] }); qc.invalidateQueries({ queryKey: ["rba-self"] }); };
 
   // Keep the database permission registry in sync with the app registry.
   useEffect(() => {
@@ -240,8 +239,7 @@ function RolesTab({ data, refresh }: { data: Data; refresh: () => void }) {
       let name = `${r.name} (copy)`; let n = 2;
       while (data.roles.some((x) => x.name === name)) name = `${r.name} (copy ${n++})`;
       const id = chk(await db.from("rba_roles").insert({ name, description: r.description, icon: r.icon, status: "active", created_by: me.user?.id }).select("id").single()).data.id;
-      if (r.keys.size) chk(await db.from("rba_role_permissions").insert([...r.keys].map((permission_key) => ({ role_id: id, permission_key }))));
-      await savePmShops(id, { entry: new Set(), verify: new Set() }, await loadPmShops(r.id));
+      if (r.keys.size) chk(await db.from("rba_role_permissions").insert([...r.keys].filter((key) => ALL_KEYS.includes(key)).map((permission_key) => ({ role_id: id, permission_key }))));
       toast.success("Role duplicated"); refresh();
     } catch (e) { showActionError(e, "Could not duplicate role"); }
   };
@@ -291,15 +289,8 @@ function RoleEditor({ role, roles, onClose, onSaved }: { role: Role | null; role
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const [active, setActive] = useState((role?.status ?? "active") === "active");
-  const [keys, setKeys] = useState<Set<string>>(new Set(role?.keys ?? []));
+  const [keys, setKeys] = useState<Set<string>>(new Set([...(role?.keys ?? [])].filter((key) => ALL_KEYS.includes(key))));
   const [busy, setBusy] = useState(false);
-  const emptyShops = (): PmShopSel => ({ entry: new Set(), verify: new Set() });
-  const [pmShops0, setPmShops0] = useState<PmShopSel>(emptyShops);
-  const [pmShops, setPmShops] = useState<PmShopSel>(emptyShops);
-  useEffect(() => {
-    if (!role?.id) return;
-    loadPmShops(role.id).then((s) => { setPmShops0(s); setPmShops({ entry: new Set(s.entry), verify: new Set(s.verify) }); }).catch((e) => showActionError(e, "Could not load shop access"));
-  }, [role?.id]);
   const set = (list: string[], on: boolean) => setKeys((prev) => { const n = new Set(prev); list.forEach((k) => (on ? n.add(k) : n.delete(k))); return n; });
   const only = (all: string[], keep: string[]) => setKeys((prev) => { const n = new Set(prev); all.forEach((k) => n.delete(k)); keep.forEach((k) => n.add(k)); return n; });
 
@@ -316,11 +307,10 @@ function RoleEditor({ role, roles, onClose, onSaved }: { role: Role | null; role
       else id = chk(await db.from("rba_roles").insert({ ...row, created_by: me.user?.id }).select("id").single()).data.id;
       const want = [...keys].filter((k) => ALL_KEYS.includes(k));
       const had = [...(role?.keys ?? [])];
-      const rem = had.filter((k) => !keys.has(k));
+      const rem = had.filter((k) => !want.includes(k));
       const add = want.filter((k) => !had.includes(k));
       if (rem.length) chk(await db.from("rba_role_permissions").delete().eq("role_id", id).in("permission_key", rem));
       if (add.length) chk(await db.from("rba_role_permissions").insert(add.map((permission_key) => ({ role_id: id, permission_key }))));
-      await savePmShops(id!, pmShops0, pmShops);
       toast.success("Role saved");
       onSaved();
     } catch (e) { showActionError(e, "Could not save role"); } finally { setBusy(false); }
@@ -345,9 +335,7 @@ function RoleEditor({ role, roles, onClose, onSaved }: { role: Role | null; role
             </select>
           </div>
           <Accordion type="multiple" className="space-y-2">
-            {RBA_PAGES.map((p) => p.key === "purchaser_mgmt"
-              ? <PurchaserPermissionsSection key={p.key} keys={keys} set={set} shops={pmShops} setShops={setPmShops} />
-              : <PageSection key={p.key} page={p} keys={keys} set={set} only={only} />)}
+            {RBA_PAGES.map((p) => <PageSection key={p.key} page={p} keys={keys} set={set} only={only} />)}
           </Accordion>
         </div>
         <div className="sticky bottom-0 flex gap-2 border-t border-border/50 bg-background px-4 py-3">

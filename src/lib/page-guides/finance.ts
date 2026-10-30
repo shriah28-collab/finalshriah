@@ -46,20 +46,6 @@ export const FINANCE_GUIDES: PageGuide[] = [
       { name: "Save Snapshot", text: "Saves today's comparison to history; snapshots can be deleted. Requires being signed in." },
     ] },
   ]),
-  g("/finance-workflow", "Finance Workflow", "Two tabs: Cash & Purchases and Custody & Handovers.", [
-    { title: "Cash & Purchases", entries: [
-      { name: "Add Cash In / Add Purchase", text: "Record cash received and purchases (with receipt scan and attachments)." },
-      { name: "Verify / Reject", text: "Verifiers approve or reject purchases, one by one or in a batch." },
-      { name: "Lock day", text: "Locks the day; admins can override." },
-      { name: "Remaining", text: "Cash In − Cash Spent. Warnings show for duplicates, entries over 50,000, purchases above cash in and unverified rows." },
-    ] },
-    { title: "Custody & Handovers", entries: [
-      { name: "New Handover / Record Return", text: "Record cash passed between staff." },
-      { name: "Accept / Reject", text: "Only the receiving person can accept or reject; senders can cancel their own pending handover." },
-      { name: "Unaccounted cash", text: "Expected cash held minus cash held by people; flagged when above 0.5." },
-    ] },
-    { title: "Permissions", entries: [{ name: "Access", text: "Add, verify and delete depend on your access. You can delete your own pending entries; admins can delete any." }] },
-  ]),
   g("/company-transactions", "Company Transactions", "Head-office income and expense ledger with a monthly opening balance.", [
     { title: "Features", entries: [
       { name: "Add transaction", text: "Income or expense with category and attachment." },

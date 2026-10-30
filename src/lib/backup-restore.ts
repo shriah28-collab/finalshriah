@@ -24,13 +24,6 @@ export const BACKUP_TABLES = [
   "cash_in_hand_snapshots",
   "overview_categories",
   "overview_entries",
-  "cash_flow_purchases",
-  "cash_flow_cash_in",
-  "cash_handovers",
-  "cash_returns",
-  "cash_flow_day_locks",
-  "cf_purchase_attachments",
-  "cf_activity_log",
   "ai_scans",
   "company_aliases",
   "entity_history",
@@ -39,8 +32,6 @@ export const BACKUP_TABLES = [
 /** Module groupings for scoped backups. */
 export const BACKUP_MODULES = {
   finance: [
-    "cash_flow_purchases","cash_flow_cash_in","cash_handovers","cash_returns",
-    "cash_flow_day_locks","cf_purchase_attachments","cf_activity_log",
     "transactions","daily_closings","cash_in_hand_snapshots",
   ],
   warehouse: ["warehouse_ledger","warehouse_items","parties"],
@@ -48,7 +39,7 @@ export const BACKUP_MODULES = {
   users: ["profiles","user_roles","user_shop_access","user_page_access"],
   reports: ["overview_categories","overview_entries","entity_history"],
   ai: ["ai_scans","company_aliases"],
-  attachments: ["cf_purchase_attachments","ai_scans"],
+  attachments: ["ai_scans"],
 } as const;
 
 export type BackupModuleKey = keyof typeof BACKUP_MODULES;
@@ -459,7 +450,7 @@ export async function exportModule(
 
 export async function exportAttachmentsManifest(onProgress?: (msg: string, pct: number) => void) {
   onProgress?.("Collecting attachment references…", 10);
-  const sources = ["shop_entries","warehouse_ledger","employee_entries","transactions","cf_purchase_attachments","ai_scans","cash_handovers","cash_returns","overview_entries"];
+  const sources = ["shop_entries","warehouse_ledger","employee_entries","transactions","ai_scans","overview_entries"];
   const manifest: any[] = [];
   for (let i = 0; i < sources.length; i++) {
     const t = sources[i];
