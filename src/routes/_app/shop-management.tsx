@@ -334,12 +334,12 @@ function DetailGroup({ title, children }: { title: string; children: React.React
   );
 }
 
-function DetailRow({ label, value, mono, icon }: { label: string; value?: string | null; mono?: boolean; icon?: React.ReactNode }) {
+function DetailRow({ label, value, mono, icon, rtl }: { label: string; value?: string | null; mono?: boolean; icon?: React.ReactNode; rtl?: boolean }) {
   if (!value) return null;
   return (
     <p className="flex items-center justify-between gap-3 text-xs">
       <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span className={cn("flex min-w-0 items-center gap-1 truncate text-right font-medium", mono && "font-mono")}>
+      <span dir={rtl ? "rtl" : undefined} className={cn("flex min-w-0 items-center gap-1 truncate text-right font-medium", mono && "font-mono")}>
         {icon}{value}
       </span>
     </p>
