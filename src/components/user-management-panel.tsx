@@ -117,7 +117,7 @@ export function UserManagementPanel() {
   const { data: shops = [] } = useQuery({
     queryKey: ["shops-for-access"],
     queryFn: async () => {
-      const r = await supabase.from("shops").select("id,name").eq("is_deleted", false);
+      const r = await supabase.from("shops").select("id,name").eq("is_deleted", false).neq("status", "archived");
       return sortShops((r.data ?? []) as any[]) as { id: string; name: string }[];
     },
   });

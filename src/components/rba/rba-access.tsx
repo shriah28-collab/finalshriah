@@ -32,7 +32,7 @@ export async function loadRbaAdmin(): Promise<Data> {
     db.from("rba_user_roles").select("id,user_id,role_id,status,all_shops,shop_scope"),
     db.from("rba_role_shop_scope").select("user_role_id,shop_id"),
     db.from("rba_role_cashier_scope").select("user_role_id,cashier_id"),
-    db.from("shops").select("id,name").eq("is_deleted", false).order("name"),
+    db.from("shops").select("id,name").eq("is_deleted", false).neq("status", "archived").order("name"),
     db.from("cashiers").select("id,name,shop_id").eq("is_deleted", false).order("name"),
     db.from("employees").select("id,name,user_id,shop_name,status").eq("is_deleted", false).order("name"),
   ]);

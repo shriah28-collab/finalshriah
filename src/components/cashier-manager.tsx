@@ -28,7 +28,7 @@ export function CashierManager() {
 
   const { data: shops = [] } = useQuery<Shop[]>({
     queryKey: ["shops"],
-    queryFn: async () => sortShops(((await supabase.from("shops").select("*").eq("is_deleted", false)).data ?? []) as Shop[]),
+    queryFn: async () => sortShops(((await supabase.from("shops").select("*").eq("is_deleted", false).neq("status", "archived")).data ?? []) as Shop[]),
   });
   const { data: cashiers = [] } = useQuery<Cashier[]>({
     queryKey: ["cashiers", "all"],
@@ -145,7 +145,7 @@ function CashierFormDialog({
 
   const { data: shops = [] } = useQuery<Shop[]>({
     queryKey: ["shops"],
-    queryFn: async () => sortShops(((await supabase.from("shops").select("*").eq("is_deleted", false)).data ?? []) as Shop[]),
+    queryFn: async () => sortShops(((await supabase.from("shops").select("*").eq("is_deleted", false).neq("status", "archived")).data ?? []) as Shop[]),
   });
 
   const submit = async (e: React.FormEvent) => {
