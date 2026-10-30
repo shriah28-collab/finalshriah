@@ -3,8 +3,9 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Share2, Search } from "lucide-react";
 import { toast } from "sonner";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import { buildLedgerStatementPdf } from "@/lib/purchase-tax/ledger-statement-pdf";
+import { fetchSharedInvoiceSettings } from "@/lib/invoice-shared-settings";
+import { showActionError } from "@/lib/permission-warning";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
 import { Input } from "@/components/ui/input";
@@ -16,8 +17,10 @@ import { cn } from "@/lib/utils";
 
 const sb = supabase as any;
 type Row = { id: string; shop_id: string; entry_date: string; company_id: string; supplier_vat_no: string | null; invoice_no: string | null; invoice_date: string | null;
-  vat_treatment: string; amount_mode: string; vat_rate_bp: number; net_halalas: number; vat_halalas: number; gross_halalas: number; payment_type: string; recoverable: boolean;
-  notes: string | null; created_by: string; created_at: string; purchaser_companies?: { name: string; vat_number: string | null } | null };
+  entry_type: "purchase"; status: "verified"; classification: string;
+  vat_treatment: string; amount_mode: string; vat_rate_bp: number; net_halalas: number; vat_halalas: number; gross_halalas: number; payment_type: "cash" | "bank" | "due" | "partial" | null; recoverable: boolean;
+  paid_halalas?: number | null; cash_paid_halalas?: number | null; bank_paid_halalas?: number | null; outstanding_due_halalas?: number | null;
+  notes: string | null; created_by: string; created_at: string; purchaser_companies?: { name: string; legal_name?: string | null; arabic_name?: string | null; vat_number: string | null } | null };
 type Period = "today" | "yesterday" | "month" | "custom";
 const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
 const addDays = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -39,7 +42,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
     queryFn: async () => {
       const out: Row[] = [];
       for (let i = 0; ; i += 1000) {
-        const { data, error } = await sb.from("pt_entries").select("*, purchaser_companies(name, vat_number)").eq("entry_type", "purchase").eq("status", "verified").eq("is_deleted", false)
+        const { data, error } = await sb.from("pt_entries").select("*, purchaser_companies(name, vat_number, legal_name, arabic_name)").eq("entry_type", "purchase").eq("status", "verified").eq("is_deleted", false)
           .gte("entry_date", range[0]).lte("entry_date", range[1]).order("entry_date").order("created_at").range(i, i + 999);
         if (error) throw error; out.push(...(data ?? [])); if (!data || data.length < 1000) break;
       }
@@ -57,21 +60,19 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   const tot = rows.reduce((a, r) => ({ net: a.net + r.net_halalas, vat: a.vat + r.vat_halalas, gross: a.gross + r.gross_halalas }), { net: 0, vat: 0, gross: 0 });
   const groups = useMemo(() => { const m = new Map<string, Row[]>(); rows.forEach((r) => m.set(r.company_id, [...(m.get(r.company_id) ?? []), r])); return [...m.values()]; }, [rows]);
 
-  const buildPdf = () => {
-    const doc = new jsPDF({ orientation: "landscape" });
-    doc.setFontSize(14); doc.text("Purchase Tax Ledger Statement", 14, 14);
-    doc.setFontSize(9); doc.text(`Period: ${range[0]} to ${range[1]}${shop ? ` · Shop: ${shopName(shop)}` : ""}${company ? ` · Company: ${companies.find((c) => c[0] === company)?.[1]}` : ""}${buyer ? ` · Purchaser: ${displayProfile(profiles[buyer])}` : ""}${q ? ` · Search: ${q}` : ""}`, 14, 20);
-    doc.text(`Verified purchases only. Before Tax ${formatSAR(tot.net)} · Input VAT ${formatSAR(tot.vat)} · After Tax ${formatSAR(tot.gross)}`, 14, 25);
-    autoTable(doc, { startY: 29, styles: { fontSize: 8 }, head: [["Date", "Company / Supplier", "VAT No.", "Invoice", "Before Tax", "Rate", "VAT", "After Tax"]],
-      body: rows.map((r) => [r.entry_date, r.purchaser_companies?.name ?? "", r.supplier_vat_no ?? "", r.invoice_no ?? "", formatSAR(r.net_halalas), r.vat_treatment === "standard" ? pct(r.vat_rate_bp) : TREAT[r.vat_treatment], formatSAR(r.vat_halalas), formatSAR(r.gross_halalas)]),
-      foot: [["", "", "", "Total", formatSAR(tot.net), "", formatSAR(tot.vat), formatSAR(tot.gross)]] });
-    return { blob: doc.output("blob"), name: `tax-ledger-${range[0]}-to-${range[1]}.pdf` };
+  const buildPdf = async () => {
+    const snapshot = { rows, from: range[0], to: range[1], shop: shop ? shopName(shop) : "All shops", supplier: company ? companies.find(c => c[0] === company)?.[1] ?? "Not provided" : "All Suppliers", purchaser: buyer ? displayProfile(profiles[buyer]) : undefined, search: q || undefined };
+    const { seller } = await fetchSharedInvoiceSettings();
+    return buildLedgerStatementPdf({ ...snapshot, seller });
   };
-  const download = () => { const { blob, name } = buildPdf(); const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
+  const saveFile = ({ blob, name }: { blob: Blob; name: string }) => { const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
+  const download = async () => { try { saveFile(await buildPdf()); } catch (e) { showActionError(e); } };
   const share = async () => {
-    const { blob, name } = buildPdf(); const file = new File([blob], name, { type: "application/pdf" });
+    try {
+    const { blob, name } = await buildPdf(); const file = new File([blob], name, { type: "application/pdf" });
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: "Tax Ledger Statement", text: `Input VAT ${formatSAR(tot.vat)} (${range[0]} – ${range[1]})` }); } catch { /* cancelled */ } }
-    else { download(); toast.info("Sharing isn't supported on this device — the PDF was downloaded instead."); }
+    else { saveFile({ blob, name }); toast.info("Sharing isn't supported on this device — the PDF was downloaded instead."); }
+    } catch (e) { showActionError(e); }
   };
 
   const Line = ({ r }: { r: Row }) => (
