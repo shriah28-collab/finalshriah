@@ -512,6 +512,13 @@
       "when": 1793340128278,
       "tag": "0072_fix_rls_tautology_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1793340219369,
+      "tag": "0073_shop_logos_storage_policies",
+      "breakpoints": true
     }
   ]
 }
