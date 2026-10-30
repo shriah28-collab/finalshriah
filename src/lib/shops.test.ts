@@ -9,21 +9,42 @@ const shop = (over: Partial<ShopRecord>): ShopRecord => ({
   logo_url: null,
   status: over.status ?? "active",
   shop_type: "full_erp",
+  name_en: over.name_en ?? null,
+  name_ar: over.name_ar ?? null,
+  legal_name: over.legal_name ?? null,
+  legal_name_ar: over.legal_name_ar ?? null,
   vat_number: over.vat_number ?? null,
   cr_number: over.cr_number ?? null,
   license_number: null,
-  legal_name: over.legal_name ?? null,
+  unified_number: null,
+  reg_identifier: null,
+  reg_expiry: null,
   mobile: over.mobile ?? null,
   alt_mobile: over.alt_mobile ?? null,
+  landline: null,
   whatsapp: null,
   email: over.email ?? null,
+  website: null,
   country: null,
   city: over.city ?? null,
   region: null,
   district: null,
+  street_en: null,
+  street_ar: null,
+  building_number: null,
+  additional_number: null,
   postal_code: null,
+  short_address: null,
   address: null,
+  address_ar: null,
+  invoice_name_en: null,
+  invoice_name_ar: null,
+  invoice_contact: null,
+  invoice_address_en: null,
+  invoice_address_ar: null,
+  invoice_notes: null,
   description: null,
+  internal_notes: null,
   opening_cash: 0,
   is_deleted: over.is_deleted ?? false,
   created_by: null,
@@ -75,6 +96,13 @@ describe("findDuplicateShops", () => {
 
   it("does not match unrelated shops", () => {
     expect(findDuplicateShops(existing, { name: "Khaled", mobile: "0559998888" })).toHaveLength(0);
+  });
+
+  it("flags matching English and Arabic names", () => {
+    const withBilingual = [shop({ id: "c", name: "Rawnaq", name_en: "Rawnaq Store", name_ar: "متجر رونق" })];
+    expect(findDuplicateShops(withBilingual, { name_en: "rawnaq store" })).toHaveLength(1);
+    expect(findDuplicateShops(withBilingual, { name_ar: "متجر رونق" })).toHaveLength(1);
+    expect(findDuplicateShops(withBilingual, { name_en: "Other Store" })).toHaveLength(0);
   });
 });
 

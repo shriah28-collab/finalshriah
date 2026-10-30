@@ -6734,8 +6734,11 @@ export type Database = {
       }
       shops: {
         Row: {
+          additional_number: string | null
           address: string | null
+          address_ar: string | null
           alt_mobile: string | null
+          building_number: string | null
           city: string | null
           country: string | null
           cr_number: string | null
@@ -6748,25 +6751,46 @@ export type Database = {
           district: string | null
           email: string | null
           id: string
+          internal_notes: string | null
+          invoice_address_ar: string | null
+          invoice_address_en: string | null
+          invoice_contact: string | null
+          invoice_name_ar: string | null
+          invoice_name_en: string | null
+          invoice_notes: string | null
           is_deleted: boolean
+          landline: string | null
           legal_name: string | null
+          legal_name_ar: string | null
           license_number: string | null
           logo_url: string | null
           mobile: string | null
           name: string
+          name_ar: string | null
+          name_en: string | null
           opening_cash: number
           postal_code: string | null
+          reg_expiry: string | null
+          reg_identifier: string | null
           region: string | null
           shop_code: string
           shop_type: Database["public"]["Enums"]["shop_type"]
+          short_address: string | null
           status: string
+          street_ar: string | null
+          street_en: string | null
+          unified_number: string | null
           updated_at: string
           vat_number: string | null
+          website: string | null
           whatsapp: string | null
         }
         Insert: {
+          additional_number?: string | null
           address?: string | null
+          address_ar?: string | null
           alt_mobile?: string | null
+          building_number?: string | null
           city?: string | null
           country?: string | null
           cr_number?: string | null
@@ -6779,25 +6803,46 @@ export type Database = {
           district?: string | null
           email?: string | null
           id?: string
+          internal_notes?: string | null
+          invoice_address_ar?: string | null
+          invoice_address_en?: string | null
+          invoice_contact?: string | null
+          invoice_name_ar?: string | null
+          invoice_name_en?: string | null
+          invoice_notes?: string | null
           is_deleted?: boolean
+          landline?: string | null
           legal_name?: string | null
+          legal_name_ar?: string | null
           license_number?: string | null
           logo_url?: string | null
           mobile?: string | null
           name: string
+          name_ar?: string | null
+          name_en?: string | null
           opening_cash?: number
           postal_code?: string | null
+          reg_expiry?: string | null
+          reg_identifier?: string | null
           region?: string | null
           shop_code?: string
           shop_type?: Database["public"]["Enums"]["shop_type"]
+          short_address?: string | null
           status?: string
+          street_ar?: string | null
+          street_en?: string | null
+          unified_number?: string | null
           updated_at?: string
           vat_number?: string | null
+          website?: string | null
           whatsapp?: string | null
         }
         Update: {
+          additional_number?: string | null
           address?: string | null
+          address_ar?: string | null
           alt_mobile?: string | null
+          building_number?: string | null
           city?: string | null
           country?: string | null
           cr_number?: string | null
@@ -6810,20 +6855,38 @@ export type Database = {
           district?: string | null
           email?: string | null
           id?: string
+          internal_notes?: string | null
+          invoice_address_ar?: string | null
+          invoice_address_en?: string | null
+          invoice_contact?: string | null
+          invoice_name_ar?: string | null
+          invoice_name_en?: string | null
+          invoice_notes?: string | null
           is_deleted?: boolean
+          landline?: string | null
           legal_name?: string | null
+          legal_name_ar?: string | null
           license_number?: string | null
           logo_url?: string | null
           mobile?: string | null
           name?: string
+          name_ar?: string | null
+          name_en?: string | null
           opening_cash?: number
           postal_code?: string | null
+          reg_expiry?: string | null
+          reg_identifier?: string | null
           region?: string | null
           shop_code?: string
           shop_type?: Database["public"]["Enums"]["shop_type"]
+          short_address?: string | null
           status?: string
+          street_ar?: string | null
+          street_en?: string | null
+          unified_number?: string | null
           updated_at?: string
           vat_number?: string | null
+          website?: string | null
           whatsapp?: string | null
         }
         Relationships: []

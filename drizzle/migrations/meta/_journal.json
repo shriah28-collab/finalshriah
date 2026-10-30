@@ -519,6 +519,20 @@
       "when": 1793340219369,
       "tag": "0073_shop_logos_storage_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1793341593146,
+      "tag": "0074_shop_profile_extended_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1793341601750,
+      "tag": "0075_restrict_entity_history_rba_roles_company_transactions_reads",
+      "breakpoints": true
     }
   ]
 }

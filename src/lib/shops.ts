@@ -14,21 +14,48 @@ export interface ShopRecord {
   logo_url: string | null;
   status: ShopStatus;
   shop_type: "full_erp" | "simple_cash";
+  // Identity
+  name_en: string | null;
+  name_ar: string | null;
+  legal_name: string | null;
+  legal_name_ar: string | null;
+  // Legal & registration
   vat_number: string | null;
   cr_number: string | null;
   license_number: string | null;
-  legal_name: string | null;
+  unified_number: string | null;
+  reg_identifier: string | null;
+  reg_expiry: string | null;
+  // Contact
   mobile: string | null;
   alt_mobile: string | null;
+  landline: string | null;
   whatsapp: string | null;
   email: string | null;
+  website: string | null;
+  // National address
   country: string | null;
   city: string | null;
   region: string | null;
   district: string | null;
+  street_en: string | null;
+  street_ar: string | null;
+  building_number: string | null;
+  additional_number: string | null;
   postal_code: string | null;
+  short_address: string | null;
   address: string | null;
+  address_ar: string | null;
+  // Branding & invoice overrides
+  invoice_name_en: string | null;
+  invoice_name_ar: string | null;
+  invoice_contact: string | null;
+  invoice_address_en: string | null;
+  invoice_address_ar: string | null;
+  invoice_notes: string | null;
+  // Additional
   description: string | null;
+  internal_notes: string | null;
   opening_cash: number;
   is_deleted: boolean;
   created_by: string | null;
@@ -53,7 +80,7 @@ export function shopDisplayName(shop: Pick<ShopRecord, "name" | "display_name">)
 }
 
 const SHOP_SELECT =
-  "id, name, shop_code, display_name, logo_url, status, shop_type, vat_number, cr_number, license_number, legal_name, mobile, alt_mobile, whatsapp, email, country, city, region, district, postal_code, address, description, opening_cash, is_deleted, created_by, created_at, updated_at";
+  "id, name, shop_code, display_name, logo_url, status, shop_type, name_en, name_ar, legal_name, legal_name_ar, vat_number, cr_number, license_number, unified_number, reg_identifier, reg_expiry, mobile, alt_mobile, landline, whatsapp, email, website, country, city, region, district, street_en, street_ar, building_number, additional_number, postal_code, short_address, address, address_ar, invoice_name_en, invoice_name_ar, invoice_contact, invoice_address_en, invoice_address_ar, invoice_notes, description, internal_notes, opening_cash, is_deleted, created_by, created_at, updated_at";
 
 export async function fetchShops(opts?: { includeArchived?: boolean }): Promise<ShopRecord[]> {
   let q = supabase.from("shops").select(SHOP_SELECT).eq("is_deleted", false);
@@ -90,10 +117,10 @@ export interface DuplicateMatch {
  */
 export function findDuplicateShops(
   shops: ShopRecord[],
-  candidate: { name?: string; vat_number?: string; cr_number?: string; mobile?: string },
+  candidate: { name?: string; name_en?: string; name_ar?: string; vat_number?: string; cr_number?: string; mobile?: string },
   excludeId?: string,
 ): DuplicateMatch[] {
-  const name = norm(candidate.name);
+  const names = [candidate.name, candidate.name_en, candidate.name_ar].map(norm).filter(Boolean);
   const vat = normDigits(candidate.vat_number);
   const cr = norm(candidate.cr_number);
   const mobile = localPhone(candidate.mobile);
@@ -101,8 +128,8 @@ export function findDuplicateShops(
   for (const shop of shops) {
     if (shop.id === excludeId || shop.is_deleted) continue;
     const reasons: string[] = [];
-    if (name && (norm(shop.name) === name || norm(shop.display_name) === name || norm(shop.legal_name) === name))
-      reasons.push("same name");
+    const shopNames = [shop.name, shop.display_name, shop.name_en, shop.name_ar, shop.legal_name, shop.legal_name_ar].map(norm);
+    if (names.some((n) => shopNames.includes(n))) reasons.push("same name");
     if (vat && vat.length >= 5 && normDigits(shop.vat_number) === vat) reasons.push("same VAT number");
     if (cr && norm(shop.cr_number) === cr) reasons.push("same CR number");
     if (mobile && mobile.length >= 7 && (localPhone(shop.mobile) === mobile || localPhone(shop.alt_mobile) === mobile))
@@ -117,7 +144,8 @@ export function shopMatchesQuery(shop: ShopRecord, query: string): boolean {
   const q = norm(query);
   if (!q) return true;
   return [
-    shop.name, shop.display_name, shop.legal_name, shop.shop_code,
-    shop.vat_number, shop.cr_number, shop.mobile, shop.city, shop.email,
+    shop.name, shop.display_name, shop.name_en, shop.name_ar, shop.legal_name, shop.legal_name_ar,
+    shop.shop_code, shop.vat_number, shop.cr_number, shop.unified_number,
+    shop.mobile, shop.landline, shop.city, shop.email,
   ].some((v) => norm(v).includes(q));
 }
