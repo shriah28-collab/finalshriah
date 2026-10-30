@@ -60,6 +60,7 @@ const GROUPS: Group[] = [
   {
     titleKey: "settings.group.advanced",
     items: [
+      { key: "shop-management", labelKey: "Shop Management", icon: Store, descKey: "Central shop directory — create, edit, activate, deactivate and archive shops", render: () => <ShopManagementShortcut /> },
       { key: "team-management", labelKey: "Team", icon: Users, descKey: "Manage company users, permissions and responsibilities", render: () => <TeamManagementShortcut /> },
       { key: "team",      labelKey: "Roles & Permissions",    icon: ShieldCheck, descKey: "Members, roles, shops & per-page access", render: () => <TeamShortcut /> },
       { key: "sales-delivery-perms", labelKey: "Roles & Permissions → Delivery & Sales", icon: ShieldCheck, descKey: "Price, discount, stock, credit, returns and other limits for Delivery & Sales users", render: () => <SalesDeliveryPermissionsPanel /> },
@@ -312,6 +313,22 @@ function ActivityShortcut() {
         className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] transition-transform active:scale-95"
       >
         <ActivityIcon className="h-4 w-4" /> {t("settings.activity")}
+      </Link>
+    </SectionShell>
+  );
+}
+
+function ShopManagementShortcut() {
+  return (
+    <SectionShell>
+      <p className="text-[12px] text-muted-foreground">
+        One central shop directory used by every module — create, edit, activate, deactivate and archive shops with full contact, registration and address details.
+      </p>
+      <Link
+        to="/shop-management"
+        className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] transition-transform active:scale-95"
+      >
+        <Store className="h-4 w-4" /> Open Shop Management
       </Link>
     </SectionShell>
   );
