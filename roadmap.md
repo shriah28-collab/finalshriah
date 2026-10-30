@@ -1,5 +1,11 @@
 # Roadmap
 
+## Finance Workflow and Purchaser Management decommissioning
+- [ ] Audit exclusive and shared frontend/backend/database dependencies; resolve protected Purchase Management naming.
+- [ ] Remove confirmed exclusive navigation, routes, code, permissions and integrations without changing active modules.
+- [ ] Create and verify a restorable backup before any destructive cleanup; preserve shared data and history.
+- [ ] Verify remaining application flows and address listed security findings after confirming access scope.
+
 ## Purchase Tax split payments
 - [x] Add compatible payment storage and cash-only accounting checks; no historical backfill or VAT changes.
 - [x] Compact payment controls, optional bank-reference metadata, reload/edit/details and existing daily/share export compatibility and help. Tax Ledger and Verification layouts unchanged.
