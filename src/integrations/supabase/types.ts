@@ -6734,37 +6734,97 @@ export type Database = {
       }
       shops: {
         Row: {
+          address: string | null
+          alt_mobile: string | null
+          city: string | null
+          country: string | null
+          cr_number: string | null
           created_at: string
           created_by: string | null
           deleted_at: string | null
           deleted_by: string | null
+          description: string | null
+          display_name: string | null
+          district: string | null
+          email: string | null
           id: string
           is_deleted: boolean
+          legal_name: string | null
+          license_number: string | null
+          logo_url: string | null
+          mobile: string | null
           name: string
           opening_cash: number
+          postal_code: string | null
+          region: string | null
+          shop_code: string
           shop_type: Database["public"]["Enums"]["shop_type"]
+          status: string
+          updated_at: string
+          vat_number: string | null
+          whatsapp: string | null
         }
         Insert: {
+          address?: string | null
+          alt_mobile?: string | null
+          city?: string | null
+          country?: string | null
+          cr_number?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
+          description?: string | null
+          display_name?: string | null
+          district?: string | null
+          email?: string | null
           id?: string
           is_deleted?: boolean
+          legal_name?: string | null
+          license_number?: string | null
+          logo_url?: string | null
+          mobile?: string | null
           name: string
           opening_cash?: number
+          postal_code?: string | null
+          region?: string | null
+          shop_code?: string
           shop_type?: Database["public"]["Enums"]["shop_type"]
+          status?: string
+          updated_at?: string
+          vat_number?: string | null
+          whatsapp?: string | null
         }
         Update: {
+          address?: string | null
+          alt_mobile?: string | null
+          city?: string | null
+          country?: string | null
+          cr_number?: string | null
           created_at?: string
           created_by?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
+          description?: string | null
+          display_name?: string | null
+          district?: string | null
+          email?: string | null
           id?: string
           is_deleted?: boolean
+          legal_name?: string | null
+          license_number?: string | null
+          logo_url?: string | null
+          mobile?: string | null
           name?: string
           opening_cash?: number
+          postal_code?: string | null
+          region?: string | null
+          shop_code?: string
           shop_type?: Database["public"]["Enums"]["shop_type"]
+          status?: string
+          updated_at?: string
+          vat_number?: string | null
+          whatsapp?: string | null
         }
         Relationships: []
       }
