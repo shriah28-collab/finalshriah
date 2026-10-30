@@ -80,8 +80,9 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput) {
   if (multiple) { section("Grand Total"); table(["Purchases", "Before VAT (SAR)", "VAT (SAR)", "After VAT (SAR)"], [[String(report.rows.length), money(total.net), money(total.vat), money(total.gross)]]); }
   section("Supplier payment summary — separate from VAT eligibility");
   table(["Cash paid (SAR)", "Bank paid (SAR)", "Outstanding supplier due (SAR)"], [[money(total.cash), money(total.bank), money(total.due)]], { styles: { font: "Report", fontStyle: "normal", fontSize: 10, cellPadding: 2.2, halign: "right" } });
-  room(24); text("Import records do not establish whether VAT was paid at customs. Returns and credit-note adjustments are not separately tracked by this register. Supplier due is not VAT due. Recorded input VAT is not automatically deductible or refundable; purchase records alone do not determine VAT payable.", 9, PRINT.muted);
-  room(25); text("This statement is generated from recorded purchase transactions for internal VAT reconciliation and supporting records. It is not an official ZATCA VAT return or a substitute for original tax invoices.", 10, PRINT.muted);
+  const endNote = (value: string, size: number) => { room(doc.splitTextToSize(value, width()).length * size * 0.43 + 2); text(value, size, PRINT.muted); };
+  endNote("Import records do not establish whether VAT was paid at customs. Returns and credit-note adjustments are not separately tracked by this register. Supplier due is not VAT due. Recorded input VAT is not automatically deductible or refundable; purchase records alone do not determine VAT payable.", 9);
+  endNote("This statement is generated from recorded purchase transactions for internal VAT reconciliation and supporting records. It is not an official ZATCA VAT return or a substitute for original tax invoices.", 10);
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p); const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
