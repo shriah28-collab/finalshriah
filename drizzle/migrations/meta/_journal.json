@@ -540,6 +540,13 @@
       "when": 1793351972575,
       "tag": "0076_protect_product_cost_and_quarantined_proofs",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1793352452436,
+      "tag": "0077_public_active_unexpired_announcements",
+      "breakpoints": true
     }
   ]
 }
