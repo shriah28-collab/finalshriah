@@ -498,6 +498,27 @@
       "when": 1793333389178,
       "tag": "0070_scope_stock_and_payment_reads_to_authorized_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1793340103962,
+      "tag": "0071_central_shop_management_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1793340128278,
+      "tag": "0072_fix_rls_tautology_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1793340219369,
+      "tag": "0073_shop_logos_storage_policies",
+      "breakpoints": true
     }
   ]
 }

@@ -84,6 +84,7 @@ export function EmployeeFormDialog({
         .from("shops")
         .select("id, name")
         .eq("is_deleted", false)
+        .neq("status", "archived")
         .order("name");
       if (error) throw error;
       return data as { id: string; name: string }[];
