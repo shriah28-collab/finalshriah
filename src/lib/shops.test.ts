@@ -97,6 +97,13 @@ describe("findDuplicateShops", () => {
   it("does not match unrelated shops", () => {
     expect(findDuplicateShops(existing, { name: "Khaled", mobile: "0559998888" })).toHaveLength(0);
   });
+
+  it("flags matching English and Arabic names", () => {
+    const withBilingual = [shop({ id: "c", name: "Rawnaq", name_en: "Rawnaq Store", name_ar: "متجر رونق" })];
+    expect(findDuplicateShops(withBilingual, { name_en: "rawnaq store" })).toHaveLength(1);
+    expect(findDuplicateShops(withBilingual, { name_ar: "متجر رونق" })).toHaveLength(1);
+    expect(findDuplicateShops(withBilingual, { name_en: "Other Store" })).toHaveLength(0);
+  });
 });
 
 describe("shopMatchesQuery", () => {
