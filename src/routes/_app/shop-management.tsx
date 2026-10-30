@@ -203,29 +203,56 @@ function ShopManagementPage() {
               </SheetHeader>
 
               <div className="space-y-4 text-sm">
+                <DetailGroup title="Identity">
+                  <DetailRow label="English Name" value={viewing.name_en} />
+                  <DetailRow label="Arabic Name" value={viewing.name_ar} rtl />
+                  <DetailRow label="Legal Name (EN)" value={viewing.legal_name} />
+                  <DetailRow label="Legal Name (AR)" value={viewing.legal_name_ar} rtl />
+                </DetailGroup>
                 <DetailGroup title="Registration & Legal">
                   <DetailRow label="VAT Number" value={viewing.vat_number} mono />
                   <DetailRow label="CR Number" value={viewing.cr_number} mono />
                   <DetailRow label="License" value={viewing.license_number} mono />
-                  <DetailRow label="Legal Name" value={viewing.legal_name} />
+                  <DetailRow label="Unified Number" value={viewing.unified_number} mono />
+                  <DetailRow label="Reg. Identifier" value={viewing.reg_identifier} mono />
+                  <DetailRow label="Reg. Expiry" value={viewing.reg_expiry ? new Date(viewing.reg_expiry).toLocaleDateString() : null} />
                 </DetailGroup>
                 <DetailGroup title="Contact">
                   <DetailRow label="Mobile" value={viewing.mobile} icon={<Phone className="h-3 w-3" />} />
                   <DetailRow label="Alt. Mobile" value={viewing.alt_mobile} icon={<Phone className="h-3 w-3" />} />
+                  <DetailRow label="Landline" value={viewing.landline} icon={<Phone className="h-3 w-3" />} />
                   <DetailRow label="WhatsApp" value={viewing.whatsapp} icon={<MessageCircle className="h-3 w-3" />} />
                   <DetailRow label="Email" value={viewing.email} icon={<Mail className="h-3 w-3" />} />
+                  <DetailRow label="Website" value={viewing.website} />
                 </DetailGroup>
                 <DetailGroup title="Address">
                   <DetailRow label="Country" value={viewing.country} />
-                  <DetailRow label="City" value={viewing.city} />
                   <DetailRow label="Region" value={viewing.region} />
+                  <DetailRow label="City" value={viewing.city} />
                   <DetailRow label="District" value={viewing.district} />
+                  <DetailRow label="Street (EN)" value={viewing.street_en} />
+                  <DetailRow label="Street (AR)" value={viewing.street_ar} rtl />
+                  <DetailRow label="Building No." value={viewing.building_number} mono />
+                  <DetailRow label="Additional No." value={viewing.additional_number} mono />
                   <DetailRow label="Postal Code" value={viewing.postal_code} mono />
+                  <DetailRow label="Short Address" value={viewing.short_address} mono />
                   <DetailRow label="Full Address" value={viewing.address} />
+                  <DetailRow label="Address (AR)" value={viewing.address_ar} rtl />
                 </DetailGroup>
-                {viewing.description && (
+                {(viewing.invoice_name_en || viewing.invoice_name_ar || viewing.invoice_contact || viewing.invoice_address_en || viewing.invoice_address_ar || viewing.invoice_notes) && (
+                  <DetailGroup title="Invoice Overrides">
+                    <DetailRow label="Name (EN)" value={viewing.invoice_name_en} />
+                    <DetailRow label="Name (AR)" value={viewing.invoice_name_ar} rtl />
+                    <DetailRow label="Contact" value={viewing.invoice_contact} />
+                    <DetailRow label="Address (EN)" value={viewing.invoice_address_en} />
+                    <DetailRow label="Address (AR)" value={viewing.invoice_address_ar} rtl />
+                    <DetailRow label="Notes" value={viewing.invoice_notes} />
+                  </DetailGroup>
+                )}
+                {(viewing.description || viewing.internal_notes) && (
                   <DetailGroup title="Notes">
-                    <p className="text-xs text-muted-foreground">{viewing.description}</p>
+                    {viewing.description && <p className="text-xs text-muted-foreground">{viewing.description}</p>}
+                    {viewing.internal_notes && <p className="text-xs italic text-muted-foreground/80">Internal: {viewing.internal_notes}</p>}
                   </DetailGroup>
                 )}
                 <DetailGroup title="Record">
