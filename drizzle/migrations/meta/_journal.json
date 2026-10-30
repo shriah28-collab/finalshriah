@@ -477,6 +477,13 @@
       "when": 1793291053544,
       "tag": "0067_pt_invoice_attachments_and_security",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1793332528453,
+      "tag": "0068_quarantine_retired_finance_and_purchaser_modules",
+      "breakpoints": true
     }
   ]
 }
