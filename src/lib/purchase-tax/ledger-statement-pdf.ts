@@ -60,10 +60,6 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput) {
   if (total.net + total.vat !== total.gross) { room(16); text("Recorded totals do not reconcile: review the underlying records; no amounts have been altered.", 10); }
   section("VAT Treatment Summary");
   table(["Recorded category", "Before VAT", "VAT", "Eligible VAT", "Adjustments"], report.treatments.map(([label, t]) => [label, money(t.net), money(t.vat), t.assessed ? money(t.eligible) : "Not Assessed", "Not tracked"]), { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } } });
-  room(22); text("Import records do not establish whether VAT was paid at customs. Returns and credit-note adjustments are not separately tracked by this register.", 9, PRINT.muted);
-  section("Supplier payment summary — separate from VAT eligibility");
-  table(["Cash paid (SAR)", "Bank paid (SAR)", "Outstanding supplier due (SAR)"], [[money(total.cash), money(total.bank), money(total.due)]]);
-  room(18); text("Supplier due is not VAT due. Recorded input VAT is not automatically deductible or refundable; purchase records alone do not determine VAT payable.", 9, PRINT.muted);
 
   // A separate landscape register preserves readable identifiers and amount columns.
   doc.addPage("a4", "landscape"); y = 25;
@@ -82,6 +78,9 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput) {
     table(["Purchase / Invoice date", "Tax invoice number", "Supplier / VAT number", "Before VAT\nSAR", "Rate", "VAT\nSAR", "After VAT\nSAR"], body, { styles: { font: "Report", fontStyle: "normal", fontSize: 10, cellPadding: 2.3, overflow: "linebreak", textColor: PRINT.ink }, columnStyles: { 0: { cellWidth: 31 }, 1: { cellWidth: 48 }, 2: { cellWidth: 80 }, 3: { cellWidth: 31, halign: "right" }, 4: { cellWidth: 17, halign: "right" }, 5: { cellWidth: 31, halign: "right" }, 6: { cellWidth: 31, halign: "right" } } });
   }
   if (multiple) { section("Grand Total"); table(["Purchases", "Before VAT (SAR)", "VAT (SAR)", "After VAT (SAR)"], [[String(report.rows.length), money(total.net), money(total.vat), money(total.gross)]]); }
+  section("Supplier payment summary — separate from VAT eligibility");
+  table(["Cash paid (SAR)", "Bank paid (SAR)", "Outstanding supplier due (SAR)"], [[money(total.cash), money(total.bank), money(total.due)]], { styles: { font: "Report", fontStyle: "normal", fontSize: 10, cellPadding: 2.2, halign: "right" } });
+  room(24); text("Import records do not establish whether VAT was paid at customs. Returns and credit-note adjustments are not separately tracked by this register. Supplier due is not VAT due. Recorded input VAT is not automatically deductible or refundable; purchase records alone do not determine VAT payable.", 9, PRINT.muted);
   room(25); text("This statement is generated from recorded purchase transactions for internal VAT reconciliation and supporting records. It is not an official ZATCA VAT return or a substitute for original tax invoices.", 10, PRINT.muted);
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
