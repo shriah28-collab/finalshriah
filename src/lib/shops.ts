@@ -105,7 +105,7 @@ export function findDuplicateShops(
       reasons.push("same name");
     if (vat && vat.length >= 5 && normDigits(shop.vat_number) === vat) reasons.push("same VAT number");
     if (cr && norm(shop.cr_number) === cr) reasons.push("same CR number");
-    if (mobile && mobile.length >= 7 && (normDigits(shop.mobile) === mobile || normDigits(shop.alt_mobile) === mobile))
+    if (mobile && mobile.length >= 7 && (localPhone(shop.mobile) === mobile || localPhone(shop.alt_mobile) === mobile))
       reasons.push("same mobile number");
     if (reasons.length) out.push({ shop, reasons });
   }
