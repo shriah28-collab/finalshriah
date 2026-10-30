@@ -1,5 +1,9 @@
 # Roadmap
 
+## Purchase Tax Ledger statement PDF
+- [ ] Replace only statement rendering with readable bilingual A4 summary, supplier register, treatment and eligibility reconciliation; preserve active rows and filters.
+- [ ] Verify PDF totals, Arabic, long identifiers, multipage output and live export/share; review three listed access findings.
+
 ## Finance Workflow and Purchaser Management decommissioning
 - [x] Audit dependencies; user confirmed removal of the existing Purchaser Management page, including Daily Entries/Verification/Purchase Reports.
 - [x] Remove four routes, exclusive module code, navigation, permission editor controls, settings endpoint, help and search integrations. Extract Purchase Tax utilities; preserve shared supplier identities.
