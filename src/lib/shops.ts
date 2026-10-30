@@ -96,7 +96,7 @@ export function findDuplicateShops(
   const name = norm(candidate.name);
   const vat = normDigits(candidate.vat_number);
   const cr = norm(candidate.cr_number);
-  const mobile = normDigits(candidate.mobile);
+  const mobile = localPhone(candidate.mobile);
   const out: DuplicateMatch[] = [];
   for (const shop of shops) {
     if (shop.id === excludeId || shop.is_deleted) continue;
