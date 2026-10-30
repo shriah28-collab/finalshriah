@@ -1,0 +1,1 @@
+ALTER POLICY "shop_notifications public read" ON public.shop_notifications USING (is_active = true AND (expires_at IS NULL OR expires_at > now()));
