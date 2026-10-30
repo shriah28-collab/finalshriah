@@ -215,20 +215,11 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
 
   const save = async () => {
     if (!user || busy) return;
-    if (!validate()) {
+    const result = validate();
+    if (Object.keys(result).length > 0) {
       toast.error("Please fix the highlighted fields.");
       // Expand and scroll to the first section containing an error.
-      const firstBad = SECTIONS.find((s) =>
-        Object.keys(errors).some((k) => FIELD_SECTION[k] === s.id),
-      );
-      // `errors` state updates async — recompute from the fresh validation result instead.
-      const fresh: Record<string, string> = {};
-      if (!trim(form.name)) fresh.name = "identity";
-      if (form.vat_number && !/^\d{15}$/.test(trim(form.vat_number))) fresh.vat_number = "legal";
-      if (form.cr_number && !/^\d{10}$/.test(trim(form.cr_number))) fresh.cr_number = "legal";
-      if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trim(form.email))) fresh.email = "contact";
-      if (form.website && !/^[^\s]+\.[^\s]{2,}$/.test(trim(form.website))) fresh.website = "contact";
-      const target = firstBad ?? SECTIONS.find((s) => Object.values(fresh).includes(s.id));
+      const target = SECTIONS.find((s) => Object.keys(result).some((k) => FIELD_SECTION[k] === s.id));
       if (target) {
         setOpenSection(target.id);
         requestAnimationFrame(() => {
@@ -329,9 +320,8 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
       >
         <button
           type="button"
-          onClick={() => setOpenSection(isOpen ? id : id)}
+          onClick={() => setOpenSection(isOpen ? null : id)}
           aria-expanded={isOpen}
-          onClickCapture={() => setOpenSection(id)}
           className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-muted/40"
         >
           <span className={cn(
