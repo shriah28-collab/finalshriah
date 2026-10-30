@@ -73,6 +73,11 @@ export function useShops(opts?: { includeArchived?: boolean }) {
 
 const norm = (v?: string | null) => (v ?? "").trim().toLowerCase();
 const normDigits = (v?: string | null) => (v ?? "").replace(/[^0-9]/g, "");
+// Phone numbers may be stored with or without a country code — compare the local trailing digits.
+const localPhone = (v?: string | null) => {
+  const d = normDigits(v);
+  return d.length >= 9 ? d.slice(-9) : d;
+};
 
 export interface DuplicateMatch {
   shop: ShopRecord;
