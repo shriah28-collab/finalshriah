@@ -252,4 +252,23 @@ export const FEATURE_HINTS: Record<string, FeatureHintContent> = {
   "pt.s.filter": { title: "Supplier list", body: ["Shows all saved suppliers, including archived suppliers."] },
   "pt.s.edit": { title: "Edit supplier", body: ["Edit this supplier's saved details."] },
   "pt.s.archive": { title: "Archive supplier", body: ["Keep the supplier and its history while excluding it from new purchases."] },
+
+  // ---------- Shop Management ----------
+  "sm.page": { title: "Shop Management", body: ["The single central shop directory. Every module — employees, purchase tax, daily report, vault, roles and reports — reads shops from this one list.", "Creating a shop here makes it available everywhere automatically. Renaming a shop updates its displayed name everywhere while keeping all historical records linked."] },
+  "sm.stat.total": { title: "Total Shops", body: ["All shops in the central directory, including archived ones."] },
+  "sm.stat.active": { title: "Active Shops", body: ["Shops currently in use and selectable for new entries."] },
+  "sm.stat.inactive": { title: "Inactive Shops", body: ["Shops temporarily not in use. They stay selectable where needed and keep all history."] },
+  "sm.stat.archived": { title: "Archived Shops", body: ["Archived shops keep all historical records and stay visible in old reports, but cannot be picked for new entries."] },
+  "sm.form": { title: "Add / Edit Shop", body: ["Only Shop Name is required. All other fields are optional and can be filled in later.", "The Shop Code is generated automatically and never changes, even if the shop is renamed."] },
+  "sm.basic": { title: "Basic Information", body: ["The shop's identity: name, optional display name, logo and status."] },
+  "sm.name": { title: "Shop Name", body: ["The official shop name used across the whole application. Renaming it updates every screen while keeping all past records linked."] },
+  "sm.displayname": { title: "Shop Display Name", body: ["An optional shorter or friendlier name shown in the app. If empty, the Shop Name is shown."] },
+  "sm.status": { title: "Shop Status", body: ["Active shops are fully usable. Inactive shops are paused but keep their records. Use Archive (from the shop details) to retire a shop completely."] },
+  "sm.legal": { title: "Registration & Legal", body: ["Official registration details. VAT and CR numbers are also used to warn you about possible duplicate shops."] },
+  "sm.vat": { title: "VAT Registration Number", body: ["The 15-digit Saudi VAT number of this shop, if it is registered separately."] },
+  "sm.cr": { title: "Commercial Registration (CR)", body: ["The 10-digit commercial registration number of this shop, if it has its own CR."] },
+  "sm.contact": { title: "Contact", body: ["Phone, WhatsApp and email for reaching the shop. The primary mobile is also used for duplicate warnings."] },
+  "sm.mobile": { title: "Primary Mobile Number", body: ["The main contact number of the shop. Used together with name, VAT and CR to detect possible duplicates."] },
+  "sm.address": { title: "Address", body: ["Where the shop is located. City shows in the shop list for quick recognition."] },
+  "sm.notes": { title: "Notes", body: ["Optional internal notes about this shop. Never shown to customers."] },
 };
