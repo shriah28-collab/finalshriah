@@ -5,10 +5,6 @@ import { Archive, ArchiveRestore, Building2, Pencil, Plus, Power, Search } from 
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FeatureHint } from "@/components/feature-hint";
 import { useConfirm } from "@/hooks/use-confirm";
 import { cn } from "@/lib/utils";
