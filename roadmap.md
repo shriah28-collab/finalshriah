@@ -30,3 +30,8 @@ Note: no reference screenshot was uploaded — followed the described style (whi
 - [x] 6. Purchase form shows supplier type/VAT status/VAT no. from master record (UI preserved, no calc changes)
 - [x] 7. Feature hints pt.s.* + pt.f.supplierinfo
 - [x] 8. 9 validation tests pass; browser-verified create/edit/Arabic/translate (Almarai→المراعي)/duplicates/upload/import; mobile 384px no overflow; build OK; test data cleaned up
+
+## Central Shop Management V2
+- [x] Extended shops table with profile fields, auto shop codes, status (active/inactive/archived); private shop-logos bucket with admin-write policies.
+- [x] Shop Management page under Settings with stats, search/filter, add/edit form, duplicate warnings, archive/restore; archived shops excluded from employee/user/RBA/cashier assignment pickers, kept in reports.
+- [x] 61 tests pass; browser-verified create, duplicate warning, detail view, archive. Test shop removed.
