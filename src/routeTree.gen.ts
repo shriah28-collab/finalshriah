@@ -43,6 +43,7 @@ import { Route as AppSalesmanRouteImport } from './routes/_app/salesman'
 import { Route as AppSalesmanManagementRouteImport } from './routes/_app/salesman-management'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppShopRouteImport } from './routes/_app/shop'
+import { Route as AppShopManagementRouteImport } from './routes/_app/shop-management'
 import { Route as AppStoreAdminRouteImport } from './routes/_app/store-admin'
 import { Route as AppSummaryRouteImport } from './routes/_app/summary'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
@@ -265,6 +266,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
 const AppShopRoute = AppShopRouteImport.update({
   id: '/shop',
   path: '/shop',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppShopManagementRoute = AppShopManagementRouteImport.update({
+  id: '/shop-management',
+  path: '/shop-management',
   getParentRoute: () => AppRoute,
 } as any)
 const AppStoreAdminRoute = AppStoreAdminRouteImport.update({
@@ -595,6 +601,7 @@ export interface FileRoutesByFullPath {
   '/salesman-management': typeof AppSalesmanManagementRouteWithChildren
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
+  '/shop-management': typeof AppShopManagementRoute
   '/store-admin': typeof AppStoreAdminRoute
   '/summary': typeof AppSummaryRoute
   '/team': typeof AppTeamRoute
@@ -682,6 +689,7 @@ export interface FileRoutesByTo {
   '/sales-return': typeof AppSalesReturnRoute
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
+  '/shop-management': typeof AppShopManagementRoute
   '/store-admin': typeof AppStoreAdminRoute
   '/summary': typeof AppSummaryRoute
   '/team': typeof AppTeamRoute
@@ -772,6 +780,7 @@ export interface FileRoutesById {
   '/_app/salesman-management': typeof AppSalesmanManagementRouteWithChildren
   '/_app/settings': typeof AppSettingsRoute
   '/_app/shop': typeof AppShopRoute
+  '/_app/shop-management': typeof AppShopManagementRoute
   '/_app/store-admin': typeof AppStoreAdminRoute
   '/_app/summary': typeof AppSummaryRoute
   '/_app/team': typeof AppTeamRoute
@@ -863,6 +872,7 @@ export interface FileRouteTypes {
     | '/salesman-management'
     | '/settings'
     | '/shop'
+    | '/shop-management'
     | '/store-admin'
     | '/summary'
     | '/team'
@@ -950,6 +960,7 @@ export interface FileRouteTypes {
     | '/sales-return'
     | '/settings'
     | '/shop'
+    | '/shop-management'
     | '/store-admin'
     | '/summary'
     | '/team'
@@ -1039,6 +1050,7 @@ export interface FileRouteTypes {
     | '/_app/salesman-management'
     | '/_app/settings'
     | '/_app/shop'
+    | '/_app/shop-management'
     | '/_app/store-admin'
     | '/_app/summary'
     | '/_app/team'
@@ -1346,6 +1358,13 @@ declare module '@tanstack/react-router' {
       path: '/shop'
       fullPath: '/shop'
       preLoaderRoute: typeof AppShopRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/shop-management': {
+      id: '/_app/shop-management'
+      path: '/shop-management'
+      fullPath: '/shop-management'
+      preLoaderRoute: typeof AppShopManagementRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/store-admin': {
@@ -1878,6 +1897,7 @@ interface AppRouteChildren {
   AppSalesmanManagementRoute: typeof AppSalesmanManagementRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
   AppShopRoute: typeof AppShopRoute
+  AppShopManagementRoute: typeof AppShopManagementRoute
   AppStoreAdminRoute: typeof AppStoreAdminRoute
   AppSummaryRoute: typeof AppSummaryRoute
   AppTeamRoute: typeof AppTeamRoute
@@ -1921,6 +1941,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSalesmanManagementRoute: AppSalesmanManagementRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
   AppShopRoute: AppShopRoute,
+  AppShopManagementRoute: AppShopManagementRoute,
   AppStoreAdminRoute: AppStoreAdminRoute,
   AppSummaryRoute: AppSummaryRoute,
   AppTeamRoute: AppTeamRoute,

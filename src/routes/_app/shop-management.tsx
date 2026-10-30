@@ -14,7 +14,7 @@ import {
 } from "@/lib/shops";
 import { cn } from "@/lib/utils";
 import {
-  Archive, ArchiveRestore, Building2, CheckCircle2, CircleOff, Mail, MapPin,
+  Archive, ArchiveRestore, CheckCircle2, CircleOff, Mail, MapPin,
   Phone, Plus, Search, Store, Pencil, MessageCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -318,6 +318,3 @@ function DetailRow({ label, value, mono, icon }: { label: string; value?: string
     </p>
   );
 }
-
-// Keep Building2 import used (future grouping) — referenced here to avoid lint noise.
-void Building2;
