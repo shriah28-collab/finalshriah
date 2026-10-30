@@ -1,0 +1,3 @@
+ALTER POLICY "Authenticated can read warehouse stock adjustments" ON public.warehouse_stock_adjustments TO authenticated USING (public.rba_can_manage() OR public.has_role(auth.uid(),'manager'::public.app_role) OR public.user_has_any_shop(auth.uid()));
+ALTER POLICY "pos_payments staff read" ON public.pos_payments TO authenticated USING (public.rba_can_manage() OR public.has_role(auth.uid(),'manager'::public.app_role) OR public.user_has_any_shop(auth.uid()));
+ALTER POLICY "website_payments read" ON public.website_payments TO authenticated USING (public.rba_can_manage() OR public.has_role(auth.uid(),'manager'::public.app_role) OR public.user_has_any_shop(auth.uid()));
