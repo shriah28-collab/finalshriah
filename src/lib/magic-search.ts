@@ -196,7 +196,7 @@ export async function runMagicSearch(input: MagicSearchInput): Promise<MagicSear
         amount: amt,
         date: r.txn_date,
         delta: m.delta,
-        link: `/warehouse-ledger?highlight=${r.id}`,
+        link: `/store-admin?highlight=${r.id}`,
         highlightId: r.id,
       });
     }

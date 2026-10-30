@@ -893,7 +893,7 @@ export function GlobalSearch({
       return;
     }
     if (h.source === "warehouse") {
-      navigate({ to: "/warehouse-ledger", search: { highlight: h.recordId } as any });
+      navigate({ to: "/store-admin", search: { highlight: h.recordId } as any });
       return;
     }
     // transaction
