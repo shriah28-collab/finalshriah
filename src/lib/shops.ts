@@ -144,7 +144,8 @@ export function shopMatchesQuery(shop: ShopRecord, query: string): boolean {
   const q = norm(query);
   if (!q) return true;
   return [
-    shop.name, shop.display_name, shop.legal_name, shop.shop_code,
-    shop.vat_number, shop.cr_number, shop.mobile, shop.city, shop.email,
+    shop.name, shop.display_name, shop.name_en, shop.name_ar, shop.legal_name, shop.legal_name_ar,
+    shop.shop_code, shop.vat_number, shop.cr_number, shop.unified_number,
+    shop.mobile, shop.landline, shop.city, shop.email,
   ].some((v) => norm(v).includes(q));
 }
