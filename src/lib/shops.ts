@@ -117,10 +117,10 @@ export interface DuplicateMatch {
  */
 export function findDuplicateShops(
   shops: ShopRecord[],
-  candidate: { name?: string; vat_number?: string; cr_number?: string; mobile?: string },
+  candidate: { name?: string; name_en?: string; name_ar?: string; vat_number?: string; cr_number?: string; mobile?: string },
   excludeId?: string,
 ): DuplicateMatch[] {
-  const name = norm(candidate.name);
+  const names = [candidate.name, candidate.name_en, candidate.name_ar].map(norm).filter(Boolean);
   const vat = normDigits(candidate.vat_number);
   const cr = norm(candidate.cr_number);
   const mobile = localPhone(candidate.mobile);
@@ -128,8 +128,8 @@ export function findDuplicateShops(
   for (const shop of shops) {
     if (shop.id === excludeId || shop.is_deleted) continue;
     const reasons: string[] = [];
-    if (name && (norm(shop.name) === name || norm(shop.display_name) === name || norm(shop.legal_name) === name))
-      reasons.push("same name");
+    const shopNames = [shop.name, shop.display_name, shop.name_en, shop.name_ar, shop.legal_name, shop.legal_name_ar].map(norm);
+    if (names.some((n) => shopNames.includes(n))) reasons.push("same name");
     if (vat && vat.length >= 5 && normDigits(shop.vat_number) === vat) reasons.push("same VAT number");
     if (cr && norm(shop.cr_number) === cr) reasons.push("same CR number");
     if (mobile && mobile.length >= 7 && (localPhone(shop.mobile) === mobile || localPhone(shop.alt_mobile) === mobile))
