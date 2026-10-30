@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Finance Workflow and Purchaser Management decommissioning
-- [ ] Audit exclusive and shared frontend/backend/database dependencies; resolve protected Purchase Management naming.
-- [ ] Remove confirmed exclusive navigation, routes, code, permissions and integrations without changing active modules.
-- [ ] Create and verify a restorable backup before any destructive cleanup; preserve shared data and history.
-- [ ] Verify remaining application flows and address listed security findings after confirming access scope.
+- [x] Audit dependencies; user confirmed removal of the existing Purchaser Management page, including Daily Entries/Verification/Purchase Reports.
+- [x] Remove four routes, exclusive module code, navigation, permission editor controls, settings endpoint, help and search integrations. Extract Purchase Tax utilities; preserve shared supplier identities.
+- [x] Quarantine retired tables, RPCs and purchaser storage against application access; retain historical records/schema/files. No scheduled HTTP jobs exist. Fix three listed access findings.
+- [x] 48 regression tests pass; authenticated Purchase Tax loads all five suppliers and opens Add Supplier; role editor excludes both modules; four retired URLs show 404; no page errors. Latest application check passed.
+- [ ] Permanent database/function/trigger/permission-row/storage cleanup — BLOCKED: user has no backup. Export via More → Database → Manage → Settings → Export data, save affected storage files separately, then verify recoverability before deletion.
 
 ## Purchase Tax split payments
 - [x] Add compatible payment storage and cash-only accounting checks; no historical backfill or VAT changes.

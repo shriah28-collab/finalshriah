@@ -3,7 +3,6 @@
 
 export type PageKey =
   | "summary" | "shop" | "reports"
-  | "finance-workflow" | "cash-flow" | "cash-custody"
   | "daily-closing"
   | "ai-insights" | "employees"
   | "settings" | "team" | "backup-center" | "business-export" | "store-admin"
@@ -15,8 +14,7 @@ export type PageKey =
   | "salesman"
   | "salesman-management"
   | "company-vault"
-  | "invoice-settings"
-  | "purchaser-management";
+  | "invoice-settings";
 
 
 
@@ -24,9 +22,6 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "summary",          label: "Home / Summary" },
   { key: "shop",             label: "Shop" },
   { key: "reports",          label: "Reports" },
-  { key: "finance-workflow", label: "Finance Workflow" },
-  { key: "cash-flow",        label: "Cash Flow (legacy)" },
-  { key: "cash-custody",     label: "Cash Custody (legacy)" },
   { key: "daily-closing",    label: "Daily Closing" },
   { key: "ai-insights",      label: "Ask AI" },
   { key: "employees",        label: "Employees" },
@@ -44,7 +39,6 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "salesman-management", label: "Salesman Management" },
   { key: "company-vault",    label: "Company Vault" },
   { key: "invoice-settings", label: "Manage Invoice Settings" },
-  { key: "purchaser-management", label: "Purchaser Management" },
 ];
 
 export type AppRole =
@@ -61,10 +55,10 @@ const ROLE_DEFAULTS: Record<AppRole, PageKey[]> = {
   super_admin: ALL_KEYS,
   admin:       ALL_KEYS,
   manager:     ALL_KEYS.filter(k => k !== "invoice-settings"),
-  accountant:  ["finance-workflow", "reports", "daily-closing", "summary", "price-compare"],
+  accountant:  ["reports", "daily-closing", "summary", "price-compare"],
   cashier:     ["shop", "price-compare", "my-expenses"],
-  purchaser:   ["finance-workflow", "price-compare", "my-expenses"],
-  verifier:    ["finance-workflow", "price-compare", "my-expenses"],
+  purchaser:   ["price-compare", "my-expenses"],
+  verifier:    ["price-compare", "my-expenses"],
   deliveryman: ["store-admin", "price-compare", "my-expenses"],
   sales_delivery: ["store-admin", "price-compare", "my-expenses"],
   salesman:    ["salesman", "price-compare", "my-expenses"],
@@ -86,7 +80,7 @@ export function computeAllowedPages(roles: string[], explicitGrants: string[]): 
   return ALL_KEYS.filter(k => set.has(k));
 }
 
-/** Map a current pathname (e.g. "/cash-flow/foo") to the closest known PageKey. */
+/** Map a current pathname to the closest known PageKey. */
 export function pageKeyFromPath(pathname: string): PageKey | null {
   const seg = pathname.replace(/^\/+/, "").split("/")[0];
   if (!seg) return "summary";

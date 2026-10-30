@@ -1,0 +1,2 @@
+CREATE POLICY retired_purchaser_storage_quarantine ON storage.objects AS RESTRICTIVE FOR ALL TO anon, authenticated USING (bucket_id NOT IN ('purchaser-invoices','purchaser-verification')) WITH CHECK (bucket_id NOT IN ('purchaser-invoices','purchaser-verification'));
+COMMENT ON POLICY retired_purchaser_storage_quarantine ON storage.objects IS 'Retired module files retained untouched pending verified backup; no application reads or writes.';

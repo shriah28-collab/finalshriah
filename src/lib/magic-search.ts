@@ -171,45 +171,6 @@ export async function runMagicSearch(input: MagicSearchInput): Promise<MagicSear
     }
   })());
 
-  // --- cash_flow_purchases -----------------------------------------------
-  queries.push((async () => {
-    let q = supabase
-      .from("cash_flow_purchases")
-      .select("id,day_date,shop_id,company,cash_amount,due_amount,credit_amount,notes")
-      .eq("is_deleted", false);
-    if (input.dateFrom) q = q.gte("day_date", input.dateFrom);
-    if (input.dateTo) q = q.lte("day_date", input.dateTo);
-    if (textLike) q = q.or(`notes.ilike.${textLike},company.ilike.${textLike}`);
-    q = q.order("day_date", { ascending: false }).limit(PER_TABLE_LIMIT);
-    const { data } = await q;
-    for (const r of data ?? []) {
-      const shop = (r.shop_id && shopMap.get(r.shop_id)) || "Shop";
-      const cols: Array<[string, number]> = [
-        ["Cash Buy", Number(r.cash_amount)],
-        ["Due Buy", Number(r.due_amount)],
-        ["Credit Buy", Number(r.credit_amount)],
-      ];
-      for (const [label, amt] of cols) {
-        if (!amt) continue;
-        const m = withinAmount(amt, input.amount);
-        if (!m.include) continue;
-        hits.push({
-          id: `${r.id}-${label}`,
-          rawId: r.id,
-          module: `Cash Flow · ${shop}`,
-          refType: label,
-          reference: r.company ?? "",
-          note: r.notes ?? "",
-          amount: amt,
-          date: r.day_date,
-          delta: m.delta,
-          link: `/cash-flow?highlight=${r.id}`,
-          highlightId: r.id,
-        });
-      }
-    }
-  })());
-
   // --- warehouse_ledger --------------------------------------------------
   queries.push((async () => {
     let q = supabase
@@ -235,7 +196,7 @@ export async function runMagicSearch(input: MagicSearchInput): Promise<MagicSear
         amount: amt,
         date: r.txn_date,
         delta: m.delta,
-        link: `/cash-flow?highlight=${r.id}`,
+        link: `/store-admin?highlight=${r.id}`,
         highlightId: r.id,
       });
     }

@@ -344,13 +344,3 @@ export const listUserPageAccess = createServerFn({ method: "POST" })
     return { page_keys: (rows ?? []).map((r: any) => r.page_key as string) };
   });
 
-export const setAttachmentRequired = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ enabled: z.boolean() }).parse(input))
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context);
-    const { error } = await supabaseAdmin
-      .from("app_settings").update({ cf_require_attachment: data.enabled } as any).eq("id", 1);
-    if (error) throw new Error(error.message);
-    return { ok: true };
-  });

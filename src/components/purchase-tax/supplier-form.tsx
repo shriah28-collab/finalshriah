@@ -303,7 +303,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
       return toast.error(msg);
     }
     toast.success(isNew ? "Supplier saved" : "Supplier updated");
-    qc.invalidateQueries({ queryKey: ["pm"] });
+    qc.invalidateQueries({ queryKey: ["pt", "companies"] });
     if (addAnother) { setForm(EMPTY); setInitial(EMPTY); setKey("new"); setOpenSection("business"); }
     else onClose();
   }

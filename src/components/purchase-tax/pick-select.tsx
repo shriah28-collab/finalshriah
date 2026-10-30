@@ -1,4 +1,4 @@
-// In-app replacement for native <select> in Purchaser Management: same props and <option> children,
+// In-app replacement for native <select> in Purchase Tax Management: same props and <option> children,
 // shown as a clean bottom sheet with search, a check on the selected row, and instant select-and-close.
 import { Children, isValidElement, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";

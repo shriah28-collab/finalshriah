@@ -1,4 +1,4 @@
-// Purchaser Management money helpers — SAR only, stored as integer halalas. Do not use outside this module.
+// Purchase Tax SAR helpers; amounts stay in integer halalas.
 const fmt = new Intl.NumberFormat("en-SA", { minimumFractionDigits: 2, maximumFractionDigits: 2, numberingSystem: "latn" } as Intl.NumberFormatOptions);
 
 /** 125000 → "SAR 1,250.00" */

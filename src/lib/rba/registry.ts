@@ -67,15 +67,6 @@ export const RBA_PAGES: RbaPage[] = [
   { key: "summary", label: "Home / Summary", pageKey: "summary", features: [
     { key: "cash_snapshot", label: "Cash in Hand Snapshot", actions: ["create", "delete"] },
   ] },
-  { key: "finance_workflow", label: "Finance Workflow", pageKey: "finance-workflow", features: [
-    { key: "cash_in", label: "Cash In", actions: ["create", "edit", "delete"] },
-    { key: "purchases", label: "Purchases", actions: ["create", "edit", "delete"] },
-    { key: "attachments", label: "Purchase Attachments", actions: ["create", "delete"] },
-    { key: "day_lock", label: "Day Lock", actions: ["create", "edit"] },
-    { key: "custody", label: "Cash Handovers", actions: ["create", "edit"] },
-    { key: "cash_returns", label: "Cash Returns", actions: ["create"] },
-    { key: "closing_proof", label: "Closing Proof", actions: ["create", "delete"] },
-  ] },
   { key: "daily_closing", label: "Daily Closing", pageKey: "daily-closing", features: [
     { key: "", label: "Closings", actions: ["create", "edit", "export", "share"] },
   ] },
@@ -106,32 +97,6 @@ export const RBA_PAGES: RbaPage[] = [
     { key: "stock_requests", label: "Stock Requests", actions: ["edit"] },
     { key: "templates", label: "Notification Templates", actions: ["create", "edit", "delete"] },
   ] },
-  { key: "purchaser_mgmt", label: "Purchaser Management", pageKey: "purchaser-management", features: [
-    // Global — read-only; never grants actions.
-    { key: "", label: "View All", actions: ["view_all"] },
-    // Overview tab
-    // Daily Entries tab
-    { key: "daily", label: "Daily Entries · Page", actions: ["view", "view_details", "view_payment_type", "view_edit_history", "share_entry", "export_entry", "view_invoice", "upload_invoice", "view_same_shop_entries", "view_same_shop_balance"] },
-    { key: "daily_export", label: "Daily Entries · Export & Sharing", actions: ["export_pdf", "export_images", "share_statement"] },
-    { key: "purchases", label: "Daily Entries · Purchases", actions: ["create_cash", "create_bank", "create_due", "create", "edit", "edit_others", "change_payment", "edit_amount", "edit_date", "void", "void_others"] },
-    { key: "cash", label: "Daily Entries · Money Received", actions: ["view", "create_own", "request", "give", "confirm", "dispute"] },
-    { key: "returns", label: "Daily Entries · Cash Return", actions: ["view", "create", "confirm", "dispute"] },
-    // Verification tab
-    { key: "verification", label: "Verification", actions: ["view", "view_queue", "view_reconciliation", "verify_purchase", "verify_cash", "verify_return", "verify", "bulk", "reject", "request_correction", "override", "assigned_only", "view_assigned_shops", "upload_evidence", "final_verify", "view_image", "reopen_final", "manage_verifiers"] },
-    { key: "closing", label: "Verification · Closing", actions: ["view_status", "review", "close", "view_locked", "reopen"] },
-    // History tab
-    { key: "history", label: "History", actions: ["view", "view_transactions", "view_own", "view_others", "view_edit", "view_verification", "view_closing", "export_pdf", "export_images", "share_transaction", "share_statement", "print"] },
-    { key: "audit", label: "History · Audit", actions: ["view"] },
-    // Management tab
-    { key: "management", label: "Management", actions: ["view"] },
-    { key: "companies", label: "Management · Companies", actions: ["view", "create", "edit", "status"] },
-    { key: "assignments", label: "Management · Assignments", actions: ["view", "assign_purchaser", "assign_manager", "assign_verifier", "create", "edit", "deactivate"] },
-    { key: "shop_scope", label: "Management · Shop Assignments", actions: ["view", "manage"] },
-    { key: "settings", label: "Management · Settings", actions: ["view", "manage"] },
-    { key: "profile", label: "Management · Own Profile", actions: ["view_own"] },
-    { key: "purchasers", label: "Management · Purchasers", actions: ["view_assigned_purchasers", "view_all_purchasers"] },
-    { key: "ledger", label: "Management · Ledgers", actions: ["view_all"] },
-  ] },
   { key: "ai_insights", label: "Ask AI", pageKey: "ai-insights", features: [] },
   { key: "settings", label: "Settings", pageKey: "settings", features: [] },
 ];
@@ -158,64 +123,3 @@ export const registryRows = () => RBA_PAGES.flatMap((p) => [
   }))),
 ]);
 
-/* ---------- Purchaser Management role-editor metadata ---------- */
-const P = "purchaser_mgmt.";
-/** Friendly labels for Purchaser Management keys (full key → label). */
-export const PM_LABEL: Record<string, string> = {
-  [P + "view_all"]: "View All",
-  [P + "overview.view"]: "View Overview Tab", [P + "overview.view_financial"]: "View Financial Summary", [P + "overview.view_cash_received"]: "View Cash Received Summary",
-  [P + "overview.view_purchase"]: "View Purchase Summary", [P + "overview.view_remaining"]: "View Remaining Cash Balance", [P + "overview.view_company"]: "View Company-wise Summary", [P + "overview.view_closing"]: "View Daily Closing Status",
-  [P + "daily.view"]: "View Daily Entries Tab", [P + "daily.view_details"]: "View Transaction Details", [P + "daily.view_payment_type"]: "View Payment Type", [P + "daily.view_edit_history"]: "View Entry Edit History",
-  [P + "daily.share_entry"]: "Share Individual Entry", [P + "daily.export_entry"]: "Export Individual Entry", [P + "daily.view_invoice"]: "View Invoice Attachment", [P + "daily.upload_invoice"]: "Upload / Replace Invoice",
-  [P + "daily.view_same_shop_entries"]: "View Other Purchasers' Entries (same Shop)", [P + "daily.view_same_shop_balance"]: "View Other Purchasers' Cash Balance (same Shop)",
-  [P + "daily_export.export_pdf"]: "Export PDF", [P + "daily_export.export_images"]: "Export Images", [P + "daily_export.share_statement"]: "Share Filtered Statement",
-  [P + "purchases.create_cash"]: "Create Cash Purchase", [P + "purchases.create_bank"]: "Create Bank Purchase", [P + "purchases.create_due"]: "Create Due Purchase",
-  [P + "purchases.create"]: "Create Purchase (any type, assigned shops — older roles)",
-  [P + "purchases.edit"]: "Edit Own Eligible Entries", [P + "purchases.edit_others"]: "Edit Other Authorized Entries", [P + "purchases.change_payment"]: "Change Payment Type",
-  [P + "purchases.edit_amount"]: "Edit Entry Amount", [P + "purchases.edit_date"]: "Edit Entry Date", [P + "purchases.void"]: "Delete / Void Own Entries", [P + "purchases.void_others"]: "Delete / Void Other Entries",
-  [P + "cash.view"]: "View Money Received", [P + "cash.create_own"]: "Create Own Money Received", [P + "cash.request"]: "Request Cash", [P + "cash.give"]: "Create / Give Cash Transfer", [P + "cash.confirm"]: "Confirm Money Received", [P + "cash.dispute"]: "Dispute Money Received",
-  [P + "returns.view"]: "View Cash Return", [P + "returns.create"]: "Submit Cash Return", [P + "returns.confirm"]: "Confirm Cash Return", [P + "returns.dispute"]: "Dispute Cash Return",
-  [P + "verification.view"]: "View Verification Tab", [P + "verification.view_queue"]: "View Verification Queue", [P + "verification.view_reconciliation"]: "View Reconciliation Summary",
-  [P + "verification.verify_purchase"]: "Verify Purchase Entries", [P + "verification.verify_cash"]: "Verify Money Received", [P + "verification.verify_return"]: "Verify Cash Return",
-  [P + "verification.verify"]: "Verify (all types, assigned purchasers — older roles)", [P + "verification.bulk"]: "Bulk Verify Eligible Entries", [P + "verification.reject"]: "Reject Entries",
-  [P + "verification.request_correction"]: "Request Entry Correction", [P + "verification.override"]: "Admin Verification Override (Admin-only)", [P + "verification.assigned_only"]: "Verify Only Assigned Purchasers",
-  [P + "verification.view_assigned_shops"]: "View Assigned Verification Shops", [P + "verification.upload_evidence"]: "Upload Verification Evidence", [P + "verification.final_verify"]: "Complete Final Verification (Day)",
-  [P + "verification.view_image"]: "View Verification Image", [P + "verification.reopen_final"]: "Reopen Final Verification", [P + "verification.manage_verifiers"]: "Manage Shop Verification Assignments",
-  [P + "closing.view_status"]: "View Daily Closing Status", [P + "closing.review"]: "Daily Reconciliation Review", [P + "closing.close"]: "Close & Lock Day", [P + "closing.view_locked"]: "View Locked Ledger", [P + "closing.reopen"]: "Reopen Locked Day (Admin-only)",
-  [P + "history.view"]: "View History Tab", [P + "history.view_transactions"]: "View Transaction History", [P + "history.view_own"]: "View Own Entry History", [P + "history.view_others"]: "View Other Authorized History",
-  [P + "history.view_edit"]: "View Edit History", [P + "history.view_verification"]: "View Verification History", [P + "history.view_closing"]: "View Daily Closing History",
-  [P + "history.export_pdf"]: "Export PDF", [P + "history.export_images"]: "Export Images", [P + "history.share_transaction"]: "Share Transaction", [P + "history.share_statement"]: "Share Filtered Statement", [P + "history.print"]: "Print Statement",
-  [P + "audit.view"]: "View Financial Audit History",
-  [P + "management.view"]: "View Management Tab",
-  [P + "companies.view"]: "View Company List", [P + "companies.create"]: "Create Company", [P + "companies.edit"]: "Edit Company", [P + "companies.status"]: "Activate / Deactivate Company",
-  [P + "assignments.view"]: "View Purchaser Assignments", [P + "assignments.assign_purchaser"]: "Assign Purchaser", [P + "assignments.assign_manager"]: "Assign Manager", [P + "assignments.assign_verifier"]: "Assign Verifier",
-  [P + "assignments.create"]: "Create Any Assignment (older roles)", [P + "assignments.edit"]: "Edit Assignments", [P + "assignments.deactivate"]: "Deactivate Assignments",
-  [P + "shop_scope.view"]: "View Shop Assignments", [P + "shop_scope.manage"]: "Manage Shop Assignments",
-  [P + "settings.view"]: "View Purchaser Settings", [P + "settings.manage"]: "Manage Purchaser Settings",
-  [P + "profile.view_own"]: "View Own Purchaser Profile", [P + "purchasers.view_assigned_purchasers"]: "View Assigned Purchasers", [P + "purchasers.view_all_purchasers"]: "View All Authorized Purchasers",
-  [P + "ledger.view_all"]: "View All Daily Ledgers",
-};
-
-/** Tab groups in the role editor, in display order. `parent` = the tab's View key every other key needs. */
-export const PM_GROUPS: { id: string; label: string; parent: string; features: string[] }[] = [
-  { id: "daily", label: "Daily Entries Tab", parent: P + "daily.view", features: ["daily", "daily_export", "purchases", "cash", "returns"] },
-  { id: "verification", label: "Verification Tab", parent: P + "verification.view", features: ["verification", "closing"] },
-  { id: "history", label: "History Tab", parent: P + "history.view", features: ["history", "audit"] },
-  { id: "management", label: "Management Tab", parent: P + "management.view", features: ["management", "companies", "assignments", "shop_scope", "settings", "profile", "purchasers", "ledger"] },
-];
-/** Keys used across several tabs (e.g. company list for the purchase form) — never hidden by a tab switch. */
-const PM_NO_PARENT = new Set([P + "companies.view", P + "profile.view_own", P + "purchasers.view_assigned_purchasers", P + "purchasers.view_all_purchasers", P + "ledger.view_all", P + "history.export_pdf", P + "history.export_images", P + "history.share_statement", P + "history.print"]);
-const PM_FEATURE_GROUP: Record<string, string> = Object.fromEntries(PM_GROUPS.flatMap((g) => g.features.map((f) => [f, g.parent])));
-/** Parent key a Purchaser Management key depends on (null for tab keys / View All). */
-export function pmParent(key: string): string | null {
-  if (!key.startsWith(P) || PM_NO_PARENT.has(key)) return null;
-  const f = key.slice(P.length).split(".")[0];
-  const parent = PM_FEATURE_GROUP[f];
-  return parent && parent !== key ? parent : null;
-}
-/** Effective keys: drop any Purchaser Management key whose tab View key is missing. Short keys (without prefix) accepted. */
-export function pmEffective(keys: Iterable<string>, short = false): Set<string> {
-  const all = new Set(keys);
-  const full = (k: string) => (short ? P + k : k);
-  return new Set([...all].filter((k) => { const par = pmParent(full(k)); return !par || all.has(short ? par.slice(P.length) : par); }));
-}

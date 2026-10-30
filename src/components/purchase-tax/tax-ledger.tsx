@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
-import { formatSAR, riyadhToday, formatPmTime } from "@/lib/purchaser/money";
+import { formatSAR, riyadhToday, formatPmTime } from "@/lib/purchase-tax/money";
 import { cn } from "@/lib/utils";
 
 const sb = supabase as any;

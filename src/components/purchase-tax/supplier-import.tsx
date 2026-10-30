@@ -136,7 +136,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
     if (error) return toast.error(error.code === "23505" ? "A row conflicts with an existing supplier name or short name — it was not imported." : error.message);
     setDone({ inserted: valid.length, skipped: problemCount });
     toast.success(`${valid.length} supplier${valid.length === 1 ? "" : "s"} imported`);
-    qc.invalidateQueries({ queryKey: ["pm"] });
+    qc.invalidateQueries({ queryKey: ["pt", "companies"] });
   }
 
   function reset() { setRows([]); setFileName(""); setDone(null); }

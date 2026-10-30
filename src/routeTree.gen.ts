@@ -19,15 +19,12 @@ import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
 import { Route as AppBackupCenterRouteImport } from './routes/_app/backup-center'
 import { Route as AppBannerAdsRouteImport } from './routes/_app/banner-ads'
 import { Route as AppBusinessExportRouteImport } from './routes/_app/business-export'
-import { Route as AppCashCustodyRouteImport } from './routes/_app/cash-custody'
-import { Route as AppCashFlowRouteImport } from './routes/_app/cash-flow'
 import { Route as AppCompanyTransactionsRouteImport } from './routes/_app/company-transactions'
 import { Route as AppCompanyVaultRouteImport } from './routes/_app/company-vault'
 import { Route as AppDailyClosingRouteImport } from './routes/_app/daily-closing'
 import { Route as AppDailyReportRouteImport } from './routes/_app/daily-report'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
-import { Route as AppFinanceWorkflowRouteImport } from './routes/_app/finance-workflow'
 import { Route as AppHelpRouteImport } from './routes/_app/help'
 import { Route as AppInvoiceSettingsRouteImport } from './routes/_app/invoice-settings'
 import { Route as AppLowStockRouteImport } from './routes/_app/low-stock'
@@ -38,7 +35,6 @@ import { Route as AppOverviewRouteImport } from './routes/_app/overview'
 import { Route as AppPriceCompareRouteImport } from './routes/_app/price-compare'
 import { Route as AppProfitSummaryRouteImport } from './routes/_app/profit-summary'
 import { Route as AppPurchaseTaxRouteImport } from './routes/_app/purchase-tax'
-import { Route as AppPurchaserManagementRouteImport } from './routes/_app/purchaser-management'
 import { Route as AppPushTestRouteImport } from './routes/_app/push-test'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppRulesByAhsanRouteImport } from './routes/_app/rules-by-ahsan'
@@ -151,16 +147,6 @@ const AppBusinessExportRoute = AppBusinessExportRouteImport.update({
   path: '/business-export',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCashCustodyRoute = AppCashCustodyRouteImport.update({
-  id: '/cash-custody',
-  path: '/cash-custody',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCashFlowRoute = AppCashFlowRouteImport.update({
-  id: '/cash-flow',
-  path: '/cash-flow',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppCompanyTransactionsRoute = AppCompanyTransactionsRouteImport.update({
   id: '/company-transactions',
   path: '/company-transactions',
@@ -189,11 +175,6 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
 const AppExportsRoute = AppExportsRouteImport.update({
   id: '/exports',
   path: '/exports',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppFinanceWorkflowRoute = AppFinanceWorkflowRouteImport.update({
-  id: '/finance-workflow',
-  path: '/finance-workflow',
   getParentRoute: () => AppRoute,
 } as any)
 const AppHelpRoute = AppHelpRouteImport.update({
@@ -244,11 +225,6 @@ const AppProfitSummaryRoute = AppProfitSummaryRouteImport.update({
 const AppPurchaseTaxRoute = AppPurchaseTaxRouteImport.update({
   id: '/purchase-tax',
   path: '/purchase-tax',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPurchaserManagementRoute = AppPurchaserManagementRouteImport.update({
-  id: '/purchaser-management',
-  path: '/purchaser-management',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPushTestRoute = AppPushTestRouteImport.update({
@@ -595,15 +571,12 @@ export interface FileRoutesByFullPath {
   '/backup-center': typeof AppBackupCenterRoute
   '/banner-ads': typeof AppBannerAdsRoute
   '/business-export': typeof AppBusinessExportRoute
-  '/cash-custody': typeof AppCashCustodyRoute
-  '/cash-flow': typeof AppCashFlowRoute
   '/company-transactions': typeof AppCompanyTransactionsRoute
   '/company-vault': typeof AppCompanyVaultRoute
   '/daily-closing': typeof AppDailyClosingRoute
   '/daily-report': typeof AppDailyReportRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
-  '/finance-workflow': typeof AppFinanceWorkflowRoute
   '/help': typeof AppHelpRoute
   '/invoice-settings': typeof AppInvoiceSettingsRoute
   '/low-stock': typeof AppLowStockRoute
@@ -614,7 +587,6 @@ export interface FileRoutesByFullPath {
   '/price-compare': typeof AppPriceCompareRoute
   '/profit-summary': typeof AppProfitSummaryRoute
   '/purchase-tax': typeof AppPurchaseTaxRoute
-  '/purchaser-management': typeof AppPurchaserManagementRoute
   '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
   '/rules-by-ahsan': typeof AppRulesByAhsanRoute
@@ -688,15 +660,12 @@ export interface FileRoutesByTo {
   '/backup-center': typeof AppBackupCenterRoute
   '/banner-ads': typeof AppBannerAdsRoute
   '/business-export': typeof AppBusinessExportRoute
-  '/cash-custody': typeof AppCashCustodyRoute
-  '/cash-flow': typeof AppCashFlowRoute
   '/company-transactions': typeof AppCompanyTransactionsRoute
   '/company-vault': typeof AppCompanyVaultRoute
   '/daily-closing': typeof AppDailyClosingRoute
   '/daily-report': typeof AppDailyReportRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
-  '/finance-workflow': typeof AppFinanceWorkflowRoute
   '/help': typeof AppHelpRoute
   '/invoice-settings': typeof AppInvoiceSettingsRoute
   '/low-stock': typeof AppLowStockRoute
@@ -707,7 +676,6 @@ export interface FileRoutesByTo {
   '/price-compare': typeof AppPriceCompareRoute
   '/profit-summary': typeof AppProfitSummaryRoute
   '/purchase-tax': typeof AppPurchaseTaxRoute
-  '/purchaser-management': typeof AppPurchaserManagementRoute
   '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
   '/rules-by-ahsan': typeof AppRulesByAhsanRoute
@@ -780,15 +748,12 @@ export interface FileRoutesById {
   '/_app/backup-center': typeof AppBackupCenterRoute
   '/_app/banner-ads': typeof AppBannerAdsRoute
   '/_app/business-export': typeof AppBusinessExportRoute
-  '/_app/cash-custody': typeof AppCashCustodyRoute
-  '/_app/cash-flow': typeof AppCashFlowRoute
   '/_app/company-transactions': typeof AppCompanyTransactionsRoute
   '/_app/company-vault': typeof AppCompanyVaultRoute
   '/_app/daily-closing': typeof AppDailyClosingRoute
   '/_app/daily-report': typeof AppDailyReportRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/exports': typeof AppExportsRoute
-  '/_app/finance-workflow': typeof AppFinanceWorkflowRoute
   '/_app/help': typeof AppHelpRoute
   '/_app/invoice-settings': typeof AppInvoiceSettingsRoute
   '/_app/low-stock': typeof AppLowStockRoute
@@ -799,7 +764,6 @@ export interface FileRoutesById {
   '/_app/price-compare': typeof AppPriceCompareRoute
   '/_app/profit-summary': typeof AppProfitSummaryRoute
   '/_app/purchase-tax': typeof AppPurchaseTaxRoute
-  '/_app/purchaser-management': typeof AppPurchaserManagementRoute
   '/_app/push-test': typeof AppPushTestRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/rules-by-ahsan': typeof AppRulesByAhsanRoute
@@ -875,15 +839,12 @@ export interface FileRouteTypes {
     | '/backup-center'
     | '/banner-ads'
     | '/business-export'
-    | '/cash-custody'
-    | '/cash-flow'
     | '/company-transactions'
     | '/company-vault'
     | '/daily-closing'
     | '/daily-report'
     | '/dashboard'
     | '/exports'
-    | '/finance-workflow'
     | '/help'
     | '/invoice-settings'
     | '/low-stock'
@@ -894,7 +855,6 @@ export interface FileRouteTypes {
     | '/price-compare'
     | '/profit-summary'
     | '/purchase-tax'
-    | '/purchaser-management'
     | '/push-test'
     | '/reports'
     | '/rules-by-ahsan'
@@ -968,15 +928,12 @@ export interface FileRouteTypes {
     | '/backup-center'
     | '/banner-ads'
     | '/business-export'
-    | '/cash-custody'
-    | '/cash-flow'
     | '/company-transactions'
     | '/company-vault'
     | '/daily-closing'
     | '/daily-report'
     | '/dashboard'
     | '/exports'
-    | '/finance-workflow'
     | '/help'
     | '/invoice-settings'
     | '/low-stock'
@@ -987,7 +944,6 @@ export interface FileRouteTypes {
     | '/price-compare'
     | '/profit-summary'
     | '/purchase-tax'
-    | '/purchaser-management'
     | '/push-test'
     | '/reports'
     | '/rules-by-ahsan'
@@ -1059,15 +1015,12 @@ export interface FileRouteTypes {
     | '/_app/backup-center'
     | '/_app/banner-ads'
     | '/_app/business-export'
-    | '/_app/cash-custody'
-    | '/_app/cash-flow'
     | '/_app/company-transactions'
     | '/_app/company-vault'
     | '/_app/daily-closing'
     | '/_app/daily-report'
     | '/_app/dashboard'
     | '/_app/exports'
-    | '/_app/finance-workflow'
     | '/_app/help'
     | '/_app/invoice-settings'
     | '/_app/low-stock'
@@ -1078,7 +1031,6 @@ export interface FileRouteTypes {
     | '/_app/price-compare'
     | '/_app/profit-summary'
     | '/_app/purchase-tax'
-    | '/_app/purchaser-management'
     | '/_app/push-test'
     | '/_app/reports'
     | '/_app/rules-by-ahsan'
@@ -1228,20 +1180,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBusinessExportRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/cash-custody': {
-      id: '/_app/cash-custody'
-      path: '/cash-custody'
-      fullPath: '/cash-custody'
-      preLoaderRoute: typeof AppCashCustodyRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cash-flow': {
-      id: '/_app/cash-flow'
-      path: '/cash-flow'
-      fullPath: '/cash-flow'
-      preLoaderRoute: typeof AppCashFlowRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/company-transactions': {
       id: '/_app/company-transactions'
       path: '/company-transactions'
@@ -1282,13 +1220,6 @@ declare module '@tanstack/react-router' {
       path: '/exports'
       fullPath: '/exports'
       preLoaderRoute: typeof AppExportsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/finance-workflow': {
-      id: '/_app/finance-workflow'
-      path: '/finance-workflow'
-      fullPath: '/finance-workflow'
-      preLoaderRoute: typeof AppFinanceWorkflowRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/help': {
@@ -1359,13 +1290,6 @@ declare module '@tanstack/react-router' {
       path: '/purchase-tax'
       fullPath: '/purchase-tax'
       preLoaderRoute: typeof AppPurchaseTaxRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/purchaser-management': {
-      id: '/_app/purchaser-management'
-      path: '/purchaser-management'
-      fullPath: '/purchaser-management'
-      preLoaderRoute: typeof AppPurchaserManagementRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/push-test': {
@@ -1930,15 +1854,12 @@ interface AppRouteChildren {
   AppBackupCenterRoute: typeof AppBackupCenterRoute
   AppBannerAdsRoute: typeof AppBannerAdsRoute
   AppBusinessExportRoute: typeof AppBusinessExportRoute
-  AppCashCustodyRoute: typeof AppCashCustodyRoute
-  AppCashFlowRoute: typeof AppCashFlowRoute
   AppCompanyTransactionsRoute: typeof AppCompanyTransactionsRoute
   AppCompanyVaultRoute: typeof AppCompanyVaultRoute
   AppDailyClosingRoute: typeof AppDailyClosingRoute
   AppDailyReportRoute: typeof AppDailyReportRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppExportsRoute: typeof AppExportsRoute
-  AppFinanceWorkflowRoute: typeof AppFinanceWorkflowRoute
   AppHelpRoute: typeof AppHelpRoute
   AppInvoiceSettingsRoute: typeof AppInvoiceSettingsRoute
   AppLowStockRoute: typeof AppLowStockRoute
@@ -1949,7 +1870,6 @@ interface AppRouteChildren {
   AppPriceCompareRoute: typeof AppPriceCompareRoute
   AppProfitSummaryRoute: typeof AppProfitSummaryRoute
   AppPurchaseTaxRoute: typeof AppPurchaseTaxRoute
-  AppPurchaserManagementRoute: typeof AppPurchaserManagementRoute
   AppPushTestRoute: typeof AppPushTestRoute
   AppReportsRoute: typeof AppReportsRoute
   AppRulesByAhsanRoute: typeof AppRulesByAhsanRoute
@@ -1977,15 +1897,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppBackupCenterRoute: AppBackupCenterRoute,
   AppBannerAdsRoute: AppBannerAdsRoute,
   AppBusinessExportRoute: AppBusinessExportRoute,
-  AppCashCustodyRoute: AppCashCustodyRoute,
-  AppCashFlowRoute: AppCashFlowRoute,
   AppCompanyTransactionsRoute: AppCompanyTransactionsRoute,
   AppCompanyVaultRoute: AppCompanyVaultRoute,
   AppDailyClosingRoute: AppDailyClosingRoute,
   AppDailyReportRoute: AppDailyReportRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppExportsRoute: AppExportsRoute,
-  AppFinanceWorkflowRoute: AppFinanceWorkflowRoute,
   AppHelpRoute: AppHelpRoute,
   AppInvoiceSettingsRoute: AppInvoiceSettingsRoute,
   AppLowStockRoute: AppLowStockRoute,
@@ -1996,7 +1913,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPriceCompareRoute: AppPriceCompareRoute,
   AppProfitSummaryRoute: AppProfitSummaryRoute,
   AppPurchaseTaxRoute: AppPurchaseTaxRoute,
-  AppPurchaserManagementRoute: AppPurchaserManagementRoute,
   AppPushTestRoute: AppPushTestRoute,
   AppReportsRoute: AppReportsRoute,
   AppRulesByAhsanRoute: AppRulesByAhsanRoute,
