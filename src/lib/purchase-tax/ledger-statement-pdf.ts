@@ -97,11 +97,6 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     section("Supplier-wise summary", "ملخص الموردين");
     table([tr("Supplier", "المورد"), ...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], report.suppliers.map(g => [g.rows[0] ? supplierName(g.rows[0], config.language) : "", ...(config.transactionCount ? [String(g.rows.length)] : []), ...amounts(g)]));
   }
-  if (on("treatments")) {
-    section("VAT treatment summary", "ملخص المعاملة الضريبية");
-    const groups = reportGroups(input.rows, { ...config, grouping: "treatment" });
-    table([tr("Recorded category", "الفئة المسجلة"), ...amountHead, tr("Recoverable VAT", "الضريبة القابلة للاسترداد")], groups.map(g => { const s = summarizeStatement(g.rows).totals; return [g.title, ...amounts(s), g.rows.every(r => r.recoverable == null) ? tr("Not assessed", "غير مقيم") : money(s.eligible)]; }));
-  }
   if (on("details")) {
     section("Detailed transaction register", "سجل المعاملات التفصيلي");
     for (const group of reportGroups(input.rows, config)) {
@@ -135,7 +130,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     ], undefined, [1]);
   }
   if (on("payments")) { section("Payment summary — separate from VAT", "ملخص المدفوعات — منفصل عن الضريبة"); table([tr("Cash paid (SAR)", "المدفوع نقداً (ريال)"), tr("Bank paid (SAR)", "المدفوع بنكياً (ريال)"), tr("Outstanding due (SAR)", "المستحق المتبقي (ريال)")], [[money(t.cash), money(t.bank), money(t.due)]]); }
-  if (on("grand")) { section("Grand total", "الإجمالي العام"); table([...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], [[...(config.transactionCount ? [String(report.rows.length)] : []), ...amounts(t)]]); }
+  if (on("grand")) { section("Grand total", "الإجمالي العام"); table([...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], [[...(config.transactionCount ? [String(report.rows.length)] : []), ...amounts(t)]], undefined, config.transactionCount ? [1, 2, 3] : [0, 1, 2]); }
   if (on("footer")) {
     const notes = [
       tr("Internal supporting VAT record. Not an official ZATCA VAT return or certified tax document. Original tax invoices remain required.", "سجل داخلي داعم للضريبة. ليس إقراراً رسمياً لضريبة القيمة المضافة لدى هيئة الزكاة والضريبة والجمارك أو مستنداً ضريبياً معتمداً. تبقى الفواتير الضريبية الأصلية مطلوبة."),
