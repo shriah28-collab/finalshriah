@@ -38,7 +38,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   const text = (value: string, fontSize = size, color = PRINT.ink) => {
     doc.setFontSize(fontSize); doc.setTextColor(color);
     const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
-    for (const line of lines) { room(fontSize * 0.5 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.5; } y += 2;
+    for (const line of lines) { room(fontSize * 0.4 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
   const section = (en: string, ar: string) => { room(30); y += 3; text(tr(en, ar), 13, PRINT.green); };
   const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = []) => {
@@ -48,7 +48,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 }, head: [head], body,
       styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.6 : 2.5, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
-      columnStyles, rowPageBreak: "avoid", showHead: "everyPage",
+      columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
       didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
     });
     y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
@@ -80,7 +80,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     ];
     const perRow = reportOrientation(config) === "landscape" ? 4 : 2;
     const gap = 3, width = (pageWidth() - 28 - gap * (perRow - 1)) / perRow;
-    const height = config.language === "bi" ? 34 : 29;
+    const height = config.language === "bi" ? 30 : 22;
     room(height * Math.ceil(4 / perRow) + 5);
     const top = y;
     cards.forEach(([title, value], i) => {
