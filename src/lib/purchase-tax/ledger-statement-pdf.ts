@@ -46,7 +46,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
     numeric.forEach(i => { columnStyles[i] = { ...columnStyles[i], halign: "right" }; });
     autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 }, head: [head], body,
-      styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.6 : 2.5, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+      styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.6 : 2, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
       didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
