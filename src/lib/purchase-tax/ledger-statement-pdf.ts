@@ -40,13 +40,13 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
     for (const line of lines) { room(fontSize * 0.4 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
-  const section = (en: string, ar: string) => { room(24); y += 2; text(tr(en, ar), 13, PRINT.green); };
+  const section = (en: string, ar: string) => { room(20); y += 1; text(tr(en, ar), 13, PRINT.green); };
   const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = []) => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
     widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
     numeric.forEach(i => { columnStyles[i] = { ...columnStyles[i], halign: "right" }; });
     autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 }, head: [head], body,
-      styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.6 : 2, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+      styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
       didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
