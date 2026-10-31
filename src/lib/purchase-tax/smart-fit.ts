@@ -79,12 +79,13 @@ export function planLedgerTable(columns: ColumnId[], rows: LedgerStatementRow[],
   for (const candidate of candidates) {
     const printable = printableWidth(candidate.pageSize, candidate.orientation);
     for (const fontSize of [10, 9, 8]) {
-      const bounds = columns.map(id => columnBounds(id, rows, config, measure, fontSize));
+      const compact = config.spacing === "compact" || fontSize === 8;
+      const bounds = columns.map(id => columnBounds(id, rows, config, measure, fontSize, compact));
       const mins = bounds.map(b => b.min);
       if (mins.reduce((a, b) => a + b, 0) > printable) continue;
       const switched = config.orientation === "auto" && candidate.orientation === "landscape";
       return {
-        ...candidate, fontSize, layout: "table", widths: distribute(printable, mins, bounds.map(b => b.desired)),
+        ...candidate, fontSize, layout: "table", compact, widths: distribute(printable, mins, bounds.map(b => b.desired)),
         warning: switched ? "Landscape orientation was applied automatically so all selected columns fit together." : null,
       };
     }
@@ -94,5 +95,5 @@ export function planLedgerTable(columns: ColumnId[], rows: LedgerStatementRow[],
   const warning = config.pageSize === "a4"
     ? "The selected columns are too wide for A4. A3 Landscape is recommended; a compact multi-line transaction layout was used instead."
     : "The selected columns are too wide even for A3 Landscape; a compact multi-line transaction layout was used.";
-  return { pageSize: config.pageSize, orientation, fontSize: 9, widths: [], layout: "multiline", warning };
+  return { pageSize: config.pageSize, orientation, fontSize: 9, widths: [], layout: "multiline", compact: true, warning };
 }
