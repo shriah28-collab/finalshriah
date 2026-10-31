@@ -10,7 +10,7 @@ import { showActionError } from "@/lib/permission-warning";
 import { fetchSharedInvoiceSettings } from "@/lib/invoice-shared-settings";
 import { buildLedgerStatementPdf, type LedgerPdfInput } from "@/lib/purchase-tax/ledger-statement-pdf";
 import { approximateMeasure, planLedgerTable, type FitPlan } from "@/lib/purchase-tax/smart-fit";
-import { COLUMNS, DEFAULT_COLUMNS, DEFAULT_TEMPLATE_NAME, SECTIONS, defaultReportConfig, initialReportTemplate, normalizeReportConfig, reportOrientation, validateReportConfig, type ColumnId, type ReportConfig } from "@/lib/purchase-tax/report-config";
+import { COLUMNS, DEFAULT_COLUMNS, DEFAULT_TEMPLATE_NAME, SECTIONS, defaultReportConfig, initialReportTemplate, normalizeReportConfig, validateReportConfig, type ColumnId, type ReportConfig } from "@/lib/purchase-tax/report-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
