@@ -1,5 +1,11 @@
 # Roadmap
 
+## Dynamic Purchase Tax PDF report builder
+- [x] Add presentation-only report configuration, supported columns/order, grouping/sorting and translated sections.
+- [x] Add customization panel, exact PDF preview, download/share and private per-user templates.
+- [x] 47 tests pass; authenticated English/Arabic/bilingual exports and preview reconcile two purchases: SAR 3,478.26 net + SAR 521.74 VAT = SAR 4,000.00. Template save/rename/default/update/load/delete, all columns/sections, A3 shop grouping and share download fallback verified; QA templates removed. At 384px no horizontal overflow. PDF skill visual checks corrected orphan footer pages, cramped Arabic headings and PDF.js compatibility. Latest build OK.
+- [ ] Physical-device native file sharing — BLOCKED: no physical device available; download fallback verified.
+
 ## Purchase Tax Ledger statement PDF
 - [x] Replace only statement rendering with readable bilingual A4 summary, supplier register, treatment and eligibility reconciliation; preserve active rows and filters.
 - [x] 29 tests passed; real October export reconciles SAR 3,478.26 net + SAR 521.74 VAT = SAR 4,000.00 gross, SAR 3,000 cash / SAR 500 bank / SAR 500 outstanding. PDF skill visual checks corrected unnecessary extra pages; 1/2/10/55 fixtures include long identifiers and shaped Arabic. Latest preview check passed.

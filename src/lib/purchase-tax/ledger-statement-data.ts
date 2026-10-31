@@ -3,7 +3,10 @@ import type { TaxEntry } from "./summary";
 
 export type LedgerStatementRow = Omit<TaxEntry, "recoverable" | "purchaser_companies"> & {
   recoverable: boolean | null;
-  purchaser_companies?: { name: string; legal_name?: string | null; arabic_name?: string | null; vat_number?: string | null } | null;
+  created_by?: string;
+  shop_name?: string;
+  purchaser_name?: string;
+  purchaser_companies?: { name: string; legal_name?: string | null; arabic_name?: string | null; vat_number?: string | null; cr_number?: string | null } | null;
 };
 export const statementMoney = (n: number) => (n / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function treatmentLabel(r: LedgerStatementRow) {
