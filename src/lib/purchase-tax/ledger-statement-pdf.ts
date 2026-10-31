@@ -5,7 +5,8 @@ import type { SharedSeller } from "@/lib/invoice-shared-settings";
 import { sellerAddress } from "@/lib/invoice-shared-settings";
 import { summarizeStatement, statementMoney as money, type LedgerStatementRow } from "./ledger-statement-data";
 
-import { COLUMNS, columnValue, defaultReportConfig, label, reportColumnBands, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
+import { COLUMNS, columnValue, defaultReportConfig, label, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
+import { headerLabel, planLedgerTable, printableWidth, type FitPlan } from "./smart-fit";
 
 // Saudi VAT register print palette; isolated from application and invoice styling.
 const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5D0", stripe: "#F1F5F3" };
