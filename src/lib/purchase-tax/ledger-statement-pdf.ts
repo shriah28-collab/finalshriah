@@ -176,5 +176,5 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(tr("Purchase Tax Ledger", "سجل ضريبة المشتريات").replace(/\n/g, " / "), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
     if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(`${tr("Page", "صفحة").replace(/\n/g, " / ")} ${p} / ${pages}`, w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); doc.setFontSize(8); const footerName = doc.splitTextToSize(business, w - 95)[0] as string; doc.text(footerName, /[\u0600-\u06ff]/.test(footerName) ? w - 80 : 14, h - 8, { align: /[\u0600-\u06ff]/.test(footerName) ? "right" : "left" }); doc.text(generated, w - 14, h - 8, { align: "right" }); }
   }
-  return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc };
+  return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc, plan };
 }
