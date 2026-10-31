@@ -22,7 +22,7 @@ export function ReportPreview({ blob }: { blob: Blob }) {
       const viewport = sheet.getViewport({ scale: 1.6 });
       const el = canvas.current, ctx = el?.getContext("2d"); if (!el || !ctx || disposed) return;
       el.width = viewport.width; el.height = viewport.height;
-      await sheet.render({ canvas: el, canvasContext: ctx, viewport }).promise;
+      await sheet.render({ canvasContext: ctx, viewport }).promise;
     })().catch(e => { if (!disposed) setError(e.message || "Preview unavailable"); });
     return () => { disposed = true; void destroy?.(); };
   }, [blob, page]);

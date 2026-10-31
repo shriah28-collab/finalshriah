@@ -14,7 +14,7 @@ export const COLUMNS = [
   ["vatNumber", "Supplier VAT Number", "الرقم الضريبي للمورد", "Supplier", 37],
   ["cr", "Supplier CR Number", "رقم السجل التجاري للمورد", "Supplier", 35],
   ["net", "Before VAT (SAR)", "قبل الضريبة (ريال)", "Purchase amounts", 31],
-  ["rate", "VAT Rate", "نسبة الضريبة", "Purchase amounts", 18],
+  ["rate", "VAT Rate", "نسبة الضريبة", "Purchase amounts", 24],
   ["vat", "VAT Amount (SAR)", "الضريبة (ريال)", "Purchase amounts", 31],
   ["gross", "After VAT (SAR)", "بعد الضريبة (ريال)", "Purchase amounts", 31],
   ["treatment", "VAT Treatment", "المعاملة الضريبية", "VAT", 42],
