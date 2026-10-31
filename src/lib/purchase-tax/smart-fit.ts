@@ -25,6 +25,7 @@ export type FitPlan = {
   fontSize: number; // table font, never below 8pt
   widths: number[]; // mm per column, exactly the printable width
   layout: "table" | "multiline";
+  compact: boolean; // tight cell padding required to fit
   warning: string | null;
 };
 
@@ -42,15 +43,18 @@ export const approximateMeasure: Measure = (text, pt) => {
   return units * pt * 0.3528;
 };
 
-function columnBounds(id: ColumnId, rows: LedgerStatementRow[], config: ReportConfig, measure: Measure, fontPt: number) {
-  const pad = (config.spacing === "compact" ? 1.3 : 1.8) * 2 + 1;
+function columnBounds(id: ColumnId, rows: LedgerStatementRow[], config: ReportConfig, measure: Measure, fontPt: number, compact: boolean) {
+  const pad = (compact ? 1.3 : 1.8) * 2 + 0.6;
   const head = headerLabel(id, config.language);
   const values = rows.map(r => columnValue(id, r, config.language));
+  // Headers may wrap to two lines, so only their longest word sets the minimum.
+  const headMin = measure(longestWord(head), fontPt);
   if (NOWRAP.has(id)) {
-    const content = Math.max(measure(head, fontPt), ...values.map(v => measure(v, fontPt)), 8);
-    return { min: content + pad, desired: content + pad };
+    // Identifiers and amounts never wrap or truncate: the widest value sets the width.
+    const content = Math.max(headMin, ...values.map(v => measure(v, fontPt)), 8);
+    return { min: content + pad, desired: Math.max(measure(head, fontPt), content) + pad };
   }
-  const minContent = Math.max(measure(longestWord(head), fontPt), ...values.map(v => measure(longestWord(v), fontPt)), 12);
+  const minContent = Math.max(headMin, ...values.map(v => measure(longestWord(v), fontPt)), 12);
   const desiredContent = Math.min(Math.max(measure(head, fontPt), ...values.map(v => measure(v, fontPt))), 55);
   return { min: minContent + pad, desired: desiredContent + pad };
 }
