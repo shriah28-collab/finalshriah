@@ -40,7 +40,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
     for (const line of lines) { room(fontSize * 0.4 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
-  const section = (en: string, ar: string) => { room(30); y += 3; text(tr(en, ar), 13, PRINT.green); };
+  const section = (en: string, ar: string) => { room(24); y += 2; text(tr(en, ar), 13, PRINT.green); };
   const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = []) => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
     widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
@@ -51,7 +51,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
       didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
     });
-    y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
+    y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
   };
   const amountHead = [tr("Before VAT (SAR)", "قبل الضريبة (ريال)"), tr("VAT (SAR)", "الضريبة (ريال)"), tr("After VAT (SAR)", "بعد الضريبة (ريال)")];
   const amounts = (v: {net: number; vat: number; gross: number}) => [money(v.net), money(v.vat), money(v.gross)];
