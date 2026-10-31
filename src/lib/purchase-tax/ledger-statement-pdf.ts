@@ -7,6 +7,7 @@ import { summarizeStatement, statementMoney as money, type LedgerStatementRow } 
 
 import { columnValue, defaultReportConfig, label, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
 import { headerLabel, planLedgerTable, printableWidth, type FitPlan } from "./smart-fit";
+import { hasArabic, shapeLine } from "./arabic-text";
 
 // Saudi VAT register print palette; isolated from application and invoice styling.
 const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5D0", stripe: "#F1F5F3" };
@@ -27,7 +28,8 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   // Measure with a scratch document so the real document is created with the planned page size and orientation.
   const scratch = new jsPDF({ unit: "mm" });
   scratch.addFileToVFS("Amiri.ttf", font); scratch.addFont("Amiri.ttf", "Report", "normal"); scratch.setFont("Report", "normal");
-  const measure = (text: string, fontPt: number) => { scratch.setFontSize(fontPt); return scratch.getTextWidth(text); };
+  // Measure the shaped visual text with the real font so Arabic columns get truthful widths.
+  const measure = (text: string, fontPt: number) => { scratch.setFontSize(fontPt); return Math.max(0, ...text.split("\n").map(line => scratch.getTextWidth(shapeLine(line)))); };
   const plan: FitPlan = config.sections.includes("details")
     ? planLedgerTable(config.columns, input.rows, config, measure)
     : { pageSize: config.pageSize, orientation: reportOrientation(config), fontSize: 10, widths: [], layout: "table", compact: config.spacing === "compact", warning: null };
@@ -46,10 +48,16 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   const room = (height: number) => { if (y + height > doc.internal.pageSize.getHeight() - 26) { doc.addPage(); y = 25; } };
   const text = (value: string, fontSize = size, color = PRINT.ink) => {
     doc.setFontSize(fontSize); doc.setTextColor(color);
+    // Wrap the logical text first, then shape each line: correct RTL line order and connected letters.
     const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
-    for (const line of lines) { room(fontSize * 0.4 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
+    for (const line of lines) { room(fontSize * 0.4 + 2); const ar = hasArabic(line); doc.text(shapeLine(line), ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
   const section = (en: string, ar: string) => { room(20); y += 1; text(tr(en, ar), 13, PRINT.green); };
+  // autoTable wraps logical cell text into lines during parsing; shaping each parsed
+  // line in didParseCell keeps RTL line order and renders connected Arabic glyphs.
+  const shapeCell = (data: { cell: { text: string[]; styles: { halign?: string } } }) => {
+    if (data.cell.text.some(hasArabic)) { data.cell.text = data.cell.text.map(shapeLine); data.cell.styles.halign = "right"; }
+  };
   const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = [], tableFont = size, compact = config.spacing === "compact") => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
     widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
@@ -58,7 +66,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       styles: { font: "Report", fontStyle: "normal", fontSize: tableFont, cellPadding: compact ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
-      didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
+      didParseCell: shapeCell,
     });
     y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
   };
