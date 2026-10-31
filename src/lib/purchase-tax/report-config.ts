@@ -3,18 +3,18 @@ import { summarizeStatement, statementMoney, treatmentLabel, type LedgerStatemen
 
 export type Language = "en" | "ar" | "bi";
 export const COLUMNS = [
-  ["date", "Purchase Date", "تاريخ الشراء", "Transaction", 29],
+  ["date", "Purchase Date", "تاريخ الشراء", "Transaction", 27],
   ["invoiceDate", "Tax Invoice Date", "تاريخ الفاتورة الضريبية", "Transaction", 29],
-  ["invoice", "Tax Invoice Number", "رقم الفاتورة الضريبية", "Transaction", 44],
+  ["invoice", "Tax Invoice Number", "رقم الفاتورة الضريبية", "Transaction", 38],
   ["reference", "Purchase Reference", "مرجع الشراء", "Transaction", 50],
   ["verification", "Verification Status", "حالة التحقق", "Transaction", 28],
-  ["supplier", "Supplier Short Name", "اسم المورد المختصر", "Supplier", 46],
+  ["supplier", "Supplier Short Name", "اسم المورد المختصر", "Supplier", 40],
   ["legal", "Supplier English Legal Name", "الاسم القانوني الإنجليزي للمورد", "Supplier", 60],
   ["arabic", "Supplier Arabic Legal Name", "الاسم القانوني العربي للمورد", "Supplier", 60],
-  ["vatNumber", "Supplier VAT Number", "الرقم الضريبي للمورد", "Supplier", 39],
+  ["vatNumber", "Supplier VAT Number", "الرقم الضريبي للمورد", "Supplier", 37],
   ["cr", "Supplier CR Number", "رقم السجل التجاري للمورد", "Supplier", 35],
   ["net", "Before VAT (SAR)", "قبل الضريبة (ريال)", "Purchase amounts", 31],
-  ["rate", "VAT Rate", "نسبة الضريبة", "Purchase amounts", 22],
+  ["rate", "VAT Rate", "نسبة الضريبة", "Purchase amounts", 18],
   ["vat", "VAT Amount (SAR)", "الضريبة (ريال)", "Purchase amounts", 31],
   ["gross", "After VAT (SAR)", "بعد الضريبة (ريال)", "Purchase amounts", 31],
   ["treatment", "VAT Treatment", "المعاملة الضريبية", "VAT", 42],
