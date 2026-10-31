@@ -105,7 +105,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       doc.setFillColor(PRINT.stripe); doc.setDrawColor(PRINT.line); doc.roundedRect(x, cy, width, height, 1, 1, "FD");
       doc.setFontSize(10); doc.setTextColor(PRINT.muted);
       const lines = doc.splitTextToSize(title, width - 8) as string[];
-      lines.forEach((line, j) => { const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar ? x + width - 4 : x + 4, cy + 6 + j * 4, { align: ar ? "right" : "left" }); });
+      lines.forEach((line, j) => { const ar = hasArabic(line); doc.text(shapeLine(line), ar ? x + width - 4 : x + 4, cy + 6 + j * 4, { align: ar ? "right" : "left" }); });
       doc.setFontSize(14); doc.setTextColor(PRINT.green); doc.text(value, x + width - 4, cy + height - 5, { align: "right" });
     });
     y = top + Math.ceil(4 / perRow) * (height + gap) + 2;
@@ -138,7 +138,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
             styles: { font: "Report", fontStyle: "normal", fontSize: plan.fontSize, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
             columnStyles: { 0: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 1: { cellWidth: pairWidth * 0.32 }, 2: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 3: { cellWidth: pairWidth * 0.32 } },
             rowPageBreak: "avoid", pageBreak: "avoid", showHead: "firstPage",
-            didParseCell: data => { if (data.section === "body" && data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
+            didParseCell: data => { if (data.section === "body") shapeCell(data); },
           });
           y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
         });
@@ -174,15 +174,15 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     if (y + lines.length * 4 > doc.internal.pageSize.getHeight() - 23) { doc.addPage(); y = 25; }
     doc.setTextColor(PRINT.muted);
     for (const line of lines) {
-      const ar = /[\u0600-\u06ff]/.test(line);
-      doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += 4;
+      const ar = hasArabic(line);
+      doc.text(shapeLine(line), ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += 4;
     }
   }
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p); const w = pageWidth(), h = doc.internal.pageSize.getHeight();
-    if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(tr("Purchase Tax Ledger", "سجل ضريبة المشتريات").replace(/\n/g, " / "), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
-    if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(`${tr("Page", "صفحة").replace(/\n/g, " / ")} ${p} / ${pages}`, w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); doc.setFontSize(8); const footerName = doc.splitTextToSize(business, w - 95)[0] as string; doc.text(footerName, /[\u0600-\u06ff]/.test(footerName) ? w - 80 : 14, h - 8, { align: /[\u0600-\u06ff]/.test(footerName) ? "right" : "left" }); doc.text(generated, w - 14, h - 8, { align: "right" }); }
+    if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(shapeLine(tr("Purchase Tax Ledger", "سجل ضريبة المشتريات").replace(/\n/g, " / ")), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
+    if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(shapeLine(`${tr("Page", "صفحة").replace(/\n/g, " / ")} ${p} / ${pages}`), w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); doc.setFontSize(8); const footerName = doc.splitTextToSize(business, w - 95)[0] as string; doc.text(shapeLine(footerName), hasArabic(footerName) ? w - 80 : 14, h - 8, { align: hasArabic(footerName) ? "right" : "left" }); doc.text(generated, w - 14, h - 8, { align: "right" }); }
   }
   return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc, plan };
 }
