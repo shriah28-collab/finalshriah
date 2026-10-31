@@ -3,11 +3,13 @@ import autoTable, { type RowInput } from "jspdf-autotable";
 import fontAsset from "@/assets/purchase-tax-amiri.asset.json";
 import type { SharedSeller } from "@/lib/invoice-shared-settings";
 import { sellerAddress } from "@/lib/invoice-shared-settings";
-import { summarizeStatement, statementMoney as money, treatmentLabel, type LedgerStatementRow } from "./ledger-statement-data";
+import { summarizeStatement, statementMoney as money, type LedgerStatementRow } from "./ledger-statement-data";
+
+import { COLUMNS, columnValue, defaultReportConfig, label, reportColumnBands, reportGroups, reportOrientation, supplierName, validateReportConfig, type SectionId } from "./report-config";
 
 // PDF-only print palette; never affects application theme or invoice renderers.
 const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5D0", stripe: "#F1F5F3" };
-export type LedgerPdfInput = { rows: LedgerStatementRow[]; from: string; to: string; shop: string; supplier: string; purchaser?: string; search?: string; seller?: Partial<SharedSeller> | null; generatedAt?: Date };
+export type LedgerPdfInput = { rows: LedgerStatementRow[]; from: string; to: string; shop: string; supplier: string; purchaser?: string; search?: string; shopId?: string; supplierId?: string; seller?: Partial<SharedSeller> | null; generatedAt?: Date };
 let fontPromise: Promise<string> | undefined;
 async function fontData() {
   fontPromise ??= fetch(fontAsset.url).then(async r => {
@@ -18,85 +20,104 @@ async function fontData() {
   }).catch(e => { fontPromise = undefined; throw e; });
   return fontPromise;
 }
-const nameOf = (r: LedgerStatementRow) => [r.purchaser_companies?.legal_name || r.purchaser_companies?.name || "Supplier not provided", r.purchaser_companies?.arabic_name].filter(Boolean).join("\n");
-const eligibility = (r: LedgerStatementRow) => r.recoverable === true ? "Recoverable" : r.recoverable === false ? "Non-recoverable" : "Not Assessed";
-
-export async function buildLedgerStatementPdf(input: LedgerPdfInput) {
-  const doc = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
+export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = defaultReportConfig()) {
+  const error = validateReportConfig(config); if (error) throw new Error(error);
+  const doc = new jsPDF({ format: config.pageSize, orientation: reportOrientation(config), unit: "mm" });
   doc.addFileToVFS("Amiri.ttf", await fontData()); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
   doc.setProperties({ title: "Purchase Tax Ledger Statement", subject: "Internal purchase VAT register", creator: "Shriah ERP" });
-  const report = summarizeStatement(input.rows), total = report.totals;
-  const generated = (input.generatedAt ?? new Date()).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + " (Riyadh)";
-  const business = input.seller?.legal_name || "Business name not provided";
-  const period = `${input.from} to ${input.to}`;
+  const tr = (en: string, ar: string) => label(config.language, en, ar);
+  const rtl = config.language === "ar";
+  const report = summarizeStatement(input.rows), t = report.totals;
+  const size = { small: 10, medium: 11, large: 12 }[config.fontSize];
+  const generated = (input.generatedAt ?? new Date()).toLocaleString("en-GB", { timeZone: "Asia/Riyadh" });
+  const period = `${input.from} — ${input.to}`;
+  const business = (rtl ? input.seller?.legal_name_ar || input.seller?.legal_name : input.seller?.legal_name) || tr("Business name unavailable", "اسم المنشأة غير متوفر");
   let y = 17;
-  const width = () => doc.internal.pageSize.getWidth() - 28;
-  const text = (value: string, size = 10, color = PRINT.ink) => {
-    doc.setFontSize(size); doc.setTextColor(color);
-    const lines = doc.splitTextToSize(value, width());
-    doc.text(lines, 14, y); y += lines.length * size * 0.43 + 2;
+  const pageWidth = () => doc.internal.pageSize.getWidth();
+  const room = (height: number) => { if (y + height > doc.internal.pageSize.getHeight() - 26) { doc.addPage(); y = 25; } };
+  const text = (value: string, fontSize = size, color = PRINT.ink) => {
+    doc.setFontSize(fontSize); doc.setTextColor(color);
+    const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
+    for (const line of lines) { room(fontSize * 0.5 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.5; } y += 2;
   };
-  const room = (height: number) => { if (y + height > doc.internal.pageSize.getHeight() - 25) { doc.addPage(); y = 25; } };
-  const section = (title: string) => { room(24); y += 4; text(title, 12, PRINT.green); };
-  const table = (head: string[], body: RowInput[], extra: Record<string, unknown> = {}) => {
-    autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 25 }, head: [head], body,
-      styles: { font: "Report", fontStyle: "normal", fontSize: 10, cellPadding: 2.2, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak" },
-      headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal", fontSize: 10 },
-      alternateRowStyles: { fillColor: PRINT.stripe }, rowPageBreak: "avoid", showHead: "everyPage", ...extra });
+  const section = (en: string, ar: string) => { room(30); y += 3; text(tr(en, ar), 13, PRINT.green); };
+  const table = (head: string[], body: RowInput[], widths?: number[]) => {
+    const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
+    widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
+    autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 }, head: [head], body,
+      styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.6 : 2.5, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+      headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
+      columnStyles, rowPageBreak: "avoid", showHead: "everyPage",
+      didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
+    });
     y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4;
   };
-  text("PURCHASE TAX LEDGER STATEMENT", 18, PRINT.green);
-  doc.setFontSize(14); doc.text("كشف سجل ضريبة المدخلات للمشتريات", 196, y, { align: "right" }); y += 10;
-  text(business, 12);
-  if (input.seller?.legal_name_ar) { doc.setFontSize(12); doc.text(input.seller.legal_name_ar, 196, y, { align: "right" }); y += 8; }
-  text(`Business VAT Registration: ${input.seller?.vat_number || "Not provided"}`);
-  const address = input.seller ? sellerAddress(input.seller) : "";
-  if (address || input.seller?.additional_address) text(`Address: ${address || input.seller?.additional_address}`);
-  text(`Statement period: ${period}  |  Currency: Saudi Riyal (SAR)`, 10, PRINT.muted);
-  section("Statement information");
-  table(["Filter", "Active value"], [["Date From / Date To", period], ["Selected Shop", input.shop], ["Selected Supplier", input.supplier], ["Verification", "Verified purchases only"], ...(input.purchaser ? [["Purchaser", input.purchaser]] : []), ...(input.search ? [["Search", input.search]] : []), ["Included Purchases", String(report.rows.length)], ["Generated", generated]]);
-  section("Purchase VAT summary / Input VAT reconciliation");
-  table(["Recorded measure", "SAR"], [["Total purchase before VAT", money(total.net)], ["Total input VAT recorded", money(total.vat)], ["Total purchase after VAT", money(total.gross)], ["Recoverable input VAT (recorded eligibility)", report.rows.every(r => r.recoverable == null) ? "Not Assessed" : money(total.eligible)], ["Non-recoverable input VAT", money(total.nonRecoverable)], ["Input VAT pending eligibility review", money(total.pending)], ["VAT adjustments", "Not separately tracked"]], { columnStyles: { 1: { halign: "right", cellWidth: 50 } } });
-  if (total.net + total.vat !== total.gross) { room(16); text("Recorded totals do not reconcile: review the underlying records; no amounts have been altered.", 10); }
-  const treatmentSummary = () => {
-    section("VAT Treatment Summary");
-    table(["Recorded category", "Before VAT", "VAT", "Eligible VAT", "Adjustments"], report.treatments.map(([label, t]) => [label, money(t.net), money(t.vat), t.assessed ? money(t.eligible) : "Not Assessed", "Not tracked"]), { columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } } });
-  };
-  const treatmentOnCover = report.treatments.length <= 2 && y < 230;
-  if (treatmentOnCover) treatmentSummary();
-
-  // A separate landscape register preserves readable identifiers and amount columns.
-  doc.addPage("a4", "landscape"); y = 25;
-  if (!treatmentOnCover) treatmentSummary();
-  section("Detailed purchase transaction register");
-  const multiple = report.suppliers.length > 1;
-  for (const group of report.suppliers) {
-    const first = group.rows[0]; if (!first) continue;
-    room(38);
-    if (multiple) { text(nameOf(first), 12, PRINT.green); text(`${group.rows.length} purchases  |  Supplier VAT: ${first.supplier_vat_no || "Not provided"}`, 10); }
-    const body: RowInput[] = [];
-    for (const r of group.rows) {
-      body.push([`${r.entry_date || "Not provided"}\nInvoice date:\n${r.invoice_date || "Not provided"}`, `${r.invoice_no || "Not provided"}`, `${nameOf(r)}\nSupplier VAT: ${r.supplier_vat_no || "Not provided"}`, money(Number(r.net_halalas)), `${Number(r.vat_rate_bp ?? 0) / 100}%`, money(Number(r.vat_halalas)), money(Number(r.gross_halalas))]);
-      body.push([{ content: `${treatmentLabel(r)} | Recorded treatment: ${r.vat_treatment} | Classification: ${r.classification || "Unclassified"} | Input VAT: ${eligibility(r)}`, colSpan: 7, styles: { fontSize: 9, textColor: PRINT.muted } }]);
-    }
-    body.push([multiple ? "Supplier subtotal" : "Total", `${group.rows.length} purchases`, "", money(group.net), "", money(group.vat), money(group.gross)]);
-    table(["Purchase / Invoice date", "Tax invoice number", "Supplier / VAT number", "Before VAT\nSAR", "Rate", "VAT\nSAR", "After VAT\nSAR"], body, { styles: { font: "Report", fontStyle: "normal", fontSize: 10, cellPadding: 2.3, overflow: "linebreak", textColor: PRINT.ink }, columnStyles: { 0: { cellWidth: 31 }, 1: { cellWidth: 48 }, 2: { cellWidth: 80 }, 3: { cellWidth: 31, halign: "right" }, 4: { cellWidth: 17, halign: "right" }, 5: { cellWidth: 31, halign: "right" }, 6: { cellWidth: 31, halign: "right" } } });
+  const amountHead = [tr("Before VAT (SAR)", "قبل الضريبة (ريال)"), tr("VAT (SAR)", "الضريبة (ريال)"), tr("After VAT (SAR)", "بعد الضريبة (ريال)")];
+  const amounts = (v: {net: number; vat: number; gross: number}) => [money(v.net), money(v.vat), money(v.gross)];
+  const count = (n: number) => `${n} ${tr("purchases", "مشتريات")}`;
+  const on = (s: SectionId) => config.sections.includes(s);
+  text(tr("PURCHASE TAX LEDGER STATEMENT", "كشف سجل ضريبة المدخلات للمشتريات"), 18, PRINT.green);
+  if (on("business")) {
+    text(business, 13); if (config.language === "bi" && input.seller?.legal_name_ar) text(input.seller.legal_name_ar, 13);
+    text(`${tr("Business VAT Registration", "الرقم الضريبي للمنشأة")}: ${input.seller?.vat_number || tr("Unavailable", "غير متوفر")}`);
+    const address = input.seller ? sellerAddress(input.seller) : ""; if (address || input.seller?.additional_address) text(`${tr("Address", "العنوان")}: ${address || input.seller?.additional_address}`);
   }
-  if (multiple) { section("Grand Total"); table(["Purchases", "Before VAT (SAR)", "VAT (SAR)", "After VAT (SAR)"], [[String(report.rows.length), money(total.net), money(total.vat), money(total.gross)]]); }
-  room(42); section("Supplier payment summary — separate from VAT eligibility");
-  table(["Cash paid (SAR)", "Bank paid (SAR)", "Outstanding supplier due (SAR)"], [[money(total.cash), money(total.bank), money(total.due)]], { styles: { font: "Report", fontStyle: "normal", fontSize: 10, cellPadding: 2.2, halign: "right" } });
-  const endNote = (value: string, size: number) => { room(doc.splitTextToSize(value, width()).length * size * 0.43 + 2); text(value, size, PRINT.muted); };
-  endNote("Import records do not establish whether VAT was paid at customs. Returns and credit-note adjustments are not separately tracked by this register. Supplier due is not VAT due. Recorded input VAT is not automatically deductible or refundable; purchase records alone do not determine VAT payable.", 9);
-  endNote("This statement is generated from recorded purchase transactions for internal VAT reconciliation and supporting records. It is not an official ZATCA VAT return or a substitute for original tax invoices.", 10);
+  if (on("period")) {
+    section("Report period & applied filters", "الفترة والفلاتر المطبقة");
+    table([tr("Filter", "الفلتر"), tr("Active value", "القيمة المطبقة")], [
+      [tr("Period", "الفترة"), period], [tr("Shop", "المحل"), input.shopId ? input.shop : tr("All shops", "جميع المحلات")],
+      [tr("Supplier", "المورد"), input.supplierId ? input.supplier : tr("All suppliers", "جميع الموردين")],
+      [tr("Verification", "التحقق"), tr("Verified purchases only", "المشتريات المتحقق منها فقط")],
+      ...(input.purchaser ? [[tr("Purchaser", "المشتري"), input.purchaser]] : []), ...(input.search ? [[tr("Search", "البحث"), input.search]] : []),
+      ...(config.transactionCount ? [[tr("Transactions", "المعاملات"), String(report.rows.length)]] : []), [tr("Generated (Riyadh)", "تاريخ الإنشاء (الرياض)"), generated],
+    ]);
+  }
+  if (on("financial")) { section("Financial summary", "الملخص المالي"); table(amountHead, [amounts(t)]); }
+  if (on("reconciliation")) {
+    section("Input VAT reconciliation", "تسوية ضريبة المدخلات");
+    table([tr("Recorded measure", "المقياس المسجل"), "SAR / ريال"], [
+      [tr("Recorded input VAT", "ضريبة المدخلات المسجلة"), money(t.vat)], [tr("Recoverable input VAT", "ضريبة المدخلات القابلة للاسترداد"), money(t.eligible)],
+      [tr("Non-recoverable input VAT", "ضريبة المدخلات غير القابلة للاسترداد"), money(t.nonRecoverable)], [tr("Eligibility pending review", "الأهلية قيد المراجعة"), money(t.pending)],
+      [tr("VAT adjustments", "تعديلات الضريبة"), tr("Not separately tracked", "غير متتبعة بشكل منفصل")],
+    ]);
+  }
+  if (on("suppliers")) {
+    section("Supplier-wise summary", "ملخص الموردين");
+    table([tr("Supplier", "المورد"), ...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], report.suppliers.map(g => [g.rows[0] ? supplierName(g.rows[0], config.language) : "", ...(config.transactionCount ? [String(g.rows.length)] : []), ...amounts(g)]));
+  }
+  if (on("treatments")) {
+    section("VAT treatment summary", "ملخص المعاملة الضريبية");
+    const groups = reportGroups(input.rows, { ...config, grouping: "treatment" });
+    table([tr("Recorded category", "الفئة المسجلة"), ...amountHead, tr("Recoverable VAT", "الضريبة القابلة للاسترداد")], groups.map(g => { const s = summarizeStatement(g.rows).totals; return [g.title, ...amounts(s), g.rows.every(r => r.recoverable == null) ? tr("Not assessed", "غير مقيم") : money(s.eligible)]; }));
+  }
+  if (on("details")) {
+    section("Detailed transaction register", "سجل المعاملات التفصيلي");
+    for (const group of reportGroups(input.rows, config)) {
+      if (config.grouping !== "none") { room(35); text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
+        if (config.grouping === "supplier") text(`${tr("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tr("Unavailable", "غير متوفر")))].join(" / ")}`);
+      }
+      const bands = reportColumnBands(config);
+      bands.forEach((band, i) => {
+        if (i > 0) { doc.addPage(); y = 25; text(`${group.title} — ${tr("Column continuation", "استكمال الأعمدة")} ${i + 1}/${bands.length}`, 12, PRINT.green); }
+        const cols = band.map(id => COLUMNS.find(c => c[0] === id)).filter(c => c !== undefined);
+        const weights = cols.map(c => c[4]); const sum = weights.reduce((a, b) => a + b, 0);
+        // Sequential column bands preserve exact order without reducing fonts to fit.
+        table(cols.map(c => tr(c[1], c[2])), group.rows.map(r => band.map(id => columnValue(id, r, config.language))), weights.map(w => w / sum * (pageWidth() - 28)));
+      });
+      if (config.subtotals && config.grouping !== "none") { const sub = summarizeStatement(group.rows).totals; section("Group subtotal", "الإجمالي الفرعي للمجموعة"); table(amountHead, [amounts(sub)]); }
+    }
+  }
+  if (on("payments")) { section("Payment summary — separate from VAT", "ملخص المدفوعات — منفصل عن الضريبة"); table([tr("Cash paid (SAR)", "المدفوع نقداً (ريال)"), tr("Bank paid (SAR)", "المدفوع بنكياً (ريال)"), tr("Outstanding due (SAR)", "المستحق المتبقي (ريال)")], [[money(t.cash), money(t.bank), money(t.due)]]); }
+  if (on("grand")) { section("Grand total", "الإجمالي العام"); table([...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], [[...(config.transactionCount ? [String(report.rows.length)] : []), ...amounts(t)]]); }
+  if (on("footer")) {
+    text(tr("Internal supporting VAT record. Not an official ZATCA VAT return or certified tax document. Original tax invoices remain required.", "سجل داخلي داعم للضريبة. ليس إقراراً رسمياً لضريبة القيمة المضافة لدى هيئة الزكاة والضريبة والجمارك أو مستنداً ضريبياً معتمداً. تبقى الفواتير الضريبية الأصلية مطلوبة."), 10, PRINT.muted);
+    text(tr("Imports do not establish customs VAT payment. Returns and credit-note adjustments are not separately tracked. Supplier due is not VAT due; recorded VAT is not automatically deductible or refundable.", "سجلات الاستيراد لا تثبت دفع ضريبة الجمارك. المرتجعات وتعديلات الإشعارات الدائنة غير متتبعة بشكل منفصل. مستحق المورد ليس ضريبة مستحقة؛ والضريبة المسجلة ليست قابلة للخصم أو الاسترداد تلقائياً."), 10, PRINT.muted);
+  }
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
-    doc.setPage(p); const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
-    doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20);
-    doc.setFontSize(8.5); doc.setTextColor(PRINT.muted);
-    const footerName = doc.splitTextToSize(business, w - 75)[0];
-    doc.text(footerName, 14, h - 15); doc.text(`Page ${p} / ${pages}`, w - 14, h - 15, { align: "right" });
-    doc.text(`${period}  |  Generated ${generated}`, 14, h - 10);
-    if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text("PURCHASE TAX LEDGER STATEMENT", 14, 13); doc.setFontSize(9); doc.text(period, w - 14, 13, { align: "right" }); }
+    doc.setPage(p); const w = pageWidth(), h = doc.internal.pageSize.getHeight();
+    if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(tr("Purchase Tax Ledger", "سجل ضريبة المشتريات").replace(/\n/g, " / "), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
+    if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(`${tr("Page", "صفحة").replace(/\n/g, " / ")} ${p} / ${pages}`, w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); }
   }
   return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc };
 }
