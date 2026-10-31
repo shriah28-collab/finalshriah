@@ -2,10 +2,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Share2, Search } from "lucide-react";
-import { toast } from "sonner";
-import { buildLedgerStatementPdf } from "@/lib/purchase-tax/ledger-statement-pdf";
-import { fetchSharedInvoiceSettings } from "@/lib/invoice-shared-settings";
-import { showActionError } from "@/lib/permission-warning";
+import type { LedgerPdfInput } from "@/lib/purchase-tax/ledger-statement-pdf";
+import { ReportBuilder } from "./report-builder";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
 import { Input } from "@/components/ui/input";
@@ -20,7 +18,7 @@ type Row = { id: string; shop_id: string; entry_date: string; company_id: string
   entry_type: "purchase"; status: "verified"; classification: string;
   vat_treatment: string; amount_mode: string; vat_rate_bp: number; net_halalas: number; vat_halalas: number; gross_halalas: number; payment_type: "cash" | "bank" | "due" | "partial" | null; recoverable: boolean;
   paid_halalas?: number | null; cash_paid_halalas?: number | null; bank_paid_halalas?: number | null; outstanding_due_halalas?: number | null;
-  notes: string | null; created_by: string; created_at: string; purchaser_companies?: { name: string; legal_name?: string | null; arabic_name?: string | null; vat_number: string | null } | null };
+  notes: string | null; created_by: string; created_at: string; purchaser_companies?: { name: string; legal_name?: string | null; arabic_name?: string | null; cr_number?: string | null; vat_number: string | null } | null };
 type Period = "today" | "yesterday" | "month" | "custom";
 const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
 const addDays = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -34,6 +32,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   const range = period === "today" ? [today, today] : period === "yesterday" ? [addDays(today, -1), addDays(today, -1)] : period === "month" ? [today.slice(0, 8) + "01", today] : [from, to];
   const [company, setCompany] = useState(""); const [shop, setShop] = useState(""); const [buyer, setBuyer] = useState("");
   const [q, setQ] = useState(""); const [grouped, setGrouped] = useState(false); const [open, setOpen] = useState<Row | null>(null);
+  const [reportInput, setReportInput] = useState<LedgerPdfInput | null>(null);
   const profiles = useProfileMap();
   const shopName = (id: string) => shops.find((s) => s.id === id)?.name ?? "—";
 
@@ -42,7 +41,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
     queryFn: async () => {
       const out: Row[] = [];
       for (let i = 0; ; i += 1000) {
-        const { data, error } = await sb.from("pt_entries").select("*, purchaser_companies(name, vat_number, legal_name, arabic_name)").eq("entry_type", "purchase").eq("status", "verified").eq("is_deleted", false)
+        const { data, error } = await sb.from("pt_entries").select("*, purchaser_companies(name, vat_number, legal_name, arabic_name, cr_number)").eq("entry_type", "purchase").eq("status", "verified").eq("is_deleted", false)
           .gte("entry_date", range[0]).lte("entry_date", range[1]).order("entry_date").order("created_at").range(i, i + 999);
         if (error) throw error; out.push(...(data ?? [])); if (!data || data.length < 1000) break;
       }
@@ -60,20 +59,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   const tot = rows.reduce((a, r) => ({ net: a.net + r.net_halalas, vat: a.vat + r.vat_halalas, gross: a.gross + r.gross_halalas }), { net: 0, vat: 0, gross: 0 });
   const groups = useMemo(() => { const m = new Map<string, Row[]>(); rows.forEach((r) => m.set(r.company_id, [...(m.get(r.company_id) ?? []), r])); return [...m.values()]; }, [rows]);
 
-  const buildPdf = async () => {
-    const snapshot = { rows, from: range[0], to: range[1], shop: shop ? shopName(shop) : "All shops", supplier: company ? companies.find(c => c[0] === company)?.[1] ?? "Not provided" : "All Suppliers", purchaser: buyer ? displayProfile(profiles[buyer]) : undefined, search: q || undefined };
-    const { seller } = await fetchSharedInvoiceSettings();
-    return buildLedgerStatementPdf({ ...snapshot, seller });
-  };
-  const saveFile = ({ blob, name }: { blob: Blob; name: string }) => { const u = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
-  const download = async () => { try { saveFile(await buildPdf()); } catch (e) { showActionError(e); } };
-  const share = async () => {
-    try {
-    const { blob, name } = await buildPdf(); const file = new File([blob], name, { type: "application/pdf" });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: "Tax Ledger Statement", text: `Input VAT ${formatSAR(tot.vat)} (${range[0]} – ${range[1]})` }); } catch { /* cancelled */ } }
-    else { saveFile({ blob, name }); toast.info("Sharing isn't supported on this device — the PDF was downloaded instead."); }
-    } catch (e) { showActionError(e); }
-  };
+  const openReport = () => setReportInput({ rows: rows.map(r => ({ ...r, shop_name: shopName(r.shop_id), purchaser_name: displayProfile(profiles[r.created_by]) })), from: range[0], to: range[1], shopId: shop || undefined, supplierId: company || undefined, shop: shop ? shopName(shop) : "All shops", supplier: company ? companies.find(c => c[0] === company)?.[1] ?? "Not provided" : "All Suppliers", purchaser: buyer ? displayProfile(profiles[buyer]) : undefined, search: q || undefined, generatedAt: new Date() });
 
   const Line = ({ r }: { r: Row }) => (
     <button type="button" onClick={() => setOpen(r)} className="block w-full rounded-2xl border border-border bg-card p-3 text-left text-sm hover:bg-muted/40">
@@ -106,8 +92,8 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
       <div className="flex items-center gap-1.5">
         <div className="relative flex-1"><Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company, VAT no., invoice" className="h-9 rounded-full pl-8 text-xs" /></div>
         <Button size="sm" variant={grouped ? "default" : "outline"} className="h-9 rounded-full text-xs" onClick={() => setGrouped((g) => !g)}>By supplier</Button>
-        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" aria-label="Export PDF" disabled={!rows.length} onClick={download}><Download className="h-4 w-4" /></Button>
-        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" aria-label="Share" disabled={!rows.length} onClick={share}><Share2 className="h-4 w-4" /></Button>
+        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" aria-label="Export PDF" disabled={!rows.length} onClick={openReport}><Download className="h-4 w-4" /></Button>
+        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" aria-label="Share" disabled={!rows.length} onClick={openReport}><Share2 className="h-4 w-4" /></Button>
       </div>
       {error ? <p className="text-sm text-destructive">The ledger could not be loaded — figures are unavailable, not zero.</p>
         : isLoading ? <div className="h-24 animate-pulse rounded-2xl bg-muted" />
@@ -115,6 +101,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
         : grouped ? groups.map((g) => { const v = g.reduce((a, r) => a + r.vat_halalas, 0), t = g.reduce((a, r) => a + r.gross_halalas, 0); return (
           <div key={g[0].company_id} className="space-y-1.5"><div className="flex justify-between px-1 text-xs font-semibold"><span>{g[0].purchaser_companies?.name} · {g.length}</span><span className="tabular-nums">VAT {formatSAR(v)} · {formatSAR(t)}</span></div>{g.map((r) => <Line key={r.id} r={r} />)}</div>); })
         : <div className="space-y-1.5">{rows.map((r) => <Line key={r.id} r={r} />)}</div>}
+      {reportInput && <ReportBuilder input={reportInput} onClose={() => setReportInput(null)} />}
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Purchase Details</DialogTitle></DialogHeader>
