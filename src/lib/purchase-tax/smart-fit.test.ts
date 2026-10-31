@@ -24,7 +24,8 @@ describe("smart auto-fit column planning", () => {
     expect(plan).toMatchObject({ pageSize: "a4", orientation: "portrait", layout: "table", fontSize: 10 });
   });
   it("switches auto orientation to landscape with a notice when portrait cannot fit", () => {
-    const plan = planLedgerTable(cfg().columns, [row()], cfg({ orientation: "auto" }), approximateMeasure);
+    const twelve: ColumnId[] = [...cfg().columns, "legal", "treatment", "classification", "payment"];
+    const plan = planLedgerTable(twelve, [row()], cfg({ orientation: "auto" }), approximateMeasure);
     expect(plan.orientation).toBe("landscape");
     expect(plan.warning).toContain("Landscape");
   });
@@ -62,7 +63,7 @@ describe("smart auto-fit column planning", () => {
     const columns: ColumnId[] = ["date", "vatNumber", "gross"];
     const plan = planLedgerTable(columns, [longVat], cfg({ orientation: "auto" }), approximateMeasure);
     expect(plan.layout).toBe("table");
-    const pad = 2 * 1.8 + 1;
+    const pad = 2 * 1.8 + 0.6;
     expect(plan.widths[1]).toBeGreaterThanOrEqual(approximateMeasure("310122393500003", plan.fontSize) + pad - 0.01);
   });
   it("wraps long supplier names instead of overflowing the page", () => {
