@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Saudi Purchase VAT Ledger default PDF
-- [ ] Set built-in English A4 landscape supplier-wise oldest-first defaults, retaining user-saved defaults and customization.
-- [ ] Add full Restore Default and match reference-backed PDF sections without changing ledger data or accounting.
-- [ ] Verify defaults, real-data preview/download, subtotals, reconciliation and saved-template preservation.
+- [x] Set named built-in English A4 landscape supplier-wise oldest-first defaults; explicitly saved user defaults still take precedence.
+- [x] Add full Restore Default, four financial cards, business/shop/period metadata, right-aligned amounts, treatment/reconciliation and footer; no ledger screen, data or accounting changes.
+- [x] 53 tests pass. Authenticated real-data English preview/download reconciles SAR 3,478.26 net + SAR 521.74 VAT = SAR 4,000.00 gross across two pages; supplier subtotal matches, Arabic/bilingual previews export, Restore Default preserves available templates, share fallback produces identical bytes; latest build OK.
+- [ ] Exact visual match to demo — BLOCKED: referenced Saudi Purchase VAT Ledger Demo PDF/image is not attached or available; existing styling retained against written requirements.
 
 ## Dynamic Purchase Tax PDF report builder
 - [x] Add presentation-only report configuration, supported columns/order, grouping/sorting and translated sections.
