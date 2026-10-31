@@ -47,6 +47,9 @@ function columnBounds(id: ColumnId, rows: LedgerStatementRow[], config: ReportCo
   const pad = (compact ? 1.3 : 1.8) * 2 + 0.6;
   const head = headerLabel(id, config.language);
   const values = rows.map(r => columnValue(id, r, config.language));
+  // Bilingual cells carry an Arabic line alongside English; descriptive columns claim
+  // extra width so Arabic words stay whole instead of wrapping letter-by-letter.
+  const biBoost = config.language === "bi" ? 1.3 : 1;
   // Headers may wrap to two lines, so only their longest word sets the minimum.
   const headMin = measure(longestWord(head), fontPt);
   if (NOWRAP.has(id)) {
@@ -58,7 +61,7 @@ function columnBounds(id: ColumnId, rows: LedgerStatementRow[], config: ReportCo
   const minContent = Math.max(headMin, ...values.map(v => measure(longestWord(v), fontPt)), 12);
   const min = minContent + pad;
   // Descriptive text wraps, so it claims a larger share of spare width than fixed-width columns.
-  const desired = Math.min(Math.max(measure(head, fontPt) + pad, ...values.map(v => measure(v, fontPt) + pad), min * 1.6 + 6), 55 + pad);
+  const desired = Math.min(Math.max(measure(head, fontPt) + pad, ...values.map(v => measure(v, fontPt) * biBoost + pad), min * 1.6 * biBoost + 6), 55 * biBoost + pad);
   return { min, desired };
 }
 
