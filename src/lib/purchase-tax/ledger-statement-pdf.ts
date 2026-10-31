@@ -23,8 +23,16 @@ async function fontData() {
 }
 export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = defaultReportConfig()) {
   const error = validateReportConfig(config); if (error) throw new Error(error);
-  const doc = new jsPDF({ format: config.pageSize, orientation: reportOrientation(config), unit: "mm" });
-  doc.addFileToVFS("Amiri.ttf", await fontData()); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
+  const font = await fontData();
+  // Measure with a scratch document so the real document is created with the planned page size and orientation.
+  const scratch = new jsPDF({ unit: "mm" });
+  scratch.addFileToVFS("Amiri.ttf", font); scratch.addFont("Amiri.ttf", "Report", "normal"); scratch.setFont("Report", "normal");
+  const measure = (text: string, fontPt: number) => { scratch.setFontSize(fontPt); return scratch.getTextWidth(text); };
+  const plan: FitPlan = config.sections.includes("details")
+    ? planLedgerTable(config.columns, input.rows, config, measure)
+    : { pageSize: config.pageSize, orientation: reportOrientation(config), fontSize: 10, widths: [], layout: "table", warning: null };
+  const doc = new jsPDF({ format: plan.pageSize, orientation: plan.orientation, unit: "mm" });
+  doc.addFileToVFS("Amiri.ttf", font); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
   doc.setProperties({ title: "Purchase Tax Ledger Statement", subject: "Internal purchase VAT register", creator: "Shriah ERP" });
   const tr = (en: string, ar: string) => label(config.language, en, ar);
   const rtl = config.language === "ar";
