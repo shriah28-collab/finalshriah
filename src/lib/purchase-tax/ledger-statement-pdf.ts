@@ -30,7 +30,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   const measure = (text: string, fontPt: number) => { scratch.setFontSize(fontPt); return scratch.getTextWidth(text); };
   const plan: FitPlan = config.sections.includes("details")
     ? planLedgerTable(config.columns, input.rows, config, measure)
-    : { pageSize: config.pageSize, orientation: reportOrientation(config), fontSize: 10, widths: [], layout: "table", warning: null };
+    : { pageSize: config.pageSize, orientation: reportOrientation(config), fontSize: 10, widths: [], layout: "table", compact: config.spacing === "compact", warning: null };
   const doc = new jsPDF({ format: plan.pageSize, orientation: plan.orientation, unit: "mm" });
   doc.addFileToVFS("Amiri.ttf", font); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
   doc.setProperties({ title: "Purchase Tax Ledger Statement", subject: "Internal purchase VAT register", creator: "Shriah ERP" });
@@ -50,12 +50,12 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     for (const line of lines) { room(fontSize * 0.4 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
   const section = (en: string, ar: string) => { room(20); y += 1; text(tr(en, ar), 13, PRINT.green); };
-  const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = [], tableFont = size) => {
+  const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = [], tableFont = size, compact = config.spacing === "compact") => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
     widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
     numeric.forEach(i => { columnStyles[i] = { ...columnStyles[i], halign: "right" }; });
     autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 }, head: [head], body,
-      styles: { font: "Report", fontStyle: "normal", fontSize: tableFont, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+      styles: { font: "Report", fontStyle: "normal", fontSize: tableFont, cellPadding: compact ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
       didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
