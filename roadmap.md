@@ -20,6 +20,7 @@
 ## Purchase Tax Ledger statement PDF
 - [x] Replace only statement rendering with readable bilingual A4 summary, supplier register, treatment and eligibility reconciliation; preserve active rows and filters.
 - [x] 29 tests passed; real October export reconciles SAR 3,478.26 net + SAR 521.74 VAT = SAR 4,000.00 gross, SAR 3,000 cash / SAR 500 bank / SAR 500 outstanding. PDF skill visual checks corrected unnecessary extra pages; 1/2/10/55 fixtures include long identifiers and shaped Arabic. Latest preview check passed.
+- [x] Arabic rendering fix: removed manual arabic-reshaper/bidi-js pre-shaping (double-processed text); jsPDF 4.2.1 + Amiri shapes raw logical Arabic natively. `hasArabic` kept for right-alignment only. 66 tests pass; authenticated English/Arabic/bilingual exports visually verified page-by-page — connected glyphs, correct RTL, bilingual headers, totals reconcile SAR 6,869.57 + 1,030.43 = 7,900.00.
 - [x] Restricted cost reads and quarantined proof reads; user approved active/unexpired notices and authorized invoice-related access. All five findings marked fixed; wholesale stock-check finding left active for separate review as requested.
 - [ ] Physical Android PDF preview/native sharing — BLOCKED: no physical device available. Browser-generated PDF/export verified; device sharing uses existing flow.
 
