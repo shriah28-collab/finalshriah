@@ -35,10 +35,9 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   let y = 17;
   const pageWidth = () => doc.internal.pageSize.getWidth();
   const room = (height: number) => { if (y + height > doc.internal.pageSize.getHeight() - 26) { doc.addPage(); y = 25; } };
-  const text = (value: string, fontSize = size, color = PRINT.ink, keepTogether = false) => {
+  const text = (value: string, fontSize = size, color = PRINT.ink) => {
     doc.setFontSize(fontSize); doc.setTextColor(color);
     const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
-    if (keepTogether) room(lines.length * fontSize * 0.5 + 2);
     for (const line of lines) { room(fontSize * 0.5 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.5; } y += 2;
   };
   const section = (en: string, ar: string) => { room(30); y += 3; text(tr(en, ar), 13, PRINT.green); };
@@ -111,15 +110,19 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   if (on("payments")) { section("Payment summary — separate from VAT", "ملخص المدفوعات — منفصل عن الضريبة"); table([tr("Cash paid (SAR)", "المدفوع نقداً (ريال)"), tr("Bank paid (SAR)", "المدفوع بنكياً (ريال)"), tr("Outstanding due (SAR)", "المستحق المتبقي (ريال)")], [[money(t.cash), money(t.bank), money(t.due)]]); }
   if (on("grand")) { section("Grand total", "الإجمالي العام"); table([...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], [[...(config.transactionCount ? [String(report.rows.length)] : []), ...amounts(t)]]); }
   if (on("footer")) {
-    doc.setFontSize(10);
-    const footerHeight = [
+    const notes = [
       tr("Internal supporting VAT record. Not an official ZATCA VAT return or certified tax document. Original tax invoices remain required.", "سجل داخلي داعم للضريبة. ليس إقراراً رسمياً لضريبة القيمة المضافة لدى هيئة الزكاة والضريبة والجمارك أو مستنداً ضريبياً معتمداً. تبقى الفواتير الضريبية الأصلية مطلوبة."),
       tr("Imports do not establish customs VAT payment. Returns and credit-note adjustments are not separately tracked. Supplier due is not VAT due; recorded VAT is not automatically deductible or refundable.", "سجلات الاستيراد لا تثبت دفع ضريبة الجمارك. المرتجعات وتعديلات الإشعارات الدائنة غير متتبعة بشكل منفصل. مستحق المورد ليس ضريبة مستحقة؛ والضريبة المسجلة ليست قابلة للخصم أو الاسترداد تلقائياً."),
-    ].reduce((height, value) => height + doc.splitTextToSize(value, pageWidth() - 28).length * 5 + 2, 0);
-    // Use the available area above the footer rule rather than orphaning a final line.
-    if (y + footerHeight <= doc.internal.pageSize.getHeight() - 22) y -= 4;
-    text(tr("Internal supporting VAT record. Not an official ZATCA VAT return or certified tax document. Original tax invoices remain required.", "سجل داخلي داعم للضريبة. ليس إقراراً رسمياً لضريبة القيمة المضافة لدى هيئة الزكاة والضريبة والجمارك أو مستنداً ضريبياً معتمداً. تبقى الفواتير الضريبية الأصلية مطلوبة."), 10, PRINT.muted);
-    text(tr("Imports do not establish customs VAT payment. Returns and credit-note adjustments are not separately tracked. Supplier due is not VAT due; recorded VAT is not automatically deductible or refundable.", "سجلات الاستيراد لا تثبت دفع ضريبة الجمارك. المرتجعات وتعديلات الإشعارات الدائنة غير متتبعة بشكل منفصل. مستحق المورد ليس ضريبة مستحقة؛ والضريبة المسجلة ليست قابلة للخصم أو الاسترداد تلقائياً."), 10, PRINT.muted);
+    ];
+    doc.setFontSize(9);
+    const lines = notes.flatMap(value => doc.splitTextToSize(value, pageWidth() - 28) as string[]);
+    // Keep legal notes together and use the full safe area above the footer rule.
+    if (y + lines.length * 4 > doc.internal.pageSize.getHeight() - 23) { doc.addPage(); y = 25; }
+    doc.setTextColor(PRINT.muted);
+    for (const line of lines) {
+      const ar = /[\u0600-\u06ff]/.test(line);
+      doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += 4;
+    }
   }
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
