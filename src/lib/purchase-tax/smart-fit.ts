@@ -32,12 +32,13 @@ const PAGE_WIDTH = { a4: { portrait: 210, landscape: 297 }, a3: { portrait: 297,
 const MARGINS = 28; // 14mm each side
 export const printableWidth = (pageSize: "a4" | "a3", orientation: "portrait" | "landscape") => PAGE_WIDTH[pageSize][orientation] - MARGINS;
 
-const longestWord = (text: string) => text.split(/[\s/]+/).reduce((a, b) => (b.length > a.length ? b : a), "");
+// Hyphens are valid break points, so UUID-style references can wrap between segments.
+const longestWord = (text: string) => text.split(/[\s/\u002d]+/).reduce((a, b) => (b.length > a.length ? b : a), "");
 
 /** Rough text width for live warnings before the PDF font is loaded; the generator measures exactly. */
 export const approximateMeasure: Measure = (text, pt) => {
   let units = 0;
-  for (const ch of text) units += /[\u0600-\u06ff]/.test(ch) ? 0.62 : ch === " " ? 0.3 : /[0-9.,%]/.test(ch) ? 0.52 : 0.56;
+  for (const ch of text) units += /[\u0600-\u06ff]/.test(ch) ? 0.56 : ch === " " ? 0.28 : /[0-9.,%]/.test(ch) ? 0.5 : 0.46;
   return units * pt * 0.3528;
 };
 

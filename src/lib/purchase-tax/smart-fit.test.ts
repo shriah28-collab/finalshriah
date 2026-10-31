@@ -6,7 +6,7 @@ import type { LedgerStatementRow } from "./ledger-statement-data";
 const row = (p: Partial<LedgerStatementRow> = {}): LedgerStatementRow => ({
   id: "a", entry_type: "purchase", status: "verified", company_id: "s1", entry_date: "2026-10-31", shop_id: "shop1", shop_name: "Azzouz",
   created_by: "user1", purchaser_name: "Mohan", net_halalas: 10000, vat_halalas: 1500, gross_halalas: 11500, vat_treatment: "standard",
-  classification: "domestic", recoverable: true, payment_type: "cash", invoice_no: "INV-1", notes: null, created_at: "2026-10-31T07:20:00Z",
+  classification: "domestic", recoverable: true, payment_type: "cash", invoice_no: "INV-1", notes: null, vat_rate_bp: 1500, created_at: "2026-10-31T07:20:00Z",
   supplier_vat_no: "300000000000003", purchaser_companies: { name: "Supplier", legal_name: "Supplier Legal", arabic_name: "المورد" }, ...p,
 });
 const cfg = (patch: Partial<ReportConfig> = {}): ReportConfig => ({ ...defaultReportConfig(), ...patch });
