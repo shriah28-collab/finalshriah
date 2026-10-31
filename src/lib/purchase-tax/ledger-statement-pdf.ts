@@ -87,7 +87,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       [tr("Total Purchase After VAT", "إجمالي الشراء بعد الضريبة"), money(t.gross)],
       [tr("Recoverable Input VAT", "ضريبة المدخلات القابلة للاسترداد"), recoverableVatDisplay(report.rows, config.language)],
     ];
-    const perRow = reportOrientation(config) === "landscape" ? 4 : 2;
+    const perRow = plan.orientation === "landscape" ? 4 : 2;
     const gap = 3, width = (pageWidth() - 28 - gap * (perRow - 1)) / perRow;
     const height = config.language === "bi" ? 30 : 22;
     room(height * Math.ceil(4 / perRow) + 5);
@@ -112,14 +112,29 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       if (config.grouping !== "none") { room(35); text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
         if (config.grouping === "supplier") text(`${tr("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tr("Unavailable", "غير متوفر")))].join(" / ")}`);
       }
-      const bands = reportColumnBands(config);
-      bands.forEach((band, i) => {
-        if (i > 0) { doc.addPage(); y = 25; text(`${group.title} — ${tr("Column continuation", "استكمال الأعمدة")} ${i + 1}/${bands.length}`, 12, PRINT.green); }
-        const cols = band.map(id => COLUMNS.find(c => c[0] === id)).filter(c => c !== undefined);
-        const weights = cols.map(c => c[4]); const sum = weights.reduce((a, b) => a + b, 0);
-        // Sequential column bands preserve exact order without reducing fonts to fit.
-        table(cols.map(c => tr(c[1], c[2])), group.rows.map(r => band.map(id => columnValue(id, r, config.language))), weights.map(w => w / sum * (pageWidth() - 28)), band.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []));
-      });
+      const numeric = config.columns.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []);
+      if (plan.layout === "table") {
+        // Smart auto-fit: measured proportional widths keep every selected column together on one page width.
+        table(config.columns.map(id => headerLabel(id, config.language)), group.rows.map(r => config.columns.map(id => columnValue(id, r, config.language))), plan.widths, numeric, plan.fontSize);
+      } else {
+        // Very wide reports: each transaction stays intact as a compact labeled multi-line block.
+        const pairWidth = printableWidth(plan.pageSize, plan.orientation);
+        group.rows.forEach((r, index) => {
+          const pairs = config.columns.map(id => [headerLabel(id, config.language), columnValue(id, r, config.language)]);
+          const chunkRows: RowInput[] = [];
+          for (let p = 0; p < pairs.length; p += 2) chunkRows.push([pairs[p][0], pairs[p][1], ...(pairs[p + 1] ?? ["", ""])]);
+          room(20);
+          autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 },
+            head: [[{ content: `${tr("Transaction", "معاملة")} ${index + 1}`, colSpan: 4, styles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal", halign: rtl ? "right" : "left" } }]],
+            body: chunkRows,
+            styles: { font: "Report", fontStyle: "normal", fontSize: plan.fontSize, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+            columnStyles: { 0: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 1: { cellWidth: pairWidth * 0.32 }, 2: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 3: { cellWidth: pairWidth * 0.32 } },
+            rowPageBreak: "avoid", pageBreak: "avoid", showHead: "firstPage",
+            didParseCell: data => { if (data.section === "body" && data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
+          });
+          y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
+        });
+      }
       if (config.subtotals && config.grouping !== "none") { const sub = summarizeStatement(group.rows).totals; section("Group subtotal", "الإجمالي الفرعي للمجموعة"); table(amountHead, [amounts(sub)], undefined, [0, 1, 2]); }
     }
   }
