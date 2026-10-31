@@ -7,7 +7,7 @@ import { summarizeStatement, statementMoney as money, type LedgerStatementRow } 
 
 import { COLUMNS, columnValue, defaultReportConfig, label, reportColumnBands, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
 
-// PDF-only print palette; never affects application theme or invoice renderers.
+// Saudi VAT register print palette; isolated from application and invoice styling.
 const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5D0", stripe: "#F1F5F3" };
 export type LedgerPdfInput = { rows: LedgerStatementRow[]; from: string; to: string; shop: string; supplier: string; purchaser?: string; search?: string; shopId?: string; supplierId?: string; seller?: Partial<SharedSeller> | null; generatedAt?: Date };
 let fontPromise: Promise<string> | undefined;
