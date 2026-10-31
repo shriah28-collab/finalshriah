@@ -52,7 +52,8 @@ function columnBounds(id: ColumnId, rows: LedgerStatementRow[], config: ReportCo
   if (NOWRAP.has(id)) {
     // Identifiers and amounts never wrap or truncate: the widest value sets the width.
     const content = Math.max(headMin, ...values.map(v => measure(v, fontPt)), 8);
-    return { min: content + pad, desired: Math.max(measure(head, fontPt), content) + pad };
+    const min = content + pad;
+    return { min, desired: Math.max(measure(head, fontPt) + pad, min * 1.25 + 4) };
   }
   const minContent = Math.max(headMin, ...values.map(v => measure(longestWord(v), fontPt)), 12);
   const desiredContent = Math.min(Math.max(measure(head, fontPt), ...values.map(v => measure(v, fontPt))), 55);
@@ -76,18 +77,21 @@ function distribute(printable: number, mins: number[], desireds: number[]) {
 export function planLedgerTable(columns: ColumnId[], rows: LedgerStatementRow[], config: ReportConfig, measure: Measure): FitPlan {
   const orientations: ("portrait" | "landscape")[] = config.orientation === "auto" ? ["portrait", "landscape"] : [config.orientation];
   const candidates = orientations.map(orientation => ({ pageSize: config.pageSize, orientation }));
-  for (const candidate of candidates) {
-    const printable = printableWidth(candidate.pageSize, candidate.orientation);
-    for (const fontSize of [10, 9, 8]) {
-      const compact = config.spacing === "compact" || fontSize === 8;
-      const bounds = columns.map(id => columnBounds(id, rows, config, measure, fontSize, compact));
-      const mins = bounds.map(b => b.min);
-      if (mins.reduce((a, b) => a + b, 0) > printable) continue;
-      const switched = config.orientation === "auto" && candidate.orientation === "landscape";
-      return {
-        ...candidate, fontSize, layout: "table", compact, widths: distribute(printable, mins, bounds.map(b => b.desired)),
-        warning: switched ? "Landscape orientation was applied automatically so all selected columns fit together." : null,
-      };
+  // Prefer a readable font over a squeezed one: try 10/9pt across orientations before 8pt.
+  for (const round of [[10, 9], [8]]) {
+    for (const candidate of candidates) {
+      const printable = printableWidth(candidate.pageSize, candidate.orientation);
+      for (const fontSize of round) {
+        const compact = config.spacing === "compact" || fontSize === 8;
+        const bounds = columns.map(id => columnBounds(id, rows, config, measure, fontSize, compact));
+        const mins = bounds.map(b => b.min);
+        if (mins.reduce((a, b) => a + b, 0) > printable) continue;
+        const switched = config.orientation === "auto" && candidate.orientation === "landscape";
+        return {
+          ...candidate, fontSize, layout: "table", compact, widths: distribute(printable, mins, bounds.map(b => b.desired)),
+          warning: switched ? "Landscape orientation was applied automatically so all selected columns fit together." : null,
+        };
+      }
     }
   }
   // Nothing fit legibly at 8pt: keep every transaction intact in a compact multi-line layout.
