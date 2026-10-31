@@ -56,8 +56,10 @@ function columnBounds(id: ColumnId, rows: LedgerStatementRow[], config: ReportCo
     return { min, desired: Math.max(measure(head, fontPt) + pad, min * 1.25 + 4) };
   }
   const minContent = Math.max(headMin, ...values.map(v => measure(longestWord(v), fontPt)), 12);
-  const desiredContent = Math.min(Math.max(measure(head, fontPt), ...values.map(v => measure(v, fontPt))), 55);
-  return { min: minContent + pad, desired: desiredContent + pad };
+  const min = minContent + pad;
+  // Descriptive text wraps, so it claims a larger share of spare width than fixed-width columns.
+  const desired = Math.min(Math.max(measure(head, fontPt) + pad, ...values.map(v => measure(v, fontPt) + pad), min * 1.6 + 6), 55 + pad);
+  return { min, desired };
 }
 
 function distribute(printable: number, mins: number[], desireds: number[]) {
