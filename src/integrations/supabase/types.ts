@@ -2722,6 +2722,33 @@ export type Database = {
           },
         ]
       }
+      pt_report_templates: {
+        Row: {
+          configuration: Json
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          user_id: string
+        }
+        Insert: {
+          configuration: Json
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          user_id?: string
+        }
+        Update: {
+          configuration?: Json
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pt_settings: {
         Row: {
           id: number
@@ -9826,6 +9853,10 @@ export type Database = {
       }
       pt_reopen_day_verification: {
         Args: { _date: string; _reason: string; _shop: string }
+        Returns: undefined
+      }
+      pt_set_default_report_template: {
+        Args: { template_id: string }
         Returns: undefined
       }
       pt_verify_one: {
