@@ -1,5 +1,10 @@
 # Roadmap
 
+## Tax Ledger PDF Smart Auto-Fit columns
+- [x] Replace horizontal column bands with measured proportional widths: nowrap identifiers/amounts, wrapping text, short PDF header labels, 10→9→8pt fonts, compact padding when tight.
+- [x] Auto orientation picks portrait/landscape by measured fit (manual choice never overridden); A3 Landscape recommendation with one-click switch; compact multi-line transaction layout when even A3 cannot fit legibly; live overflow warning in the builder; preview renders the exact generated PDF.
+- [x] 101 tests pass (11 new smart-fit rules). Real-data checks: default 8 columns fit one A4 landscape table at 10pt; all 26 columns trigger the A3 warning and multi-line fallback; A3 switch produces a true A3 landscape PDF; totals reconcile SAR 6,869.57 + 1,030.43 = 7,900.00; group subtotals, page numbers and Arabic render correctly. Build OK.
+
 ## Saudi Purchase VAT Ledger default PDF
 - [x] Set named built-in English A4 landscape supplier-wise oldest-first defaults; explicitly saved user defaults still take precedence.
 - [x] Add full Restore Default, four financial cards, business/shop/period metadata, right-aligned amounts, treatment/reconciliation and footer; no ledger screen, data or accounting changes.

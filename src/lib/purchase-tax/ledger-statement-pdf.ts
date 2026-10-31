@@ -5,7 +5,8 @@ import type { SharedSeller } from "@/lib/invoice-shared-settings";
 import { sellerAddress } from "@/lib/invoice-shared-settings";
 import { summarizeStatement, statementMoney as money, type LedgerStatementRow } from "./ledger-statement-data";
 
-import { COLUMNS, columnValue, defaultReportConfig, label, reportColumnBands, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
+import { columnValue, defaultReportConfig, label, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
+import { headerLabel, planLedgerTable, printableWidth, type FitPlan } from "./smart-fit";
 
 // Saudi VAT register print palette; isolated from application and invoice styling.
 const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5D0", stripe: "#F1F5F3" };
@@ -22,8 +23,16 @@ async function fontData() {
 }
 export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = defaultReportConfig()) {
   const error = validateReportConfig(config); if (error) throw new Error(error);
-  const doc = new jsPDF({ format: config.pageSize, orientation: reportOrientation(config), unit: "mm" });
-  doc.addFileToVFS("Amiri.ttf", await fontData()); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
+  const font = await fontData();
+  // Measure with a scratch document so the real document is created with the planned page size and orientation.
+  const scratch = new jsPDF({ unit: "mm" });
+  scratch.addFileToVFS("Amiri.ttf", font); scratch.addFont("Amiri.ttf", "Report", "normal"); scratch.setFont("Report", "normal");
+  const measure = (text: string, fontPt: number) => { scratch.setFontSize(fontPt); return scratch.getTextWidth(text); };
+  const plan: FitPlan = config.sections.includes("details")
+    ? planLedgerTable(config.columns, input.rows, config, measure)
+    : { pageSize: config.pageSize, orientation: reportOrientation(config), fontSize: 10, widths: [], layout: "table", compact: config.spacing === "compact", warning: null };
+  const doc = new jsPDF({ format: plan.pageSize, orientation: plan.orientation, unit: "mm" });
+  doc.addFileToVFS("Amiri.ttf", font); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
   doc.setProperties({ title: "Purchase Tax Ledger Statement", subject: "Internal purchase VAT register", creator: "Shriah ERP" });
   const tr = (en: string, ar: string) => label(config.language, en, ar);
   const rtl = config.language === "ar";
@@ -41,12 +50,12 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     for (const line of lines) { room(fontSize * 0.4 + 2); const ar = /[\u0600-\u06ff]/.test(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
   const section = (en: string, ar: string) => { room(20); y += 1; text(tr(en, ar), 13, PRINT.green); };
-  const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = []) => {
+  const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = [], tableFont = size, compact = config.spacing === "compact") => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
     widths?.forEach((w, i) => { columnStyles[i] = { cellWidth: w }; });
     numeric.forEach(i => { columnStyles[i] = { ...columnStyles[i], halign: "right" }; });
     autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 }, head: [head], body,
-      styles: { font: "Report", fontStyle: "normal", fontSize: size, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+      styles: { font: "Report", fontStyle: "normal", fontSize: tableFont, cellPadding: compact ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
       didParseCell: data => { if (data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
@@ -78,7 +87,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       [tr("Total Purchase After VAT", "إجمالي الشراء بعد الضريبة"), money(t.gross)],
       [tr("Recoverable Input VAT", "ضريبة المدخلات القابلة للاسترداد"), recoverableVatDisplay(report.rows, config.language)],
     ];
-    const perRow = reportOrientation(config) === "landscape" ? 4 : 2;
+    const perRow = plan.orientation === "landscape" ? 4 : 2;
     const gap = 3, width = (pageWidth() - 28 - gap * (perRow - 1)) / perRow;
     const height = config.language === "bi" ? 30 : 22;
     room(height * Math.ceil(4 / perRow) + 5);
@@ -103,14 +112,29 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       if (config.grouping !== "none") { room(35); text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
         if (config.grouping === "supplier") text(`${tr("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tr("Unavailable", "غير متوفر")))].join(" / ")}`);
       }
-      const bands = reportColumnBands(config);
-      bands.forEach((band, i) => {
-        if (i > 0) { doc.addPage(); y = 25; text(`${group.title} — ${tr("Column continuation", "استكمال الأعمدة")} ${i + 1}/${bands.length}`, 12, PRINT.green); }
-        const cols = band.map(id => COLUMNS.find(c => c[0] === id)).filter(c => c !== undefined);
-        const weights = cols.map(c => c[4]); const sum = weights.reduce((a, b) => a + b, 0);
-        // Sequential column bands preserve exact order without reducing fonts to fit.
-        table(cols.map(c => tr(c[1], c[2])), group.rows.map(r => band.map(id => columnValue(id, r, config.language))), weights.map(w => w / sum * (pageWidth() - 28)), band.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []));
-      });
+      const numeric = config.columns.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []);
+      if (plan.layout === "table") {
+        // Smart auto-fit: measured proportional widths keep every selected column together on one page width.
+        table(config.columns.map(id => headerLabel(id, config.language)), group.rows.map(r => config.columns.map(id => columnValue(id, r, config.language))), plan.widths, numeric, plan.fontSize, plan.compact);
+      } else {
+        // Very wide reports: each transaction stays intact as a compact labeled multi-line block.
+        const pairWidth = printableWidth(plan.pageSize, plan.orientation);
+        group.rows.forEach((r, index) => {
+          const pairs = config.columns.map(id => [headerLabel(id, config.language), columnValue(id, r, config.language)]);
+          const chunkRows: RowInput[] = [];
+          for (let p = 0; p < pairs.length; p += 2) chunkRows.push([pairs[p][0], pairs[p][1], ...(pairs[p + 1] ?? ["", ""])]);
+          room(20);
+          autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 },
+            head: [[{ content: `${tr("Transaction", "معاملة")} ${index + 1}`, colSpan: 4, styles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal", halign: rtl ? "right" : "left" } }]],
+            body: chunkRows,
+            styles: { font: "Report", fontStyle: "normal", fontSize: plan.fontSize, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
+            columnStyles: { 0: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 1: { cellWidth: pairWidth * 0.32 }, 2: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 3: { cellWidth: pairWidth * 0.32 } },
+            rowPageBreak: "avoid", pageBreak: "avoid", showHead: "firstPage",
+            didParseCell: data => { if (data.section === "body" && data.cell.text.some(v => /[\u0600-\u06ff]/.test(v))) data.cell.styles.halign = "right"; },
+          });
+          y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
+        });
+      }
       if (config.subtotals && config.grouping !== "none") { const sub = summarizeStatement(group.rows).totals; section("Group subtotal", "الإجمالي الفرعي للمجموعة"); table(amountHead, [amounts(sub)], undefined, [0, 1, 2]); }
     }
   }
@@ -152,5 +176,5 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(tr("Purchase Tax Ledger", "سجل ضريبة المشتريات").replace(/\n/g, " / "), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
     if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(`${tr("Page", "صفحة").replace(/\n/g, " / ")} ${p} / ${pages}`, w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); doc.setFontSize(8); const footerName = doc.splitTextToSize(business, w - 95)[0] as string; doc.text(footerName, /[\u0600-\u06ff]/.test(footerName) ? w - 80 : 14, h - 8, { align: /[\u0600-\u06ff]/.test(footerName) ? "right" : "left" }); doc.text(generated, w - 14, h - 8, { align: "right" }); }
   }
-  return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc };
+  return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc, plan };
 }
