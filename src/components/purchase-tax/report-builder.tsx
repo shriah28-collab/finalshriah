@@ -35,7 +35,9 @@ export function ReportBuilder({ input, onClose }: { input: LedgerPdfInput; onClo
   const [config, setConfig] = useState(defaultReportConfig), [section, setSection] = useState("language");
   const [templates, setTemplates] = useState<Template[]>([]), [selected, setSelected] = useState("");
   const [templateName, setTemplateName] = useState(DEFAULT_TEMPLATE_NAME), [templateBusy, setTemplateBusy] = useState(false), [loadingTemplates, setLoadingTemplates] = useState(true);
-  const [busy, setBusy] = useState(false), [result, setResult] = useState<{ blob: Blob; name: string } | null>(null), [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false), [result, setResult] = useState<{ blob: Blob; name: string; plan: FitPlan } | null>(null), [preview, setPreview] = useState(false);
+  // Live fit estimate so column changes show orientation/overflow feedback before generating.
+  const estimate = useMemo(() => config.sections.includes("details") && config.columns.length ? planLedgerTable(config.columns, input.rows, config, approximateMeasure) : null, [config, input.rows]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const change = (patch: Partial<ReportConfig>) => { setConfig(c => ({ ...c, ...patch })); setResult(null); };
   const refresh = async () => {
@@ -72,7 +74,7 @@ export function ReportBuilder({ input, onClose }: { input: LedgerPdfInput; onClo
     if (busy) return;
     const error = validateReportConfig(config); if (error) { toast.error(error); return; }
     setBusy(true);
-    try { const { seller } = await fetchSharedInvoiceSettings(); const pdf = await buildLedgerStatementPdf({ ...input, seller }, config); setResult({ blob: pdf.blob, name: pdf.name }); setPreview(showPreview); if (!showPreview) setSection("preview"); }
+    try { const { seller } = await fetchSharedInvoiceSettings(); const pdf = await buildLedgerStatementPdf({ ...input, seller }, config); setResult({ blob: pdf.blob, name: pdf.name, plan: pdf.plan }); setPreview(showPreview); if (!showPreview) setSection("preview"); }
     catch (e) { showActionError(e); } finally { setBusy(false); }
   };
   const download = () => { if (!result) return; const url = URL.createObjectURL(result.blob); const a = document.createElement("a"); a.href = url; a.download = result.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); };
