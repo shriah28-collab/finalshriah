@@ -115,7 +115,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       const numeric = config.columns.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []);
       if (plan.layout === "table") {
         // Smart auto-fit: measured proportional widths keep every selected column together on one page width.
-        table(config.columns.map(id => headerLabel(id, config.language)), group.rows.map(r => config.columns.map(id => columnValue(id, r, config.language))), plan.widths, numeric, plan.fontSize);
+        table(config.columns.map(id => headerLabel(id, config.language)), group.rows.map(r => config.columns.map(id => columnValue(id, r, config.language))), plan.widths, numeric, plan.fontSize, plan.compact);
       } else {
         // Very wide reports: each transaction stays intact as a compact labeled multi-line block.
         const pairWidth = printableWidth(plan.pageSize, plan.orientation);
