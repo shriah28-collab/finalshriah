@@ -47,7 +47,8 @@ export type ReportConfig = {
   sections: SectionId[]; subtotals: boolean; transactionCount: boolean;
 };
 export const DEFAULT_COLUMNS: ColumnId[] = ["date", "invoice", "supplier", "vatNumber", "net", "rate", "vat", "gross"];
-export const defaultReportConfig = (): ReportConfig => ({ version: 1, language: "en", pageSize: "a4", orientation: "auto", spacing: "standard", fontSize: "medium", columns: [...DEFAULT_COLUMNS], grouping: "supplier", sorting: "newest", sections: ["business", "period", "financial", "details", "grand", "footer"], subtotals: true, transactionCount: true });
+export const DEFAULT_TEMPLATE_NAME = "Saudi Purchase VAT Ledger";
+export const defaultReportConfig = (): ReportConfig => ({ version: 1, language: "en", pageSize: "a4", orientation: "landscape", spacing: "standard", fontSize: "medium", columns: [...DEFAULT_COLUMNS], grouping: "supplier", sorting: "oldest", sections: ["business", "period", "financial", "details", "treatments", "reconciliation", "grand", "footer"], subtotals: true, transactionCount: true });
 export function normalizeReportConfig(value: unknown): ReportConfig {
   const d = defaultReportConfig(); if (!value || typeof value !== "object") return d;
   const r = value as Record<string, unknown>;
@@ -113,4 +114,13 @@ export function reportColumnBands(c: ReportConfig) {
 }
 export function reportOrientation(c: ReportConfig): "portrait" | "landscape" {
   return c.orientation === "auto" ? c.columns.reduce((n, id) => n + (COLUMNS.find(x => x[0] === id)?.[4] ?? 40), 0) > (c.pageSize === "a3" ? 269 : 182) && c.sections.includes("details") ? "landscape" : "portrait" : c.orientation;
+}
+export function initialReportTemplate<T extends { id: string; name: string; configuration: unknown; is_default: boolean }>(templates: T[]) {
+  const saved = templates.find(t => t.is_default);
+  return { config: saved ? normalizeReportConfig(saved.configuration) : defaultReportConfig(), selected: saved?.id ?? "", name: saved?.name ?? DEFAULT_TEMPLATE_NAME };
+}
+export function recoverableVatDisplay(rows: LedgerStatementRow[], language: Language) {
+  const report = summarizeStatement(rows);
+  return report.rows.length === 0 || report.rows.some(r => r.recoverable == null)
+    ? label(language, "Not Assessed", "غير مقيم") : statementMoney(report.totals.eligible);
 }
