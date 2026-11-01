@@ -18,6 +18,7 @@ import { FeatureHintHost } from "@/components/feature-hint";
 import { ConfirmProvider } from "@/hooks/use-confirm";
 import { initPushNotifications } from "@/lib/push-notifications";
 import { InvoiceHostsBridge } from "@/components/invoice-hosts-bridge";
+import { GlobalPreferencesProvider } from '@/components/global-preferences-provider';
 
 function NotFoundComponent() {
   return (
@@ -66,8 +67,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "ShRiAh Group — Finance & Warehouse" },
       { property: "og:description", content: "Track cash flow across shops, warehouse and bank for ShRiAh Group." },
       { name: "twitter:description", content: "Track cash flow across shops, warehouse and bank for ShRiAh Group." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/ee260a05-2ec1-4bac-80ce-e2f5bf4e2315/id-preview-b2b13fec--f7979160-307f-4af8-9e51-6bc04fb421b3.lovable.app-1779027285674.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/ee260a05-2ec1-4bac-80ce-e2f5bf4e2315/id-preview-b2b13fec--f7979160-307f-4af8-9e51-6bc04fb421b3.lovable.app-1779027285674.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
     ],
@@ -127,18 +126,20 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <I18nProvider>
-          <AuthProvider>
+      <AuthProvider>
+        <GlobalPreferencesProvider>
+          <ThemeProvider>
+            <I18nProvider>
             <ConfirmProvider>
               <Outlet />
               <InvoiceHostsBridge />
               <Toaster richColors position="top-right" />
               <FeatureHintHost />
             </ConfirmProvider>
-          </AuthProvider>
-        </I18nProvider>
-      </ThemeProvider>
+            </I18nProvider>
+          </ThemeProvider>
+        </GlobalPreferencesProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

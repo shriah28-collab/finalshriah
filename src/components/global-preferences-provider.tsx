@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useAuth } from '@/hooks/use-auth';
 import { defaultGeneral, defaultUserPreferences } from '@/lib/global-preferences';
 import { getGlobalPreferences, saveUserPreferences } from '@/lib/global-settings.functions';
+import { configureOffline } from '@/lib/offline-support';
 
 const PreferencesContext = createContext({ general: defaultGeneral, user: defaultUserPreferences, loading: false, error: false, updateUser: async (_value: typeof defaultUserPreferences) => {} });
 
@@ -16,6 +17,7 @@ export function GlobalPreferencesProvider({ children }: { children: React.ReactN
   const query = useQuery({ queryKey: key, enabled: !!user, queryFn: () => get(), staleTime: 60_000 });
   const general = query.data?.general ?? defaultGeneral;
   const own = query.data?.user ?? defaultUserPreferences;
+  useEffect(() => { void configureOffline(!!user && own.offline).catch(() => {}); }, [user?.id, own.offline]);
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.tableDensity = own.appearance.tableDensity;

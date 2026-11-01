@@ -27,6 +27,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { SalesmanNotificationBell } from "@/components/salesman-notification-bell";
 import { GlobalRefreshButton } from "@/components/global-refresh-button";
 import { useFcmRegister } from "@/hooks/use-fcm";
+import { useGlobalPreferences } from '@/components/global-preferences-provider';
 
 // Lazy-load heavy chrome — neither blocks first paint, both ship their own chunk.
 const GlobalSearch = lazy(() => import("@/components/global-search").then(m => ({ default: m.GlobalSearch })));
@@ -98,17 +99,11 @@ function AppLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try { return localStorage.getItem("erp.sidebar.collapsed") === "1"; } catch { return false; }
-  });
+  const preferences = useGlobalPreferences();
+  const sidebarCollapsed = preferences.user.appearance.sidebarCollapsed;
   const toggleSidebar = useCallback(() => {
-    setSidebarCollapsed((v) => {
-      const next = !v;
-      try { localStorage.setItem("erp.sidebar.collapsed", next ? "1" : "0"); } catch {}
-      return next;
-    });
-  }, []);
+    void preferences.updateUser({ ...preferences.user, appearance: { ...preferences.user.appearance, sidebarCollapsed: !sidebarCollapsed } }).catch(() => toast.error('Sidebar preference could not be saved'));
+  }, [preferences, sidebarCollapsed]);
   const t = useT();
   const access = useUserAccess();
 
@@ -247,7 +242,7 @@ function AppLayout() {
             <Wallet className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-display text-base font-semibold leading-tight">{t("app.name")}</p>
+            <p className="max-w-48 break-words font-display text-base font-semibold leading-tight">{preferences.general.displayName}</p>
             <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{t("app.tagline")}</p>
           </div>
         </div>
@@ -314,7 +309,7 @@ function AppLayout() {
           </div>
           {!sidebarCollapsed && (
             <div className="min-w-0">
-              <p className="truncate font-display text-base font-bold leading-tight">{t("app.name")}</p>
+              <p className="break-words font-display text-base font-bold leading-tight">{preferences.general.displayName}</p>
               <p className="truncate text-[11px] uppercase tracking-wider text-muted-foreground">{t("app.tagline")}</p>
             </div>
           )}
