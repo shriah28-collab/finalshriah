@@ -37,7 +37,7 @@ export function LedgerFilterSelect({ label, title, value, options, onChange, sea
   const [query, setQuery] = useState("");
   const current = options.find((option) => option.value === value);
   const [retained, setRetained] = useState<LedgerFilterOption | undefined>(current);
-  useEffect(() => { if (current) setRetained(current); }, [current?.value, current?.label, current?.secondary, current?.search]);
+  useEffect(() => { if (current) setRetained(current); }, [current]);
   const selected = current ?? (retained?.value === value ? retained : undefined);
   // Date changes can temporarily remove a choice from the returned rows, not from filter state.
   const available = !current && selected ? [...options, selected] : options;
@@ -50,7 +50,7 @@ export function LedgerFilterSelect({ label, title, value, options, onChange, sea
   }>
     {searchable && <div className="relative shrink-0 px-4 py-3"><Search className="pointer-events-none absolute left-7 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={`Search ${label.toLowerCase()}`} placeholder={`Search ${label.toLowerCase()}…`} value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 rounded-lg pl-9 text-sm" /></div>}
     <div role="listbox" aria-label={title} className="min-h-0 overflow-y-auto overscroll-contain p-2" data-vaul-no-drag>
-      {shown.map((option) => <Button key={option.value} role="option" aria-selected={value === option.value} variant="ghost" onClick={() => { onChange(option.value); setOpen(false); }} className={cn("h-auto min-h-12 w-full justify-start gap-3 whitespace-normal rounded-lg px-3 py-3 text-left", value === option.value && "bg-primary/10 text-primary hover:bg-primary/15")}>
+      {shown.map((option) => <Button key={option.value} role="option" aria-selected={value === option.value} variant="ghost" onClick={() => { setRetained(option); onChange(option.value); setOpen(false); }} className={cn("h-auto min-h-12 w-full justify-start gap-3 whitespace-normal rounded-lg px-3 py-3 text-left", value === option.value && "bg-primary/10 text-primary hover:bg-primary/15")}>
         <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold">{option.label}</span>{option.secondary && <span className="mt-0.5 block break-words text-xs font-normal text-muted-foreground">{option.secondary}</span>}</span>
         {value === option.value && <Check className="h-4 w-4 shrink-0" />}
       </Button>)}
