@@ -78,6 +78,7 @@ describe("smart auto-fit column planning", () => {
     expect(headerLabel("vatNumber", "en")).toBe("VAT No.");
     expect(headerLabel("invoice", "en")).toBe("Invoice No.");
     expect(headerLabel("date", "en")).toBe("Date");
-    expect(headerLabel("net", "bi")).toBe("Before VAT\nقبل الضريبة");
+    expect(headerLabel("net", "bi")).toBe("Before VAT | قبل الضريبة");
+    expect(headerLabel("date", "bi")).toBe("Date | التاريخ");
   });
 });
