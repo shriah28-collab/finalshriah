@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Tax Ledger filter popups and Last Month
+- Latest uploaded specification: keep five presets on one swipeable row, Supplier/Shop/Purchaser on a separate three-column row, retain custom dates, and leave the lower Search/Group/Export/Share row unchanged.
 - [ ] Replace only selection interfaces with mobile sheets/desktop popovers, searchable identity options and valid calendars.
 - [ ] Add whole-previous-calendar-month preset while preserving independent filters and existing grouping/report logic.
 - [ ] Run date regression tests and authenticated desktop/mobile filter and report checks.
