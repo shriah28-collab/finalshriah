@@ -103,9 +103,11 @@ export const Route = createFileRoute("/api/public/send-order-email")({
           let sent = 0;
           await Promise.all(
             list.map(async (to) => {
+              const claim = await supabaseAdmin.from('notification_email_log').insert({ order_id: orderId, recipient_email: to, subject, status: 'pending', event_type: 'verified:order_created', record_id: orderId }).select('id').single();
+              if (claim.error || !claim.data) return;
               const result = await sendGmail({ to, subject, html });
               if (result.ok) sent++;
-              await logSend(orderId, to, subject, result);
+              await supabaseAdmin.from('notification_email_log').update({ status: result.ok ? 'sent' : 'failed', error: result.error ?? null }).eq('id', claim.data.id);
             }),
           );
 
