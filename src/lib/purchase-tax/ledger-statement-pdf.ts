@@ -73,10 +73,11 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   // jsPDF shapes Arabic natively, but autoTable's own wrapper can break Arabic words
   // mid-word (shaped glyph widths differ from logical characters). Pre-wrap any cell
   // containing Arabic at real measured word boundaries so words always stay whole.
-  const shapeCell = (data: { cell: { text: string[]; styles: { halign?: string; cellWidth?: number | string; fontSize?: number; cellPadding?: number | { left?: number; right?: number } } } }) => {
+  // didParseCell runs before column widths resolve, so the planned widths are passed in.
+  const shapeCell = (data: { column: { index: number }; cell: { text: string[]; styles: { halign?: string; fontSize?: number; cellPadding?: number | { left?: number; right?: number } } } }, widths?: number[]) => {
     if (!data.cell.text.some(hasArabic)) return;
     data.cell.styles.halign = "right";
-    const w = data.cell.styles.cellWidth;
+    const w = widths?.[data.column.index];
     if (typeof w !== "number" || w <= 0) return;
     const cp = data.cell.styles.cellPadding;
     const pad = (typeof cp === "number" ? cp * 2 : (cp?.left ?? 1.8) + (cp?.right ?? 1.8)) + 0.6;
@@ -102,7 +103,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       styles: { font: "Report", fontStyle: "normal", fontSize: tableFont, cellPadding: compact ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
       headStyles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal" }, alternateRowStyles: { fillColor: PRINT.stripe },
       columnStyles, rowPageBreak: "avoid", pageBreak: body.length <= 6 ? "avoid" : "auto", showHead: "everyPage",
-      didParseCell: shapeCell,
+      didParseCell: data => shapeCell(data, widths),
     });
     y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
   };
@@ -200,7 +201,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
             styles: { font: "Report", fontStyle: "normal", fontSize: plan.fontSize, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
             columnStyles: { 0: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 1: { cellWidth: pairWidth * 0.32 }, 2: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 3: { cellWidth: pairWidth * 0.32 } },
             rowPageBreak: "avoid", pageBreak: "avoid", showHead: "firstPage",
-            didParseCell: data => { if (data.section === "body") shapeCell(data); },
+            didParseCell: data => { if (data.section === "body") shapeCell(data, [0.18, 0.32, 0.18, 0.32].map(f => f * pairWidth)); },
           });
           y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
         });
