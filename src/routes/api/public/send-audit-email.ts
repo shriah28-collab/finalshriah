@@ -50,6 +50,7 @@ export const Route = createFileRoute("/api/public/send-audit-email")({
           if (!input.success) return json({ error: 'Invalid event reference' }, 400, cors);
           const event = await scoped.from('entity_history').select('id,entity_type,entity_id,action,changes,changed_by,changed_at').eq('entity_id', input.data.recordId).eq('changed_by', identity.data.user.id).order('changed_at', { ascending: false }).limit(1).maybeSingle();
           if (event.error || !event.data || Date.now()-new Date(event.data.changed_at).getTime()>300000) return json({ error: 'No recent authorized event' }, 403, cors);
+          const verifiedEvent = event.data;
           const matching = input.data.action==='created' ? 'create' : input.data.action==='edited' ? 'update' : 'soft_delete';
           if (event.data.action!==matching) return json({ error: 'Event action mismatch' }, 409, cors);
           const moduleNames: Record<string,string> = { shop_sales:'Wholesale Sale',shop_purchases:'Wholesale Purchase',sales_returns:'Sales Return',employee_entries:'Employee Transaction',employee_expenses:'Employee Wallet',company_transactions:'Company Transaction',shop_entries:'Shop Sale' };
@@ -91,7 +92,7 @@ export const Route = createFileRoute("/api/public/send-audit-email")({
           let sent = 0;
           await Promise.all(
             list.map(async (to) => {
-              const claimed = await supabaseAdmin.from('notification_email_log').insert({ recipient_email:to,subject,status:'pending',event_type:`verified:${event.data.id}`,record_id:event.data.id,module,action }).select('id').single();
+              const claimed = await supabaseAdmin.from('notification_email_log').insert({ recipient_email:to,subject,status:'pending',event_type:`verified:${verifiedEvent.id}`,record_id:verifiedEvent.id,module,action }).select('id').single();
               if (claimed.error || !claimed.data) return;
               const result = await sendGmail({ to, subject, html });
               if (result.ok) sent++;

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useBlocker } from '@tanstack/react-router';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -47,6 +47,7 @@ function SettingsPage() {
   const preferences = useGlobalPreferences();
   const account = useAuth();
   const nav = useNavigate();
+  useBlocker({ disabled: !dirty, enableBeforeUnload: dirty, shouldBlockFn: async () => !await confirm({ title: 'Discard unsaved changes?', description: 'Leaving Settings discards your unsaved preferences.', confirmText: 'Discard changes', tone: 'warning', icon: 'warning' }) });
   const filtered = SETTINGS_GROUPS.map(group => ({ ...group, items: group.items.filter(item => `${group.label} ${item.label}`.toLowerCase().includes(query.toLowerCase())) })).filter(group => group.items.length);
   const item = SETTINGS_GROUPS.flatMap(group => [...group.items]).find(item => item.key === active);
   useEffect(() => {

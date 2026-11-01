@@ -18,7 +18,7 @@ export async function configureOffline(enabled: boolean) {
     await Promise.all(owned.map(registration => registration.unregister()));
     if ('caches' in window) {
       const names = await caches.keys();
-      await Promise.all(names.filter(name => name.startsWith('shriah-offline-')).map(name => caches.delete(name)));
+      await Promise.all(names.filter(name => name.startsWith('shriah-offline-') || (name.startsWith('shriah-offline') && name.endsWith(`${location.origin}/offline/`))).map(name => caches.delete(name)));
     }
     return;
   }
