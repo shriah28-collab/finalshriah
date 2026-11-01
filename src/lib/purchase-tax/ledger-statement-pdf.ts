@@ -123,23 +123,23 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     }
   }
   if (on("period")) {
-    text(`${input.shopId ? "" : `${tr("Shop", "المحل")}: ${tr("All shops", "جميع المحلات")} · `}${tr("Period", "الفترة")}: ${period}`);
-    text(`${tr("Generated (Riyadh)", "تاريخ الإنشاء (الرياض)")}: ${generated}${config.transactionCount ? ` · ${count(report.rows.length)}` : ""}`, 10, PRINT.muted);
-    if (input.supplierId) text(`${tr("Supplier", "المورد")}: ${input.supplier}`, 10, PRINT.muted);
-    if (input.purchaser) text(`${tr("Purchaser", "المشتري")}: ${input.purchaser}`, 10, PRINT.muted);
-    if (input.search) text(`${tr("Search", "البحث")}: ${input.search}`, 10, PRINT.muted);
+    text(`${input.shopId ? "" : `${tri("Shop", "المحل")}: ${tri("All shops", "جميع المحلات")} · `}${tri("Period", "الفترة")}: ${period}`);
+    text(`${tri("Generated (Riyadh)", "تاريخ الإنشاء (الرياض)")}: ${generated}${config.transactionCount ? ` · ${count(report.rows.length)}` : ""}`, 10, PRINT.muted);
+    if (input.supplierId) text(`${tri("Supplier", "المورد")}: ${input.supplier}`, 10, PRINT.muted);
+    if (input.purchaser) text(`${tri("Purchaser", "المشتري")}: ${input.purchaser}`, 10, PRINT.muted);
+    if (input.search) text(`${tri("Search", "البحث")}: ${input.search}`, 10, PRINT.muted);
   }
   if (on("financial")) {
     section("Financial summary", "الملخص المالي");
     const cards = [
-      [tr("Total Purchase Before VAT", "إجمالي الشراء قبل الضريبة"), money(t.net)],
-      [tr("Total Recorded Input VAT", "إجمالي ضريبة المدخلات المسجلة"), money(t.vat)],
-      [tr("Total Purchase After VAT", "إجمالي الشراء بعد الضريبة"), money(t.gross)],
-      [tr("Recoverable Input VAT", "ضريبة المدخلات القابلة للاسترداد"), recoverableVatDisplay(report.rows, config.language)],
+      [tri("Total Purchase Before VAT", "إجمالي الشراء قبل الضريبة"), money(t.net)],
+      [tri("Total Recorded Input VAT", "إجمالي ضريبة المدخلات المسجلة"), money(t.vat)],
+      [tri("Total Purchase After VAT", "إجمالي الشراء بعد الضريبة"), money(t.gross)],
+      [tri("Recoverable Input VAT", "ضريبة المدخلات القابلة للاسترداد"), recoverableVatDisplay(report.rows, config.language)],
     ];
     const perRow = plan.orientation === "landscape" ? 4 : 2;
     const gap = 3, width = (pageWidth() - 28 - gap * (perRow - 1)) / perRow;
-    const height = config.language === "bi" ? 30 : 22;
+    const height = config.language === "bi" ? 24 : 22;
     room(height * Math.ceil(4 / perRow) + 5);
     const top = y;
     cards.forEach(([title, value], i) => {
@@ -154,7 +154,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   }
   if (on("suppliers")) {
     section("Supplier-wise summary", "ملخص الموردين");
-    table([tr("Supplier", "المورد"), ...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], report.suppliers.map(g => [g.rows[0] ? supplierName(g.rows[0], config.language) : "", ...(config.transactionCount ? [String(g.rows.length)] : []), ...amounts(g)]));
+    table([tri("Supplier", "المورد"), ...(config.transactionCount ? [tri("Purchases", "المشتريات")] : []), ...amountHead], report.suppliers.map(g => [g.rows[0] ? supplierName(g.rows[0], config.language) : "", ...(config.transactionCount ? [String(g.rows.length)] : []), ...amounts(g)]));
   }
   if (on("details")) {
     section("Detailed transaction register", "سجل المعاملات التفصيلي");
