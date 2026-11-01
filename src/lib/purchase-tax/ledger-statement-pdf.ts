@@ -5,7 +5,7 @@ import type { SharedSeller } from "@/lib/invoice-shared-settings";
 import { sellerAddress } from "@/lib/invoice-shared-settings";
 import { summarizeStatement, statementMoney as money, type LedgerStatementRow } from "./ledger-statement-data";
 
-import { columnValue, defaultReportConfig, label, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
+import { columnValue, defaultReportConfig, inlineLabel, label, reportGroups, reportOrientation, recoverableVatDisplay, SHOP_FIELDS, supplierName, validateReportConfig, type SectionId } from "./report-config";
 import { headerLabel, planLedgerTable, printableWidth, type FitPlan } from "./smart-fit";
 import { hasArabic } from "./arabic-text";
 import { visibleShopInformation, type ReportShop } from "./shop-report-information";
@@ -38,6 +38,8 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   doc.addFileToVFS("Amiri.ttf", font); doc.addFont("Amiri.ttf", "Report", "normal"); doc.setFont("Report", "normal");
   doc.setProperties({ title: "Purchase Tax Ledger Statement", subject: "Internal purchase VAT register", creator: "Shriah ERP" });
   const tr = (en: string, ar: string) => label(config.language, en, ar);
+  // Compact bilingual labels: English and Arabic side by side on one line.
+  const tri = (en: string, ar: string) => inlineLabel(config.language, en, ar);
   const rtl = config.language === "ar";
   const report = summarizeStatement(input.rows), t = report.totals;
   const size = { small: 10, medium: 11, large: 12 }[config.fontSize];
