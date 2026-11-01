@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX notification_verified_delivery_once ON public.notification_email_log (record_id,recipient_email,event_type) WHERE event_type LIKE 'verified:%';
+COMMENT ON INDEX public.notification_verified_delivery_once IS 'Claims each trusted audit event and recipient once before external delivery; unverified legacy events unaffected.';
