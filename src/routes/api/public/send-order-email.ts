@@ -229,6 +229,7 @@ function b64urlEncodeString(s: string): string {
 
 async function logSend(orderId: string | null, to: string, subject: string, result: { ok: boolean; error?: string }) {
   try {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     await supabaseAdmin.from("notification_email_log").insert({
       order_id: orderId,
       recipient_email: to,
