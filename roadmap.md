@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Settings Page complete audit (no implementation)
-- [ ] Inventory every Settings category, linked page, conditional control and dialog.
-- [ ] Trace persistence, active consumers and critical dependencies; separate source evidence from live verification.
-- [ ] Inspect signed-in Settings navigation and presentation without changing saved settings.
-- [ ] Deliver detailed classifications, prioritized recommendations and proposed navigation; wait for approval before changes.
+- [x] Inventory Settings categories, linked configuration pages, conditional controls, dialogs and dynamic permission catalog; delivered detailed report.
+- [x] Trace persistence, active consumers and critical dependencies; read live policies/functions/token schema; distinguish source-only from live evidence.
+- [x] Signed-in main Settings desktop/mobile, embedded panels, all invoice sections/website tabs, search/refresh and actual in-memory backup parser inspected without saved-setting mutations.
+- [x] Deliver Settings_Audit_2026-11-01.md with classifications, dependencies, priorities and proposed navigation; no application/schema/business/access changes.
+- [ ] Full saved-setting/delivery/security/recovery certification and any implementation — BLOCKED: awaiting user's approval for controlled mutation tests/fixes; official ZATCA environment and physical devices needed for those checks.
 
 ## Tax Ledger filter popups and Last Month
 - Latest uploaded specification: keep five presets on one swipeable row, Supplier/Shop/Purchaser on a separate three-column row, retain custom dates, and leave the lower Search/Group/Export/Share row unchanged.
