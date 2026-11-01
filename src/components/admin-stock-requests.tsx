@@ -19,10 +19,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { useUserAccess } from "@/hooks/use-user-access";
-import { SalesmanStockRequestSection } from "@/components/salesman/stock-request-settings";
-import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
-import { Settings2 } from "lucide-react";
 
 
 type Row = {
@@ -70,8 +66,6 @@ export function AdminStockRequests({ embedded = false }: { embedded?: boolean } 
   const nav = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { isAdmin } = useUserAccess();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("pending");
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -359,10 +353,6 @@ export function AdminStockRequests({ embedded = false }: { embedded?: boolean } 
 
   return (
     <div className={embedded ? "space-y-4" : "mx-auto max-w-5xl space-y-4 px-4 py-4"}>
-      {isAdmin && <>
-        <div className="flex justify-end"><Button variant="outline" size="icon" aria-label="Salesman Stock Request settings" title="Salesman Stock Request settings" onClick={() => setSettingsOpen(true)}><Settings2 className="h-4 w-4" /></Button></div>
-        <ModuleSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} title="Salesman Stock Request settings"><SalesmanStockRequestSection /></ModuleSettingsSheet>
-      </>}
       <Card className="border-border/60 p-2.5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

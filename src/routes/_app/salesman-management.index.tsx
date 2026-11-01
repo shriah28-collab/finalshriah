@@ -9,6 +9,9 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { SalesmanStockRequestSection } from "@/components/salesman/stock-request-settings";
+import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
+import { Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +41,13 @@ import {
 
 export const Route = createFileRoute("/_app/salesman-management/")({
   component: SalesmanManagementListPage,
+  head: () => ({ meta: [
+    { title: "Salesman Management — Shriah ERP" },
+    { name: "description", content: "Manage salesmen, stock requests, customers and performance." },
+    { property: "og:title", content: "Salesman Management — Shriah ERP" },
+    { property: "og:description", content: "Salesmen, stock requests, customers and performance." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 // ---------- Types ----------
@@ -71,6 +81,7 @@ type SalesmanKpis = {
 
 function SalesmanManagementListPage() {
   const access = useUserAccess();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const listFn = useServerFn(listManagedUsers);
@@ -235,16 +246,8 @@ function SalesmanManagementListPage() {
       );
   }, [salesmen, q, statusFilter]);
 
-  // If exactly one salesman exists, open the control center directly.
-  useEffect(() => {
-    if (!isLoading && salesmen.length === 1) {
-      navigate({
-        to: "/salesman-management/$salesmanId",
-        params: { salesmanId: salesmen[0].id },
-        replace: true,
-      });
-    }
-  }, [isLoading, salesmen, navigate]);
+  // Keep the directory available even with one salesman: global stock-request
+  // configuration must not depend on the number of salesman accounts.
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["salesman-mgmt-users"] });
@@ -266,6 +269,7 @@ function SalesmanManagementListPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl animate-in fade-in-0 duration-300">
+      <ModuleSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} title="Salesman Stock Request settings"><SalesmanStockRequestSection /></ModuleSettingsSheet>
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
@@ -274,9 +278,12 @@ function SalesmanManagementListPage() {
             Manage Salesmen, Stock, Customers, Sales, Collections and Performance.
           </p>
         </div>
+        <div className="flex items-center gap-2">
+        <Button variant="outline" size="icon" aria-label="Salesman Stock Request settings" title="Salesman Stock Request settings" onClick={() => setSettingsOpen(true)}><Settings2 className="h-4 w-4" /></Button>
         <Button onClick={() => setCreateOpen(true)} size="lg" className="gap-2">
           <UserPlus className="h-4 w-4" /> Add Salesman
         </Button>
+        </div>
       </div>
 
       {/* Large Search + Status */}
