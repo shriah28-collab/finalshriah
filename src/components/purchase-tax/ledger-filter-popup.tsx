@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +35,14 @@ export function LedgerFilterSelect({ label, title, value, options, onChange, sea
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const selected = options.find((option) => option.value === value);
+  const current = options.find((option) => option.value === value);
+  const [retained, setRetained] = useState<LedgerFilterOption | undefined>(current);
+  useEffect(() => { if (current) setRetained(current); }, [current?.value, current?.label, current?.secondary, current?.search]);
+  const selected = current ?? (retained?.value === value ? retained : undefined);
+  // Date changes can temporarily remove a choice from the returned rows, not from filter state.
+  const available = !current && selected ? [...options, selected] : options;
   const search = query.trim().toLocaleLowerCase();
-  const shown = options.filter((option) => !option.value || !search || [option.label, option.secondary, option.search].some((text) => text?.toLocaleLowerCase().includes(search)));
+  const shown = available.filter((option) => !option.value || !search || [option.label, option.secondary, option.search].some((text) => text?.toLocaleLowerCase().includes(search)));
   return <LedgerFilterPopup title={title} open={open} onOpenChange={(next) => { setOpen(next); if (next) setQuery(""); }} trigger={
     <Button variant="outline" aria-label={label} title={selected?.label} className={cn("h-8 w-full min-w-0 justify-between gap-1 rounded-full border-border bg-card px-2.5 text-xs font-semibold", value && "border-primary/40 text-primary")}>
       <span className="min-w-0 truncate">{selected?.label ?? options[0]?.label}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
