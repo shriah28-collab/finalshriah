@@ -1,5 +1,10 @@
 # Roadmap
 
+## Module-specific Settings cleanup
+- [ ] Remove six entries and exclusive controls/imports from central Settings; reuse existing module controls without duplicates.
+- [ ] Provide module-local access with unchanged stored configuration, roles, access checks and business logic.
+- [ ] Verify signed-in module locations, central search, saved values and denied access; document preserved dependencies and limitations.
+
 ## Settings Page complete audit (no implementation)
 - [x] Inventory Settings categories, linked configuration pages, conditional controls, dialogs and dynamic permission catalog; delivered detailed report.
 - [x] Trace persistence, active consumers and critical dependencies; read live policies/functions/token schema; distinguish source-only from live evidence.
