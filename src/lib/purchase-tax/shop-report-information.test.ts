@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultReportConfig, defaultShopInformation, initialReportTemplate, normalizeReportConfig, SHOP_FIELDS } from "./report-config";
 import { missingShopInformation, shopInformationValues, visibleShopInformation, type ReportShop } from "./shop-report-information";
 
-const shop = (overrides: Partial<ReportShop> = {}): ReportShop => ({ id: "aklas", name: "Aklas", display_name: "Aklas Display", legal_name: "Aklas LLC", legal_name_ar: "شركة أخلاص", vat_number: "300000000000003", cr_number: "1010123456", mobile: "+966500000001", address: "123 Main Street, Riyadh", address_ar: "شارع الملك، الرياض", country: null, city: null, region: null, district: null, street_en: null, street_ar: null, building_number: null, additional_number: null, postal_code: null, short_address: null, ...overrides });
+const shop = (overrides: Partial<ReportShop> = {}): ReportShop => ({ id: "aklas", name: "Aklas", display_name: "Aklas Display", name_en: null, name_ar: null, legal_name: "Aklas LLC", legal_name_ar: "شركة أخلاص", vat_number: "300000000000003", cr_number: "1010123456", mobile: "+966500000001", address: "123 Main Street, Riyadh", address_ar: "شارع الملك، الرياض", country: null, city: null, region: null, district: null, street_en: null, street_ar: null, building_number: null, additional_number: null, postal_code: null, short_address: null, ...overrides });
 describe("shop PDF presentation rules", () => {
   it("uses the seven requested new-configuration defaults", () => { expect(defaultReportConfig().shopInformation).toEqual({ name: true, legalName: false, arabicLegalName: false, vat: true, cr: false, address: true, mobile: false }); });
   for (const [key] of SHOP_FIELDS) it(`independently hides ${key} without changing other fields or master data`, () => {
@@ -43,5 +43,22 @@ describe("shop PDF presentation rules", () => {
       expect(values.vat).toBe("300000000000003");
       expect(values.address).toBe(language === "en" ? "123 Main Street, Riyadh" : language === "ar" ? "شارع الملك، الرياض" : "123 Main Street, Riyadh\nشارع الملك، الرياض");
     }
+  });
+  it("shows the saved Arabic Name from Shop Management when no legal Arabic name exists", () => {
+    const record = shop({ legal_name_ar: null, name_ar: "متجر أكلاس" });
+    for (const language of ["en", "ar", "bi"] as const) expect(shopInformationValues(record, language).arabicLegalName).toBe("متجر أكلاس");
+    expect(visibleShopInformation(record, { ...defaultShopInformation(), arabicLegalName: true }, "ar").map(f => f.value)).toContain("متجر أكلاس");
+    expect(missingShopInformation(record, { ...defaultShopInformation(), arabicLegalName: true }, "ar")).toEqual([]);
+  });
+  it("uses the saved Arabic Name for the shop name in Arabic and pairs both names in bilingual", () => {
+    const record = shop({ name_ar: "متجر أكلاس" });
+    expect(shopInformationValues(record, "ar").name).toBe("متجر أكلاس");
+    expect(shopInformationValues(record, "bi").name).toBe("Aklas Display | متجر أكلاس");
+    expect(shopInformationValues(record, "en").name).toBe("Aklas Display");
+  });
+  it("never substitutes the English name when the Arabic name is missing", () => {
+    const record = shop({ legal_name_ar: null, name_ar: null });
+    expect(shopInformationValues(record, "ar").arabicLegalName).toBe("");
+    expect(missingShopInformation(record, { ...defaultShopInformation(), arabicLegalName: true }, "ar")).toEqual(["الاسم القانوني العربي للمحل"]);
   });
 });
