@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useGlobalPreferences } from '@/components/global-preferences-provider';
 
 export type Lang = "en" | "bn" | "ar";
 
@@ -433,6 +434,7 @@ function interpolate(s: string, vars?: Record<string, string | number>) {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const { general } = useGlobalPreferences();
   const [lang, setLangState] = useState<Lang>("en");
   const [hydrated, setHydrated] = useState(false);
 
@@ -444,9 +446,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
+  useEffect(() => { setLangState(general.language); }, [general.language]);
+
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const meta = LANGUAGES.find((l) => l.code === lang)!;
+    const meta = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0];
     document.documentElement.lang = lang;
     document.documentElement.dir = meta.dir;
     if (hydrated) {
@@ -455,7 +459,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, [lang, hydrated]);
 
   const value = useMemo<Ctx>(() => {
-    const meta = LANGUAGES.find((l) => l.code === lang)!;
+    const meta = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0];
     return {
       lang,
       dir: meta.dir,

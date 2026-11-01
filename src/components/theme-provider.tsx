@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useGlobalPreferences } from './global-preferences-provider';
 import {
   THEMES,
   DEFAULT_THEME_ID,
@@ -66,31 +67,31 @@ function applyTheme(themeId: string, options: ThemeOptions) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Theme is permanently locked to the Soft White light theme.
-  // No persistence, no toggle, no user customization.
-  const themeId = DEFAULT_THEME_ID;
-  const options = DEFAULT_OPTIONS;
-
+  const preferences = useGlobalPreferences();
+  const [systemDark, setSystemDark] = useState(false);
+  const [preview, setPreview] = useState<Partial<typeof preferences.user.appearance> | null>(null);
+  const appearance = { ...preferences.user.appearance, ...preview };
+  const dark = appearance.mode === 'dark' || (appearance.mode === 'system' && systemDark);
+  const themeId = dark ? 'emerald-dark' : DEFAULT_THEME_ID;
+  const options: ThemeOptions = { ...DEFAULT_OPTIONS, compact: appearance.compact, motion: appearance.motion };
+  useEffect(() => { setPreview(null); }, [preferences.user.appearance]);
   useEffect(() => {
-    applyTheme(themeId, options);
-    // Clear any legacy stored preferences so old dark themes don't linger.
-    try {
-      localStorage.removeItem(STORAGE_THEME);
-      localStorage.removeItem(STORAGE_OPTIONS);
-      localStorage.removeItem(STORAGE_LEGACY);
-    } catch {}
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    setSystemDark(media.matches);
+    const changed = () => setSystemDark(media.matches);
+    media.addEventListener('change', changed);
+    return () => media.removeEventListener('change', changed);
   }, []);
-
+  useEffect(() => { applyTheme(themeId, options); }, [themeId, options.compact, options.motion]);
   const value = useMemo<Ctx>(() => ({
-    theme: "light",
-    toggle: () => {},
+    theme: dark ? 'dark' : 'light',
+    toggle: () => setPreview({ mode: dark ? 'light' : 'dark' }),
     themeId,
-    setThemeId: () => {},
-    themes: THEMES,
-    options,
-    setOptions: () => {},
-    resetOptions: () => {},
-  }), []);
+    setThemeId: id => setPreview({ mode: getTheme(id).mode }),
+    themes: THEMES, options,
+    setOptions: next => setPreview(previous => ({ ...previous, ...(next.compact === undefined ? {} : { compact: next.compact }), ...(next.motion === undefined ? {} : { motion: next.motion }) })),
+    resetOptions: () => setPreview(null),
+  }), [dark, themeId, options.compact, options.motion]);
 
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
 }

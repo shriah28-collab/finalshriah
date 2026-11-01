@@ -21,6 +21,11 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/activity")({
+  head: () => ({ meta: [
+    { title: 'Activity & Audit — ShRiAh ERP' }, { name: 'description', content: 'Review authorized business record history and changes in ShRiAh ERP.' },
+    { property: 'og:title', content: 'Activity & Audit — ShRiAh ERP' }, { property: 'og:description', content: 'Authorized record history and audit review.' },
+    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
+  ] }),
   component: ActivityPage,
 });
 
@@ -255,20 +260,7 @@ function ActivityPage() {
     localStorage.setItem(RETENTION_KEY, String(retention));
   }, [retention]);
 
-  // Auto cleanup: run once per day per device, based on retention setting
-  useEffect(() => {
-    if (retention === 0) return; // Forever
-    const today = new Date().toISOString().slice(0, 10);
-    if (localStorage.getItem(AUTO_CLEAN_KEY) === today) return;
-    (async () => {
-      const { error } = await supabase.rpc("cleanup_entity_history" as any, { _days: retention });
-      if (!error) {
-        localStorage.setItem(AUTO_CLEAN_KEY, today);
-        qc.invalidateQueries({ queryKey: ["entity_history"] });
-        qc.invalidateQueries({ queryKey: ["entity_history_count"] });
-      }
-    })();
-  }, [retention, qc]);
+  // Audit history is retained; visiting this page never runs deletion.
 
   // Realtime: refresh Activity Log immediately when any new history row arrives.
   useEffect(() => {
@@ -570,9 +562,10 @@ function ActivityPage() {
 
       {/* Retention controls */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/40 bg-card/50 p-2.5 text-xs">
-        <span className="text-muted-foreground">Keep logs for</span>
+        <span className="text-muted-foreground">History retention: protected · automatic deletion disabled</span>
         <select
           value={retention}
+          disabled
           onChange={(e) => setRetention(Number(e.target.value) as RetentionDays)}
           className="rounded-lg border border-border/50 bg-background px-2 py-1.5 font-medium"
         >
@@ -586,7 +579,7 @@ function ActivityPage() {
             variant="outline"
             size="sm"
             onClick={handleClearAll}
-            disabled={clearing || historyCount === 0}
+            disabled
             className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 className="h-3.5 w-3.5" />

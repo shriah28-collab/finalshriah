@@ -14,16 +14,17 @@ async function saveToken(token: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 
-  await (supabase.from("notification_tokens") as any).upsert(
+  const { error } = await supabase.from("notification_tokens").upsert(
     {
       user_id: user.id,
       token,
       platform: Capacitor.getPlatform(),
-      device_info: { ua: typeof navigator !== "undefined" ? navigator.userAgent : null },
+      user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "token" },
   );
+  if (error) throw new Error('Device registration could not be saved');
 }
 
 export async function initPushNotifications() {

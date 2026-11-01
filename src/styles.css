@@ -350,9 +350,16 @@ html, body {
 
 
 /* ---------- Theme options ---------- */
+html[data-font-size="small"] { font-size: 14px; }
+html[data-font-size="standard"] { font-size: 16px; }
+html[data-font-size="large"] { font-size: 18px; }
+html[data-table-density="compact"] .app-preference-table th,
+html[data-table-density="compact"] .app-preference-table td { padding-block: 0.3rem; }
+html[data-table-density="comfortable"] .app-preference-table th,
+html[data-table-density="comfortable"] .app-preference-table td { padding-block: 0.65rem; }
 /* Compact mode — slightly tighter base typography & spacing */
 .ui-compact {
-  font-size: 14.5px;
+  --layout-density: compact;
 }
 .ui-compact .p-6 { padding: 1.1rem; }
 .ui-compact .p-4 { padding: 0.75rem; }

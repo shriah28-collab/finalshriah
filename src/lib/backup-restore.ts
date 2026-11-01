@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
+import { normalizeBackupPayload, recoveryBlockReason } from './backup-validation';
 
 // Tables included in the backup. Order matters for restore (parents first).
 export const BACKUP_TABLES = [
@@ -120,12 +121,7 @@ export async function gatherAllData(
   for (let i = 0; i < BACKUP_TABLES.length; i++) {
     const t = BACKUP_TABLES[i];
     onProgress?.(t, i + 1, BACKUP_TABLES.length);
-    try {
-      result[t] = await fetchAll(t);
-    } catch (e) {
-      console.warn(`Skipped ${t}:`, e);
-      result[t] = [];
-    }
+    result[t] = await fetchAll(t);
   }
   return result;
 }
@@ -225,7 +221,8 @@ export async function exportEverything(onProgress?: (msg: string, pct: number) =
   // Build a single combined ZIP containing Excel + CSVs + config + attachments metadata
   const zip = new JSZip();
   zip.file(`ShRiAh_ERP_Backup_${stamp}.xlsx`, excelBlob);
-  const csvFolder = zip.folder("csv")!;
+  const csvFolder = zip.folder("csv");
+  if (!csvFolder) throw new Error('Could not create export folder');
   for (const [t, rows] of Object.entries(data)) {
     csvFolder.file(`${t}.csv`, `\uFEFF${toCSV(rows)}`);
   }
@@ -335,7 +332,9 @@ export async function parseBackupFile(file: File): Promise<Record<string, any[]>
     // If the ZIP contains a nested xlsx (new combined backup), prefer that.
     const xlsxName = Object.keys(zip.files).find((n) => n.toLowerCase().endsWith(".xlsx"));
     if (xlsxName) {
-      const xlsxBuf = await zip.file(xlsxName)!.async("arraybuffer");
+      const nested = zip.file(xlsxName);
+      if (!nested) throw new Error('Export workbook missing');
+      const xlsxBuf = await nested.async("arraybuffer");
       const wb = XLSX.read(xlsxBuf, { type: "array" });
       const labelToTable = new Map(Object.entries(SHEET_LABELS).map(([t, l]) => [l, t]));
       for (const sheetName of wb.SheetNames) {
@@ -357,18 +356,18 @@ export async function parseBackupFile(file: File): Promise<Record<string, any[]>
     return out;
   }
   if (name.endsWith(".json")) {
-    const text = new TextDecoder().decode(buf);
+    const text = new TextDecoder().decode(buf).replace(/^\uFEFF/, '');
     const parsed = JSON.parse(text);
     // Only config — return empty data map; caller treats config separately
     if (parsed?.formulas) return { __config__: [parsed] as any };
-    return parsed;
+    return normalizeBackupPayload(parsed);
   }
   throw new Error("Unsupported file type. Use .xlsx, .zip, or .json");
 }
 
 export function summarizeRestore(data: Record<string, any[]>): RestorePreview {
   return Object.entries(data)
-    .filter(([t]) => t !== "__config__")
+    .filter(([t, rows]) => t !== "__config__" && Array.isArray(rows))
     .map(([table, rows]) => ({ table, rows: rows.length }))
     .filter((x) => x.rows > 0);
 }
@@ -379,28 +378,7 @@ export async function restoreData(
   data: Record<string, any[]>,
   onProgress?: (msg: string, pct: number) => void,
 ) {
-  const tables = BACKUP_TABLES.filter((t) => data[t]?.length && !SKIP_ON_RESTORE.has(t));
-  let done = 0;
-  for (const t of tables) {
-    const rows = data[t];
-    onProgress?.(`Restoring ${SHEET_LABELS[t] ?? t} (${rows.length})…`, Math.round((done / tables.length) * 100));
-    // upsert in chunks
-    const CHUNK = 200;
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      const slice = rows.slice(i, i + CHUNK).map((r) => {
-        // strip auto-generated fields that may collide
-        const { ...rest } = r;
-        return rest;
-      });
-      const { error } = await supabase.from(t as any).upsert(slice, { onConflict: "id" });
-      if (error) {
-        console.warn(`Skip ${t} chunk:`, error.message);
-        // continue, don't abort entire restore
-      }
-    }
-    done++;
-  }
-  onProgress?.("Restore complete", 100);
+  throw new Error(recoveryBlockReason);
 }
 
 // ---------- MODULE-SCOPED EXPORTS ----------
@@ -413,11 +391,7 @@ async function gatherTables(
   for (let i = 0; i < tables.length; i++) {
     const t = tables[i];
     onProgress?.(`Fetching ${SHEET_LABELS[t] ?? t}`, 5 + Math.round((i / tables.length) * 80));
-    try {
-      out[t] = await fetchAll(t);
-    } catch {
-      out[t] = [];
-    }
+    out[t] = await fetchAll(t);
   }
   return out;
 }
@@ -461,7 +435,7 @@ export async function exportAttachmentsManifest(onProgress?: (msg: string, pct: 
         const url = r.attachment_url || r.storage_path || r.file_url;
         if (url) manifest.push({ source_table: t, entry_id: r.id, url, created_at: r.created_at, mime: r.mime ?? r.file_type ?? null });
       }
-    } catch {}
+    } catch { throw new Error(`${t}: attachment reference export failed`); }
   }
   const blob = new Blob(["\uFEFF" + JSON.stringify({ generated_at: new Date().toISOString(), count: manifest.length, attachments: manifest }, null, 2)], { type: "application/json" });
   downloadBlob(blob, `ShRiAh_Attachments_${stamp()}.json`);

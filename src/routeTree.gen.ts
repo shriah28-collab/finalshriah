@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoAccessRouteImport } from './routes/no-access'
+import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
 import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
@@ -116,6 +117,11 @@ const LoginRoute = LoginRouteImport.update({
 const NoAccessRoute = NoAccessRouteImport.update({
   id: '/no-access',
   path: '/no-access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfflineRoute = OfflineRouteImport.update({
+  id: '/offline',
+  path: '/offline',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoreRoute = StoreRouteImport.update({
@@ -571,6 +577,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
+  '/offline': typeof OfflineRoute
   '/store': typeof StoreRoute
   '/activity': typeof AppActivityRoute
   '/ai-insights': typeof AppAiInsightsRoute
@@ -661,6 +668,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
+  '/offline': typeof OfflineRoute
   '/store': typeof StoreRoute
   '/activity': typeof AppActivityRoute
   '/ai-insights': typeof AppAiInsightsRoute
@@ -750,6 +758,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
+  '/offline': typeof OfflineRoute
   '/store': typeof StoreRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/ai-insights': typeof AppAiInsightsRoute
@@ -842,6 +851,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/no-access'
+    | '/offline'
     | '/store'
     | '/activity'
     | '/ai-insights'
@@ -932,6 +942,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/no-access'
+    | '/offline'
     | '/store'
     | '/activity'
     | '/ai-insights'
@@ -1020,6 +1031,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/no-access'
+    | '/offline'
     | '/store'
     | '/_app/activity'
     | '/_app/ai-insights'
@@ -1112,6 +1124,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   NoAccessRoute: typeof NoAccessRoute
+  OfflineRoute: typeof OfflineRoute
   StoreRoute: typeof StoreRoute
   ApiPublicSendAuditEmailRoute: typeof ApiPublicSendAuditEmailRoute
   ApiPublicSendOrderEmailRoute: typeof ApiPublicSendOrderEmailRoute
@@ -1148,6 +1161,13 @@ declare module '@tanstack/react-router' {
       path: '/no-access'
       fullPath: '/no-access'
       preLoaderRoute: typeof NoAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/offline': {
+      id: '/offline'
+      path: '/offline'
+      fullPath: '/offline'
+      preLoaderRoute: typeof OfflineRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/store': {
@@ -1962,6 +1982,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   NoAccessRoute: NoAccessRoute,
+  OfflineRoute: OfflineRoute,
   StoreRoute: StoreRoute,
   ApiPublicSendAuditEmailRoute: ApiPublicSendAuditEmailRoute,
   ApiPublicSendOrderEmailRoute: ApiPublicSendOrderEmailRoute,

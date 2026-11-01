@@ -24,9 +24,9 @@ async function saveToken(userId: string, token: string, role: string) {
       );
     if (error) throw error;
     try { localStorage.setItem(REGISTERED_KEY, token); } catch { /* noop */ }
-    console.log("[FCM] token saved correctly:", { role, token: token.slice(0, 12) });
+    console.log("[FCM] device registration saved");
   } catch (e) {
-    console.warn("[FCM] saveToken failed:", e);
+    throw new Error('Device registration could not be saved');
   }
 }
 
@@ -53,7 +53,7 @@ export function useFcmRegister() {
         }
         return null;
       }
-      console.log("[FCM] token registration:", token.slice(0, 12));
+      console.log("[FCM] token received");
       const role = access.isSuperAdmin
         ? "super_admin"
         : access.isAdmin
