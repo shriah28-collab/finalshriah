@@ -2,9 +2,9 @@
 
 ## Tax Ledger filter popups and Last Month
 - Latest uploaded specification: keep five presets on one swipeable row, Supplier/Shop/Purchaser on a separate three-column row, retain custom dates, and leave the lower Search/Group/Export/Share row unchanged.
-- [ ] Replace only selection interfaces with mobile sheets/desktop popovers, searchable identity options and valid calendars.
-- [ ] Add whole-previous-calendar-month preset while preserving independent filters and existing grouping/report logic.
-- [ ] Run date regression tests and authenticated desktop/mobile filter and report checks.
+- [x] Replace only selection interfaces with mobile sheets/desktop popovers, searchable identity options and valid calendars; lower action row unchanged.
+- [x] Add whole-previous-calendar-month preset, one swipeable preset row and three-column supplier/shop/purchaser row; independent selections and custom dates retained.
+- [x] 113 regression tests pass; 12 date rules also pass in UTC+14 and America/Los_Angeles. Authenticated 384×714 and desktop checks confirm no search autofocus, selected options, central shop secondary names, calendar navigation/date selection, no overflow, presets, retained selections, search/grouping and filtered export. October Almarai/Aklas PDF includes exactly two rows: net SAR 3,478.26 + VAT 521.74 = 4,000.00. No runtime errors; build OK. Physical-phone keyboard behavior is not independently verified.
 
 ## Dynamic Shop Information in Tax Ledger PDF
 - [x] Add independent visibility settings and template-compatible defaults.
