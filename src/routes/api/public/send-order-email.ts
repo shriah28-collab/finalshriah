@@ -3,7 +3,7 @@
 // after the anonymous customer places an order) but it ONLY sends when the
 // referenced order exists AND was created within the last 5 minutes.
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { createClient } from '@supabase/supabase-js';
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
 
@@ -33,10 +33,22 @@ export const Route = createFileRoute("/api/public/send-order-email")({
 
           // ---- TEST MODE (admin-triggered) ----
           if (body.test) {
+            const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+            if (!token) return json({ error: 'Authentication required' }, 401, cors);
+            const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+            const url = process.env['SUPABASE_URL'];
+            if (!key || !url) return json({ error: 'Authentication unavailable' }, 503, cors);
+            const scoped = createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+            const identity = await scoped.auth.getUser(token);
+            if (identity.error || !identity.data.user) return json({ error: 'Authentication required' }, 401, cors);
+            const roles = await scoped.from('user_roles').select('role').eq('user_id', identity.data.user.id);
+            if (roles.error || !roles.data?.some(role => role.role === 'admin' || role.role === 'super_admin')) return json({ error: 'Administrator access required' }, 403, cors);
             const to = String(body.testRecipient || "").trim();
             if (!isValidEmail(to)) {
               return json({ error: "Invalid recipient" }, 400, cors);
             }
+            const recipient = await scoped.from('notification_recipients').select('id').eq('email', to).eq('is_active', true).maybeSingle();
+            if (recipient.error || !recipient.data) return json({ error: 'Choose an active configured recipient' }, 403, cors);
             const result = await sendGmail({
               to,
               subject: "Test Notification — Order Email",
@@ -52,6 +64,7 @@ export const Route = createFileRoute("/api/public/send-order-email")({
             return json({ error: "Invalid orderId" }, 400, cors);
           }
 
+          const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
           const { data: order, error: orderErr } = await supabaseAdmin
             .from("shop_orders")
             .select("id, order_number, customer_name, customer_mobile, customer_address, total, items, notes, created_at, is_deleted")
@@ -191,8 +204,8 @@ async function sendGmail(args: { to: string; subject: string; html: string }): P
     });
     if (!r.ok) {
       const txt = await r.text().catch(() => "");
-      console.warn("[gmail] send failed", r.status, txt.slice(0, 300));
-      return { ok: false, error: `Gmail ${r.status}: ${txt.slice(0, 200)}` };
+      console.warn("[gmail] delivery failed", r.status);
+      return { ok: false, error: `Email provider rejected delivery (${r.status})` };
     }
     return { ok: true };
   } catch (e: any) {
