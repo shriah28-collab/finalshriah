@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAuth } from './use-auth';
+import { useGlobalPreferences } from '@/components/global-preferences-provider';
 
 export type OrderNotification = {
   id: string;
@@ -78,6 +80,8 @@ function playBeep() {
 }
 
 export function OrderNotificationsProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const preferences = useGlobalPreferences();
   const [notifications, setNotifications] = useState<OrderNotification[]>(() => loadStored());
   const [muted, setMutedState] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -89,11 +93,19 @@ export function OrderNotificationsProvider({ children }: { children: React.React
   });
   const [whatsappNumber, setWhatsappNumber] = useState<string>(ADMIN_WA_FALLBACK);
   const seenIds = useRef<Set<string>>(new Set(notifications.map(n => n.orderId)));
+  const [loadedUser, setLoadedUser] = useState<string | null>(null);
+  useEffect(() => {
+    const key = user ? `${STORAGE_KEY}:${user.id}` : null;
+    let rows: OrderNotification[] = [];
+    try { if (key) { const stored = JSON.parse(localStorage.getItem(key) ?? '[]'); rows = Array.isArray(stored) ? stored.slice(0, MAX_KEEP) : []; } localStorage.removeItem(STORAGE_KEY); } catch {}
+    setNotifications(rows); seenIds.current = new Set(rows.map(row => row.orderId)); setLoadedUser(user?.id ?? null);
+  }, [user?.id]);
 
   // Persist
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(notifications.slice(0, MAX_KEEP))); } catch { /* noop */ }
-  }, [notifications]);
+    if (!user || loadedUser !== user.id) return;
+    try { localStorage.setItem(`${STORAGE_KEY}:${user.id}`, JSON.stringify(notifications.slice(0, MAX_KEEP))); } catch { /* noop */ }
+  }, [notifications, user?.id, loadedUser]);
 
   const setMuted = useCallback((v: boolean) => {
     setMutedState(v);
@@ -140,6 +152,7 @@ export function OrderNotificationsProvider({ children }: { children: React.React
   }, []);
 
   const pushNotification = useCallback((row: any) => {
+    if (!preferences.user.notifications.enabled || !preferences.user.notifications.transaction) return;
     const orderId: string = row.id;
     if (seenIds.current.has(orderId)) return;
     seenIds.current.add(orderId);
@@ -179,7 +192,7 @@ export function OrderNotificationsProvider({ children }: { children: React.React
       data: { url: "/store-admin", orderId },
     };
 
-    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+    if (preferences.user.notifications.push && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
       // Prefer SW registration (background-capable on Android)
       const showViaSw = async () => {
         try {
@@ -209,7 +222,7 @@ export function OrderNotificationsProvider({ children }: { children: React.React
     } else {
       console.log("[OrderNotify] skipped — permission:", typeof Notification !== "undefined" ? Notification.permission : "unsupported");
     }
-  }, [muted]);
+  }, [muted, preferences.user.notifications]);
 
   // Realtime subscription — event-driven, no polling
   useEffect(() => {
@@ -245,7 +258,7 @@ export function OrderNotificationsProvider({ children }: { children: React.React
   }, []);
   const clear = useCallback(() => {
     setNotifications([]);
-    seenIds.current.clear();
+    // Retain seen event IDs so clearing history cannot duplicate live alerts.
   }, []);
 
   const openWhatsApp = useCallback((n: OrderNotification) => {

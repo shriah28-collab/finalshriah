@@ -4,7 +4,8 @@
 // and never propagate back to the caller — email delivery must never block
 // the underlying transaction.
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
 
@@ -31,19 +32,40 @@ export const Route = createFileRoute("/api/public/send-audit-email")({
           headers: {
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
           },
         }),
       POST: async ({ request }) => {
         const cors = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
         try {
-          const p = (await request.json().catch(() => ({}))) as AuditPayload;
-          const action = String(p.action || "").toLowerCase();
-          const module = String(p.module || "").trim();
-          if (!["created", "edited", "deleted"].includes(action) || !module) {
-            return json({ error: "Invalid payload" }, 400, cors);
+          const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+          if (!token) return json({ error: 'Authentication required' }, 401, cors);
+          const key = process.env['SUPABASE_PUBLISHABLE_KEY'];
+          const url = process.env['SUPABASE_URL'];
+          if (!key || !url) return json({ error: 'Authentication unavailable' }, 503, cors);
+          const scoped = createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
+          const identity = await scoped.auth.getUser(token);
+          if (identity.error || !identity.data.user) return json({ error: 'Authentication required' }, 401, cors);
+          const input = z.object({ recordId: z.string().uuid(), action: z.enum(['created','edited','deleted']) }).safeParse(await request.json().catch(() => ({})));
+          if (!input.success) return json({ error: 'Invalid event reference' }, 400, cors);
+          const event = await scoped.from('entity_history').select('id,entity_type,entity_id,action,changes,changed_by,changed_at').eq('entity_id', input.data.recordId).eq('changed_by', identity.data.user.id).order('changed_at', { ascending: false }).limit(1).maybeSingle();
+          if (event.error || !event.data || Date.now()-new Date(event.data.changed_at).getTime()>300000) return json({ error: 'No recent authorized event' }, 403, cors);
+          const verifiedEvent = event.data;
+          const matching = input.data.action==='created' ? 'create' : input.data.action==='edited' ? 'update' : 'soft_delete';
+          if (event.data.action!==matching) return json({ error: 'Event action mismatch' }, 409, cors);
+          const moduleNames: Record<string,string> = { shop_sales:'Wholesale Sale',shop_purchases:'Wholesale Purchase',sales_returns:'Sales Return',employee_entries:'Employee Transaction',employee_expenses:'Employee Wallet',company_transactions:'Company Transaction',shop_entries:'Shop Sale' };
+          const module = moduleNames[event.data.entity_type];
+          if (!module) return json({ error: 'Event module is not supported' }, 400, cors);
+          const action = input.data.action;
+          const p: AuditPayload = { action,module,recordId: event.data.entity_id,eventTime:event.data.changed_at,userName:identity.data.user.id,oldValues:{},newValues:{} };
+          const safeFields = new Set(['amount','total','type','entry_type','txn_date','payment_method','name','quantity','status','category']);
+          for (const [field,change] of Object.entries(event.data.changes ?? {})) {
+            if (!safeFields.has(field) || !change || typeof change!=='object') continue;
+            const pair=change as { from?: unknown; to?: unknown };
+            if (p.oldValues) p.oldValues[field]=pair.from ?? null;
+            if (p.newValues) p.newValues[field]=pair.to ?? null;
           }
-
+          const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
           const { data: recipients } = await supabaseAdmin
             .from("notification_recipients")
             .select("email, event_flags")
@@ -62,9 +84,7 @@ export const Route = createFileRoute("/api/public/send-audit-email")({
           // Module-specific enrichment: resolve FK ids to labels, sign attachment
           // URLs, and surface a dedicated attachment preview block.
           const extras: { attachmentUrl?: string | null } = {};
-          if (module === "Employee Wallet") {
-            await enrichEmployeeWallet(p, extras);
-          }
+          // Private attachment signing is deliberately excluded from audit email.
 
           const subject = buildSubject(action, module, p);
           const html = renderAuditHtml(action, module, p, extras);
@@ -72,9 +92,11 @@ export const Route = createFileRoute("/api/public/send-audit-email")({
           let sent = 0;
           await Promise.all(
             list.map(async (to) => {
+              const claimed = await supabaseAdmin.from('notification_email_log').insert({ recipient_email:to,subject,status:'pending',event_type:`verified:${verifiedEvent.id}`,record_id:verifiedEvent.id,module,action }).select('id').single();
+              if (claimed.error || !claimed.data) return;
               const result = await sendGmail({ to, subject, html });
               if (result.ok) sent++;
-              await logSend(to, subject, action, module, p, result);
+              await supabaseAdmin.from('notification_email_log').update({ status:result.ok?'sent':'failed',error:result.error ?? null }).eq('id',claimed.data.id);
             }),
           );
           return json({ sent, total: list.length }, 200, cors);
@@ -151,63 +173,6 @@ function formatSaudiTime(input?: string | null): string {
   const g = (t: string) => parts.find((p) => p.type === t)?.value || "";
   const ampm = (g("dayPeriod") || "").toUpperCase();
   return `${g("day")}/${g("month")}/${g("year")}, ${g("hour")}:${g("minute")} ${ampm}`;
-}
-
-async function enrichEmployeeWallet(
-  p: AuditPayload,
-  extras: { attachmentUrl?: string | null },
-): Promise<void> {
-  const bag = { ...(p.newValues || {}), ...(p.oldValues || {}) } as Record<string, any>;
-
-  // Resolve employee_id → Employee Name
-  const empId = bag.employee_id || bag.employeeId;
-  if (empId) {
-    try {
-      const { data } = await supabaseAdmin
-        .from("employees").select("name").eq("id", String(empId)).maybeSingle();
-      const name = (data as any)?.name;
-      if (name) {
-        for (const v of [p.newValues, p.oldValues]) {
-          if (v && typeof v === "object" && "employee_id" in v) {
-            (v as any)["Employee"] = name;
-            delete (v as any).employee_id;
-          }
-        }
-      }
-    } catch (e: any) {
-      console.warn("[audit-email] employee lookup failed:", e?.message || e);
-    }
-  }
-
-  // Sign attachment_url and remove raw url from rendered rows.
-  const rawUrl = (p.newValues as any)?.attachment_url ?? (p.oldValues as any)?.attachment_url;
-  if (rawUrl) {
-    const signed = await signAttachmentUrl(String(rawUrl));
-    extras.attachmentUrl = signed || String(rawUrl);
-    for (const v of [p.newValues, p.oldValues]) {
-      if (v && typeof v === "object" && "attachment_url" in v) delete (v as any).attachment_url;
-    }
-  }
-}
-
-async function signAttachmentUrl(input: string): Promise<string | null> {
-  try {
-    const bucket = "attachments";
-    let path: string | null = null;
-    const marker = `/object/public/${bucket}/`;
-    const signMarker = `/object/sign/${bucket}/`;
-    const i = input.indexOf(marker);
-    const j = input.indexOf(signMarker);
-    if (i >= 0) path = decodeURIComponent(input.slice(i + marker.length));
-    else if (j >= 0) path = decodeURIComponent(input.slice(j + signMarker.length).split("?")[0]);
-    else if (!input.startsWith("http")) path = input;
-    if (!path) return null;
-    const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(path, 60 * 60 * 24 * 7);
-    return data?.signedUrl || null;
-  } catch (e: any) {
-    console.warn("[audit-email] sign url failed:", e?.message || e);
-    return null;
-  }
 }
 
 function renderAttachmentBlock(url?: string | null): string {
@@ -313,7 +278,7 @@ async function sendGmail(args: { to: string; subject: string; html: string }): P
     });
     if (!r.ok) {
       const txt = await r.text().catch(() => "");
-      return { ok: false, error: `Gmail ${r.status}: ${txt.slice(0, 200)}` };
+      return { ok: false, error: `Email provider rejected delivery (${r.status})` };
     }
     return { ok: true };
   } catch (e: any) {
@@ -331,23 +296,3 @@ function b64urlEncodeString(s: string) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function logSend(
-  to: string, subject: string, action: string, module: string,
-  p: AuditPayload, result: { ok: boolean; error?: string },
-) {
-  try {
-    await supabaseAdmin.from("notification_email_log").insert({
-      recipient_email: to,
-      subject,
-      status: result.ok ? "sent" : "failed",
-      error: result.error || null,
-      event_type: `${module}:${action}`,
-      module,
-      action,
-      record_id: p.recordId || null,
-      payload: { shopName: p.shopName, userName: p.userName, amount: p.amount, notes: p.notes },
-    } as any);
-  } catch (e: any) {
-    console.warn("[audit-email] log insert failed:", e?.message || e);
-  }
-}

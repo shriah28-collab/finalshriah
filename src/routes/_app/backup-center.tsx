@@ -29,6 +29,11 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/backup-center")({
+  head: () => ({ meta: [
+    { title: 'Exports & Recovery Validation — ShRiAh ERP' }, { name: 'description', content: 'Export supported ERP records and inspect recovery files without modifying current records.' },
+    { property: 'og:title', content: 'Exports & Recovery Validation — ShRiAh ERP' }, { property: 'og:description', content: 'Supported record exports and non-destructive recovery-file validation.' },
+    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
+  ] }),
   component: BackupCenterPage,
 });
 
@@ -81,7 +86,7 @@ function BackupCenter() {
   };
 
   // ------- Full snapshot
-  const doFullSnapshot = () => run("Full ERP Snapshot", exportEverything, { kind: "full", format: "zip" });
+  const doFullSnapshot = () => run("Convenience Record Export", exportEverything, { kind: "full", format: "zip" });
   const doExcel = () => run("Excel export", exportExcelOnly, { kind: "format", format: "xlsx" });
   const doCsv = () => run("CSV ZIP export", exportCsvZip, { kind: "format", format: "csv" });
   const doJson = () => run("JSON export", exportJson, { kind: "format", format: "json" });
@@ -116,23 +121,6 @@ function BackupCenter() {
     }
   };
 
-  const doRestore = async () => {
-    if (!confirmRestore) return;
-    setProgress({ busy: true, pct: 0, msg: "Restoring…" });
-    try {
-      await restoreData(confirmRestore.data, (msg, pct) => setProgress({ busy: true, pct, msg }));
-      recordBackup({ kind: "restore", label: `Restore: ${confirmRestore.fileName}`, status: "success" });
-      toast.success("Restore complete. Reloading…");
-      setConfirmRestore(null);
-      setTimeout(() => window.location.reload(), 800);
-    } catch (e: any) {
-      recordBackup({ kind: "restore", label: `Restore: ${confirmRestore.fileName}`, status: "failed" });
-      toast.error(e?.message ?? "Restore failed");
-    } finally {
-      setProgress({ busy: false, pct: 0, msg: "" });
-      refreshHistory();
-    }
-  };
 
   const totalTables = BACKUP_TABLES.length;
 
@@ -146,7 +134,7 @@ function BackupCenter() {
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-xl font-bold leading-tight">Backup Center</h1>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Enterprise disaster-recovery & migration toolkit · {totalTables} tables tracked
+            Supported convenience exports; not a full recovery backup · {totalTables} tables tracked
           </p>
         </div>
         <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -162,7 +150,7 @@ function BackupCenter() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">Backup overdue</p>
               <p className="text-[12px] text-muted-foreground">
-                Last successful backup{lastBackup ? ` ${timeAgo(lastBackup.at)}` : ": never"}. Run a Full ERP Snapshot now.
+                Last successful backup{lastBackup ? ` ${timeAgo(lastBackup.at)}` : ": never"}. Run a Convenience Record Export now.
               </p>
             </div>
             <Button size="sm" onClick={doFullSnapshot} disabled={progress.busy}>
@@ -184,21 +172,21 @@ function BackupCenter() {
         </Card>
       )}
 
-      {/* Hero: Full Snapshot */}
+      {/* Hero: Record Export */}
       <Card className="p-5 bg-gradient-to-br from-primary/10 via-card to-card border-primary/30">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary shrink-0">
             <Package className="h-5 w-5" />
           </span>
           <div className="flex-1 min-w-0">
-            <p className="flex items-center gap-1 text-sm font-semibold">Full ERP Snapshot <FeatureHint id="g:/backup-center|Full ERP Snapshot" /></p>
+            <p className="flex items-center gap-1 text-sm font-semibold">Convenience Record Export <FeatureHint id="g:/backup-center|Convenience Record Export" /></p>
             <p className="text-[12px] text-muted-foreground mt-0.5">
-              Everything in one ZIP: Excel workbook + per-table CSVs + JSON config + attachment manifest. Migration-ready.
+              Listed records only: Excel + CSV + configuration + attachment references. Accounts, full schema and storage files are not included.
             </p>
           </div>
         </div>
         <Button onClick={doFullSnapshot} disabled={progress.busy} className="mt-4 w-full">
-          <Download className="mr-1.5 h-4 w-4" /> Download Full Snapshot
+          <Download className="mr-1.5 h-4 w-4" /> Download Record Export
         </Button>
       </Card>
 
@@ -215,7 +203,7 @@ function BackupCenter() {
       <div className="grid grid-cols-1 gap-2">
         <ModuleCard
           icon={<Banknote className="h-4 w-4" />} tone="emerald"
-          title="Finance" desc="Purchases, cash-in, handovers, returns, custody, transactions, daily closings"
+          title="Finance" desc="Transactions, daily closings and cash-in-hand snapshots only"
           tables={BACKUP_MODULES.finance.length} onExport={(f) => doModule("finance", f)} disabled={progress.busy}
         />
         <ModuleCard
@@ -250,7 +238,7 @@ function BackupCenter() {
       <Card className="p-4">
         <p className="text-sm font-medium">Attachment manifest</p>
         <p className="text-[12px] text-muted-foreground mt-0.5">
-          Exports a JSON index of every receipt, slip, and scan reference across the ERP. File contents stay in secure storage.
+          Exports references from the supported record sources only. File contents are not included.
         </p>
         <Button onClick={doAttachments} disabled={progress.busy} variant="outline" className="mt-3 w-full">
           <Download className="mr-1.5 h-4 w-4" /> Export attachment manifest
@@ -263,9 +251,9 @@ function BackupCenter() {
         <div className="flex items-start gap-2">
           <ShieldAlert className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold">Restore from backup file</p>
+            <p className="text-sm font-semibold">Validate recovery file</p>
             <p className="text-[12px] text-muted-foreground mt-0.5">
-              Accepts .xlsx, .zip, or .json. File is validated before any data is written. You will see a preview & must confirm.
+              Accepts .xlsx, .zip, or .json for record-list validation only. Applying a restore is locked pending isolated recovery testing.
             </p>
           </div>
         </div>
@@ -305,7 +293,7 @@ function BackupCenter() {
 
       {/* History */}
       <SectionTitle icon={<History className="h-3.5 w-3.5" />}>
-        Backup history
+        Device-local export history (not backup inventory)
         {history.length > 0 && (
           <button
             onClick={async () => { if (await confirm({ title: "Clear backup history?", description: "All backup log entries will be removed. The backup files themselves are not affected.", confirmText: "Clear history", tone: "warning", icon: "warning" })) { clearBackupHistory(); refreshHistory(); } }}
@@ -318,7 +306,7 @@ function BackupCenter() {
       <Card className="overflow-hidden">
         {history.length === 0 ? (
           <div className="px-4 py-8 text-center text-xs text-muted-foreground">
-            No backups yet. Run a Full Snapshot to get started.
+            No backups yet. Run a Record Export to get started.
           </div>
         ) : (
           <ul className="divide-y divide-border/50">
@@ -347,8 +335,8 @@ function BackupCenter() {
         <div className="flex items-start gap-2">
           <ShieldQuestion className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
           <div className="text-[11px] text-muted-foreground leading-relaxed">
-            <p className="font-medium text-foreground mb-1">Migration ready</p>
-            JSON exports use a normalized, relational schema portable to Supabase, PostgreSQL, Firebase, or any external ERP.
+            <p className="font-medium text-foreground mb-1">Recovery limitations</p>
+            Use Lovable Cloud for full database exports and snapshot restoration. Download storage files separately. File validation here is not recovery certification.
             CSV files preserve UTF-8 encoding for Arabic, Bangla, and English. Your ERP data is never trapped.
           </div>
         </div>
@@ -359,13 +347,13 @@ function BackupCenter() {
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-destructive" /> Confirm restore
+              <ShieldAlert className="h-5 w-5 text-destructive" /> Recovery file preview
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-xs">
                 <p>
                   Restoring from <span className="font-mono text-foreground">{confirmRestore?.fileName}</span> may
-                  overwrite current ERP data. This action cannot be undone.
+                  not be applied here. Integrity checks do not prove recoverability or preserve accounting relationships.
                 </p>
                 {confirmRestore && (
                   <div className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-border/50 bg-muted/30 p-2 space-y-1">
@@ -390,8 +378,8 @@ function BackupCenter() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={doRestore} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Yes, restore
+            <AlertDialogAction disabled className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Restore locked — verification required
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

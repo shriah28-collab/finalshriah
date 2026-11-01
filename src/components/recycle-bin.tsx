@@ -321,7 +321,7 @@ export function RecycleBin() {
         {rows.length > 0 && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button size="sm" variant="outline" disabled={purging}
+              <Button size="sm" variant="outline" disabled title="Verified recovery is required before permanent deletion"
                 className="shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive">
                 <Trash2 className="h-3.5 w-3.5" />
                 {purging ? "Emptying…" : filter === "all" ? "Empty Bin" : "Delete All"}
@@ -451,7 +451,7 @@ export function RecycleBin() {
                       </AlertDialog>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button size="sm" variant="ghost"
+                          <Button size="sm" variant="ghost" disabled title="Verified recovery is required before permanent deletion"
                             className="text-destructive hover:bg-destructive/10 hover:text-destructive">
                             <Trash2 className="h-3.5 w-3.5" /> Delete forever
                           </Button>

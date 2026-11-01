@@ -50,6 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         session,
         loading,
         signOut: async () => {
+          if (typeof window !== 'undefined' && session?.user.id) {
+            try { localStorage.removeItem(`erp_order_notifications_v1:${session.user.id}`); } catch {}
+          }
           await supabase.auth.signOut();
         },
       }}

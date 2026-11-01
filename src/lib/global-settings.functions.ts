@@ -53,7 +53,11 @@ export const getSystemDiagnostics = createServerFn({ method: 'POST' }).middlewar
 });
 
 export const getSettingsAudit = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const roles = await context.supabase.from('user_roles').select('role').eq('user_id', context.userId);
+  if (roles.error || !roles.data?.some(role => role.role === 'admin' || role.role === 'super_admin')) throw new Error('Administrator access required to read operation history');
   const { data, error } = await context.supabase.from('app_operation_audit').select('id,module,action,status,created_at,user_id,details').order('created_at', { ascending: false }).limit(100);
   if (error) throw new Error('Operation history could not be read');
-  return data ?? [];
+  const profiles = await context.supabase.from('profiles').select('id,full_name').in('id', [...new Set((data ?? []).map(row => row.user_id))]);
+  const names = new Map((profiles.data ?? []).map(profile => [profile.id, profile.full_name]));
+  return (data ?? []).map(row => ({ ...row, userName: names.get(row.user_id) || row.user_id }));
 });

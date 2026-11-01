@@ -5,6 +5,8 @@ import { computeAllowedPages, isReadOnlyRole, type PageKey } from "@/lib/page-ac
 import { useRbaSelf, scopedCan, entryCan } from "@/hooks/use-rba";
 import { ALL_PAGES } from "@/lib/page-access";
 import { PAGE_VIEW_KEY } from "@/lib/rba/registry";
+import { useGlobalPreferences } from '@/components/global-preferences-provider';
+import { permittedLanding } from '@/lib/global-preferences';
 
 export type UserAccess = {
   roles: string[];
@@ -43,6 +45,7 @@ export type UserAccess = {
 
 export function useUserAccess(): UserAccess {
   const { user } = useAuth();
+  const preferences = useGlobalPreferences();
   const { data: rba, isLoading: rbaLoading } = useRbaSelf();
 
 
@@ -130,8 +133,7 @@ export function useUserAccess(): UserAccess {
 
   // Per-role home landing.
   // Per-user explicit landing page (set by admin) wins over per-role default.
-  const explicitLanding =
-    landingPage && allowed.includes(landingPage as PageKey) ? `/${landingPage}` : null;
+  const explicitLanding = permittedLanding(landingPage, preferences.general.landingPage, allowed);
 
   // Role-based default home. Never send a user to a page they can't access —
   // that produces the "Access Denied" flash right after login. Each branch
@@ -157,7 +159,7 @@ export function useUserAccess(): UserAccess {
     canVerify, canAddPurchase, canAddCashIn, canHandover,
     allowed,
     shopIds: effShopIds, hasAllShops, canAccessShop,
-    loading: !user || rolesLoading || grantsLoading || shopsLoading || rbaLoading,
+    loading: !user || rolesLoading || grantsLoading || shopsLoading || rbaLoading || preferences.loading,
     hasPage: (k) => (isAdmin || allowed.includes(k)),
     rbaActive,
     can: (key: string) => !rbaActive || rba!.keys.has(key),

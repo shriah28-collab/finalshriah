@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 // Fire-and-forget audit email trigger. Called from the client immediately
 // after a successful mutation. Uses `keepalive` so the request survives page
 // navigation. Failures are swallowed — email delivery must never block the
@@ -45,12 +46,10 @@ export function sendAuditEmail(payload: AuditEmailPayload): void {
       eventTime: payload.eventTime || new Date().toISOString(),
     });
     // Fire-and-forget. Do not await — must never block the caller.
-    fetch("/api/public/send-audit-email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      keepalive: true,
-    }).catch((e) => console.warn("[audit-email] request failed:", e?.message || e));
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) return;
+      return fetch('/api/public/send-audit-email', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${data.session.access_token}` }, body, keepalive:true });
+    }).catch(() => console.warn('[audit-email] delivery request unavailable'));
   } catch (e: any) {
     console.warn("[audit-email] payload build failed:", e?.message || e);
   }

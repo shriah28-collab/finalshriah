@@ -1,5 +1,9 @@
 # Project rules
 
+- Global presentation defaults use app_settings.presentation_preferences; user appearance/notification/offline preferences use owner-scoped app_user_preferences through authenticated functions and the shared provider — isolates display from business dates, SAR accounting and legal invoice records.
+- Settings operation audit is trigger-written app_operation_audit with administrator-only reads; recovery application and generic permanent purge remain locked until verified isolated recovery/dependency testing — prevents best-effort restore success and unsafe cascades.
+- Offline support uses a generated, preview-guarded worker scoped only to the public /offline/ workspace and hashed assets; financial/private data is never cached or queued, and Firebase Messaging retains its existing root worker — avoids leaking stale permissions or replacing push delivery.
+
 - Module-specific settings use their existing editors inside module-local sheets (ZATCA stays in Invoice Settings); central Settings excludes them, and the editors retain existing storage and backend authorization to prevent duplicate configuration or permission systems.
 - Daily Report keeps date/shop state above its tab panels, queries stored business-date strings with user-scoped cache keys and paginated shop-scoped reads, and aggregates through the existing shop-summary helper — switching tabs cannot reset filters or introduce separate accounting rules.
 
