@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { restoreRecord, softDeleteRecord } from "@/lib/soft-delete.functions";
+import { purgeBlockReason } from './backup-validation';
 
 export const SOFT_DELETABLE_TABLES = [
   "transactions",
@@ -56,7 +57,7 @@ export async function restore(table: SoftDeletableTable, id: string) {
 }
 
 export async function hardDelete(table: SoftDeletableTable, id: string) {
-  return await (supabase as any).from(table).delete().eq("id", id);
+  return { error: { message: purgeBlockReason } };
 }
 
 /** Batched hard delete using `.in('id', ids)` — much faster than per-row. */
@@ -66,18 +67,7 @@ export async function hardDeleteMany(
   chunkSize = 100,
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ ok: number; fail: number }> {
-  let ok = 0;
-  let fail = 0;
-  const total = ids.length;
-  for (let i = 0; i < ids.length; i += chunkSize) {
-    const chunk = ids.slice(i, i + chunkSize);
-    const { error } = await (supabase as any).from(table).delete().in("id", chunk);
-    if (error) fail += chunk.length;
-    else ok += chunk.length;
-    onProgress?.(Math.min(i + chunk.length, total), total);
-    await new Promise((r) => setTimeout(r, 0));
-  }
-  return { ok, fail };
+  return { ok: 0, fail: ids.length };
 }
 
 export const TABLE_LABELS: Record<SoftDeletableTable, { label: string; source: string }> = {

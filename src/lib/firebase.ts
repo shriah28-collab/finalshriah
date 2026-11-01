@@ -189,7 +189,8 @@ export async function hardResetPush(): Promise<{ token: string | null; error: st
       const regs = await navigator.serviceWorker.getRegistrations();
       for (const r of regs) {
         try {
-          await r.unregister();
+          const worker = r.active ?? r.waiting ?? r.installing;
+          if (worker && new URL(worker.scriptURL).pathname === '/firebase-messaging-sw.js') await r.unregister();
         } catch { /* noop */ }
       }
       steps.push(`unregistered ${regs.length} service worker(s)`);
@@ -202,8 +203,9 @@ export async function hardResetPush(): Promise<{ token: string | null; error: st
   try {
     if ("caches" in window) {
       const names = await caches.keys();
-      await Promise.all(names.map((n) => caches.delete(n)));
-      steps.push(`cleared ${names.length} cache(s)`);
+      const messaging = names.filter(name => name.startsWith('firebase-messaging-'));
+      await Promise.all(messaging.map((n) => caches.delete(n)));
+      steps.push('Messaging cache cleanup complete; other caches preserved');
     }
   } catch (e: any) {
     steps.push(`caches error: ${e?.message || e}`);
@@ -239,7 +241,7 @@ export async function hardResetPush(): Promise<{ token: string | null; error: st
 
   // 7. Fresh token
   const token = await requestFcmToken();
-  steps.push(token ? `new token: ${token.slice(0, 16)}…` : `new token: FAILED (${lastTokenError})`);
+  steps.push(token ? 'New device token received' : 'New device token unavailable');
 
   return { token, error: lastTokenError, steps };
 }

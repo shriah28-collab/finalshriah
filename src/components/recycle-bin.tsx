@@ -127,20 +127,25 @@ export function RecycleBin() {
     enabled: !!user?.id,
     queryFn: async () => {
       const { data } = await supabase
-        .from("user_roles").select("role").eq("user_id", user!.id).eq("role", "admin").maybeSingle();
-      return !!data;
+        .from("user_roles").select("role").eq("user_id", user?.id ?? '').in("role", ["admin", "super_admin"]);
+      return !!data?.length;
     },
   });
 
   const queries = SOFT_DELETABLE_TABLES.map((t) =>
     useQuery({
-      queryKey: ["trash", t],
+      queryKey: ["trash", t, user?.id],
       enabled: isAdmin,
       queryFn: async () => {
-        const { data } = await (supabase as any)
-          .from(t).select("*").eq("is_deleted", true)
-          .order("deleted_at", { ascending: false }).limit(200);
-        return ((data as any[]) ?? []).map((r) => ({ ...r, __table: t as SoftDeletableTable }));
+        const rows: any[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await (supabase as any).from(t === 'shop_products' ? 'shop_products_safe' : t).select('*').eq('is_deleted', true)
+            .order('deleted_at', { ascending: false }).order('id').range(offset, offset + 499);
+          if (error) throw new Error(`${TABLE_LABELS[t].label}: deleted records unavailable`);
+          rows.push(...(data ?? []));
+          if (!data || data.length < 500) break;
+        }
+        return rows.map(r => ({ ...r, __table: t }));
       },
     }),
   );
@@ -212,27 +217,7 @@ export function RecycleBin() {
       .forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   };
 
-  // Auto-cleanup: permanently delete Recycle Bin items older than 7 days.
-  // Runs once per day per device (gated by localStorage marker), admin-only.
-  useEffect(() => {
-    if (!isAdmin) return;
-    const KEY = "recycle_bin_autoclean_v1";
-    const today = new Date().toISOString().slice(0, 10);
-    try {
-      if (localStorage.getItem(KEY) === today) return;
-    } catch { /* noop */ }
-    (async () => {
-      const { data, error } = await (supabase as any).rpc("cleanup_recycle_bin", { _days: 7 });
-      if (!error) {
-        try { localStorage.setItem(KEY, today); } catch { /* noop */ }
-        if (typeof data === "number" && data > 0) {
-          toast.success(`Auto-cleaned ${data} old Recycle Bin record${data === 1 ? "" : "s"}`);
-          invalidateAll();
-        }
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin]);
+  // Viewing deleted records never triggers permanent deletion.
 
   const onRestore = async (r: Row) => {
     const { error } = await restore(r.table, r.id);
@@ -293,12 +278,13 @@ export function RecycleBin() {
 
   return (
     <div className="space-y-3">
+      {queries.some(query => query.isError) && <p role="alert" className="text-xs text-destructive">Some deleted records could not be loaded; counts are incomplete.</p>}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border/40 bg-muted/30 px-3 py-2">
         <div className="flex items-center gap-2 text-xs">
           <Inbox className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="font-medium">Recycle Bin ({total})</span>
         </div>
-        <span className="text-[10px] text-muted-foreground">Auto-deletes after 7 days</span>
+        <span className="text-[10px] text-muted-foreground">Automatic deletion disabled</span>
       </div>
       {purging && progress && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-2.5">
