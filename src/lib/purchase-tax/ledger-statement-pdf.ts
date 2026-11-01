@@ -86,12 +86,23 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     });
     y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 2;
   };
-  const amountHead = [tr("Before VAT (SAR)", "قبل الضريبة (ريال)"), tr("VAT (SAR)", "الضريبة (ريال)"), tr("After VAT (SAR)", "بعد الضريبة (ريال)")];
+  const amountHead = [tri("Before VAT (SAR)", "قبل الضريبة (ريال)"), tri("VAT (SAR)", "الضريبة (ريال)"), tri("After VAT (SAR)", "بعد الضريبة (ريال)")];
   const amounts = (v: {net: number; vat: number; gross: number}) => [money(v.net), money(v.vat), money(v.gross)];
-  const count = (n: number) => `${n} ${tr("purchases", "مشتريات")}`;
+  const count = (n: number) => `${n} ${tri("purchases", "مشتريات")}`;
   const on = (s: SectionId) => config.sections.includes(s);
   const shopHeader = (id: string) => {
     const shop = input.shops?.find(s => s.id === id);
+    if (config.language === "bi") {
+      // Two-column bilingual header: enabled English details left, enabled Arabic details right, paired by field.
+      const en = new Map(visibleShopInformation(shop, config.shopInformation, "en").map(f => [f.key, f.text]));
+      const ar = new Map(visibleShopInformation(shop, config.shopInformation, "ar").map(f => [f.key, f.text]));
+      for (const [key] of SHOP_FIELDS) {
+        const e = en.get(key), a = ar.get(key);
+        if (!e && !a) continue;
+        twoColumn(e ? [e] : [], a ? [a] : [], key === "name" ? 13 : size);
+      }
+      return;
+    }
     for (const field of visibleShopInformation(shop, config.shopInformation, config.language)) text(field.text, field.key === "name" ? 13 : size);
   };
   text(tr("SAUDI PURCHASE VAT LEDGER", "كشف سجل ضريبة المدخلات للمشتريات"), 18, PRINT.green);
