@@ -195,16 +195,16 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   }
   if (on("reconciliation")) {
     section("Input VAT reconciliation", "تسوية ضريبة المدخلات");
-    table([tr("Recorded measure", "المقياس المسجل"), tr("SAR", "ريال")], [
-      [tr("Total Recorded Input VAT", "إجمالي ضريبة المدخلات المسجلة"), money(t.vat)],
-      [tr("Recoverable Input VAT", "ضريبة المدخلات القابلة للاسترداد"), recoverableVatDisplay(report.rows, config.language)],
-      [tr("Non-Recoverable Input VAT", "ضريبة المدخلات غير القابلة للاسترداد"), money(t.nonRecoverable)],
-      [tr("Pending Review", "قيد المراجعة"), money(t.pending)],
-      [tr("Applicable VAT Adjustments", "تعديلات الضريبة المطبقة"), tr("Not separately tracked", "غير متتبعة بشكل منفصل")],
+    table([tri("Recorded measure", "المقياس المسجل"), tri("SAR", "ريال")], [
+      [tri("Total Recorded Input VAT", "إجمالي ضريبة المدخلات المسجلة"), money(t.vat)],
+      [tri("Recoverable Input VAT", "ضريبة المدخلات القابلة للاسترداد"), recoverableVatDisplay(report.rows, config.language)],
+      [tri("Non-Recoverable Input VAT", "ضريبة المدخلات غير القابلة للاسترداد"), money(t.nonRecoverable)],
+      [tri("Pending Review", "قيد المراجعة"), money(t.pending)],
+      [tri("Applicable VAT Adjustments", "تعديلات الضريبة المطبقة"), tri("Not separately tracked", "غير متتبعة بشكل منفصل")],
     ], undefined, [1]);
   }
-  if (on("payments")) { section("Payment summary — separate from VAT", "ملخص المدفوعات — منفصل عن الضريبة"); table([tr("Cash paid (SAR)", "المدفوع نقداً (ريال)"), tr("Bank paid (SAR)", "المدفوع بنكياً (ريال)"), tr("Outstanding due (SAR)", "المستحق المتبقي (ريال)")], [[money(t.cash), money(t.bank), money(t.due)]]); }
-  if (on("grand")) { section("Grand total", "الإجمالي العام"); table([...(config.transactionCount ? [tr("Purchases", "المشتريات")] : []), ...amountHead], [[...(config.transactionCount ? [String(report.rows.length)] : []), ...amounts(t)]], undefined, config.transactionCount ? [1, 2, 3] : [0, 1, 2]); }
+  if (on("payments")) { section("Payment summary — separate from VAT", "ملخص المدفوعات — منفصل عن الضريبة"); table([tri("Cash paid (SAR)", "المدفوع نقداً (ريال)"), tri("Bank paid (SAR)", "المدفوع بنكياً (ريال)"), tri("Outstanding due (SAR)", "المستحق المتبقي (ريال)")], [[money(t.cash), money(t.bank), money(t.due)]]); }
+  if (on("grand")) { section("Grand total", "الإجمالي العام"); table([...(config.transactionCount ? [tri("Purchases", "المشتريات")] : []), ...amountHead], [[...(config.transactionCount ? [String(report.rows.length)] : []), ...amounts(t)]], undefined, config.transactionCount ? [1, 2, 3] : [0, 1, 2]); }
   if (on("footer")) {
     const notes = [
       tr("Internal supporting VAT record. Not an official ZATCA VAT return or certified tax document. Original tax invoices remain required.", "سجل داخلي داعم للضريبة. ليس إقراراً رسمياً لضريبة القيمة المضافة لدى هيئة الزكاة والضريبة والجمارك أو مستنداً ضريبياً معتمداً. تبقى الفواتير الضريبية الأصلية مطلوبة."),
@@ -223,8 +223,8 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p); const w = pageWidth(), h = doc.internal.pageSize.getHeight();
-    if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(tr("Purchase Tax Ledger", "سجل ضريبة المشتريات").replace(/\n/g, " / "), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
-    if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(`${tr("Page", "صفحة").replace(/\n/g, " / ")} ${p} / ${pages}`, w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); doc.setFontSize(8); const footerName = doc.splitTextToSize(business, w - 95)[0] as string; doc.text(footerName, hasArabic(footerName) ? w - 80 : 14, h - 8, { align: hasArabic(footerName) ? "right" : "left" }); doc.text(generated, w - 14, h - 8, { align: "right" }); }
+    if (p > 1) { doc.setFontSize(10); doc.setTextColor(PRINT.green); doc.text(tri("Purchase Tax Ledger", "سجل ضريبة المشتريات"), rtl ? w - 14 : 14, 13, { align: rtl ? "right" : "left" }); }
+    if (on("footer")) { doc.setDrawColor(PRINT.line); doc.line(14, h - 20, w - 14, h - 20); doc.setFontSize(9); doc.setTextColor(PRINT.muted); doc.text(`${tri("Page", "صفحة")} ${p} / ${pages}`, w - 14, h - 14, { align: "right" }); doc.text(period, 14, h - 14); doc.setFontSize(8); const footerName = doc.splitTextToSize(business, w - 95)[0] as string; doc.text(footerName, hasArabic(footerName) ? w - 80 : 14, h - 8, { align: hasArabic(footerName) ? "right" : "left" }); doc.text(generated, w - 14, h - 8, { align: "right" }); }
   }
   return { blob: doc.output("blob"), name: `Purchase_Tax_Ledger_${input.from}_to_${input.to}.pdf`, doc, plan };
 }
