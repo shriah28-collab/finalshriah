@@ -1,5 +1,11 @@
 # Roadmap
 
+## Settings Page complete audit (no implementation)
+- [ ] Inventory every Settings category, linked page, conditional control and dialog.
+- [ ] Trace persistence, active consumers and critical dependencies; separate source evidence from live verification.
+- [ ] Inspect signed-in Settings navigation and presentation without changing saved settings.
+- [ ] Deliver detailed classifications, prioritized recommendations and proposed navigation; wait for approval before changes.
+
 ## Tax Ledger filter popups and Last Month
 - Latest uploaded specification: keep five presets on one swipeable row, Supplier/Shop/Purchaser on a separate three-column row, retain custom dates, and leave the lower Search/Group/Export/Share row unchanged.
 - [x] Replace only selection interfaces with mobile sheets/desktop popovers, searchable identity options and valid calendars; lower action row unchanged.
