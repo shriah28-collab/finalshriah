@@ -105,12 +105,22 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     }
     for (const field of visibleShopInformation(shop, config.shopInformation, config.language)) text(field.text, field.key === "name" ? 13 : size);
   };
-  text(tr("SAUDI PURCHASE VAT LEDGER", "كشف سجل ضريبة المدخلات للمشتريات"), 18, PRINT.green);
+  text(tri("SAUDI PURCHASE VAT LEDGER", "كشف سجل ضريبة المدخلات للمشتريات"), 18, PRINT.green);
   if (input.shopId) shopHeader(input.shopId);
   else if (on("business")) {
-    text(business, 13); if (!rtl && input.seller?.legal_name_ar) text(input.seller.legal_name_ar, 13);
-    text(`${tr("Business VAT Registration", "الرقم الضريبي للمنشأة")}: ${input.seller?.vat_number || tr("Unavailable", "غير متوفر")}`);
-    const address = input.seller ? sellerAddress(input.seller) : ""; if (address || input.seller?.additional_address) text(`${tr("Address", "العنوان")}: ${address || input.seller?.additional_address}`);
+    const vat = input.seller?.vat_number || tri("Unavailable", "غير متوفر");
+    const address = input.seller ? sellerAddress(input.seller) || input.seller?.additional_address || "" : "";
+    if (config.language === "bi") {
+      twoColumn(
+        [input.seller?.legal_name || "Business name unavailable", `Business VAT Registration: ${vat}`, address ? `Address: ${address}` : ""],
+        [input.seller?.legal_name_ar || "", `الرقم الضريبي للمنشأة: ${vat}`, address ? `العنوان: ${address}` : ""],
+        12,
+      );
+    } else {
+      text(business, 13); if (!rtl && input.seller?.legal_name_ar) text(input.seller.legal_name_ar, 13);
+      text(`${tr("Business VAT Registration", "الرقم الضريبي للمنشأة")}: ${vat}`);
+      if (address) text(`${tr("Address", "العنوان")}: ${address}`);
+    }
   }
   if (on("period")) {
     text(`${input.shopId ? "" : `${tr("Shop", "المحل")}: ${tr("All shops", "جميع المحلات")} · `}${tr("Period", "الفترة")}: ${period}`);
