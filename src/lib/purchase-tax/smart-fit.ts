@@ -1,4 +1,4 @@
-import { label, type ColumnId, type Language, type ReportConfig } from "./report-config";
+import { inlineLabel, type ColumnId, type Language, type ReportConfig } from "./report-config";
 import type { LedgerStatementRow } from "./ledger-statement-data";
 import { columnValue } from "./report-config";
 
@@ -13,7 +13,8 @@ const SHORT_LABELS: Record<ColumnId, [string, string]> = {
   cash: ["Cash", "نقداً"], bank: ["Bank", "بنكي"], due: ["Due", "مستحق"], payment: ["Payment", "الدفع"],
   shop: ["Shop", "المحل"], purchaser: ["Purchaser", "المشتري"], notes: ["Notes", "ملاحظات"],
 };
-export const headerLabel = (id: ColumnId, language: Language) => label(language, ...SHORT_LABELS[id]);
+// Bilingual headers sit side by side ("Date | التاريخ"); autoTable wraps to two lines when a column is too narrow.
+export const headerLabel = (id: ColumnId, language: Language) => inlineLabel(language, ...SHORT_LABELS[id]);
 
 // Identifiers and money must never wrap or truncate; descriptive text may wrap.
 const NOWRAP = new Set<ColumnId>(["date", "invoiceDate", "invoice", "reference", "vatNumber", "cr", "rate", "net", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"]);

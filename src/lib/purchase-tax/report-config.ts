@@ -85,16 +85,18 @@ export function validateReportConfig(c: ReportConfig) {
   return null;
 }
 export const label = (language: Language, en: string, ar: string) => language === "ar" ? ar : language === "bi" ? `${en}\n${ar}` : en;
+/** Compact bilingual label: English and Arabic side by side on one line (bi only). */
+export const inlineLabel = (language: Language, en: string, ar: string) => language === "bi" ? `${en} | ${ar}` : label(language, en, ar);
 const enums: Record<string, [string, string]> = {
   standard: ["Standard-rated", "خاضع للنسبة الأساسية"], zero: ["Zero-rated", "خاضع لنسبة الصفر"], exempt: ["Exempt", "معفى"], out_of_scope: ["Out of scope", "خارج النطاق"],
   domestic: ["Domestic", "محلي"], import: ["Import — customs VAT not determined", "استيراد — ضريبة الجمارك غير محددة"], reverse_charge: ["Reverse charge", "الاحتساب العكسي"],
   verified: ["Verified", "تم التحقق"], fully_paid: ["Fully Paid", "مدفوع بالكامل"], partially_paid: ["Partially Paid", "مدفوع جزئياً"], fully_due: ["Fully Due", "مستحق بالكامل"],
   recoverable: ["Recoverable", "قابل للاسترداد"], nonRecoverable: ["Non-recoverable", "غير قابل للاسترداد"], unknown: ["Not assessed", "غير مقيم"],
 };
-export const enumLabel = (key: string | null | undefined, language: Language) => { const v = enums[key ?? "unknown"]; return v ? label(language, ...v) : key || label(language, "Unavailable", "غير متوفر"); };
+export const enumLabel = (key: string | null | undefined, language: Language) => { const v = enums[key ?? "unknown"]; return v ? inlineLabel(language, ...v) : key || inlineLabel(language, "Unavailable", "غير متوفر"); };
 export function supplierName(r: LedgerStatementRow, language: Language) {
   const s = r.purchaser_companies;
-  return language === "ar" ? s?.arabic_name || s?.legal_name || s?.name || "غير متوفر" : language === "bi" ? [s?.legal_name || s?.name, s?.arabic_name].filter(Boolean).join("\n") || "Unavailable / غير متوفر" : s?.legal_name || s?.name || "Unavailable";
+  return language === "ar" ? s?.arabic_name || s?.legal_name || s?.name || "غير متوفر" : language === "bi" ? [s?.legal_name || s?.name, s?.arabic_name].filter(Boolean).join(" | ") || "Unavailable | غير متوفر" : s?.legal_name || s?.name || "Unavailable";
 }
 export function columnValue(id: ColumnId, r: LedgerStatementRow, language: Language): string {
   const p = paymentsForEntry(r), missing = label(language, "Unavailable", "غير متوفر");
