@@ -160,7 +160,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     section("Detailed transaction register", "سجل المعاملات التفصيلي");
     for (const group of reportGroups(input.rows, config)) {
       if (config.grouping !== "none") { room(35); if (config.grouping === "shop") { if (!input.shopId) shopHeader(group.key); } else text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
-        if (config.grouping === "supplier") text(`${tr("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tr("Unavailable", "غير متوفر")))].join(" / ")}`);
+        if (config.grouping === "supplier") text(`${tri("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tri("Unavailable", "غير متوفر")))].join(" / ")}`);
       }
       const numeric = config.columns.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []);
       if (plan.layout === "table") {
@@ -175,7 +175,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
           for (let p = 0; p < pairs.length; p += 2) chunkRows.push([pairs[p][0], pairs[p][1], ...(pairs[p + 1] ?? ["", ""])]);
           room(20);
           autoTable(doc, { startY: y, margin: { top: 25, left: 14, right: 14, bottom: 26 },
-            head: [[{ content: `${tr("Transaction", "معاملة")} ${index + 1}`, colSpan: 4, styles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal", halign: rtl ? "right" : "left" } }]],
+            head: [[{ content: `${tri("Transaction", "معاملة")} ${index + 1}`, colSpan: 4, styles: { fillColor: PRINT.green, textColor: "#FFFFFF", fontStyle: "normal", halign: rtl ? "right" : "left" } }]],
             body: chunkRows,
             styles: { font: "Report", fontStyle: "normal", fontSize: plan.fontSize, cellPadding: config.spacing === "compact" ? 1.3 : 1.8, textColor: PRINT.ink, lineColor: PRINT.line, overflow: "linebreak", halign: rtl ? "right" : "left" },
             columnStyles: { 0: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 1: { cellWidth: pairWidth * 0.32 }, 2: { cellWidth: pairWidth * 0.18, textColor: PRINT.muted }, 3: { cellWidth: pairWidth * 0.32 } },
@@ -191,7 +191,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   if (on("treatments")) {
     section("VAT treatment summary", "ملخص المعاملة الضريبية");
     const groups = reportGroups(input.rows, { ...config, grouping: "treatment" });
-    table([tr("Recorded category", "الفئة المسجلة"), ...amountHead, tr("Recoverable VAT", "الضريبة القابلة للاسترداد")], groups.map(g => { const totals = summarizeStatement(g.rows).totals; return [g.title, ...amounts(totals), recoverableVatDisplay(g.rows, config.language)]; }), undefined, [1, 2, 3, 4]);
+    table([tri("Recorded category", "الفئة المسجلة"), ...amountHead, tri("Recoverable VAT", "الضريبة القابلة للاسترداد")], groups.map(g => { const totals = summarizeStatement(g.rows).totals; return [g.title, ...amounts(totals), recoverableVatDisplay(g.rows, config.language)]; }), undefined, [1, 2, 3, 4]);
   }
   if (on("reconciliation")) {
     section("Input VAT reconciliation", "تسوية ضريبة المدخلات");
