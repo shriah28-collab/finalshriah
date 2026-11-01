@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import autoTable, { type RowInput } from "jspdf-autotable";
+import autoTable, { type CellHookData, type RowInput } from "jspdf-autotable";
 import fontAsset from "@/assets/purchase-tax-amiri.asset.json";
 import type { SharedSeller } from "@/lib/invoice-shared-settings";
 import { sellerAddress } from "@/lib/invoice-shared-settings";
@@ -86,9 +86,9 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     const cp = cell.styles.cellPadding as number | { left?: number; right?: number } | undefined;
     const pad = (typeof cp === "number" ? cp * 2 : (cp?.left ?? 1.8) + (cp?.right ?? 1.8)) + 0.6;
     const available = w - pad;
-    doc.setFont("Report", "normal"); doc.setFontSize(data.cell.styles.fontSize || size);
+    doc.setFont("Report", "normal"); doc.setFontSize(cell.styles.fontSize || size);
     const wrapped: string[] = [];
-    for (const line of data.cell.text) {
+    for (const line of cell.text) {
       let current = "";
       for (const word of line.split(/\s+/).filter(Boolean)) {
         const candidate = current ? `${current} ${word}` : word;
@@ -97,7 +97,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
       }
       if (current) wrapped.push(current);
     }
-    data.cell.text = wrapped;
+    cell.text = wrapped;
   };
   const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = [], tableFont = size, compact = config.spacing === "compact") => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
