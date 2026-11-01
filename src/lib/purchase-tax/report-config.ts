@@ -39,16 +39,29 @@ export const SECTIONS = [
   ["grand", "Grand Total", "الإجمالي العام"], ["footer", "Report Footer", "تذييل التقرير"],
 ] as const;
 export type SectionId = typeof SECTIONS[number][0];
+export const SHOP_FIELDS = [
+  ["name", "Shop Name", "اسم المحل"],
+  ["legalName", "Shop English Legal Name", "الاسم القانوني الإنجليزي للمحل"],
+  ["arabicLegalName", "Shop Arabic Legal Name", "الاسم القانوني العربي للمحل"],
+  ["vat", "Shop VAT Number", "الرقم الضريبي للمحل"],
+  ["cr", "Shop CR Number", "رقم السجل التجاري للمحل"],
+  ["address", "Shop Address", "عنوان المحل"],
+  ["mobile", "Shop Mobile Number", "رقم جوال المحل"],
+] as const;
+export type ShopField = typeof SHOP_FIELDS[number][0];
+export type ShopInformationSettings = Record<ShopField, boolean>;
+export const defaultShopInformation = (): ShopInformationSettings => ({ name: true, legalName: false, arabicLegalName: false, vat: true, cr: false, address: true, mobile: false });
 export type ReportConfig = {
   version: 1; language: Language; pageSize: "a4" | "a3"; orientation: "auto" | "portrait" | "landscape";
   spacing: "compact" | "standard"; fontSize: "small" | "medium" | "large";
   columns: ColumnId[]; grouping: "none" | "supplier" | "date" | "shop" | "treatment" | "purchaser";
   sorting: "newest" | "oldest" | "supplierAsc" | "supplierDesc" | "gross" | "vat";
   sections: SectionId[]; subtotals: boolean; transactionCount: boolean;
+  shopInformation: ShopInformationSettings;
 };
 export const DEFAULT_COLUMNS: ColumnId[] = ["date", "invoice", "supplier", "vatNumber", "net", "rate", "vat", "gross"];
 export const DEFAULT_TEMPLATE_NAME = "Saudi Purchase VAT Ledger";
-export const defaultReportConfig = (): ReportConfig => ({ version: 1, language: "en", pageSize: "a4", orientation: "landscape", spacing: "standard", fontSize: "medium", columns: [...DEFAULT_COLUMNS], grouping: "supplier", sorting: "oldest", sections: ["business", "period", "financial", "details", "treatments", "reconciliation", "grand", "footer"], subtotals: true, transactionCount: true });
+export const defaultReportConfig = (): ReportConfig => ({ version: 1, language: "en", pageSize: "a4", orientation: "landscape", spacing: "standard", fontSize: "medium", columns: [...DEFAULT_COLUMNS], grouping: "supplier", sorting: "oldest", sections: ["business", "period", "financial", "details", "treatments", "reconciliation", "grand", "footer"], subtotals: true, transactionCount: true, shopInformation: defaultShopInformation() });
 export function normalizeReportConfig(value: unknown): ReportConfig {
   const d = defaultReportConfig(); if (!value || typeof value !== "object") return d;
   const r = value as Record<string, unknown>;
@@ -60,6 +73,10 @@ export function normalizeReportConfig(value: unknown): ReportConfig {
   if (Array.isArray(r.sections)) d.sections = [...new Set(r.sections.filter((c): c is SectionId => SECTIONS.some(x => x[0] === c)))];
   if (typeof r.subtotals === "boolean") d.subtotals = r.subtotals;
   if (typeof r.transactionCount === "boolean") d.transactionCount = r.transactionCount;
+  if (r.shopInformation && typeof r.shopInformation === "object") {
+    const saved = r.shopInformation as Record<string, unknown>;
+    for (const [key] of SHOP_FIELDS) if (typeof saved[key] === "boolean") d.shopInformation[key] = saved[key];
+  }
   return d;
 }
 export function validateReportConfig(c: ReportConfig) {
