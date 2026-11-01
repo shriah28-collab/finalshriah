@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLUMNS, columnValue, defaultReportConfig, normalizeReportConfig, reportColumnBands, reportGroups, reportOrientation, initialReportTemplate, recoverableVatDisplay, DEFAULT_TEMPLATE_NAME, supplierName, validateReportConfig } from "./report-config";
+import { COLUMNS, columnValue, defaultReportConfig, enumLabel, normalizeReportConfig, reportColumnBands, reportGroups, reportOrientation, initialReportTemplate, recoverableVatDisplay, DEFAULT_TEMPLATE_NAME, supplierName, validateReportConfig } from "./report-config";
 import { summarizeStatement, type LedgerStatementRow } from "./ledger-statement-data";
 const row = (p: Partial<LedgerStatementRow> = {}): LedgerStatementRow => ({ id: "a", entry_type: "purchase", status: "verified", company_id: "s1", entry_date: "2026-10-31", shop_id: "shop1", shop_name: "Azzouz", created_by: "user1", purchaser_name: "Mohan", net_halalas: 10000, vat_halalas: 1500, gross_halalas: 11500, vat_treatment: "standard", classification: "domestic", recoverable: true, payment_type: "cash", invoice_no: "INV-1", notes: null, created_at: "2026-10-31T07:20:00Z", purchaser_companies: { name: "Supplier", legal_name: "Supplier Legal", arabic_name: "المورد" }, ...p });
 describe("presentation-only report configuration", () => {
@@ -16,6 +16,12 @@ describe("presentation-only report configuration", () => {
   it("sorts oldest dates", () => { expect(reportGroups([row(), row({ id: "b", entry_date: "2026-10-01" })], { ...defaultReportConfig(), sorting: "oldest" })[0].rows.map(r => r.id)).toEqual(["b", "a"]); });
   it("keeps full filtered totals independent of selected columns", () => { const rows = [row(), row({ id: "b" })], c = { ...defaultReportConfig(), columns: ["invoice"] as const }; expect(summarizeStatement(reportGroups(rows, { ...c, columns: [...c.columns] }).flatMap(g => g.rows)).totals).toMatchObject({ net: 20000, vat: 3000, gross: 23000 }); });
   it("uses stored Arabic supplier identity without translating English names", () => { expect(supplierName(row(), "ar")).toBe("المورد"); expect(supplierName(row({ purchaser_companies: { name: "Al Example LLC" } }), "ar")).toBe("Al Example LLC"); });
+  it("shows bilingual supplier names and VAT labels side by side", () => {
+    expect(supplierName(row(), "bi")).toBe("Supplier Legal | المورد");
+    expect(enumLabel("standard", "bi")).toBe("Standard-rated | خاضع للنسبة الأساسية");
+    expect(enumLabel("exempt", "bi")).toBe("Exempt | معفى");
+    expect(supplierName(row(), "en")).toBe("Supplier Legal");
+  });
   it("never fabricates unavailable CR or supplier VAT", () => { expect(columnValue("cr", row(), "en")).toBe("Unavailable"); expect(columnValue("vatNumber", row(), "en")).toBe("Unavailable"); });
   it("preserves original saved VAT identifiers instead of supplier master VAT", () => { expect(columnValue("vatNumber", row({ supplier_vat_no: "300000000030003", purchaser_companies: { name: "Supplier", vat_number: "different" } }), "ar")).toBe("300000000030003"); });
   it("reuses saved cash bank due with no VAT recalculation", () => { const r = row({ cash_paid_halalas: 2000, bank_paid_halalas: 3000, outstanding_due_halalas: 6500 }); expect(["cash", "bank", "due", "vat"].map(id => columnValue(id as "cash" | "bank" | "due" | "vat", r, "en"))).toEqual(["20.00", "30.00", "65.00", "15.00"]); });
