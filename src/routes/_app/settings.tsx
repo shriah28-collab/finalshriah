@@ -13,8 +13,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  Store, Plus, Trash2, Users, Tags, Layers, UserCog, Coins, Download, Palette, Moon, Sun,
-  ChevronRight, Wallet, Contact2, Search, X, LogOut, Archive, Languages, BookOpen, Calculator,
+  Store, Plus, Trash2, Users, UserCog, Coins, Download, Palette, Moon, Sun,
+  ChevronRight, Wallet, Search, X, LogOut, Archive, Languages, BookOpen, Calculator,
   Shield, Info, Check, Activity as ActivityIcon, ShieldCheck, Bell, Mail, FileText,
 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -27,9 +27,6 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { lazy, Suspense } from "react";
-import { CategoryManager } from "@/components/category-manager";
-import { CashierManager } from "@/components/cashier-manager";
-import { PartyManager } from "@/components/party-manager";
 import { UserManagementPanel } from "@/components/user-management-panel";
 import { NotificationRecipientsManager } from "@/components/notification-recipients-manager";
 
