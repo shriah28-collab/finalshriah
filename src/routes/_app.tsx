@@ -142,7 +142,7 @@ function AppLayout() {
     return { BOTTOM: B, GROUPS: G };
   }, [access.hasPage, access.isAdmin]);
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">{t("common.loading")}</div>;
+  if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
   if (!user) return <Navigate to="/login" />;
   if (access.loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading workspace…</div>;
 
