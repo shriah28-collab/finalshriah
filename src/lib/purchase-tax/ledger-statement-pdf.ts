@@ -8,10 +8,11 @@ import { summarizeStatement, statementMoney as money, type LedgerStatementRow } 
 import { columnValue, defaultReportConfig, label, reportGroups, reportOrientation, recoverableVatDisplay, supplierName, validateReportConfig, type SectionId } from "./report-config";
 import { headerLabel, planLedgerTable, printableWidth, type FitPlan } from "./smart-fit";
 import { hasArabic } from "./arabic-text";
+import { visibleShopInformation, type ReportShop } from "./shop-report-information";
 
 // Saudi VAT register print palette; isolated from application and invoice styling.
 const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5D0", stripe: "#F1F5F3" };
-export type LedgerPdfInput = { rows: LedgerStatementRow[]; from: string; to: string; shop: string; supplier: string; purchaser?: string; search?: string; shopId?: string; supplierId?: string; seller?: Partial<SharedSeller> | null; generatedAt?: Date };
+export type LedgerPdfInput = { rows: LedgerStatementRow[]; from: string; to: string; shop: string; supplier: string; purchaser?: string; search?: string; shopId?: string; supplierId?: string; seller?: Partial<SharedSeller> | null; generatedAt?: Date; shops?: ReportShop[] };
 let fontPromise: Promise<string> | undefined;
 async function fontData() {
   fontPromise ??= fetch(fontAsset.url).then(async r => {
@@ -72,14 +73,19 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   const amounts = (v: {net: number; vat: number; gross: number}) => [money(v.net), money(v.vat), money(v.gross)];
   const count = (n: number) => `${n} ${tr("purchases", "مشتريات")}`;
   const on = (s: SectionId) => config.sections.includes(s);
+  const shopHeader = (id: string) => {
+    const shop = input.shops?.find(s => s.id === id);
+    for (const field of visibleShopInformation(shop, config.shopInformation, config.language)) text(field.text, field.key === "name" ? 13 : size);
+  };
   text(tr("SAUDI PURCHASE VAT LEDGER", "كشف سجل ضريبة المدخلات للمشتريات"), 18, PRINT.green);
-  if (on("business")) {
+  if (input.shopId) shopHeader(input.shopId);
+  else if (on("business")) {
     text(business, 13); if (!rtl && input.seller?.legal_name_ar) text(input.seller.legal_name_ar, 13);
     text(`${tr("Business VAT Registration", "الرقم الضريبي للمنشأة")}: ${input.seller?.vat_number || tr("Unavailable", "غير متوفر")}`);
     const address = input.seller ? sellerAddress(input.seller) : ""; if (address || input.seller?.additional_address) text(`${tr("Address", "العنوان")}: ${address || input.seller?.additional_address}`);
   }
   if (on("period")) {
-    text(`${tr("Shop", "المحل")}: ${input.shopId ? input.shop : tr("All shops", "جميع المحلات")} · ${tr("Period", "الفترة")}: ${period}`);
+    text(`${input.shopId ? "" : `${tr("Shop", "المحل")}: ${tr("All shops", "جميع المحلات")} · `}${tr("Period", "الفترة")}: ${period}`);
     text(`${tr("Generated (Riyadh)", "تاريخ الإنشاء (الرياض)")}: ${generated}${config.transactionCount ? ` · ${count(report.rows.length)}` : ""}`, 10, PRINT.muted);
     if (input.supplierId) text(`${tr("Supplier", "المورد")}: ${input.supplier}`, 10, PRINT.muted);
     if (input.purchaser) text(`${tr("Purchaser", "المشتري")}: ${input.purchaser}`, 10, PRINT.muted);
@@ -115,7 +121,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   if (on("details")) {
     section("Detailed transaction register", "سجل المعاملات التفصيلي");
     for (const group of reportGroups(input.rows, config)) {
-      if (config.grouping !== "none") { room(35); text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
+      if (config.grouping !== "none") { room(35); if (config.grouping === "shop") { if (!input.shopId) shopHeader(group.key); } else text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
         if (config.grouping === "supplier") text(`${tr("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tr("Unavailable", "غير متوفر")))].join(" / ")}`);
       }
       const numeric = config.columns.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []);
