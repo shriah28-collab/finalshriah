@@ -12,6 +12,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
 import { formatSAR, riyadhToday, formatPmTime } from "@/lib/purchase-tax/money";
 import { cn } from "@/lib/utils";
+import { fetchShops, shopDisplayName } from "@/lib/shops";
+import { ledgerDateRange, type LedgerPeriod } from "@/lib/purchase-tax/ledger-date-range";
+import { LedgerFilterSelect } from "./ledger-filter-popup";
+import { LedgerDatePicker } from "./ledger-date-picker";
 
 const sb = supabase as any;
 type Row = { id: string; shop_id: string; entry_date: string; company_id: string; supplier_vat_no: string | null; invoice_no: string | null; invoice_date: string | null;
@@ -19,22 +23,21 @@ type Row = { id: string; shop_id: string; entry_date: string; company_id: string
   vat_treatment: string; amount_mode: string; vat_rate_bp: number; net_halalas: number; vat_halalas: number; gross_halalas: number; payment_type: "cash" | "bank" | "due" | "partial" | null; recoverable: boolean;
   paid_halalas?: number | null; cash_paid_halalas?: number | null; bank_paid_halalas?: number | null; outstanding_due_halalas?: number | null;
   notes: string | null; created_by: string; created_at: string; purchaser_companies?: { name: string; legal_name?: string | null; arabic_name?: string | null; cr_number?: string | null; vat_number: string | null } | null };
-type Period = "today" | "yesterday" | "month" | "custom";
 const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
-const addDays = (d: string, n: number) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const sel = "h-8 rounded-full border border-border bg-card px-2.5 text-xs font-semibold";
 const pct = (bp: number) => `${(bp / 100).toFixed(bp % 100 ? 2 : 0)}%`;
 
 export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] }) {
   const today = riyadhToday();
-  const [period, setPeriod] = useState<Period>("month");
+  const [period, setPeriod] = useState<LedgerPeriod>("month");
   const [from, setFrom] = useState(today.slice(0, 8) + "01"); const [to, setTo] = useState(today);
-  const range = period === "today" ? [today, today] : period === "yesterday" ? [addDays(today, -1), addDays(today, -1)] : period === "month" ? [today.slice(0, 8) + "01", today] : [from, to];
+  const range = ledgerDateRange(period, today, from, to);
   const [company, setCompany] = useState(""); const [shop, setShop] = useState(""); const [buyer, setBuyer] = useState("");
   const [q, setQ] = useState(""); const [grouped, setGrouped] = useState(false); const [open, setOpen] = useState<Row | null>(null);
   const [reportInput, setReportInput] = useState<LedgerPdfInput | null>(null);
   const profiles = useProfileMap();
   const shopName = (id: string) => shops.find((s) => s.id === id)?.name ?? "—";
+  // Enrich labels only; the existing authorized shop IDs remain the option boundary.
+  const { data: shopDetails = [] } = useQuery({ queryKey: ["shops", "v2", { archived: true }], queryFn: () => fetchShops({ includeArchived: true }) });
 
   const { data = [], isLoading, error } = useQuery<Row[]>({
     queryKey: ["pt", "ledger", range[0], range[1]], staleTime: 0, refetchOnMount: "always",
@@ -50,6 +53,10 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   });
 
   const companies = useMemo(() => [...new Map(data.map((r) => [r.company_id, r.purchaser_companies?.name ?? "—"])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [data]);
+  const companyOptions = useMemo(() => [{ value: "", label: "All Suppliers" }, ...companies.map(([id, name]) => {
+    const supplier = data.find((row) => row.company_id === id)?.purchaser_companies;
+    return { value: id, label: name, secondary: supplier?.legal_name, search: [supplier?.arabic_name, supplier?.vat_number, supplier?.cr_number, ...data.filter((row) => row.company_id === id).map((row) => row.supplier_vat_no)].filter(Boolean).join(" ") };
+  })], [companies, data]);
   const buyers = useMemo(() => [...new Set(data.map((r) => r.created_by))], [data]);
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -80,14 +87,14 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
           <div key={l as string} className="rounded-2xl border border-border bg-card p-2.5"><div className="text-[11px] font-semibold text-muted-foreground">Total {l}</div><div className="mt-0.5 font-display text-sm font-semibold tabular-nums">{formatSAR(v as number)}</div></div>
         ))}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {(["today", "yesterday", "month", "custom"] as Period[]).map((p) => <button key={p} onClick={() => setPeriod(p)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", period === p ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>{p === "month" ? "This Month" : p[0].toUpperCase() + p.slice(1)}</button>)}
+      <div aria-label="Date presets" className="flex min-w-0 max-w-full flex-nowrap gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {(["today", "yesterday", "month", "last-month", "custom"] as LedgerPeriod[]).map((p) => <Button key={p} variant="outline" aria-pressed={period === p} onClick={(event) => { setPeriod(p); const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: reduceMotion ? "instant" : "smooth" }); }} className={cn("h-8 shrink-0 rounded-full border px-3 text-xs font-semibold", period === p ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : "border-border bg-card text-muted-foreground")}>{p === "month" ? "This Month" : p === "last-month" ? "Last Month" : p[0].toUpperCase() + p.slice(1)}</Button>)}
       </div>
-      {period === "custom" && <div className="flex gap-2"><input type="date" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className={sel} /><input type="date" aria-label="To" value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} className={sel} /></div>}
-      <div className="flex flex-wrap gap-1.5">
-        <select aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)} className={sel}><option value="">All companies</option>{companies.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
-        <select aria-label="Shop" value={shop} onChange={(e) => setShop(e.target.value)} className={sel}><option value="">All shops</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        <select aria-label="Purchaser" value={buyer} onChange={(e) => setBuyer(e.target.value)} className={sel}><option value="">All purchasers</option>{buyers.map((b) => <option key={b} value={b}>{displayProfile(profiles[b])}</option>)}</select>
+      {period === "custom" && <div className="grid grid-cols-2 gap-2"><LedgerDatePicker label="From Date" value={from} max={to} today={today} onChange={(value) => { setFrom(value); setPeriod("custom"); }} /><LedgerDatePicker label="To Date" value={to} min={from} max={today} today={today} onChange={(value) => { setTo(value); setPeriod("custom"); }} /></div>}
+      <div className="grid grid-cols-3 gap-1.5">
+        <LedgerFilterSelect label="Supplier" title="Select Supplier" value={company} onChange={setCompany} options={companyOptions} />
+        <LedgerFilterSelect label="Shop" title="Select Shop" value={shop} onChange={setShop} options={[{ value: "", label: "All Shops" }, ...shops.map((s) => { const detail = shopDetails.find((record) => record.id === s.id); return { value: s.id, label: detail ? shopDisplayName(detail) : s.name, secondary: detail?.legal_name || detail?.name_en, search: [s.name, detail?.shop_code, detail?.name_ar].filter(Boolean).join(" ") }; })]} />
+        <LedgerFilterSelect label="Purchaser" title="Select Purchaser" value={buyer} onChange={setBuyer} searchable={buyers.length > 6} options={[{ value: "", label: "All Purchasers" }, ...buyers.map((b) => ({ value: b, label: displayProfile(profiles[b]) }))]} />
       </div>
       <div className="flex items-center gap-1.5">
         <div className="relative flex-1"><Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company, VAT no., invoice" className="h-9 rounded-full pl-8 text-xs" /></div>
