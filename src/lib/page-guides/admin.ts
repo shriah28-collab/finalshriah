@@ -29,7 +29,7 @@ export const ADMIN_GUIDES: PageGuide[] = [
     ] },
     { title: "Permissions", entries: [{ name: "Access", text: "Admins only." }] },
   ]),
-  g("/settings", "Settings", "Settings hub with expandable groups. Use the search box to find a setting.", [
+  g("/settings", "Settings", "Global preferences, notifications, protected data management, diagnostics and offline availability.", [
     { title: "Groups", entries: [
       { name: "Team / Roles & Permissions", text: "Shortcuts to Salesman Management, Team & Access and Rules By Ahsan." },
       { name: "Backup / Recycle Bin / Activity", text: "Backup Center, restore deleted records and the Activity Log." },
@@ -37,12 +37,12 @@ export const ADMIN_GUIDES: PageGuide[] = [
       { name: "Security / Logout", text: "Sign out." },
     ] },
   ]),
-  g("/backup-center", "Backup Center", "Export and restore ERP data.", [
+  g("/backup-center", "Backup Center", "Export supported records and validate recovery files; full recovery stays in Lovable Cloud.", [
     { title: "Features", entries: [
-      { name: "Full ERP Snapshot", text: "ZIP with Excel, per-table CSV, JSON and an attachment list." },
+      { name: "Convenience Record Export", text: "Listed record sources only; ZIP with Excel, CSV, configuration and attachment references. Not a complete backup." },
       { name: "Format & module exports", text: "Excel, CSV or JSON, for everything or for Finance, Warehouse, Shops, Users & Permissions, Reports or AI." },
       { name: "Attachment manifest", text: "A list of attachments only, not the files." },
-      { name: "Restore", text: "From .xlsx, .zip or .json after validation and confirmation. May overwrite current data and cannot be undone; the page reloads after." },
+      { name: "Restore", text: "Files can be inspected, but in-app restoration is locked pending isolated recovery verification. Use Lovable Cloud for full database recovery." },
       { name: "Auto-backup reminder", text: "Daily/Weekly/Monthly; a banner shows when a backup is overdue." },
       { name: "Clear history", text: "Clears the backup history list after confirming." },
     ] },
