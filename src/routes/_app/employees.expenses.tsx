@@ -21,6 +21,9 @@ import {
 import { AttachmentLightbox } from "@/components/attachment-lightbox";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { EmployeeExpenseCategoriesManager } from "@/components/employee-expense-categories-manager";
+import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
+import { Tags } from "lucide-react";
 import {
   computeWalletTotals, exportWalletExcel, exportWalletPDF, shareWalletWhatsApp,
   type WalletKind, type WalletRow,
@@ -28,6 +31,13 @@ import {
 
 export const Route = createFileRoute("/_app/employees/expenses")({
   component: AllEmployeeWalletPage,
+  head: () => ({ meta: [
+    { title: "Employee Wallet — Shriah ERP" },
+    { name: "description", content: "Review employee wallet entries and manage employee expense categories." },
+    { property: "og:title", content: "Employee Wallet — Shriah ERP" },
+    { property: "og:description", content: "Employee wallet entries and expense categories." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 type EmpRow = { id: string; name: string; shop_id: string | null; shop_name: string | null; user_id: string | null };
@@ -52,7 +62,9 @@ function presetRange(p: DatePreset): { from: string; to: string } {
 }
 
 function AllEmployeeWalletPage() {
-  const { isAdmin, isManager } = useUserAccess();
+  const { isAdmin, isManager, can } = useUserAccess();
+  const canManageCategories = (isAdmin || isManager) && (can("employees.expense_categories.create") || can("employees.expense_categories.edit") || can("employees.expense_categories.delete"));
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const { user } = useAuth();
   const qc = useQueryClient();
   const canView = isAdmin || isManager;
@@ -211,6 +223,7 @@ function AllEmployeeWalletPage() {
 
   return (
     <div className="mobile-page-stack animate-fade-in">
+      {canManageCategories && <ModuleSettingsSheet open={categoriesOpen} onOpenChange={setCategoriesOpen} title="Expense Categories"><EmployeeExpenseCategoriesManager /></ModuleSettingsSheet>}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-lg font-bold">Employee Wallet</h1>
@@ -231,6 +244,7 @@ function AllEmployeeWalletPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuLabel className="text-[10px]">Actions</DropdownMenuLabel>
+              {canManageCategories && <DropdownMenuItem onClick={() => setCategoriesOpen(true)}><Tags className="h-4 w-4" />Expense Categories</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => setShowFilters((v) => !v)}>
                 <SlidersHorizontal className="h-4 w-4" /> {showFilters ? "Hide filters" : "Filters"}
               </DropdownMenuItem>

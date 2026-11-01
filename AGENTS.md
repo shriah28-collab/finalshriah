@@ -1,5 +1,6 @@
 # Project rules
 
+- Module-specific settings use their existing editors inside module-local sheets (ZATCA stays in Invoice Settings); central Settings excludes them, and the editors retain existing storage and backend authorization to prevent duplicate configuration or permission systems.
 - Daily Report keeps date/shop state above its tab panels, queries stored business-date strings with user-scoped cache keys and paginated shop-scoped reads, and aggregates through the existing shop-summary helper — switching tabs cannot reset filters or introduce separate accounting rules.
 
 - Run both Vite build scripts with an explicit 8 GiB Node heap; the full server bundle exceeds the build environment's default 3 GiB limit, and a CLI heap flag overrides that inherited limit without changing application runtime behavior.

@@ -1,4 +1,7 @@
 import { FeatureHint } from "@/components/feature-hint";
+import { SalesDeliveryPermissionsPanel } from "@/components/sales-delivery-permissions-panel";
+import { StockValidationSection } from "@/components/wholesale/stock-validation-settings";
+import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { showPermissionWarning } from "@/lib/permission-warning";
@@ -89,6 +92,13 @@ export const Route = createFileRoute("/_app/store-admin")({
   }),
 
   component: StoreAdmin,
+  head: () => ({ meta: [
+    { title: "Wholesale — Shriah ERP" },
+    { name: "description", content: "Manage wholesale stock, sales, purchases and delivery settings." },
+    { property: "og:title", content: "Wholesale — Shriah ERP" },
+    { property: "og:description", content: "Wholesale stock, sales, purchases and delivery settings." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 
@@ -113,7 +123,8 @@ type Notif = { id: string; title: string; message: string | null; type: string; 
 function StoreAdmin() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { isSalesDelivery, can: rbaCan } = useUserAccess();
+  const { isSalesDelivery, isAdmin, can: rbaCan } = useUserAccess();
+  const [moduleSetting, setModuleSetting] = useState<"delivery" | "stock" | null>(null);
   // Rules By Ahsan: each Wholesale tab / menu item has its own permission (always true for old-system users).
   const TAB_KEY: Record<string, string> = {
     dashboard: "wholesale.dashboard.view", sales: "wholesale.sale.view", purchases: "wholesale.purchase.view",
@@ -190,6 +201,11 @@ function StoreAdmin() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-56 rounded-2xl p-1.5">
+        {isAdmin && <>
+          <DropdownMenuItem onSelect={() => setModuleSetting("delivery")}><Settings2 className="me-2 h-4 w-4" />Delivery &amp; Sales permissions</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setModuleSetting("stock")}><Package className="me-2 h-4 w-4" />Stock Validation</DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>}
         {menuOk("categories") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("categories")}>
           <Tag className="me-2 h-4 w-4" /> Category
@@ -369,6 +385,9 @@ function StoreAdmin() {
 
 
       <VyaparImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      {isAdmin && <ModuleSettingsSheet open={moduleSetting !== null} onOpenChange={(open) => { if (!open) setModuleSetting(null); }} title={moduleSetting === "delivery" ? "Delivery & Sales permissions" : "Stock Validation"}>
+        {moduleSetting === "delivery" ? <SalesDeliveryPermissionsPanel /> : <StockValidationSection />}
+      </ModuleSettingsSheet>}
       <WholesaleReportExportDialog open={reportExportOpen} onOpenChange={setReportExportOpen} />
       <TransactionDialog open={saleOpen} onOpenChange={setSaleOpen} kind="sale" initial={saleInitial} />
       <TransactionDialog open={purchaseOpen} onOpenChange={setPurchaseOpen} kind="purchase" />

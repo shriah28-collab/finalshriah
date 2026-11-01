@@ -32,12 +32,8 @@ export const ADMIN_GUIDES: PageGuide[] = [
   g("/settings", "Settings", "Settings hub with expandable groups. Use the search box to find a setting.", [
     { title: "Groups", entries: [
       { name: "Team / Roles & Permissions", text: "Shortcuts to Salesman Management, Team & Access and Rules By Ahsan." },
-      { name: "Delivery & Sales / Important Papers permissions", text: "Permission panels for those areas." },
-      { name: "ZATCA E-Invoicing", text: "E-invoicing setup." },
-      { name: "Stock Validation", text: "Block sales on low stock, or allow negative stock." },
       { name: "Backup / Recycle Bin / Activity", text: "Backup Center, restore deleted records and the Activity Log." },
       { name: "Notifications", text: "Push notifications and email recipients." },
-      { name: "Expense Categories, Theme, Language", text: "Theme and language apply immediately." },
       { name: "Security / Logout", text: "Sign out." },
     ] },
   ]),
