@@ -1,9 +1,9 @@
 # Roadmap
 
 ## Dynamic Shop Information in Tax Ledger PDF
-- [ ] Add independent visibility settings and template-compatible defaults.
-- [ ] Read selected/grouped shop identities from Centralized Shop Management; omit missing fields and warn in preview.
-- [ ] Verify toggles, shop isolation, templates, bilingual PDF and unchanged totals.
+- [x] Add independent visibility settings and template-compatible defaults.
+- [x] Read selected/grouped shop identities from Centralized Shop Management; omit missing fields and warn in preview.
+- [x] 78 Purchase Tax tests pass (12 new shop rules). Authenticated Aklas preview/download matches saved VAT/CR/mobile/address; VAT-off download omits only shop VAT, template reload retains toggles, missing legal-name warning links to Shop Management, Arabic and bilingual shop-group PDF visually verified. Net 6,869.57 + VAT 1,030.43 = SAR 7,900.00 unchanged. Build OK; temporary QA templates removed. Multi-shop isolation covered by fixtures (real verified rows currently all belong to Aklas).
 
 ## Tax Ledger PDF Smart Auto-Fit columns
 - [x] Replace horizontal column bands with measured proportional widths: nowrap identifiers/amounts, wrapping text, short PDF header labels, 10→9→8pt fonts, compact padding when tight.
