@@ -13,8 +13,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  Store, Plus, Trash2, Users, Tags, Layers, UserCog, Coins, Download, Palette, Moon, Sun,
-  ChevronRight, Wallet, Contact2, Search, X, LogOut, Archive, Languages, BookOpen, Calculator,
+  Store, Plus, Trash2, Users, UserCog, Coins, Download, Palette, Moon, Sun,
+  ChevronRight, Wallet, Search, X, LogOut, Archive, Languages, BookOpen, Calculator,
   Shield, Info, Check, Activity as ActivityIcon, ShieldCheck, Bell, Mail, FileText,
 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -27,15 +27,8 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { lazy, Suspense } from "react";
-import { CategoryManager } from "@/components/category-manager";
-import { CashierManager } from "@/components/cashier-manager";
-import { PartyManager } from "@/components/party-manager";
 import { UserManagementPanel } from "@/components/user-management-panel";
 import { NotificationRecipientsManager } from "@/components/notification-recipients-manager";
-import { EmployeeExpenseCategoriesManager } from "@/components/employee-expense-categories-manager";
-import { SalesDeliveryPermissionsPanel } from "@/components/sales-delivery-permissions-panel";
-import { VaultPermissionsPanel } from "@/components/vault-permissions-panel";
-import { ZatcaSettingsPanel } from "@/components/zatca-settings-panel";
 
 // Heavy / rarely-opened panels — load on demand to keep Settings TTI fast.
 const ThemesPanel = lazy(() => import("@/components/themes-panel").then(m => ({ default: m.ThemesPanel })));
@@ -47,6 +40,14 @@ import { cn } from "@/lib/utils";
 import { useI18n, useT, LANGUAGES, type Lang } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_app/settings")({
+  head: () => ({ meta: [
+    { title: "Settings — Shriah ERP" },
+    { name: "description", content: "Manage workspace access, notifications, backups and account security in Shriah ERP." },
+    { property: "og:title", content: "Settings — Shriah ERP" },
+    { property: "og:description", content: "Workspace access, notifications, backups and account security." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SettingsPage,
 });
 
@@ -63,11 +64,6 @@ const GROUPS: Group[] = [
       { key: "shop-management", labelKey: "Shop Management", icon: Store, descKey: "Central shop directory — create, edit, activate, deactivate and archive shops", render: () => <ShopManagementShortcut /> },
       { key: "team-management", labelKey: "Team", icon: Users, descKey: "Manage company users, permissions and responsibilities", render: () => <TeamManagementShortcut /> },
       { key: "team",      labelKey: "Roles & Permissions",    icon: ShieldCheck, descKey: "Members, roles, shops & per-page access", render: () => <TeamShortcut /> },
-      { key: "sales-delivery-perms", labelKey: "Roles & Permissions → Delivery & Sales", icon: ShieldCheck, descKey: "Price, discount, stock, credit, returns and other limits for Delivery & Sales users", render: () => <SalesDeliveryPermissionsPanel /> },
-      { key: "vault-perms", labelKey: "Roles & Permissions → Company Vault", icon: ShieldCheck, descKey: "Who can view, add, edit, delete, download and share company papers and transactions", render: () => <VaultPermissionsPanel /> },
-      { key: "zatca", labelKey: "ZATCA E-Invoicing", icon: ShieldCheck, descKey: "Business tax details and the FATOORA connection (sandbox / production)", render: () => <ZatcaSettingsPanel /> },
-      { key: "stock-validation", labelKey: "Stock Validation", icon: Layers, descKey: "Block sale on insufficient stock, or allow negative stock (soft warning only)", render: () => <StockValidationSection /> },
-      { key: "salesman-stock-request", labelKey: "Salesman Stock Request", icon: Layers, descKey: "Show or hide out-of-stock wholesale products in the salesman Stock → Request page", render: () => <SalesmanStockRequestSection /> },
       { key: "backup",    labelKey: "settings.backup",  icon: Download, descKey: "settings.backup.desc",  render: () => <BackupSection /> },
       { key: "recyclebin",labelKey: "settings.recycle", icon: Archive,  descKey: "settings.recycle.desc", render: () => <Suspense fallback={<LazyFallback />}><RecycleBin /></Suspense> },
       { key: "activity",  labelKey: "settings.activity",icon: ActivityIcon, descKey: "settings.activity.desc", render: () => <ActivityShortcut /> },
@@ -79,7 +75,6 @@ const GROUPS: Group[] = [
     items: [
       { key: "notifications", labelKey: "Push Notifications", icon: Bell, descKey: "Enable browser & mobile push alerts", render: () => <PushNotificationsSection /> },
       { key: "email-recipients", labelKey: "Email Notifications", icon: Mail, descKey: "Email addresses notified on new storefront orders", render: () => <NotificationRecipientsManager /> },
-      { key: "expense-cats", labelKey: "Expense Categories", icon: Wallet, descKey: "Categories employees pick when submitting expenses", render: () => <EmployeeExpenseCategoriesManager /> },
       // LEGACY (REMOVED): 80mm Invoice Maker, Invoice Designer, and Default Invoice Format
       // entries were deleted. Wholesale now uses Invoice V2 and 80mm by AM only.
       { key: "security", labelKey: "settings.security", icon: Shield,     descKey: "settings.security.desc", render: () => <SecuritySection /> },
@@ -1046,143 +1041,6 @@ function InvoiceFormatSection() {
             <RadioGroupItem value={v} id={`def-${v}`} />
             <div className="flex-1 text-sm font-medium">{INVOICE_FORMAT_LABELS[v]}</div>
             {fmt === v && <Check className="h-4 w-4 text-primary" />}
-          </Label>
-        ))}
-      </RadioGroup>
-    </div>
-  );
-}
-
-function StockValidationSection() {
-  const qc = useQueryClient();
-  const [saving, setSaving] = useState(false);
-  const { data: mode } = useQuery({
-    queryKey: ["app_settings", "stock_validation_mode"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("app_settings")
-        .select("stock_validation_mode")
-        .eq("id", 1)
-        .single();
-      return ((data as any)?.stock_validation_mode as "allow_negative" | "block") ?? "allow_negative";
-    },
-  });
-  const value = mode ?? "allow_negative";
-
-  const change = async (v: "allow_negative" | "block") => {
-    if (v === value) return;
-    setSaving(true);
-    const { error } = await supabase
-      .from("app_settings")
-      .update({ stock_validation_mode: v } as any)
-      .eq("id", 1);
-    setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Stock validation updated");
-    qc.invalidateQueries({ queryKey: ["app_settings", "stock_validation_mode"] });
-    qc.invalidateQueries({ queryKey: ["app_settings"] });
-  };
-
-  const options: { v: "allow_negative" | "block"; title: string; desc: string }[] = [
-    {
-      v: "allow_negative",
-      title: "Allow Negative Stock (Soft Warning Only)",
-      desc: "Wholesale sales can be completed even when stock is 0 or negative. A warning is shown but nothing is blocked.",
-    },
-    {
-      v: "block",
-      title: "Block Sale When Stock Is Insufficient",
-      desc: "Wholesale sale creation is blocked when requested quantity exceeds available stock.",
-    },
-  ];
-
-  return (
-    <div className="space-y-3 p-3">
-      <p className="text-xs text-muted-foreground">
-        Controls what happens in <b>Wholesale → New Sale</b> when the requested quantity is greater than the
-        available stock. Applies immediately across the app.
-      </p>
-      <RadioGroup value={value} onValueChange={(v) => change(v as any)} className="gap-2">
-        {options.map((o) => (
-          <Label
-            key={o.v}
-            htmlFor={`stkval-${o.v}`}
-            className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition",
-              value === o.v ? "border-primary bg-primary/5" : "border-border hover:bg-accent/40",
-              saving && "opacity-70",
-            )}
-          >
-            <RadioGroupItem value={o.v} id={`stkval-${o.v}`} className="mt-0.5" />
-            <div className="flex-1">
-              <div className="text-sm font-medium">{o.title}</div>
-              <div className="mt-0.5 text-[11.5px] text-muted-foreground">{o.desc}</div>
-            </div>
-            {value === o.v && <Check className="mt-1 h-4 w-4 text-primary" />}
-          </Label>
-        ))}
-      </RadioGroup>
-    </div>
-  );
-}
-
-function SalesmanStockRequestSection() {
-  const qc = useQueryClient();
-  const [saving, setSaving] = useState(false);
-  const { data: showOos } = useQuery({
-    queryKey: ["app_settings", "salesman_request_show_oos"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("app_settings")
-        .select("salesman_request_show_oos" as any)
-        .eq("id", 1)
-        .single();
-      const v = (data as any)?.salesman_request_show_oos;
-      return v === undefined || v === null ? true : Boolean(v);
-    },
-  });
-  const value = showOos ?? true;
-
-  const change = async (v: boolean) => {
-    if (v === value) return;
-    setSaving(true);
-    const { error } = await supabase
-      .from("app_settings")
-      .update({ salesman_request_show_oos: v } as any)
-      .eq("id", 1);
-    setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Salesman stock request updated");
-    qc.invalidateQueries({ queryKey: ["app_settings", "salesman_request_show_oos"] });
-  };
-
-  const options: { v: boolean; title: string; desc: string }[] = [
-    { v: true, title: "Show Out of Stock Products (with badge)", desc: "Salesmen see all wholesale products in Stock → Request. Zero-stock items appear with an Out of Stock badge and cannot be added." },
-    { v: false, title: "Hide Out of Stock Products", desc: "Wholesale products with zero or negative stock are hidden from the salesman Stock → Request page." },
-  ];
-
-  return (
-    <div className="space-y-3 p-3">
-      <p className="text-xs text-muted-foreground">
-        Controls whether out-of-stock wholesale products are visible on <b>Salesman → Stock → Request</b>.
-      </p>
-      <RadioGroup value={String(value)} onValueChange={(v) => change(v === "true")} className="gap-2">
-        {options.map((o) => (
-          <Label
-            key={String(o.v)}
-            htmlFor={`smoos-${o.v}`}
-            className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition",
-              value === o.v ? "border-primary bg-primary/5" : "border-border hover:bg-accent/40",
-              saving && "opacity-70",
-            )}
-          >
-            <RadioGroupItem value={String(o.v)} id={`smoos-${o.v}`} className="mt-0.5" />
-            <div className="flex-1">
-              <div className="text-sm font-medium">{o.title}</div>
-              <div className="mt-0.5 text-[11.5px] text-muted-foreground">{o.desc}</div>
-            </div>
-            {value === o.v && <Check className="mt-1 h-4 w-4 text-primary" />}
           </Label>
         ))}
       </RadioGroup>

@@ -1,4 +1,4 @@
-// Settings → Company Vault permissions: which roles can do what. Admins always have full access.
+// Company Vault permissions: which roles can do what. Admins always have full access.
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";

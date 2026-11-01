@@ -26,6 +26,8 @@ import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
 import { ActionDialog, AddVaultDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
 import { DocumentDetailSheet, PreviewOverlay, StatusBadge, downloadVersion, shareVersion } from "@/components/vault/vault-detail";
 import { VaultShareHost, requestVaultShare } from "@/components/vault/vault-share";
+import { VaultPermissionsPanel } from "@/components/vault-permissions-panel";
+import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
 
 export const Route = createFileRoute("/_app/company-vault")({
   head: () => ({
@@ -67,6 +69,7 @@ function CompanyVaultPage() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [txnView, setTxnView] = useState<VaultTxn | null>(null);
   const [manage, setManage] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [openTxn, setOpenTxn] = useState<string | null>(null);
@@ -242,12 +245,14 @@ function CompanyVaultPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 pb-32 sm:px-5 animate-in fade-in-0 duration-300">
+      {perm.isAdmin && <ModuleSettingsSheet open={permissionsOpen} onOpenChange={setPermissionsOpen} title="Company Vault permissions"><VaultPermissionsPanel /></ModuleSettingsSheet>}
       <div className="mb-2 flex items-start justify-between gap-3 px-1">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Company Vault</h1>
           <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">Important papers, expiry tracking and occasional payments.</p>
         </div>
         <div className="flex shrink-0 gap-2">
+          {perm.isAdmin && <Button variant="outline" size="icon" className="rounded-full" aria-label="Company Vault permissions" title="Company Vault permissions" onClick={() => setPermissionsOpen(true)}><ShieldCheck className="h-4 w-4" /></Button>}
           {can("manage_categories") && (
             <Button variant="outline" size="icon" className="rounded-full" onClick={() => setManage(true)} aria-label="Categories"><FolderCog className="h-4 w-4" /></Button>
           )}
