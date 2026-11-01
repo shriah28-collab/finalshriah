@@ -62,6 +62,57 @@ export type Database = {
         }
         Relationships: []
       }
+      app_admin_operation_attempts: {
+        Row: {
+          failed_count: number
+          last_failed_at: string | null
+          locked_until: string | null
+          user_id: string
+        }
+        Insert: {
+          failed_count?: number
+          last_failed_at?: string | null
+          locked_until?: string | null
+          user_id: string
+        }
+        Update: {
+          failed_count?: number
+          last_failed_at?: string | null
+          locked_until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      app_operation_audit: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json
+          id: string
+          module: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json
+          id?: string
+          module: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          module?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           cf_require_attachment: boolean
@@ -74,6 +125,7 @@ export type Database = {
           opening_stock_value: number
           opening_supplier_payable: number
           opening_warehouse_balance: number
+          presentation_preferences: Json
           sales_delivery_permissions: Json
           salesman_request_show_oos: boolean
           stock_validation_mode: string
@@ -91,6 +143,7 @@ export type Database = {
           opening_stock_value?: number
           opening_supplier_payable?: number
           opening_warehouse_balance?: number
+          presentation_preferences?: Json
           sales_delivery_permissions?: Json
           salesman_request_show_oos?: boolean
           stock_validation_mode?: string
@@ -108,11 +161,30 @@ export type Database = {
           opening_stock_value?: number
           opening_supplier_payable?: number
           opening_warehouse_balance?: number
+          presentation_preferences?: Json
           sales_delivery_permissions?: Json
           salesman_request_show_oos?: boolean
           stock_validation_mode?: string
           store_whatsapp?: string | null
           vault_permissions?: Json
+        }
+        Relationships: []
+      }
+      app_user_preferences: {
+        Row: {
+          preferences: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          preferences?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          preferences?: Json
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
