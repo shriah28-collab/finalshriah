@@ -74,15 +74,16 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   // mid-word (shaped glyph widths differ from logical characters). Pre-wrap any cell
   // containing Arabic at real measured word boundaries so words always stay whole.
   // didParseCell runs before column widths resolve, so the planned widths are passed in.
-  const shapeCell = (data: { column: { index: number }; cell: { text: string[]; styles: { halign?: string; fontSize?: number; overflow?: string; cellPadding?: number | { left?: number; right?: number } } } }, widths?: number[]) => {
-    if (!data.cell.text.some(hasArabic)) return;
-    data.cell.styles.halign = "right";
+  const shapeCell = (data: CellHookData, widths?: number[]) => {
+    const cell = data.cell;
+    if (!cell.text.some(hasArabic)) return;
+    cell.styles.halign = "right";
     // autoTable measures unshaped Arabic (wider than the rendered shaped glyphs) and
     // would re-wrap our lines mid-word, so pre-wrapped cells must not be re-wrapped.
-    data.cell.styles.overflow = "hidden";
+    cell.styles.overflow = "hidden";
     const w = widths?.[data.column.index];
     if (typeof w !== "number" || w <= 0) return;
-    const cp = data.cell.styles.cellPadding;
+    const cp = cell.styles.cellPadding as number | { left?: number; right?: number } | undefined;
     const pad = (typeof cp === "number" ? cp * 2 : (cp?.left ?? 1.8) + (cp?.right ?? 1.8)) + 0.6;
     const available = w - pad;
     doc.setFont("Report", "normal"); doc.setFontSize(data.cell.styles.fontSize || size);
