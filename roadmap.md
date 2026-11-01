@@ -1,5 +1,13 @@
 # Roadmap
 
+## Global Settings V2
+- [ ] Inspect existing preferences, notifications, backups, recycle/audit, diagnostics, offline and deletion dependencies; define supported scope and platform limitations.
+- [ ] Upgrade grouped Settings navigation and persistent general/user appearance preferences, preserving module-local configuration and accounting.
+- [ ] Integrate existing notification center, trusted audit and actual service diagnostics with honest configured/unavailable states.
+- [ ] Repair supported recycle/recovery controls; implement safe scoped deletion only after dependency preview, fresh backend password verification and protected-record checks.
+- [ ] Add controlled offline support with explicit module capabilities, safe synchronization identifiers and revoked/deleted-data protections.
+- [ ] Validate rules, permissions and real user flows without deleting production records; recovery/deletion certification requires an isolated realistic test environment and verified backup.
+
 ## Module-specific Settings cleanup
 - [x] Remove all six central entries, their editor imports, stock-setting implementations and outdated Settings guide references; reuse existing editors once in their modules.
 - [x] Module-local sheets: Wholesale More → Delivery & Sales permissions / Stock Validation; Company Vault shield; Salesman Management settings icon; Employee Wallet More → Expense Categories. ZATCA remains Invoice Settings → ZATCA / FATOORA. Directory no longer auto-skips the stock-request settings with one salesman.
