@@ -1,12 +1,15 @@
 # Roadmap
 
 ## Global Settings V2
-- [ ] Inspect existing preferences, notifications, backups, recycle/audit, diagnostics, offline and deletion dependencies; define supported scope and platform limitations.
-- [ ] Upgrade grouped Settings navigation and persistent general/user appearance preferences, preserving module-local configuration and accounting.
-- [ ] Integrate existing notification center, trusted audit and actual service diagnostics with honest configured/unavailable states.
-- [ ] Repair supported recycle/recovery controls; implement safe scoped deletion only after dependency preview, fresh backend password verification and protected-record checks.
-- [ ] Add controlled offline support with explicit module capabilities, safe synchronization identifiers and revoked/deleted-data protections.
-- [ ] Validate rules, permissions and real user flows without deleting production records; recovery/deletion certification requires an isolated realistic test environment and verified backup.
+- [x] Inspect preferences, notifications, recovery, recycle/audit, offline and live foreign-key dependencies; full Cloud recovery is platform-managed with storage files excluded.
+- [x] Nine-section navigation, compact mobile selector, database-persisted global presentation defaults and owner-scoped appearance/notification/offline preferences; global display name, permitted landing fallback, language, sidebar and shared table density integrated without accounting changes.
+- [x] Reuse order notification history/read controls and recipient editor; secure email tests and audit delivery around authenticated trusted events, claim each event/recipient once, fix native token field/errors and remove token prefixes from diagnostics. Trigger-written operation audit with names/search/module/result/UTC-date filters; real session/database/device/email evidence and explicit unavailable diagnostics.
+- [x] Repair JSON envelope validation and fail exports on missing source reads; block best-effort restore and generic purge; remove page-visit retention deletion. Paginate recycle reads with user-scoped keys; protected module-count preview performs no deletion.
+- [x] Generate preview-guarded offline worker for public non-sensitive offline workspace/assets only; preserve Firebase Messaging, scope cleanup, no private data or financial write queue. Published behavior remains unverified.
+- [x] 131 tests passed. Signed-in general save/reload/restoration, dark preview/save/reload/light restoration, unsaved-section warning, actual health checks, trusted audit, non-mutating recycle, locked Price Compare count preview and uploaded JSON record preview verified. Signed-out email/audit send both rejected 401. Fresh 384×714 layout has no overflow; no runtime errors. No business records deleted/restored; test preference values restored.
+- [ ] Full restore, password-confirmed deletion/rate-limit execution and recoverability certification — BLOCKED: no verified full backup or isolated realistic test environment. Execution is locked; private rate-limit storage prepared, but password verification/deletion endpoints are deliberately not exposed or claimed implemented.
+- [ ] Offline cached business reads/queued edits/sync-conflict certification — BLOCKED: no safely approved non-financial editable workflow or isolated published test environment. Only public offline workspace/assets are supported; no transaction synchronization is claimed.
+- [ ] Expanded security/backup/system notification subscriptions, global format propagation to remaining pages, cross-user denial matrix and physical push delivery — BLOCKED: missing trusted event coverage, isolated multi-account verification/device evidence. Current UI explicitly identifies unconnected notification categories; formatting applies to Settings/audit presentation only.
 
 ## Module-specific Settings cleanup
 - [x] Remove all six central entries, their editor imports, stock-setting implementations and outdated Settings guide references; reuse existing editors once in their modules.
