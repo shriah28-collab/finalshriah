@@ -1,5 +1,10 @@
 # Roadmap
 
+## Dynamic Shop Information in Tax Ledger PDF
+- [ ] Add independent visibility settings and template-compatible defaults.
+- [ ] Read selected/grouped shop identities from Centralized Shop Management; omit missing fields and warn in preview.
+- [ ] Verify toggles, shop isolation, templates, bilingual PDF and unchanged totals.
+
 ## Tax Ledger PDF Smart Auto-Fit columns
 - [x] Replace horizontal column bands with measured proportional widths: nowrap identifiers/amounts, wrapping text, short PDF header labels, 10→9→8pt fonts, compact padding when tight.
 - [x] Auto orientation picks portrait/landscape by measured fit (manual choice never overridden); A3 Landscape recommendation with one-click switch; compact multi-line transaction layout when even A3 cannot fit legibly; live overflow warning in the builder; preview renders the exact generated PDF.
