@@ -70,9 +70,29 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     }
     y += 1.5;
   };
-  // jsPDF shapes Arabic natively; cells only need right alignment when they contain Arabic.
-  const shapeCell = (data: { cell: { text: string[]; styles: { halign?: string } } }) => {
-    if (data.cell.text.some(hasArabic)) data.cell.styles.halign = "right";
+  // jsPDF shapes Arabic natively, but autoTable's own wrapper can break Arabic words
+  // mid-word (shaped glyph widths differ from logical characters). Pre-wrap any cell
+  // containing Arabic at real measured word boundaries so words always stay whole.
+  const shapeCell = (data: { cell: { text: string[]; styles: { halign?: string; cellWidth?: number | string; fontSize?: number; cellPadding?: number | { left?: number; right?: number } } } }) => {
+    if (!data.cell.text.some(hasArabic)) return;
+    data.cell.styles.halign = "right";
+    const w = data.cell.styles.cellWidth;
+    if (typeof w !== "number" || w <= 0) return;
+    const cp = data.cell.styles.cellPadding;
+    const pad = (typeof cp === "number" ? cp * 2 : (cp?.left ?? 1.8) + (cp?.right ?? 1.8)) + 0.6;
+    const available = w - pad;
+    doc.setFont("Report", "normal"); doc.setFontSize(data.cell.styles.fontSize || size);
+    const wrapped: string[] = [];
+    for (const line of data.cell.text) {
+      let current = "";
+      for (const word of line.split(/\s+/).filter(Boolean)) {
+        const candidate = current ? `${current} ${word}` : word;
+        if (!current || doc.getTextWidth(candidate) <= available) current = candidate;
+        else { wrapped.push(current); current = word; }
+      }
+      if (current) wrapped.push(current);
+    }
+    data.cell.text = wrapped;
   };
   const table = (head: string[], body: RowInput[], widths?: number[], numeric: number[] = [], tableFont = size, compact = config.spacing === "compact") => {
     const columnStyles: Record<number, { cellWidth?: number; halign?: "right" | "left" }> = {};
