@@ -54,7 +54,22 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     const lines: string[] = doc.splitTextToSize(value, pageWidth() - 28);
     for (const line of lines) { room(fontSize * 0.4 + 2); const ar = hasArabic(line); doc.text(line, ar || rtl ? pageWidth() - 14 : 14, y, { align: ar || rtl ? "right" : "left" }); y += fontSize * 0.4; } y += 1.5;
   };
-  const section = (en: string, ar: string) => { room(20); y += 1; text(tr(en, ar), 13, PRINT.green); };
+  const section = (en: string, ar: string) => { room(20); y += 1; text(tri(en, ar), 13, PRINT.green); };
+  // Bilingual header block: English column on the left (LTR), Arabic column on the right (RTL).
+  const twoColumn = (left: string[], right: string[], fs = size) => {
+    const half = (pageWidth() - 28) / 2 - 6;
+    doc.setFontSize(fs); doc.setTextColor(PRINT.ink);
+    const L = left.filter(Boolean).flatMap(v => doc.splitTextToSize(v, half) as string[]);
+    const R = right.filter(Boolean).flatMap(v => doc.splitTextToSize(v, half) as string[]);
+    const n = Math.max(L.length, R.length);
+    room(n * fs * 0.4 + 3);
+    for (let i = 0; i < n; i++) {
+      if (L[i]) doc.text(L[i], 14, y, { align: "left" });
+      if (R[i]) doc.text(R[i], pageWidth() - 14, y, { align: "right" });
+      y += fs * 0.4;
+    }
+    y += 1.5;
+  };
   // jsPDF shapes Arabic natively; cells only need right alignment when they contain Arabic.
   const shapeCell = (data: { cell: { text: string[]; styles: { halign?: string } } }) => {
     if (data.cell.text.some(hasArabic)) data.cell.styles.halign = "right";
