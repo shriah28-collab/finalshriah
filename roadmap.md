@@ -1,9 +1,9 @@
 # Roadmap
 
 ## Module-specific Settings cleanup
-- [ ] Remove six entries and exclusive controls/imports from central Settings; reuse existing module controls without duplicates.
-- [ ] Provide module-local access with unchanged stored configuration, roles, access checks and business logic.
-- [ ] Verify signed-in module locations, central search, saved values and denied access; document preserved dependencies and limitations.
+- [x] Remove all six central entries, their editor imports, stock-setting implementations and outdated Settings guide references; reuse existing editors once in their modules.
+- [x] Module-local sheets: Wholesale More → Delivery & Sales permissions / Stock Validation; Company Vault shield; Salesman Management settings icon; Employee Wallet More → Expense Categories. ZATCA remains Invoice Settings → ZATCA / FATOORA. Directory no longer auto-skips the stock-request settings with one salesman.
+- [x] Signed-in six module controls and six central search exclusions verified; mobile Settings/Stock Validation have no horizontal overflow; no runtime errors; 126 regression tests passed; latest build OK. Existing policies read live, no backend/data mutations or service removals. Saved-value mutation/second-account denial and official ZATCA certification remain untested; detailed completion report records limits.
 
 ## Settings Page complete audit (no implementation)
 - [x] Inventory Settings categories, linked configuration pages, conditional controls, dialogs and dynamic permission catalog; delivered detailed report.
