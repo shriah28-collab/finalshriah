@@ -1297,15 +1297,21 @@ export type Database = {
           completed_at: string | null
           created_at: string
           error: string | null
+          error_code: string | null
+          error_status: number | null
+          first_failed_at: string | null
           id: number
+          last_attempt_at: string | null
           lease_id: string | null
           next_attempt_at: string
           operation: string
           record_id: string
           source_table: string
+          spreadsheet_id: string | null
           status: string
           transaction_number: string | null
           user_id: string
+          worksheet_name: string | null
         }
         Insert: {
           attempts?: number
@@ -1313,15 +1319,21 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           error?: string | null
+          error_code?: string | null
+          error_status?: number | null
+          first_failed_at?: string | null
           id?: never
+          last_attempt_at?: string | null
           lease_id?: string | null
           next_attempt_at?: string
           operation: string
           record_id: string
           source_table: string
+          spreadsheet_id?: string | null
           status?: string
           transaction_number?: string | null
           user_id: string
+          worksheet_name?: string | null
         }
         Update: {
           attempts?: number
@@ -1329,15 +1341,21 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           error?: string | null
+          error_code?: string | null
+          error_status?: number | null
+          first_failed_at?: string | null
           id?: never
+          last_attempt_at?: string | null
           lease_id?: string | null
           next_attempt_at?: string
           operation?: string
           record_id?: string
           source_table?: string
+          spreadsheet_id?: string | null
           status?: string
           transaction_number?: string | null
           user_id?: string
+          worksheet_name?: string | null
         }
         Relationships: [
           {
@@ -9687,13 +9705,16 @@ export type Database = {
       }
       gs_finish: {
         Args: {
+          _code?: string
           _error: string
           _lease: string
           _next: string
           _ok: boolean
           _reconnect: boolean
           _retry: boolean
+          _status?: number
           _user: string
+          _worksheet?: string
         }
         Returns: undefined
       }

@@ -92,7 +92,7 @@ export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   return {id,title:metadata.title};
 });
 
-export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({action:z.enum(['pause','resume','initial','retry','disconnect']),jobId:z.number().int().positive().optional()}).parse(input)).handler(async ({context,data}) => {
+export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({action:z.enum(['pause','resume','initial','retry','retry_all','disconnect']),jobId:z.number().int().positive().optional()}).parse(input)).handler(async ({context,data}) => {
   await requireAdmin(context.supabase,context.userId);
   const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
   if (data.action==='disconnect') {

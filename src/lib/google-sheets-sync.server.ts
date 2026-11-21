@@ -9,6 +9,18 @@ export const GATEWAY_BASE_URL = 'https://connector-gateway.lovable.dev';
 export class SheetsError extends Error {
   constructor(message: string, public status: number, public retryAfter: string | null = null, public reconnect = false) { super(message); }
 }
+/** Convert any thrown value (Sheets, database or runtime) into a failure with its real reason. */
+export function toSyncFailure(error: unknown): SheetsError & { code?: string } {
+  if (error instanceof SheetsError) return error;
+  const e = (error ?? {}) as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown; status?: unknown; name?: unknown };
+  const parts = [typeof e.message === 'string' && e.message ? e.message : null, typeof e.details === 'string' && e.details ? `Details: ${e.details}` : null, typeof e.hint === 'string' && e.hint ? `Hint: ${e.hint}` : null].filter(Boolean);
+  const code = typeof e.code === 'string' && e.code ? e.code : (e.name === 'TimeoutError' ? 'timeout' : undefined);
+  const prefix = code && /^[0-9A-Z]{5}$/.test(code) ? 'Database error' : e.name === 'TimeoutError' ? 'Google Sheets request timed out' : 'Synchronization error';
+  const message = parts.length ? `${prefix}${code ? ` (${code})` : ''}: ${parts.join(' ')}` : `${prefix}: ${typeof error === 'string' ? error : JSON.stringify(error) ?? 'unknown error'}`;
+  const failure = new SheetsError(message, typeof e.status === 'number' ? e.status : 0) as SheetsError & { code?: string };
+  if (code) failure.code = code;
+  return failure;
+}
 export async function sheetsCall(userId: string, path: string, body?: Record<string, unknown>) {
   const key = await getConnectionKeyForUser(userId, 'google_sheets');
   if (!key) throw new SheetsError('Connect your Google account before synchronization.', 401, null, true);
@@ -100,10 +112,10 @@ export async function processGoogleSheetsBatch() {
     if (finished.error) throw finished.error;
     return { processed: jobs.length, state: 'successful' };
   } catch (error) {
-    const failure = error instanceof SheetsError ? error : new SheetsError(error instanceof Error ? error.message : 'Temporary synchronization failure.', 0);
+    const failure = toSyncFailure(error);
     const attempts = Math.max(...jobs.map(job => job.attempts), 1);
     const plan = retryPlan(failure.status, attempts, failure.retryAfter);
-    const result = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: false, _error: failure.message, _retry: plan.retryable && !failure.reconnect, _next: plan.nextAttemptAt, _reconnect: failure.reconnect });
+    const result = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: false, _error: failure.message, _retry: plan.retryable && !failure.reconnect, _next: plan.nextAttemptAt, _reconnect: failure.reconnect, ...(failure.status ? { _status: failure.status } : {}), ...(failure.code ? { _code: failure.code } : {}), ...(source ? { _worksheet: source.title } : {}) });
     if (result.error) throw result.error;
     return { processed: 0, state: 'failed' };
   }
