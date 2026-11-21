@@ -10,6 +10,27 @@ const range = (sheetId: number, row: number, endRow: number, col = 0, endCol = 1
 // Google formatting roles are isolated from the ERP theme and never change workbook-wide settings.
 const palette = { ink: { red: 0.08, green: 0.15, blue: 0.18 }, brand: { red: 0.04, green: 0.4, blue: 0.34 }, paper: { red: 1, green: 1, blue: 1 }, muted: { red: 0.91, green: 0.96, blue: 0.94 }, stripe: { red: 0.96, green: 0.98, blue: 0.99 }, border: { red: 0.78, green: 0.83, blue: 0.85 } };
 
+/** Presentation-only A4:L7 panel; existing values, merges and validations stay in place. */
+export function shopReportFilterRequests(sheetId: number): Record<string, unknown>[] {
+  const requests: Record<string, unknown>[] = [
+    { repeatCell: { range: range(sheetId, 3, 6), cell: { userEnteredFormat: { backgroundColor: palette.muted, verticalAlignment: 'MIDDLE', textFormat: { fontFamily: 'Arial', fontSize: 10, foregroundColor: palette.ink }, wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.verticalAlignment,userEnteredFormat.textFormat,userEnteredFormat.wrapStrategy' } },
+    update(sheetId, 3, 0, [['REPORT FILTERS']]),
+    { repeatCell: { range: range(sheetId, 3, 4), cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 9, foregroundColor: palette.brand } } }, fields: 'userEnteredFormat.textFormat' } },
+    { updateBorders: { range: range(sheetId, 3, 6), top: { style: 'SOLID', color: palette.border }, bottom: { style: 'SOLID', color: palette.border }, left: { style: 'SOLID', color: palette.border }, right: { style: 'SOLID', color: palette.border } } },
+  ];
+  for (const [row, col, label] of [[4, 0, 'SHOP NAME'], [4, 3, 'CASHIER NAME'], [4, 6, 'DATE PRESET'], [5, 0, 'DATE FROM'], [5, 3, 'DATE TO']] as const) {
+    requests.push(update(sheetId, row, col, [[label]]), { repeatCell: { range: range(sheetId, row, row + 1, col, col + 1), cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 9, foregroundColor: palette.ink }, horizontalAlignment: 'LEFT' } }, fields: 'userEnteredFormat.textFormat,userEnteredFormat.horizontalAlignment' } });
+  }
+  for (const [row, col] of [[4, 1], [4, 4], [4, 7], [5, 1], [5, 4]] as const) {
+    const control = range(sheetId, row, row + 1, col, col + 2);
+    const border = { style: 'SOLID', color: palette.border };
+    requests.push({ repeatCell: { range: control, cell: { userEnteredFormat: { backgroundColor: palette.paper, horizontalAlignment: 'LEFT', textFormat: { fontFamily: 'Arial', fontSize: 10, bold: false, foregroundColor: palette.ink } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.horizontalAlignment,userEnteredFormat.textFormat' } }, { updateBorders: { range: control, top: border, bottom: border, left: border, right: border } });
+    if (row === 5) requests.push({ repeatCell: { range: control, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'dd mmm yyyy' } } }, fields: 'userEnteredFormat.numberFormat' } });
+  }
+  for (const [start, end, height] of [[3, 4, 24], [4, 6, 40], [6, 7, 12]] as const) requests.push({ updateDimensionProperties: { range: { sheetId, dimension: 'ROWS', startIndex: start, endIndex: end }, properties: { pixelSize: height }, fields: 'pixelSize' } });
+  return requests;
+}
+
 async function ensureLayout(userId: string, id: string): Promise<Layout> {
   const meta = await sheetsCall(userId, `/v4/spreadsheets/${id}?fields=sheets(properties,developerMetadata)`);
   type Sheet = { properties: { sheetId: number; title: string }; developerMetadata?: { metadataKey: string; metadataValue: string }[] };
@@ -80,7 +101,7 @@ export async function writeShopDailyReport(userId: string, id: string, snapshot:
   requests.push({ setDataValidation: { range: range(layout.report, 4, 5, 7, 8), rule: { condition: { type: 'ONE_OF_LIST', values: ['Today', 'Yesterday', 'This Month', 'Last Month', 'Custom Date'].map(userEnteredValue => ({ userEnteredValue })) }, strict: true, showCustomUi: true } } });
   requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 3, endColumnIndex: 12 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '#,##0.00;[Red]-#,##0.00' }, horizontalAlignment: 'RIGHT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
   requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 2, endColumnIndex: 3 }, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
-  for (const col of [1, 4]) requests.push({ repeatCell: { range: range(layout.report, 5, 6, col, col + 1), cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
+  requests.push(...shopReportFilterRequests(layout.report));
   requests.push({ updateCells: { start: { sheetId: layout.report, rowIndex: 8, columnIndex: 0 }, rows: [{ values: [{ userEnteredValue: { formulaValue: shopReportFormula(layout.dataTitle, delta.endRow) } }] }], fields: 'userEnteredValue' } });
   await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests });
   const read = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${layout.dataTitle}'!A1:O${delta.endRow}?valueRenderOption=UNFORMATTED_VALUE`);

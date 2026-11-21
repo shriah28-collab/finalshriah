@@ -1,5 +1,11 @@
 # Roadmap
 
+## Google Sheets report filter panel
+- [x] Inspected live worksheet sheet 506494587, merged controls and validations. Styling limited to A4:L7; anchors B5/E5/H5/B6/E6 and all shared column widths remain unchanged.
+- [x] Applied REPORT FILTERS title, pale green panel, small bold uppercase labels, white bordered controls, 24px title/40px filter rows/12px table gap and dd mmm yyyy filter dates. Future report writes reuse the presentation-only request helper; no database, ERP or sync logic changes.
+- [x] Real Google readback proves existing green header, timestamp row, transaction headers, A9 formula, merges, named ranges, control values and validation unchanged. Exact Shop + Cashier + 05 Oct 2026 filter returns original totals 10000,5000,4000,500,100,-600,0,0,0; repeated styling preserves results; original selections restored. All 22 report/queue/accounting regression tests passed.
+- [ ] Publish filter formatting persistence — BLOCKED: current request did not ask to publish this new styling update. The existing Google sheet is styled and verified now; publishing the updated writer is needed to guarantee the new date format survives future background syncs.
+
 ## Shop report borders and automatic incremental synchronization
 - [x] Existing spreadsheet and report sheet 506494587 preserved. Real Google readback confirms 1px borders on all four cell edges, two idempotent conditional rules for stripes/Grand Total, and red negative-number formatting. Filter cells unchanged; repeated snapshot writes change zero grouped rows.
 - [x] Incremental stable helper slots clear removed/duplicate groups and write only changed groups. Database enqueue wakes a fixed authenticated event callback through one-use hashed 30-second tickets; owner-scoped claims retain leases/history and existing exponential-backoff minute callback. A separate bounded retry schedule was rejected by platform tools; no extra recurring schedule was added.
