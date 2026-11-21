@@ -589,6 +589,13 @@
       "when": 1795256049196,
       "tag": "0083_scope_selected_table_and_attachment_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1795256886000,
+      "tag": "0084_restrict_selected_definer_functions",
+      "breakpoints": true
     }
   ]
 }
