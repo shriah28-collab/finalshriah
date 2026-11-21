@@ -2342,8 +2342,57 @@ export type Database = {
         }
         Relationships: []
       }
+      pos_payment_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string
+          customer_id: string
+          id: string
+          note: string
+          payment_id: string
+          receipt_amount: number
+          receipt_date: string
+          reversal_note: string | null
+          reversed_at: string | null
+          reversed_by: string | null
+          sale_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by: string
+          customer_id: string
+          id: string
+          note: string
+          payment_id: string
+          receipt_amount: number
+          receipt_date: string
+          reversal_note?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          sale_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string
+          customer_id?: string
+          id?: string
+          note?: string
+          payment_id?: string
+          receipt_amount?: number
+          receipt_date?: string
+          reversal_note?: string | null
+          reversed_at?: string | null
+          reversed_by?: string | null
+          sale_id?: string
+        }
+        Relationships: []
+      }
       pos_payments: {
         Row: {
+          allocated_amount: number
           amount: number
           created_at: string
           created_by: string | null
@@ -2357,6 +2406,7 @@ export type Database = {
           wh_expense_id: string | null
         }
         Insert: {
+          allocated_amount?: number
           amount: number
           created_at?: string
           created_by?: string | null
@@ -2370,6 +2420,7 @@ export type Database = {
           wh_expense_id?: string | null
         }
         Update: {
+          allocated_amount?: number
           amount?: number
           created_at?: string
           created_by?: string | null
@@ -10160,6 +10211,23 @@ export type Database = {
         Args: { _id: string; _reason: string }
         Returns: undefined
       }
+      pos_allocate_advance: {
+        Args: {
+          _amount: number
+          _note: string
+          _payment: string
+          _request: string
+          _sale: string
+        }
+        Returns: string
+      }
+      pos_allocation_authorized: {
+        Args: {
+          _payment: Database["public"]["Tables"]["pos_payments"]["Row"]
+          _sale: Database["public"]["Tables"]["shop_sales"]["Row"]
+        }
+        Returns: boolean
+      }
       pos_customer_balance: {
         Args: { _customer_id: string }
         Returns: {
@@ -10168,6 +10236,10 @@ export type Database = {
           total_paid: number
           total_sales: number
         }[]
+      }
+      pos_reverse_advance: {
+        Args: { _allocation: string; _note: string }
+        Returns: undefined
       }
       process_sales_return:
         | {

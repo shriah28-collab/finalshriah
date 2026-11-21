@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -14,7 +15,7 @@ export function usePosDueMap(enabled = true) {
       const [custRes, salesRes, payRes] = await Promise.all([
         supabase.from("pos_customers").select("id,opening_due").eq("is_active", true).eq("is_deleted", false),
         supabase.from("shop_sales").select("customer_id,due_amount,status").not("customer_id", "is", null).eq("is_deleted", false),
-        supabase.from("pos_payments").select("customer_id,amount,kind"),
+        supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind"),
       ]);
       if (custRes.error) throw custRes.error;
       if (salesRes.error) throw salesRes.error;
@@ -30,7 +31,7 @@ export function usePosDueMap(enabled = true) {
       for (const p of payRes.data ?? []) {
         if (!p.customer_id) continue;
         if (p.kind !== "payment_in") continue;
-        map.set(p.customer_id, (map.get(p.customer_id) ?? 0) - Number(p.amount ?? 0));
+        map.set(p.customer_id, (map.get(p.customer_id) ?? 0) - unallocatedPaymentAmount(p));
       }
       return map;
     },

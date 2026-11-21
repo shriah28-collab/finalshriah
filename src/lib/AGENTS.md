@@ -7,6 +7,6 @@
 - Shop queue enqueue wakes a fixed public callback with a hashed, one-use 30-second database capability; owner-scoped claims and existing retry callbacks prevent browser-dependent delivery.
 
 # Google Sheets Wholesale summary
-- Wholesale summary owns one worksheet and hidden in-sheet invoice-ID slots/options; stored shop_sales amounts drive rows, never allocated customer payments or sale_partial sums — avoids new accounting and double counting.
+- Customer Statements retains the Wholesale worksheet ID/metadata and queue identity; stored shop_sales paid/due drive invoice rows, receipt residuals drive advances, and non-cash/legacy credits remain explicitly separate — prevents duplicate integrations, guessed history and double counting.
 - Wholesale capture/claims share the existing Google connection, target lease, history, capability callback and retry worker; Shop queue and worksheets remain independently owned — prevents duplicate integrations and cross-report writes.
 - Visible scalar INDEX formulas read a separate hidden filtered spill; native filters use SUBTOTAL totals and preserved criteria/sort specifications — enables independent filtering/sorting without sorting an array formula.

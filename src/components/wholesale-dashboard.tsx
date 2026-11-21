@@ -26,6 +26,7 @@ import { SAR } from "@/lib/format";
 import type { PosCustomer } from "@/lib/pos-ledger";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
 import { useWorkingDate } from "@/hooks/use-working-date";
+import { refreshCustomerAccounting } from "@/lib/customer-advances";
 
 const fmt = (n: number) =>
   `SAR ${Math.round(Number(n) || 0).toLocaleString()}`;
@@ -789,6 +790,7 @@ function PaymentDetailDialog({
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Payment deleted");
+    refreshCustomerAccounting(qc);
     qc.invalidateQueries({ queryKey: ["wh-recent-entries"] });
     qc.invalidateQueries({ queryKey: ["wh-financials"] });
     onOpenChange(false);

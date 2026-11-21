@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -196,7 +197,7 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
       const [c, s, p] = await Promise.all([
         supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false),
         supabase.from("shop_sales").select("id,customer_id,customer_name,txn_date,total,paid_amount,due_amount,payment_method,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false),
-        supabase.from("pos_payments").select("customer_id,amount,kind,txn_date").gte("txn_date", from).lte("txn_date", to),
+        supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,txn_date").gte("txn_date", from).lte("txn_date", to),
       ]);
       return { customers: c.data ?? [], sales: s.data ?? [], payments: p.data ?? [] };
     },
@@ -241,8 +242,8 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
     for (const p of data.payments) {
       if (p.kind !== "payment_in") continue;
       const r = ensure(p.customer_id, "");
-      r.paid += Number(p.amount ?? 0);
-      r.due -= Number(p.amount ?? 0);
+      r.paid += unallocatedPaymentAmount(p);
+      r.due -= unallocatedPaymentAmount(p);
     }
     let arr = [...byId.values()].filter((r) => r.invoices > 0 || r.due !== 0);
     if (search) {
@@ -668,7 +669,7 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [pay, sales] = await Promise.all([
-        supabase.from("pos_payments").select("id,customer_id,amount,kind,method,txn_date,notes").gte("txn_date", from).lte("txn_date", to),
+        supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes").gte("txn_date", from).lte("txn_date", to),
         supabase.from("shop_sales").select("id,customer_name,paid_amount,due_amount,txn_date,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false),
       ]);
       return { payments: pay.data ?? [], sales: sales.data ?? [] };
@@ -736,7 +737,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
       const [c, s, p] = await Promise.all([
         supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false),
         supabase.from("shop_sales").select("customer_id,due_amount,txn_date,status").eq("is_deleted", false),
-        supabase.from("pos_payments").select("customer_id,amount,kind"),
+        supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind"),
       ]);
       return { customers: c.data ?? [], sales: s.data ?? [], payments: p.data ?? [] };
     },
@@ -762,7 +763,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
       if (p.kind !== "payment_in") continue;
       const r = m.get(p.customer_id);
       if (!r) continue;
-      r.due -= Number(p.amount ?? 0);
+      r.due -= unallocatedPaymentAmount(p);
     }
     return [...m.values()].filter((r) => r.due > 0.01).map((r) => {
       const days = r.oldest ? Math.floor((Date.now() - new Date(r.oldest).getTime()) / 86400000) : 0;

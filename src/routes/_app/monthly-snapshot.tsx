@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -113,7 +114,7 @@ async function computeSnapshot(year: number, month0: number): Promise<SnapshotPa
       supabase.from("shop_products_safe").select("stock,purchase_price").eq("is_deleted", false),
       supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
       supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
-      supabase.from("pos_payments" as any).select("amount,kind"),
+      supabase.from("pos_payments" as any).select("amount,allocated_amount,kind"),
       // Employee entries: cumulative through end-of-month.
       supabase.from("employee_entries").select("entry_type,amount,txn_date")
         .eq("is_deleted", false).lte("txn_date", to),
@@ -174,7 +175,7 @@ async function computeSnapshot(year: number, month0: number): Promise<SnapshotPa
   const dueSum = ((salesRes.data ?? []) as any[]).reduce((s, r) => s + Number(r.due_amount ?? 0), 0);
   const paidIn = ((paymentsRes.data ?? []) as any[])
     .filter((p) => p.kind === "payment_in")
-    .reduce((s, r) => s + Number(r.amount ?? 0), 0);
+    .reduce((s, r) => s + unallocatedPaymentAmount(r), 0);
   const receivable = Math.max(0, openingDue + dueSum - paidIn);
   const wholesaleValue = currentStock + receivable;
 

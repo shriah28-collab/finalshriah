@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +12,7 @@ import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { shareStatement, type StatementRow } from "@/lib/invoice-image";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useConfirm } from "@/hooks/use-confirm";
+import { CustomerAdvancesDialog } from "./customer-advances-dialog";
 
 type Props = {
   open: boolean;
@@ -29,6 +31,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
   const [editValue, setEditValue] = useState("");
   const [editNote, setEditNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [advanceOpen, setAdvanceOpen] = useState(false);
 
   useEffect(() => {
     if (editOpen && customer) {
@@ -110,7 +113,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
     queryFn: async () => {
       const { data, error } = await supabase
         .from("pos_payments")
-        .select("id,amount,method,txn_date,created_at,kind,notes,sale_id")
+        .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id")
         .eq("customer_id", customer!.id)
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -147,7 +150,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
         date: new Date(p.created_at).toLocaleDateString(),
         label: p.kind === "refund" ? "Refund" : "Payment In",
         sub: p.notes ?? `via ${p.method}`,
-        credit: Number(p.amount),
+        credit: p.kind === "payment_in" ? unallocatedPaymentAmount(p) : Number(p.amount),
       });
     }
     items.sort((a, b) => a.ts.localeCompare(b.ts));
@@ -193,6 +196,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
               <Stat label="Total paid" value={balance.data?.total_paid ?? 0} tone="success" />
               <Stat label="Current due" value={balance.data?.current_due ?? 0} tone={balance.data && balance.data.current_due > 0 ? "danger" : "success"} highlight />
             </div>
+            <Button variant="outline" className="mt-3 w-full" onClick={() => setAdvanceOpen(true)}><Wallet className="h-4 w-4" />Customer advances</Button>
 
             <div className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -244,6 +248,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
           </Button>
         </div>
       </DialogContent>
+      <CustomerAdvancesDialog open={advanceOpen} onOpenChange={setAdvanceOpen} customer={customer} />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-sm">

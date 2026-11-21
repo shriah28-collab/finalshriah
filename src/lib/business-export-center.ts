@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 // Business Export Center — one combined export of selected reports across
 // PDF / Excel / CSV(ZIP) / full ZIP. Reuses existing per-report data logic.
 
@@ -167,7 +168,7 @@ async function fetchWholesaleSections(filter: DateFilter): Promise<Sheet[]> {
   let salesQ: any = (supabase as any)
     .from("shop_sales").select("customer_id,due_amount,status,txn_date")
     .not("customer_id", "is", null).eq("is_deleted", false);
-  let payQ: any = (supabase as any).from("pos_payments").select("customer_id,amount,kind,txn_date");
+  let payQ: any = (supabase as any).from("pos_payments").select("customer_id,amount,allocated_amount,kind,txn_date");
   if (filter.from) { salesQ = salesQ.gte("txn_date", filter.from); payQ = payQ.gte("txn_date", filter.from); }
   if (filter.to)   { salesQ = salesQ.lte("txn_date", filter.to);   payQ = payQ.lte("txn_date", filter.to); }
 
@@ -189,7 +190,7 @@ async function fetchWholesaleSections(filter: DateFilter): Promise<Sheet[]> {
   }
   for (const p of (payRes.data ?? []) as any[]) {
     if (!p.customer_id || p.kind !== "payment_in") continue;
-    dueMap.set(p.customer_id, (dueMap.get(p.customer_id) ?? 0) - Number(p.amount ?? 0));
+    dueMap.set(p.customer_id, (dueMap.get(p.customer_id) ?? 0) - unallocatedPaymentAmount(p));
   }
   const customers = Array.from(dueMap.entries())
     .map(([id, due]) => ({ name: nameMap.get(id) ?? "—", due: Math.max(0, Number(due) || 0) }))

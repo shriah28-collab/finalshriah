@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -41,7 +42,7 @@ export function useWholesaleFinancials() {
         supabase.from("shop_products_safe").select("id,stock,purchase_price,price").eq("is_deleted", false),
         supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
         supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
-        supabase.from("pos_payments" as any).select("amount,kind"),
+        supabase.from("pos_payments" as any).select("amount,allocated_amount,kind"),
         supabase.from("wholesale_expenses" as any).select("amount").eq("is_deleted", false),
       ]);
 
@@ -62,7 +63,7 @@ export function useWholesaleFinancials() {
       );
       const paidIn = ((payments.data ?? []) as any[])
         .filter((p) => p.kind === "payment_in")
-        .reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
+        .reduce((s: number, r: any) => s + unallocatedPaymentAmount(r), 0);
       const receivable = Math.max(0, openingDue + dueSum - paidIn);
 
       const warehouseValue = currentStock + receivable;

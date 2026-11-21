@@ -4,7 +4,8 @@
 - [ ] Inspect invoice/payment/allocation sources and reconcile actual historical balances; do not infer missing allocation history.
 - [ ] Convert the existing Wholesale worksheet in place with invoice rows, customer advances, combined filters and reconciled financial summaries; reuse the existing connection/queue and preserve Shop Daily Report.
 - [ ] Verify actual Google readback, duplicate/double-count prevention and automatic delivery; exercise supported payment flows without changing historical records.
-- [ ] Advance allocation requires an existing reliable ERP workflow or an explicitly approved additive extension if none exists.
+- [ ] User approved extending existing Payment In with audited, transaction-safe advance allocation and reversal; preserve aggregate customer balances and never infer historical allocations.
+- [ ] User approved publication and labelled temporary customer/invoice/payment verification; reverse allocations and remove temporary active records after readback.
 
 ## Wholesale Invoice Summary Google Sheets integration
 - [x] Inspected actual shop_sales/pos_customers/pos_payments/profiles schema and invoice editor. User chose to keep Payment In customer-level and unallocated: summary takes stored invoice paid/due only, never receipt allocation or sale_partial summation. Existing ERP payment/business logic remains untouched.

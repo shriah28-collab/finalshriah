@@ -24,6 +24,9 @@ export const WHOLESALE_REFRESH_KEYS = [
   ["pos-customer-due-map"],
   ["pos-balance"],
   ["pos-customer-statement"],
+  ["pos-cust-sales"],
+  ["pos-cust-payments"],
+  ["customer-advances"],
 ] as const;
 
 export function keepPreviousList<T>() {

@@ -15,6 +15,7 @@ import { PosCustomerPicker } from "./pos-customer-picker";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { sharePaymentReceipt } from "@/lib/invoice-image";
 import { refreshWholesaleDataInBackground, traceWholesaleFlow } from "@/lib/wholesale-query-utils";
+import { CustomerAdvancesDialog } from "./customer-advances-dialog";
 
 type Props = {
   open: boolean;
@@ -28,6 +29,7 @@ export function PosPaymentInDialog({ open, onOpenChange, initialCustomer }: Prop
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("cash");
   const [notes, setNotes] = useState("");
+  const [advanceOpen, setAdvanceOpen] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -154,6 +156,7 @@ export function PosPaymentInDialog({ open, onOpenChange, initialCustomer }: Prop
           </div>
 
           <Textarea placeholder="Notes (optional)" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Button variant="outline" className="w-full" disabled={!customer} onClick={() => setAdvanceOpen(true)}><Wallet className="h-4 w-4" />Customer advances</Button>
 
           {newDue < 0 && (
             <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
@@ -172,6 +175,7 @@ export function PosPaymentInDialog({ open, onOpenChange, initialCustomer }: Prop
           </Button>
         </div>
       </DialogContent>
+      <CustomerAdvancesDialog open={advanceOpen} onOpenChange={setAdvanceOpen} customer={customer} />
     </Dialog>
   );
 }
