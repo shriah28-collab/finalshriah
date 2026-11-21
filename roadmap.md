@@ -1,5 +1,10 @@
 # Roadmap
 
+## Google Sheets connection repair — 21 November 2026
+- [ ] Inspect actual gateway responses, OAuth scopes and provider routing; replace invalid identity-based connection checks with genuine Sheets API verification.
+- [ ] Verify spreadsheet creation, a harmless test-row write and readback before allowing any historical export; preserve existing destination and connection settings.
+- [ ] Run focused regression tests and signed-in live-provider checks; report any consent or provider-configuration blocker without claiming success.
+
 ## Google Sheets ERP synchronization
 - [x] Audited live schema and actual frontend/RPC transaction writers; 107 active transaction, master, line-item and operational sources have committed-CRUD outbox triggers. Existing business/accounting rules untouched; shared suppliers included, retired modules/credentials/access settings excluded.
 - [x] Linked offline-enabled per-user Google client; administrator-only consent, owner-bound callback challenge, encrypted handles, reconnect/disconnect, spreadsheet link/ID selection or creation, per-source historical keyset export and current-record payment/name enrichment.
