@@ -15,12 +15,31 @@ beforeAll(async()=>{
   for (const [table,columns] of Object.entries(schema)) await db.exec(`CREATE TABLE public."${table}" (${columns.map(column=>`"${column}" text`).join(',')});`);
   await db.exec(readFileSync(new URL('../../drizzle/migrations/0085_google_sheets_transaction_outbox.sql',import.meta.url),'utf8'));
   await db.exec(readFileSync(new URL('../../drizzle/migrations/0086_google_sheets_identity_and_controls.sql',import.meta.url),'utf8'));
+  await db.exec(readFileSync(new URL('../../drizzle/migrations/0090_google_sheets_profile_name.sql',import.meta.url),'utf8'));
   sources=(await db.query<Source>('SELECT table_name,key_column FROM gs_sync_sources ORDER BY table_name')).rows;
   await db.exec(`INSERT INTO gs_sync_targets(user_id,spreadsheet_id,enabled) VALUES ('${admin}','test-spreadsheet',true); INSERT INTO app_user_connections(user_id,connector_id,connection_key_ciphertext) VALUES ('${admin}','google_sheets','isolated-ciphertext-fixture');`);
 },30000);
 afterAll(async()=>{await db?.close();});
 
 describe('isolated ERP database synchronization',()=>{
+  it('enriches Cashiers using profiles.full_name without changing the source record',async()=>{
+    await db.exec(`INSERT INTO profiles(id,full_name) VALUES ('creator-name-test','Actual Creator'); INSERT INTO shops(id,name) VALUES ('shop-name-test','Actual Shop'); INSERT INTO cashiers(id,name,shop_id,created_by) VALUES ('cashier-name-test','Actual Cashier','shop-name-test','creator-name-test');`);
+    const result=(await db.query<{data:Record<string,Record<string,string>>}>(`SELECT gs_read_records('cashiers',ARRAY['cashier-name-test']) AS data`)).rows[0]?.data;
+    expect(result?.['cashier-name-test']?.['name']).toBe('Actual Cashier');
+    expect(result?.['cashier-name-test']?.['erp_created_by_name']).toBe('Actual Creator');
+    expect(result?.['cashier-name-test']?.['erp_shop_name']).toBe('Actual Shop');
+    await db.exec(`DELETE FROM cashiers WHERE id='cashier-name-test'; DELETE FROM gs_sync_jobs WHERE record_id='cashier-name-test';`);
+  });
+  it('reads a nonempty record through all 107 sources with the actual profile column',async()=>{
+    expect(sources).toHaveLength(107);
+    for (const source of sources) {
+      await db.query(`INSERT INTO "${source.table_name}"("${source.key_column}") VALUES ($1)`,['enrichment-schema-test']);
+      const result=(await db.query<{data:Record<string,Record<string,string>>}>('SELECT gs_read_records($1,ARRAY[$2]) AS data',[source.table_name,'enrichment-schema-test'])).rows[0]?.data;
+      expect(result?.['enrichment-schema-test']?.[source.key_column]).toBe('enrichment-schema-test');
+      await db.query(`DELETE FROM "${source.table_name}" WHERE "${source.key_column}"=$1`,['enrichment-schema-test']);
+    }
+    await db.exec(`DELETE FROM gs_sync_jobs WHERE record_id='enrichment-schema-test';`);
+  });
   it('captures actual create, edit, soft delete, and permanent delete for every registered source',async()=>{
     expect(sources.length).toBe(107);
     for (const source of sources) {
@@ -29,7 +48,7 @@ describe('isolated ERP database synchronization',()=>{
       await db.exec(`INSERT INTO "${source.table_name}"("${source.key_column}") VALUES ('record-1'); UPDATE "${source.table_name}" SET "${source.key_column}"='record-1' WHERE "${source.key_column}"='record-1';`);
       if (columns.includes('is_deleted')) await db.exec(`UPDATE "${source.table_name}" SET is_deleted='true' WHERE "${source.key_column}"='record-1';`);
       await db.exec(`DELETE FROM "${source.table_name}" WHERE "${source.key_column}"='record-1';`);
-      const rows=(await db.query<{operation:string;record_id:string}>(`SELECT operation,record_id FROM gs_sync_jobs WHERE source_table=$1 ORDER BY id`,[source.table_name])).rows;
+      const rows=(await db.query<{operation:string;record_id:string}>(`SELECT operation,record_id FROM gs_sync_jobs WHERE source_table=$1 AND record_id='record-1' ORDER BY id`,[source.table_name])).rows;
       expect(rows.map(row=>row.operation)).toEqual(columns.includes('is_deleted')?['Create','Update','Update','Delete']:['Create','Update','Delete']);
       expect(rows.every(row=>row.record_id==='record-1')).toBe(true);
     }

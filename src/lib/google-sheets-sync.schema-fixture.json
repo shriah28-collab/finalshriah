@@ -2001,6 +2001,6 @@
   ],
   "profiles": [
     "id",
-    "name"
+    "full_name"
   ]
 }

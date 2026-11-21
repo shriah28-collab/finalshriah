@@ -631,6 +631,13 @@
       "when": 1795275228460,
       "tag": "0089_google_sheets_error_details",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795276416314,
+      "tag": "0090_google_sheets_profile_name",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,10 @@
 # Roadmap
 
+## Cashiers Google Sheets schema repair — 21 November 2026
+- [x] Verified cashiers.name exists; shared gs_read_records incorrectly selects profiles.name instead of profiles.full_name. All 107 registered source/key/column definitions match the live schema; other shared name lookups are valid.
+- [x] Migration 0090 corrects gs_read_records creator lookup from SELECT name FROM public.profiles to SELECT full_name; corrected schema fixture and added Cashiers/full-107-source nonempty enrichment tests. All 42 focused tests pass; build OK.
+- [x] Signed-in Settings retried original Cashiers job #1: authorized worker HTTP 200, processed=1, successful on attempt 6. Google API readback verified Anwer, shop/creator IDs, creation time, deletion flag and enriched shop/creator names with exactly one matching row. Destination, source record and first-failure history preserved. No full historical export invoked; other 106 sources verified against schema and isolated PostgreSQL, not delivered to Google as part of this repair.
+
 ## Google Sheets connection repair — 21 November 2026
 - [x] Gateway logs confirm invalid GET sheets.googleapis.com/oauth2/v2/userinfo returned HTTP 400; Sheets requests now use /v4/spreadsheets, JSON errors and only the full spreadsheets scope (creation/link selection needs no Drive scope).
 - [x] Genuine signed-in Google test created spreadsheet 1HevKurzeMIuXHUgcaorQbMI5GKslnJJEpwfRdc8iHGw, wrote four literal cells, read back the unique marker and removed the isolated test worksheet. All six provider responses were HTTP 200. Existing connection retained; destination remains unset, enabled=false, initial_requested=false and no export jobs started.
