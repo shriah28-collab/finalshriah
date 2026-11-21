@@ -48,7 +48,7 @@ export function GoogleSheetsSettings() {
     const popup = window.open('','google-sheets-oauth','width=600,height=720');
     if (!popup) {showActionError(new Error('Allow popups to connect Google.'));return;}
     setBusy(true);
-    try {const {authorizationUrl} = await start();const completion = waitForGoogle(popup);popup.location.href=authorizationUrl;const result = await completion;await complete({data:result});await refresh();toast.success(data?.connected?'Google Sheets reconnected':'Google Sheets connected');}
+    try {const {authorizationUrl} = await start();const completion = waitForGoogle(popup);popup.location.href=authorizationUrl;const result = await completion;await complete({data:result});setTestResult(null);await refresh();toast.success('Google authorization saved. Run Test Connection before synchronization.');}
     catch(error){popup.close();showActionError(error);}finally{setBusy(false);}
   };
   const setFilter = (setter:(value:string)=>void,value:string) => {setter(value);setPage(0);};

@@ -11,3 +11,5 @@
 - A successful queue status means Google accepted the atomic batch. Official live Google/large-volume certification still requires consenting through Settings and publishing the new scheduled callback.
 - Google Sheets has spreadsheet-size limits and rate quotas; no finite spreadsheet can hold unlimited ERP history. Quota or capacity failures remain visible instead of dropping records.
 - `google-sheets-outbox.test.ts` runs migration functions against an isolated in-memory PostgreSQL fixture; it never connects to production or copies financial records.
+- Sheets calls use the provider's `/v4/spreadsheets` paths, not identity endpoints on the Sheets host; only the spreadsheets scope is required for creation and link/ID selection, so no Drive access is requested.
+- Reauthorization replaces the encrypted per-user handle without clearing the destination; workers remain suspended until an isolated test row is written and read back. New export selection and resume/full-sync controls verify destination write access before starting export.

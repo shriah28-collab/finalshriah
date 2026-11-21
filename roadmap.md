@@ -1,9 +1,9 @@
 # Roadmap
 
 ## Google Sheets connection repair — 21 November 2026
-- [ ] Inspect actual gateway responses, OAuth scopes and provider routing; replace invalid identity-based connection checks with genuine Sheets API verification.
-- [ ] Verify spreadsheet creation, a harmless test-row write and readback before allowing any historical export; preserve existing destination and connection settings.
-- [ ] Run focused regression tests and signed-in live-provider checks; report any consent or provider-configuration blocker without claiming success.
+- [x] Gateway logs confirm invalid GET sheets.googleapis.com/oauth2/v2/userinfo returned HTTP 400; Sheets requests now use /v4/spreadsheets, JSON errors and only the full spreadsheets scope (creation/link selection needs no Drive scope).
+- [x] Genuine signed-in Google test created spreadsheet 1HevKurzeMIuXHUgcaorQbMI5GKslnJJEpwfRdc8iHGw, wrote four literal cells, read back the unique marker and removed the isolated test worksheet. All six provider responses were HTTP 200. Existing connection retained; destination remains unset, enabled=false, initial_requested=false and no export jobs started.
+- [x] Focused request/outbox tests and desktop connected UI verified; reauthorization replaces the encrypted handle and preserves destination while suspending workers until verification. Fresh interactive Google consent and Cloud-console configuration inspection were not performed; successful calls establish that the current credential and API are usable. Publishing is not part of this request.
 
 ## Google Sheets ERP synchronization
 - [x] Audited live schema and actual frontend/RPC transaction writers; 107 active transaction, master, line-item and operational sources have committed-CRUD outbox triggers. Existing business/accounting rules untouched; shared suppliers included, retired modules/credentials/access settings excluded.

@@ -1,8 +1,9 @@
 import { callAsAppUser, appUserReconnectRequired } from '@/integrations/lovable/appUserConnector';
 import { getConnectionKeyForUser } from './appUserConnections.server';
 import { encodeRecord, googleRowRequests, retryPlan, uniqueRecords, type SyncTarget, type SyncSource, type SyncJob } from './google-sheets-sync';
+import { SHEETS_SCOPES, sheetsApiPath, sheetsApiError } from './google-sheets-api';
 
-export const GOOGLE_SCOPES = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile'];
+export const GOOGLE_SCOPES = SHEETS_SCOPES;
 export const GATEWAY_BASE_URL = 'https://connector-gateway.lovable.dev';
 
 export class SheetsError extends Error {
@@ -11,15 +12,34 @@ export class SheetsError extends Error {
 export async function sheetsCall(userId: string, path: string, body?: Record<string, unknown>) {
   const key = await getConnectionKeyForUser(userId, 'google_sheets');
   if (!key) throw new SheetsError('Connect your Google account before synchronization.', 401, null, true);
-  const response = await callAsAppUser({ gatewayBaseUrl: GATEWAY_BASE_URL, connectorId: 'google_sheets', connectionAPIKey: key, path, requiredScopes: GOOGLE_SCOPES, init: { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(5000) } });
+  const apiPath = sheetsApiPath(path);
+  const method = body ? 'POST' : 'GET';
+  const response = await callAsAppUser({ gatewayBaseUrl: GATEWAY_BASE_URL, connectorId: 'google_sheets', connectionAPIKey: key, path: apiPath, requiredScopes: GOOGLE_SCOPES, init: { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000) } });
   const reconnect = await appUserReconnectRequired(response);
   const text = await response.text();
   if (!response.ok) {
     // Provider diagnostics only; never log request credentials, callback codes or record payloads.
-    console.error(`Google Sheets failed [${response.status}]: ${text}`);
-    throw new SheetsError(`Google Sheets [${response.status}]: ${text.slice(0, 3500)}`, response.status, response.headers.get('Retry-After'), reconnect);
+    console.error('Google Sheets request failed', { method, url: `${GATEWAY_BASE_URL}/google_sheets${apiPath}`, status: response.status, contentType: response.headers.get('Content-Type'), body: text });
+    throw new SheetsError(sheetsApiError(response.status, text, reconnect), response.status, response.headers.get('Retry-After'), reconnect);
   }
-  return text ? JSON.parse(text) as Record<string, unknown> : {};
+  try { return text ? JSON.parse(text) as Record<string, unknown> : {}; }
+  catch { throw new SheetsError(sheetsApiError(response.status, text, false), 502); }
+}
+
+/** Harmless isolated worksheet; verify readback before any export can start. */
+export async function verifySheetsWrite(userId: string, id: string) {
+  const title = `ERP Connection Test ${crypto.randomUUID().slice(0, 8)}`;
+  const token = crypto.randomUUID();
+  const created = await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests: [{ addSheet: { properties: { title } } }] });
+  const replies = created['replies'] as { addSheet?: { properties?: { sheetId?: number } } }[] | undefined;
+  const sheetId = replies?.[0]?.addSheet?.properties?.sheetId;
+  if (typeof sheetId !== 'number') throw new SheetsError('Google did not confirm the test worksheet.', 502);
+  await sheetsCall(userId, `/v4/spreadsheets/${id}/values:batchUpdate`, { valueInputOption: 'RAW', data: [{ range: `'${title}'!A1:B2`, values: [['ShRiAh ERP connection test', 'verification'], ['No ERP records exported', token]] }] });
+  const read = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${title}'!A1:B2`);
+  const values = read['values'] as string[][] | undefined;
+  if (values?.[1]?.[1] !== token) throw new SheetsError('Google did not return the written test row. Export remains blocked.', 502);
+  await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests: [{ deleteSheet: { sheetId } }] });
+  return { read: true, write: true, readback: true };
 }
 
 type Sheet = { properties: { sheetId: number; title: string; gridProperties?: { rowCount: number; columnCount: number } } };

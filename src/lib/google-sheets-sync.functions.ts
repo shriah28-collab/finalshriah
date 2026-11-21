@@ -62,12 +62,11 @@ export const completeSheetsConnect = createServerFn({method:'POST'}).middleware(
   if (result.connectorId !== 'google_sheets') throw new Error('Google returned an unexpected connector.');
   const { saveConnectionKeyForUser } = await import('./appUserConnections.server');
   await saveConnectionKeyForUser(context.userId,'google_sheets',result.connectionAPIKey);
-  const {sheetsCall} = await import('./google-sheets-sync.server');
-  let accountEmail: string|null = null;
-  try {const profile = await sheetsCall(context.userId,'/oauth2/v2/userinfo');accountEmail=typeof profile['email']==='string'?profile['email']:null;} catch { /* Connection is saved even if the provider does not expose profile lookup. */ }
   const current = await admin.from('gs_sync_targets').select('user_id').eq('user_id',context.userId).maybeSingle();
   if (current.error) throw current.error;
-  const connectionFields = {account_email:accountEmail,reconnect_required:false,next_attempt_at:new Date().toISOString()};
+  // Replace the encrypted handle on every consent; preserve destination/account settings.
+  // The worker stays suspended until the genuine Sheets write/readback test succeeds.
+  const connectionFields = {reconnect_required:true,next_attempt_at:new Date().toISOString()};
   const saved = current.data
     ? await admin.from('gs_sync_targets').update(connectionFields).eq('user_id',context.userId)
     : await admin.from('gs_sync_targets').insert({user_id:context.userId,...connectionFields});
@@ -83,11 +82,12 @@ export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   const existing = await admin.from('gs_sync_targets').select('*').eq('user_id',context.userId).maybeSingle();
   if (existing.error) throw existing.error;
   if (existing.data?.spreadsheet_id) throw new Error('Disconnect the current export before selecting another spreadsheet.');
-  const {sheetsCall,spreadsheetMetadata} = await import('./google-sheets-sync.server');
+  const {sheetsCall,spreadsheetMetadata,verifySheetsWrite} = await import('./google-sheets-sync.server');
   const created = data.title ? await sheetsCall(context.userId,'/sheets/v4/spreadsheets',{properties:{title:data.title}}) : null;
   const id = created ? String(created['spreadsheetId']) : spreadsheetId(data.id ?? '');
   const metadata = await spreadsheetMetadata(context.userId,id);
-  const saved = await admin.from('gs_sync_targets').upsert({user_id:context.userId,spreadsheet_id:id,spreadsheet_title:metadata.title,enabled:true,paused:false,initial_requested:true,initial_completed:false,initial_source:0,initial_cursor:null,next_attempt_at:new Date().toISOString()});
+  await verifySheetsWrite(context.userId,id);
+  const saved = await admin.from('gs_sync_targets').upsert({user_id:context.userId,spreadsheet_id:id,spreadsheet_title:metadata.title,enabled:true,paused:false,reconnect_required:false,initial_requested:true,initial_completed:false,initial_source:0,initial_cursor:null,next_attempt_at:new Date().toISOString()});
   if (saved.error) throw saved.error;
   return {id,title:metadata.title};
 });
@@ -107,6 +107,13 @@ export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requ
     const cleared = await admin.from('gs_sync_targets').update({reconnect_required:false,account_email:null,spreadsheet_id:null,spreadsheet_title:null,initial_requested:false}).eq('user_id',context.userId);
     if (cleared.error) throw cleared.error;
   } else {
+    if (data.action==='resume' || data.action==='initial') {
+      const target = await admin.from('gs_sync_targets').select('spreadsheet_id').eq('user_id',context.userId).single();
+      if (target.error) throw target.error;
+      if (!target.data.spreadsheet_id) throw new Error('Choose a spreadsheet first.');
+      const { verifySheetsWrite } = await import('./google-sheets-sync.server');
+      await verifySheetsWrite(context.userId,target.data.spreadsheet_id);
+    }
     const updated = await admin.rpc('gs_control',{_user:context.userId,_action:data.action,...(data.jobId?{_job:data.jobId}:{})});
     if (updated.error) throw updated.error;
   }
@@ -126,13 +133,18 @@ export const testSheetsConnection = createServerFn({method:'POST'}).middleware([
   const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
   const target = await admin.from('gs_sync_targets').select('spreadsheet_id').eq('user_id',context.userId).maybeSingle();
   if (target.error) throw target.error;
-  const {sheetsCall,spreadsheetMetadata,SheetsError} = await import('./google-sheets-sync.server');
+  const {sheetsCall,spreadsheetMetadata,verifySheetsWrite,SheetsError} = await import('./google-sheets-sync.server');
   try {
-    if (target.data?.spreadsheet_id) { const m = await spreadsheetMetadata(context.userId,target.data.spreadsheet_id); return {ok:true as const,message:`Connected — spreadsheet "${m.title}" is reachable (${m.sheets.length} worksheets).`}; }
-    const profile = await sheetsCall(context.userId,'/oauth2/v2/userinfo');
-    return {ok:true as const,message:`Google account ${typeof profile['email']==='string'?profile['email']:''} is reachable. Select a spreadsheet next.`};
+    const created = target.data?.spreadsheet_id ? null : await sheetsCall(context.userId,'/v4/spreadsheets',{properties:{title:'ShRiAh ERP — Connection Test'}});
+    const id = target.data?.spreadsheet_id ?? created?.['spreadsheetId'];
+    if (typeof id !== 'string') throw new Error('Google did not return a spreadsheet ID.');
+    const metadata = await spreadsheetMetadata(context.userId,id);
+    await verifySheetsWrite(context.userId,id);
+    const verified = await admin.from('gs_sync_targets').update({reconnect_required:false}).eq('user_id',context.userId);
+    if (verified.error) throw verified.error;
+    return {ok:true as const,message:`Verified Google Sheets: ${created?'spreadsheet created; ':''}test row written and read back in "${metadata.title}". Test worksheet removed. ${created?'No ERP export started.':''}`,spreadsheetId:id};
   } catch (error) {
-    if (error instanceof SheetsError && error.reconnect) await admin.from('gs_sync_targets').update({reconnect_required:true}).eq('user_id',context.userId);
-    return {ok:false as const,message:error instanceof Error ? error.message.slice(0,300) : 'Connection test failed.'};
+    await admin.from('gs_sync_targets').update({reconnect_required:true}).eq('user_id',context.userId);
+    return {ok:false as const,message:error instanceof SheetsError ? error.message : 'Google Sheets verification failed. Export remains suspended. Check server diagnostics and retry.'};
   }
 });
