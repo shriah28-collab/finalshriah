@@ -112,3 +112,27 @@ export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requ
   }
   return {ok:true};
 });
+export const updateSheetsSyncSettings = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({sync_create:z.boolean().optional(),sync_update:z.boolean().optional(),sync_delete:z.boolean().optional(),sync_immediate:z.boolean().optional()}).strict().parse(input)).handler(async ({context,data}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const saved = await admin.from('gs_sync_targets').update(data).eq('user_id',context.userId).select('user_id');
+  if (saved.error) throw saved.error;
+  if (!saved.data?.length) throw new Error('Connect Google Sheets before changing sync settings.');
+  return {ok:true};
+});
+
+export const testSheetsConnection = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const target = await admin.from('gs_sync_targets').select('spreadsheet_id').eq('user_id',context.userId).maybeSingle();
+  if (target.error) throw target.error;
+  const {sheetsCall,spreadsheetMetadata,SheetsError} = await import('./google-sheets-sync.server');
+  try {
+    if (target.data?.spreadsheet_id) { const m = await spreadsheetMetadata(context.userId,target.data.spreadsheet_id); return {ok:true as const,message:`Connected — spreadsheet "${m.title}" is reachable (${m.sheets.length} worksheets).`}; }
+    const profile = await sheetsCall(context.userId,'/oauth2/v2/userinfo');
+    return {ok:true as const,message:`Google account ${typeof profile['email']==='string'?profile['email']:''} is reachable. Select a spreadsheet next.`};
+  } catch (error) {
+    if (error instanceof SheetsError && error.reconnect) await admin.from('gs_sync_targets').update({reconnect_required:true}).eq('user_id',context.userId);
+    return {ok:false as const,message:error instanceof Error ? error.message.slice(0,300) : 'Connection test failed.'};
+  }
+});

@@ -610,6 +610,13 @@
       "when": 1795269760224,
       "tag": "0086_google_sheets_identity_and_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1795271865490,
+      "tag": "0087_google_sheets_sync_preferences",
+      "breakpoints": true
     }
   ]
 }

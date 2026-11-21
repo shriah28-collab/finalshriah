@@ -1395,6 +1395,10 @@ export type Database = {
           reconnect_required: boolean
           spreadsheet_id: string | null
           spreadsheet_title: string | null
+          sync_create: boolean
+          sync_delete: boolean
+          sync_immediate: boolean
+          sync_update: boolean
           user_id: string
         }
         Insert: {
@@ -1414,6 +1418,10 @@ export type Database = {
           reconnect_required?: boolean
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
+          sync_create?: boolean
+          sync_delete?: boolean
+          sync_immediate?: boolean
+          sync_update?: boolean
           user_id: string
         }
         Update: {
@@ -1433,6 +1441,10 @@ export type Database = {
           reconnect_required?: boolean
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
+          sync_create?: boolean
+          sync_delete?: boolean
+          sync_immediate?: boolean
+          sync_update?: boolean
           user_id?: string
         }
         Relationships: []
