@@ -1,8 +1,8 @@
 # Roadmap
 
 ## Selected security access findings — 21 November 2026
-- [ ] Fix only the 30 selected blanket table policies and two private-file read policies using existing roles, module permissions and parent-record access; preserve accounting, legal content and retired history.
-- [ ] Verify changed policies live, test allowed/denied reads, re-scan and update only selected finding statuses.
+- [x] Replaced only the 30 selected blanket table policies and two private-file read policies. Read adapter reuses dynamic permission union and legacy grants/defaults; parent records gate financial history/files, owners and recipients gate private attachments, stock markers require own actor, Vault updates validate resulting rows, retired policies default-deny. Both affected buckets remain private; no business data or calculations changed.
+- [x] Live policy query finds no selected tautological clauses; re-scan contains none of the 32 selected findings. Administrator reads of actual settings/customer/inventory/Vault/legal rows pass; temporary unprivileged account receives no selected records or private listings, forged audit insertion denied to both accounts. Existing retired grants remain revoked, Settings browser loads without runtime errors. Other findings untouched; full scoped-role/file matrix and advanced penetration testing remain unverified.
 
 ## Module deletion readiness investigation
 - [x] Identified constant UI/server lock, no persisted recovery certification and no deletion executor. Added administrator-only live whitelisted counts, inbound reference counts, constraints, business triggers and schema fingerprints per module and combined scope. External referenced rows are reported as conflicts; shared shops remain protected.
