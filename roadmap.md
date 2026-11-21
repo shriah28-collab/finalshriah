@@ -1,5 +1,9 @@
 # Roadmap
 
+## Approved Google worksheet cleanup
+- [x] Deleted only the 34 approved unrelated worksheets from the existing spreadsheet. Exactly three worksheets remain: Shop Daily Report (sheet 506494587, only visible sheet), _Shop Daily Data fc001f97 and _Shop Daily Lists fc001f97 (both hidden). Spreadsheet ID and Google connection preserved; no ERP records or application functionality changed.
+- [x] Google API before/after comparison confirms every retained worksheet's cell values, formulas, formatting, merges, validation, conditional rules, dimensions and retained named ranges are identical, with no formula errors. Synchronization remains enabled in report-only mode, reconnect_required=false; recent jobs 510–512 successful. A fresh post-cleanup ERP-change delivery was not induced because this request forbids ERP record/report mutations; prior live automatic delivery and all required dependencies remain intact.
+
 ## Google Sheets report filter panel
 - [x] Inspected live worksheet sheet 506494587, merged controls and validations. Styling limited to A4:L7; anchors B5/E5/H5/B6/E6 and all shared column widths remain unchanged.
 - [x] Applied REPORT FILTERS title, pale green panel, small bold uppercase labels, white bordered controls, 24px title/40px filter rows/12px table gap and dd mmm yyyy filter dates. Future report writes reuse the presentation-only request helper; no database, ERP or sync logic changes.
