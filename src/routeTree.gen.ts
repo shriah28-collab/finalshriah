@@ -14,7 +14,9 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as OfflineRouteImport } from './routes/offline'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as StoreRouteImport } from './routes/store'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
 import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
 import { Route as AppBackupCenterRouteImport } from './routes/_app/backup-center'
@@ -126,9 +128,19 @@ const OfflineRoute = OfflineRouteImport.update({
   path: '/offline',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppActivityRoute = AppActivityRouteImport.update({
@@ -592,7 +604,9 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
+  '/privacy': typeof PrivacyRoute
   '/store': typeof StoreRoute
+  '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
   '/ai-insights': typeof AppAiInsightsRoute
   '/backup-center': typeof AppBackupCenterRoute
@@ -685,7 +699,9 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
+  '/privacy': typeof PrivacyRoute
   '/store': typeof StoreRoute
+  '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
   '/ai-insights': typeof AppAiInsightsRoute
   '/backup-center': typeof AppBackupCenterRoute
@@ -777,7 +793,9 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
+  '/privacy': typeof PrivacyRoute
   '/store': typeof StoreRoute
+  '/terms': typeof TermsRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/ai-insights': typeof AppAiInsightsRoute
   '/_app/backup-center': typeof AppBackupCenterRoute
@@ -872,7 +890,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/no-access'
     | '/offline'
+    | '/privacy'
     | '/store'
+    | '/terms'
     | '/activity'
     | '/ai-insights'
     | '/backup-center'
@@ -965,7 +985,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/no-access'
     | '/offline'
+    | '/privacy'
     | '/store'
+    | '/terms'
     | '/activity'
     | '/ai-insights'
     | '/backup-center'
@@ -1056,7 +1078,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/no-access'
     | '/offline'
+    | '/privacy'
     | '/store'
+    | '/terms'
     | '/_app/activity'
     | '/_app/ai-insights'
     | '/_app/backup-center'
@@ -1151,7 +1175,9 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NoAccessRoute: typeof NoAccessRoute
   OfflineRoute: typeof OfflineRoute
+  PrivacyRoute: typeof PrivacyRoute
   StoreRoute: typeof StoreRoute
+  TermsRoute: typeof TermsRoute
   ApiPublicSendAuditEmailRoute: typeof ApiPublicSendAuditEmailRoute
   ApiPublicSendOrderEmailRoute: typeof ApiPublicSendOrderEmailRoute
   ApiPublicSendOrderPushRoute: typeof ApiPublicSendOrderPushRoute
@@ -1198,11 +1224,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OfflineRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/store': {
       id: '/store'
       path: '/store'
       fullPath: '/store'
       preLoaderRoute: typeof StoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/activity': {
@@ -2025,7 +2065,9 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NoAccessRoute: NoAccessRoute,
   OfflineRoute: OfflineRoute,
+  PrivacyRoute: PrivacyRoute,
   StoreRoute: StoreRoute,
+  TermsRoute: TermsRoute,
   ApiPublicSendAuditEmailRoute: ApiPublicSendAuditEmailRoute,
   ApiPublicSendOrderEmailRoute: ApiPublicSendOrderEmailRoute,
   ApiPublicSendOrderPushRoute: ApiPublicSendOrderPushRoute,
