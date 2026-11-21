@@ -1,5 +1,12 @@
 # Roadmap
 
+## Focused Google Sheets Shop Daily Report — 21 November 2026
+- [x] Reused connected account/master spreadsheet and authoritative Shop summary; added report-only queue scope without clearing other sync settings/history. Target now report_only=true; historical source claiming is excluded. No unrelated source exports invoked in this request.
+- [x] Created Shop Daily Report with twelve business fields, professional formatting, native ID-qualified shop/cashier dropdowns, date controls/presets, grouped rows and bottom filtered totals; hidden owned data/list sheets preserve independent controls. Existing-report duplication-before-initialization implemented (there was no existing report to replace in the live test).
+- [x] Real Google write/readback and all-shop/each-individual-shop/cashier/exact-date/Today/Yesterday/This Month/Last Month comparisons pass: 6 ERP entries → 4 unique grouped rows; nine totals = 11000,5500,4400,550,100,-650,6000,2000,1000. Exact 5 Oct totals = 10000,5000,4000,500,100,-600,4000,2000,1000. Refresh preserves selected date controls; defaults restored to All Shops/All Cashiers/Custom Date with blank dates. Jobs #499/#500 successful only after readback.
+- [x] 56 focused/report/ERP regression tests passed; isolated PostgreSQL covers new-shop/change capture, coalesced create/edit/delete events, in-flight safety, retry history/no-duplication and access denial. Desktop/mobile Settings verified, 384×714 no overflow, build OK. No live ERP transaction/shop mutations performed, so live CRUD delivery and bilingual directory mutation tests are not claimed.
+- [ ] Published automatic callback verification — BLOCKED: this request did not authorize publishing; latest server code must be published before unattended live report delivery is certified. Large-volume delivery and a real existing-report replacement/backup recovery remain unverified.
+
 ## Cashiers Google Sheets schema repair — 21 November 2026
 - [x] Verified cashiers.name exists; shared gs_read_records incorrectly selects profiles.name instead of profiles.full_name. All 107 registered source/key/column definitions match the live schema; other shared name lookups are valid.
 - [x] Migration 0090 corrects gs_read_records creator lookup from SELECT name FROM public.profiles to SELECT full_name; corrected schema fixture and added Cashiers/full-107-source nonempty enrichment tests. All 42 focused tests pass; build OK.

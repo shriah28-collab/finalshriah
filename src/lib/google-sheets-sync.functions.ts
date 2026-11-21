@@ -107,6 +107,15 @@ export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requ
     const cleared = await admin.from('gs_sync_targets').update({reconnect_required:false,account_email:null,spreadsheet_id:null,spreadsheet_title:null,initial_requested:false}).eq('user_id',context.userId);
     if (cleared.error) throw cleared.error;
   } else {
+    if (data.action === 'initial') {
+      const current = await admin.from('gs_sync_targets').select('report_only').eq('user_id', context.userId).single();
+      if (current.error) throw current.error;
+      if (current.data.report_only) {
+        const queued = await admin.rpc('gs_queue_shop_report', { _user: context.userId });
+        if (queued.error) throw queued.error;
+        return { ok: true };
+      }
+    }
     if (data.action==='resume' || data.action==='initial') {
       const target = await admin.from('gs_sync_targets').select('spreadsheet_id').eq('user_id',context.userId).single();
       if (target.error) throw target.error;
@@ -126,6 +135,22 @@ export const updateSheetsSyncSettings = createServerFn({method:'POST'}).middlewa
   if (saved.error) throw saved.error;
   if (!saved.data?.length) throw new Error('Connect Google Sheets before changing sync settings.');
   return {ok:true};
+});
+export const enableShopReportSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await requireAdmin(context.supabase, context.userId);
+  const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+  const current = await admin.from('gs_sync_targets').select('*').eq('user_id', context.userId).single();
+  if (current.error) throw current.error;
+  if (!current.data.spreadsheet_id) throw new Error('Select your existing master spreadsheet first.');
+  if (current.data.lease_until && Date.parse(current.data.lease_until) > Date.now()) throw new Error('A synchronization batch is running. Try again shortly.');
+  const { verifySheetsWrite } = await import('./google-sheets-sync.server');
+  await verifySheetsWrite(context.userId, current.data.spreadsheet_id);
+  const changed = await admin.from('gs_sync_targets').update({ report_only: true, enabled: true, reconnect_required: false, next_attempt_at: new Date().toISOString() }).eq('user_id', context.userId).or(`lease_until.is.null,lease_until.lt.${new Date().toISOString()}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch started. Try again shortly.');
+  const queued = await admin.rpc('gs_queue_shop_report', { _user: context.userId });
+  if (queued.error) throw queued.error;
+  return { ok: true };
 });
 
 export const testSheetsConnection = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {

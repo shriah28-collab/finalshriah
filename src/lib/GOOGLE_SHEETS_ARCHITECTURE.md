@@ -1,5 +1,13 @@
 # Google Sheets transaction synchronization
 
+## Focused Shop Daily Report
+- Targets can opt into report-only mode without deleting prior jobs, changing unrelated module settings, or replacing their OAuth handle or spreadsheet ID. Old module jobs remain visible as retained history but are not claimed in this mode.
+- Only Shop entries, Shop directory and Cashier directory changes queue this report, with coalesced pending refreshes and separate in-flight events. Historical source scanning is excluded by the claim function even if its original progress configuration remains stored.
+- A single read snapshot and the ERP `summarizeShopDay` helper map POS/Cash/Bank/Credit/Due Receivable/signed Difference/Purchase/Expense/Withdraw. Group identity is Shop ID + Cashier ID + stored business date. Deleted entries are excluded; retained directory rows resolve historical names.
+- A dedicated visible report with twelve business columns uses native dropdowns, date controls and a Google spill formula, including a bottom Grand Total from filtered rows. Hidden owned helper worksheets hold grouped data and ID-qualified options to avoid duplicate-name ambiguity. These are presentation storage, not ERP modules.
+- Developer metadata identifies owned sheets, an existing report is duplicated before initialization, routine refreshes preserve filter cells, and complete grouped snapshot writes remove empty old groups without accumulating duplicates. Google acceptance plus data/formula readback gates success.
+- Existing published callback code must be updated by publishing before unattended report delivery is certified. The local authorized callback and real Sheets filter/reconciliation tests do not establish that the published worker is current.
+
 - Database triggers capture committed CRUD for the explicit `gs_sync_sources` registry; app-side write interception is not used, so RPCs and accounting triggers are covered too.
 - The ERP is authoritative. The queue stores identities and operations, not financial copies; delivery reads the latest source row, retains soft-delete fields, and physically removes missing rows from Google only.
 - Full-ERP exports require existing administrator authority. Each administrator owns one encrypted Google connection and one exclusive spreadsheet target. Ordinary users cannot list export jobs, read connection ciphertext, or invoke privileged workers.

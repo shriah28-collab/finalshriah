@@ -1411,6 +1411,8 @@ export type Database = {
           next_attempt_at: string
           paused: boolean
           reconnect_required: boolean
+          report_only: boolean
+          report_revision: number
           spreadsheet_id: string | null
           spreadsheet_title: string | null
           sync_create: boolean
@@ -1434,6 +1436,8 @@ export type Database = {
           next_attempt_at?: string
           paused?: boolean
           reconnect_required?: boolean
+          report_only?: boolean
+          report_revision?: number
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
           sync_create?: boolean
@@ -1457,6 +1461,8 @@ export type Database = {
           next_attempt_at?: string
           paused?: boolean
           reconnect_required?: boolean
+          report_only?: boolean
+          report_revision?: number
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
           sync_create?: boolean
@@ -9718,6 +9724,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      gs_queue_shop_report: { Args: { _user: string }; Returns: undefined }
       gs_read_records: {
         Args: { _ids: string[]; _source: string }
         Returns: Json
@@ -9726,6 +9733,7 @@ export type Database = {
         Args: { _lease: string; _user: string }
         Returns: number
       }
+      gs_shop_report_snapshot: { Args: never; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

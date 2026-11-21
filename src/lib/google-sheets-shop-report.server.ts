@@ -1,0 +1,82 @@
+import { sheetsCall, spreadsheetMetadata, SheetsError } from './google-sheets-sync.server';
+import { groupShopReport, identityOption, shopReportFormula, SHOP_REPORT_HEADERS, SHOP_REPORT_TITLE, type ShopReportSnapshot } from './google-sheets-shop-report';
+
+type Layout = { report: number; data: number; lists: number; dataTitle: string; listsTitle: string; fresh: boolean };
+type Cell = { userEnteredValue: { stringValue: string } | { numberValue: number } | { formulaValue: string } };
+const cell = (value: string | number): Cell => ({ userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: value } });
+const update = (sheetId: number, row: number, col: number, values: (string | number)[][]) => ({ updateCells: { start: { sheetId, rowIndex: row, columnIndex: col }, rows: values.map(v => ({ values: v.map(cell) })), fields: 'userEnteredValue' } });
+const range = (sheetId: number, row: number, endRow: number, col = 0, endCol = 12) => ({ sheetId, startRowIndex: row, endRowIndex: endRow, startColumnIndex: col, endColumnIndex: endCol });
+// Google formatting roles are isolated from the ERP theme and never change workbook-wide settings.
+const palette = { ink: { red: 0.08, green: 0.15, blue: 0.18 }, brand: { red: 0.04, green: 0.4, blue: 0.34 }, paper: { red: 1, green: 1, blue: 1 }, muted: { red: 0.91, green: 0.96, blue: 0.94 } };
+
+async function ensureLayout(userId: string, id: string): Promise<Layout> {
+  const meta = await sheetsCall(userId, `/v4/spreadsheets/${id}?fields=sheets(properties,developerMetadata)`);
+  type Sheet = { properties: { sheetId: number; title: string }; developerMetadata?: { metadataKey: string; metadataValue: string }[] };
+  const sheets = (meta['sheets'] ?? []) as Sheet[];
+  const owned = (role: string) => sheets.find(s => s.developerMetadata?.some(m => m.metadataKey === 'shriah_shop_report_v1' && m.metadataValue === `${userId}:${role}`));
+  const report = owned('report'), data = owned('data'), lists = owned('lists');
+  if (report && data && lists) return { report: report.properties.sheetId, data: data.properties.sheetId, lists: lists.properties.sheetId, dataTitle: data.properties.title, listsTitle: lists.properties.title, fresh: false };
+  if (report || data || lists) throw new SheetsError('A Shop report helper worksheet is missing. Restore it from the spreadsheet history before retrying.', 400);
+  const ids = new Set(sheets.map(s => s.properties.sheetId));
+  const newId = () => { let value = Math.floor(Math.random() * 2000000000); while (ids.has(value)) value = Math.floor(Math.random() * 2000000000); ids.add(value); return value; };
+  const original = sheets.find(s => s.properties.title === SHOP_REPORT_TITLE);
+  const reportId = original?.properties.sheetId ?? newId(), dataId = newId(), listsId = newId();
+  const suffix = crypto.randomUUID().slice(0, 8), dataTitle = `_Shop Daily Data ${suffix}`, listsTitle = `_Shop Daily Lists ${suffix}`;
+  const requests: Record<string, unknown>[] = [];
+  if (original) requests.push({ duplicateSheet: { sourceSheetId: reportId, newSheetId: newId(), newSheetName: `Shop Daily Report Backup ${suffix}` } });
+  else requests.push({ addSheet: { properties: { sheetId: reportId, title: SHOP_REPORT_TITLE, gridProperties: { rowCount: 1000, columnCount: 12 } } } });
+  requests.push({ addSheet: { properties: { sheetId: dataId, title: dataTitle, hidden: true, gridProperties: { rowCount: 1000, columnCount: 15 } } } }, { addSheet: { properties: { sheetId: listsId, title: listsTitle, hidden: true, gridProperties: { rowCount: 1000, columnCount: 2 } } } });
+  // Structure and ownership markers commit atomically. Unknown responses are safe to re-discover.
+  for (const [sheetId, role] of [[reportId, 'report'], [dataId, 'data'], [listsId, 'lists']] as const) requests.push({ createDeveloperMetadata: { developerMetadata: { metadataKey: 'shriah_shop_report_v1', metadataValue: `${userId}:${role}`, visibility: 'DOCUMENT', location: { sheetId } } } });
+  await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests });
+  return { report: reportId, data: dataId, lists: listsId, dataTitle, listsTitle, fresh: true };
+}
+
+export async function writeShopDailyReport(userId: string, id: string, snapshot: ShopReportSnapshot) {
+  const rows = groupShopReport(snapshot);
+  const layout = await ensureLayout(userId, id), meta = await spreadsheetMetadata(userId, id);
+  const shopOptions = ['All Shops', ...new Set([...snapshot.shops.map(identityOption), ...rows.map(r => r.shopOption)])];
+  const cashierOptions = ['All Cashiers', ...new Set([...snapshot.cashiers.map(identityOption), ...rows.map(r => r.cashierOption)])];
+  const requests: Record<string, unknown>[] = [];
+  for (const [sheetId, requiredRows, cols] of [[layout.report, rows.length + 12, 12], [layout.data, rows.length + 2, 15], [layout.lists, Math.max(shopOptions.length, cashierOptions.length) + 1, 2]] as const) {
+    const props = meta.sheets.find(s => s.properties.sheetId === sheetId)?.properties.gridProperties;
+    if (!props) throw new SheetsError('Google did not return report worksheet dimensions.', 502);
+    if (requiredRows > props.rowCount) requests.push({ appendDimension: { sheetId, dimension: 'ROWS', length: requiredRows - props.rowCount + 100 } });
+    if (cols > props.columnCount) requests.push({ appendDimension: { sheetId, dimension: 'COLUMNS', length: cols - props.columnCount } });
+  }
+  // Clear only ERP-owned data/list cells and the report spill area, never filter controls.
+  requests.push({ updateCells: { range: { sheetId: layout.data }, fields: 'userEnteredValue' } }, { updateCells: { range: { sheetId: layout.lists }, fields: 'userEnteredValue' } }, { updateCells: { range: { sheetId: layout.report, startRowIndex: 8 }, fields: 'userEnteredValue' } });
+  requests.push(update(layout.data, 0, 0, [['group_key', ...SHOP_REPORT_HEADERS, 'shop_option', 'cashier_option'], ...rows.map(r => [r.key, ...r.values, r.shopOption, r.cashierOption])]), update(layout.lists, 0, 0, Array.from({ length: Math.max(shopOptions.length, cashierOptions.length) }, (_, i) => [shopOptions[i] ?? '', cashierOptions[i] ?? ''])));
+  // A2 is the initialized-layout marker, written in the same atomic data/layout batch.
+  const initialized = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${SHOP_REPORT_TITLE}'!A2`);
+  const fresh = layout.fresh || (initialized['values'] as string[][] | undefined)?.[0]?.[0] !== 'SHOP DAILY TRANSACTION REPORT';
+  if (fresh) {
+    requests.push({ unmergeCells: { range: { sheetId: layout.report } } }, { updateCells: { range: { sheetId: layout.report }, fields: 'userEnteredValue,userEnteredFormat,dataValidation' } });
+    requests.push(update(layout.report, 0, 0, [['SHRIAH GROUP'], ['SHOP DAILY TRANSACTION REPORT']]), update(layout.report, 4, 0, [['Shop Name', 'All Shops', '', 'Cashier Name', 'All Cashiers', '', 'Date Preset', 'Custom Date']]), update(layout.report, 5, 0, [['Date From', '', '', 'Date To', '']]));
+    for (const [row, col, end] of [[0, 0, 12], [1, 0, 12], [2, 0, 12], [4, 1, 3], [4, 4, 6], [4, 7, 9], [5, 1, 3], [5, 4, 6]] as const) requests.push({ mergeCells: { range: range(layout.report, row, row + 1, col, end), mergeType: 'MERGE_ALL' } });
+    requests.push({ updateSheetProperties: { properties: { sheetId: layout.report, gridProperties: { frozenRowCount: 8, hideGridlines: true } }, fields: 'gridProperties.frozenRowCount,gridProperties.hideGridlines' } });
+    requests.push({ repeatCell: { range: { sheetId: layout.report }, cell: { userEnteredFormat: { textFormat: { fontFamily: 'Arial', fontSize: 10, foregroundColor: palette.ink }, verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat' } });
+    for (const [start, end, width] of [[0, 2, 190], [2, 3, 120], [3, 12, 125]] as const) requests.push({ updateDimensionProperties: { range: { sheetId: layout.report, dimension: 'COLUMNS', startIndex: start, endIndex: end }, properties: { pixelSize: width }, fields: 'pixelSize' } });
+    requests.push({ updateDimensionProperties: { range: { sheetId: layout.report, dimension: 'ROWS', startIndex: 0, endIndex: 8 }, properties: { pixelSize: 34 }, fields: 'pixelSize' } });
+    requests.push({ repeatCell: { range: range(layout.report, 0, 2), cell: { userEnteredFormat: { backgroundColor: palette.brand, textFormat: { foregroundColor: palette.paper, bold: true, fontSize: 16 } } }, fields: 'userEnteredFormat' } });
+    requests.push({ repeatCell: { range: range(layout.report, 7, 8), cell: { userEnteredFormat: { backgroundColor: palette.ink, textFormat: { foregroundColor: palette.paper, bold: true }, wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat' } });
+    requests.push({ addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: layout.report, startRowIndex: 8, endColumnIndex: 12 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: '=$A9="Grand Total"' }] }, format: { backgroundColor: palette.muted, textFormat: { bold: true } } } } } });
+    for (const col of [1, 4]) requests.push({ setDataValidation: { range: range(layout.report, 5, 6, col, col + 1), rule: { condition: { type: 'DATE_IS_VALID' }, strict: true, showCustomUi: true } } });
+  }
+  // The report subtitle/timestamp, headers, formulas and validation may refresh; selections may not.
+  requests.push(update(layout.report, 2, 0, [[`All Shop daily transactions · SAR · Last synchronized: ${new Date().toISOString()}`]]), update(layout.report, 7, 0, [SHOP_REPORT_HEADERS]));
+  for (const [col, listCol, count] of [[1, 'A', shopOptions.length], [4, 'B', cashierOptions.length]] as const) requests.push({ setDataValidation: { range: range(layout.report, 4, 5, col, col + 1), rule: { condition: { type: 'ONE_OF_RANGE', values: [{ userEnteredValue: `='${layout.listsTitle}'!$${listCol}$1:$${listCol}$${count}` }] }, strict: true, showCustomUi: true } } });
+  requests.push({ setDataValidation: { range: range(layout.report, 4, 5, 7, 8), rule: { condition: { type: 'ONE_OF_LIST', values: ['Today', 'Yesterday', 'This Month', 'Last Month', 'Custom Date'].map(userEnteredValue => ({ userEnteredValue })) }, strict: true, showCustomUi: true } } });
+  requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 3, endColumnIndex: 12 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '#,##0.00;[Red]-#,##0.00' }, horizontalAlignment: 'RIGHT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
+  requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 2, endColumnIndex: 3 }, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
+  for (const col of [1, 4]) requests.push({ repeatCell: { range: range(layout.report, 5, 6, col, col + 1), cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
+  requests.push({ updateCells: { start: { sheetId: layout.report, rowIndex: 8, columnIndex: 0 }, rows: [{ values: [{ userEnteredValue: { formulaValue: shopReportFormula(layout.dataTitle, rows.length + 1) } }] }], fields: 'userEnteredValue' } });
+  await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests });
+  const read = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${layout.dataTitle}'!A1:O${rows.length + 1}?valueRenderOption=UNFORMATTED_VALUE`);
+  const actual = (read['values'] ?? []) as (string | number)[][];
+  if (actual.length !== rows.length + 1 || rows.some((r, i) => r.key !== actual[i + 1]?.[0] || r.values.some((value, col) => String(value) !== String(actual[i + 1]?.[col + 1])))) throw new SheetsError('Shop report Google readback did not match the ERP snapshot. Retry is required.', 502);
+  const visible = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${SHOP_REPORT_TITLE}'!A9:L${rows.length + 10}`);
+  const output = (visible['values'] ?? []) as (string | number)[][];
+  if (!output.some(r => r[0] === 'Grand Total') || output.some(r => String(r[0]).startsWith('#'))) throw new SheetsError('Shop report filter formula did not calculate successfully in Google Sheets.', 502);
+  return { groups: rows.length, sheetId: layout.report, verified: true };
+}
