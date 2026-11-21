@@ -10019,6 +10019,18 @@ export type Database = {
       sd_can: { Args: { _key: string }; Returns: boolean }
       sd_is_restricted: { Args: { _u: string }; Returns: boolean }
       sd_perm: { Args: { _key: string }; Returns: Json }
+      selected_attachment_matches: {
+        Args: { _bucket: string; _name: string; _url: string }
+        Returns: boolean
+      }
+      selected_attachment_parent_read: {
+        Args: { _name: string }
+        Returns: boolean
+      }
+      selected_module_read: {
+        Args: { _keys: string[]; _page: string }
+        Returns: boolean
+      }
       send_stock_transfer: { Args: { _transfer_id: string }; Returns: Json }
       set_erp_user_password: {
         Args: { _password: string; _user_id: string }

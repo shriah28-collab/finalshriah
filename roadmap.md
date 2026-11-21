@@ -1,5 +1,9 @@
 # Roadmap
 
+## Selected security access findings — 21 November 2026
+- [ ] Fix only the 30 selected blanket table policies and two private-file read policies using existing roles, module permissions and parent-record access; preserve accounting, legal content and retired history.
+- [ ] Verify changed policies live, test allowed/denied reads, re-scan and update only selected finding statuses.
+
 ## Module deletion readiness investigation
 - [x] Identified constant UI/server lock, no persisted recovery certification and no deletion executor. Added administrator-only live whitelisted counts, inbound reference counts, constraints, business triggers and schema fingerprints per module and combined scope. External referenced rows are reported as conflicts; shared shops remain protected.
 - [x] Preserved Settings layout; exact per-module and combined blockers, backup/test evidence, record counts, dependencies and Refresh Verification. No stale verification authorizes deletion; no client assertion can certify recovery.
