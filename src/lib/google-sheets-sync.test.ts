@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { spreadsheetId, encodeRecord, retryPlan, uniqueRecords, columnLetter, googleRowRequests } from './google-sheets-sync';
+describe('Google Sheets transaction integrity',()=>{
+  it('uses the actual spreadsheet ID from a Google link',()=>expect(spreadsheetId('https://docs.google.com/spreadsheets/d/123456789012345678901234/edit#gid=0')).toBe('123456789012345678901234'));
+  it('rejects other provider links',()=>expect(()=>spreadsheetId('https://evil.example/sheet')).toThrow());
+  it('preserves Arabic and English text',()=>expect(encodeRecord({name:'المراعي — Almarai'})).toEqual({name:'المراعي — Almarai'}));
+  it('preserves transaction line items and free quantities without recalculating',()=>expect(JSON.parse(encodeRecord({items:[{qty:10,free_qty:2,price:5},{qty:3,price:7}]})['items'] ?? '')).toEqual([{qty:10,free_qty:2,price:5},{qty:3,price:7}]));
+  it('preserves integer halalas and stored payment amounts',()=>expect(encodeRecord({net_halalas:347826,vat_halalas:52174,gross_halalas:400000,cash_paid_halalas:300000,bank_paid_halalas:50000,outstanding_due_halalas:50000})).toEqual({net_halalas:'347826',vat_halalas:'52174',gross_halalas:'400000',cash_paid_halalas:'300000',bank_paid_halalas:'50000',outstanding_due_halalas:'50000'}));
+  it('retains soft-deletion status',()=>expect(encodeRecord({id:'record-1',is_deleted:true})['is_deleted']).toBe('true'));
+  it('excludes credentials from row encoding',()=>expect(encodeRecord({private_key:'secret',access_token:'secret',password:'secret',amount:20})).toEqual({amount:'20'}));
+  it('splits large multi-product payloads losslessly below Google cell limits',()=>{const original='🙂العربية'.repeat(9000);const row=encodeRecord({items:original});expect(Object.values(row).join('')).toBe(original);expect(Math.max(...Object.values(row).map(value=>value.length))).toBeLessThan(50000);});
+  it('coalesces duplicate events using stable IDs',()=>expect(uniqueRecords([{record_id:'sale-1'},{record_id:'sale-1'},{record_id:'sale-2'}])).toEqual(['sale-1','sale-2']));
+  it('updates an existing row instead of inserting a duplicate',()=>{const result=googleRowRequests(3,['record_id','sale-1'],{'sale-1':{paid_amount:50}},['record_id','paid_amount']);expect(result.rowCount).toBe(2);expect(result.requests).toEqual([{updateCells:{range:{sheetId:3,startRowIndex:1,endRowIndex:2,startColumnIndex:0,endColumnIndex:2},rows:[{values:[{userEnteredValue:{stringValue:'sale-1'}},{userEnteredValue:{stringValue:'50'}}]}],fields:'userEnteredValue'}}]);});
+  it('physically deletes a missing record by its stable ID',()=>{const result=googleRowRequests(3,['record_id','sale-1','sale-2'],{'sale-1':null,'sale-2':{amount:9}},['record_id','amount']);expect(result.rowCount).toBe(2);expect(result.requests[0]).toEqual({deleteDimension:{range:{sheetId:3,dimension:'ROWS',startIndex:1,endIndex:2}}});expect(result.requests[1]).toMatchObject({updateCells:{range:{startRowIndex:1}}});});
+  it('retries an already-applied delete without deleting another row',()=>expect(googleRowRequests(3,['record_id','sale-2'],{'sale-1':null},['record_id']).requests).toEqual([]));
+  it('inserts an initial historical record once',()=>{const first=googleRowRequests(3,['record_id'],{'sale-1':{total:100}},['record_id','total']);const retry=googleRowRequests(3,['record_id','sale-1'],{'sale-1':{total:100}},['record_id','total']);expect(first.rowCount).toBe(2);expect(retry.rowCount).toBe(2);expect(retry.requests).toEqual(first.requests);});
+  it('writes formula-like text as literal string values',()=>expect(googleRowRequests(3,['record_id'],{r:{notes:'=IMPORTDATA("https://evil.example")'}},['notes']).requests[0]).toMatchObject({updateCells:{rows:[{values:[{userEnteredValue:{stringValue:'=IMPORTDATA("https://evil.example")'}}]}]}}));
+  it('honors quota retry-after delays',()=>expect(retryPlan(429,1,'600',0)).toEqual({retryable:true,nextAttemptAt:new Date(600000).toISOString()}));
+  it('backs off temporary server failures',()=>expect(retryPlan(503,3,null,0)).toEqual({retryable:true,nextAttemptAt:new Date(480000).toISOString()}));
+  it('retries offline transport failures',()=>expect(retryPlan(0,1,null,0).retryable).toBe(true));
+  it.each([400,403,404])('does not automatically retry permanent provider error %s',status=>expect(retryPlan(status,1,null).retryable).toBe(false));
+  it('supports wide module-specific column schemas',()=>expect([columnLetter(0),columnLetter(25),columnLetter(26),columnLetter(701)]).toEqual(['A','Z','AA','ZZ']));
+});

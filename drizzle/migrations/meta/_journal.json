@@ -596,6 +596,20 @@
       "when": 1795256886000,
       "tag": "0084_restrict_selected_definer_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1795269414536,
+      "tag": "0085_google_sheets_transaction_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1795269760224,
+      "tag": "0086_google_sheets_identity_and_controls",
+      "breakpoints": true
     }
   ]
 }

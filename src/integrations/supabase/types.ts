@@ -170,6 +170,33 @@ export type Database = {
         }
         Relationships: []
       }
+      app_user_connections: {
+        Row: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_key_ciphertext?: string
+          connector_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_user_preferences: {
         Row: {
           preferences: Json
@@ -1241,6 +1268,171 @@ export type Database = {
           password_hash?: string
           updated_at?: string
           updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gs_oauth_pending: {
+        Row: {
+          expires_at: string
+          nonce_hash: string
+          user_id: string
+        }
+        Insert: {
+          expires_at: string
+          nonce_hash: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          nonce_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gs_sync_jobs: {
+        Row: {
+          attempts: number
+          auto_retry: boolean
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          id: number
+          lease_id: string | null
+          next_attempt_at: string
+          operation: string
+          record_id: string
+          source_table: string
+          status: string
+          transaction_number: string | null
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          auto_retry?: boolean
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: never
+          lease_id?: string | null
+          next_attempt_at?: string
+          operation: string
+          record_id: string
+          source_table: string
+          status?: string
+          transaction_number?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          auto_retry?: boolean
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: never
+          lease_id?: string | null
+          next_attempt_at?: string
+          operation?: string
+          record_id?: string
+          source_table?: string
+          status?: string
+          transaction_number?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gs_sync_jobs_source_table_fkey"
+            columns: ["source_table"]
+            isOneToOne: false
+            referencedRelation: "gs_sync_sources"
+            referencedColumns: ["table_name"]
+          },
+          {
+            foreignKeyName: "gs_sync_jobs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "gs_sync_targets"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      gs_sync_sources: {
+        Row: {
+          columns: string[]
+          key_column: string
+          table_name: string
+          title: string
+        }
+        Insert: {
+          columns: string[]
+          key_column: string
+          table_name: string
+          title: string
+        }
+        Update: {
+          columns?: string[]
+          key_column?: string
+          table_name?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      gs_sync_targets: {
+        Row: {
+          account_email: string | null
+          created_at: string
+          enabled: boolean
+          initial_completed: boolean
+          initial_cursor: string | null
+          initial_requested: boolean
+          initial_source: number
+          last_attempt_at: string | null
+          last_success_at: string | null
+          lease_id: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          paused: boolean
+          reconnect_required: boolean
+          spreadsheet_id: string | null
+          spreadsheet_title: string | null
+          user_id: string
+        }
+        Insert: {
+          account_email?: string | null
+          created_at?: string
+          enabled?: boolean
+          initial_completed?: boolean
+          initial_cursor?: string | null
+          initial_requested?: boolean
+          initial_source?: number
+          last_attempt_at?: string | null
+          last_success_at?: string | null
+          lease_id?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          paused?: boolean
+          reconnect_required?: boolean
+          spreadsheet_id?: string | null
+          spreadsheet_title?: string | null
+          user_id: string
+        }
+        Update: {
+          account_email?: string | null
+          created_at?: string
+          enabled?: boolean
+          initial_completed?: boolean
+          initial_cursor?: string | null
+          initial_requested?: boolean
+          initial_source?: number
+          last_attempt_at?: string | null
+          last_success_at?: string | null
+          lease_id?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          paused?: boolean
+          reconnect_required?: boolean
+          spreadsheet_id?: string | null
+          spreadsheet_title?: string | null
           user_id?: string
         }
         Relationships: []
@@ -9476,6 +9668,31 @@ export type Database = {
         Returns: undefined
       }
       find_login_email: { Args: { _identifier: string }; Returns: string }
+      gs_claim: { Args: { _lease: string }; Returns: Json }
+      gs_control: {
+        Args: { _action: string; _job?: number; _user: string }
+        Returns: undefined
+      }
+      gs_finish: {
+        Args: {
+          _error: string
+          _lease: string
+          _next: string
+          _ok: boolean
+          _reconnect: boolean
+          _retry: boolean
+          _user: string
+        }
+        Returns: undefined
+      }
+      gs_read_records: {
+        Args: { _ids: string[]; _source: string }
+        Returns: Json
+      }
+      gs_seed_next_page: {
+        Args: { _lease: string; _user: string }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

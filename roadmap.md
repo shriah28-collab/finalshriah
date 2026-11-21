@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Google Sheets ERP synchronization
-- [ ] Audit all active transaction/master/line-item sources and add transactional change capture without changing accounting.
-- [ ] Encrypted per-administrator OAuth connections, spreadsheet selection/creation and historical export.
-- [ ] Durable serialized background delivery, stable row IDs, retries, quota handling and sync audit/history controls.
-- [ ] Verify permissions, serialization, CRUD/initial-export rules and actual Google delivery; identify external verification blockers.
+- [x] Audited live schema and actual frontend/RPC transaction writers; 107 active transaction, master, line-item and operational sources have committed-CRUD outbox triggers. Existing business/accounting rules untouched; shared suppliers included, retired modules/credentials/access settings excluded.
+- [x] Linked offline-enabled per-user Google client; administrator-only consent, owner-bound callback challenge, encrypted handles, reconnect/disconnect, spreadsheet link/ID selection or creation, per-source historical keyset export and current-record payment/name enrichment.
+- [x] Managed once-per-minute callback, exclusive target leases, atomic Google row batches, stable-ID create/update/delete, retry/backoff/Retry-After and reconnect suspension; paginated owner-only sync history with filters, failure retry, pause/resume and progress.
+- [x] Isolated PostgreSQL migration tests exercise CRUD for all 107 sources, historical batching, duplicate prevention, role denials, worker lease isolation and failure preservation. Signed-in desktop/fresh 384px Settings and filters pass without overflow/runtime errors; unsigned callback rejected 401, managed-authorized local worker returns real idle state. Production business records were not modified.
+- [ ] Real Google OAuth/worksheet CRUD, all-module Google readback, connected UI states and large-volume/provider quota certification — BLOCKED: builder declined Google test access; no app-user Google account has consented. Scheduled published callback also requires publishing this version. No live delivery or historical export is claimed verified.
 
 ## Selected security access findings — 21 November 2026
 - [x] Replaced only the 30 selected blanket table policies and two private-file read policies. Read adapter reuses dynamic permission union and legacy grants/defaults; parent records gate financial history/files, owners and recipients gate private attachments, stock markers require own actor, Vault updates validate resulting rows, retired policies default-deny. Both affected buckets remain private; no business data or calculations changed.

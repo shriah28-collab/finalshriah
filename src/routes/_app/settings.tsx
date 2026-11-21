@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { SARAmount } from '@/components/sar-amount';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { Settings2, Palette, Bell, Download, Archive, Trash2, Activity as ActivityIcon, ShieldCheck, WifiOff, Search, X, LogOut, Plus, ChevronDown } from 'lucide-react';
+import { Settings2, Palette, Bell, Download, Archive, Trash2, Activity as ActivityIcon, ShieldCheck, WifiOff, Search, X, LogOut, Plus, ChevronDown, FileSpreadsheet } from 'lucide-react';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { GeneralSettings } from '@/components/settings/general-settings';
 import { AppearanceSettings } from '@/components/settings/appearance-settings';
@@ -20,6 +20,7 @@ import { BackupSettings } from '@/components/settings/backup-settings';
 import { AuditSettings, SystemHealthSettings } from '@/components/settings/monitoring-settings';
 import { OfflineSettings } from '@/components/settings/offline-settings';
 import { DeleteDataSettings } from '@/components/settings/delete-data-settings';
+import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
 export const Route = createFileRoute('/_app/settings')({
@@ -29,13 +30,13 @@ export const Route = createFileRoute('/_app/settings')({
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: SettingsPage,
 });
-type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'health' | 'offline';
+type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'health' | 'offline' | 'google-sheets';
 const SETTINGS_GROUPS = [
   { label: 'Application', items: [{ key: 'general', label: 'General Settings', icon: Settings2 }, { key: 'appearance', label: 'Appearance & Display', icon: Palette }] },
   { label: 'Notifications', items: [{ key: 'notifications', label: 'Notification Center', icon: Bell }] },
   { label: 'Data Management', items: [{ key: 'backup', label: 'Backup & Restore', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
   { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }, { key: 'health', label: 'System Health', icon: ShieldCheck }] },
-  { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }] },
+  { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }, { key: 'google-sheets', label: 'Google Sheets Integration', icon: FileSpreadsheet }] },
 ] as const;
 
 function SettingsPage() {
@@ -80,6 +81,7 @@ function SettingsPage() {
           {active === 'audit' && <AuditSettings />}
           {active === 'health' && <SystemHealthSettings />}
           {active === 'offline' && <OfflineSettings />}
+          {active === 'google-sheets' && <GoogleSheetsSettings />}
         </Suspense>}
       </section>
     </div>
