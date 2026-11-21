@@ -1,5 +1,11 @@
 # Roadmap
 
+## Module deletion readiness investigation
+- [x] Identified constant UI/server lock, no persisted recovery certification and no deletion executor. Added administrator-only live whitelisted counts, inbound reference counts, constraints, business triggers and schema fingerprints per module and combined scope. External referenced rows are reported as conflicts; shared shops remain protected.
+- [x] Preserved Settings layout; exact per-module and combined blockers, backup/test evidence, record counts, dependencies and Refresh Verification. No stale verification authorizes deletion; no client assertion can certify recovery.
+- [x] 30 safety/settings tests passed; signed-in single Price Compare, Price Compare + Purchase Tax and six-module combined read-only reviews passed. Shared shops excluded, all-eligible/deletion disabled, current build OK and no browser runtime errors. No production business records modified.
+- [ ] Trusted isolated recovery evidence ingestion, secure password/rate-limit/atomic deletion executor and real single/multi/all-eligible deletion tests — BLOCKED: user confirmed on 21 Nov 2026 that no isolated full export restore or separate storage recovery verification has been completed. No module is claimed ready and no actual deletion was tested. Export/restore instructions are shown in Settings.
+
 ## Global Settings V2
 - [x] Inspect preferences, notifications, recovery, recycle/audit, offline and live foreign-key dependencies; full Cloud recovery is platform-managed with storage files excluded.
 - [x] Nine-section navigation, compact mobile selector, database-persisted global presentation defaults and owner-scoped appearance/notification/offline preferences; global display name, permitted landing fallback, language, sidebar and shared table density integrated without accounting changes.

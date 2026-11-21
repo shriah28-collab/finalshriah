@@ -9484,6 +9484,10 @@ export type Database = {
         Returns: boolean
       }
       has_sales_delivery_role: { Args: { _user: string }; Returns: boolean }
+      inspect_module_deletion_scope: {
+        Args: { _tables: string[] }
+        Returns: Json
+      }
       invoice_next_numbers: { Args: never; Returns: Json }
       is_month_closed: { Args: { _d: string }; Returns: boolean }
       is_public_shop_order_backorder: {

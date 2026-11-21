@@ -575,6 +575,13 @@
       "when": 1793551059950,
       "tag": "0081_deduplicate_verified_notification_events",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1795255141312,
+      "tag": "0082_module_deletion_live_diagnostics",
+      "breakpoints": true
     }
   ]
 }

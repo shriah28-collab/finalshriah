@@ -2,6 +2,7 @@
 
 - Global presentation defaults use app_settings.presentation_preferences; user appearance/notification/offline preferences use owner-scoped app_user_preferences through authenticated functions and the shared provider — isolates display from business dates, SAR accounting and legal invoice records.
 - Settings operation audit is trigger-written app_operation_audit with administrator-only reads; recovery application and generic permanent purge remain locked until verified isolated recovery/dependency testing — prevents best-effort restore success and unsafe cascades.
+- Module deletion diagnostics use an administrator-only whitelisted catalog/count RPC per scope and combined scope; live inspection never certifies recovery or destructive tests, and external referencing rows block unsafe deletion.
 - Offline support uses a generated, preview-guarded worker scoped only to the public /offline/ workspace and hashed assets; financial/private data is never cached or queued, and Firebase Messaging retains its existing root worker — avoids leaking stale permissions or replacing push delivery.
 
 - Module-specific settings use their existing editors inside module-local sheets (ZATCA stays in Invoice Settings); central Settings excludes them, and the editors retain existing storage and backend authorization to prevent duplicate configuration or permission systems.

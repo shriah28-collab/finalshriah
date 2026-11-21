@@ -1,0 +1,21 @@
+CREATE OR REPLACE FUNCTION public.inspect_module_deletion_scope(_tables text[]) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE allowed text[] := ARRAY['shops','cashiers','shop_sales','shop_purchases','shop_orders','wholesale_expenses','pos_payments','pt_entries','pt_daily_ledgers','pt_ledger_closings','pt_entry_attachments','employees','employee_entries','employee_expenses','employee_wallets','company_transactions','company_opening_balances','vault_documents','vault_transactions','vault_document_versions','price_compare_products','price_compare_records']; t text; n bigint; r record; join_sql text; links bigint; records jsonb := '[]'; deps jsonb := '[]'; triggers jsonb; schema_items jsonb;
+BEGIN
+IF auth.uid() IS NULL OR NOT (public.has_role(auth.uid(),'admin') OR public.has_role(auth.uid(),'super_admin')) THEN RAISE EXCEPTION 'Administrator access required' USING ERRCODE='42501'; END IF;
+IF coalesce(array_length(_tables,1),0)=0 OR NOT (_tables <@ allowed) OR (SELECT count(*) FROM unnest(_tables)) <> (SELECT count(DISTINCT x) FROM unnest(_tables) x) THEN RAISE EXCEPTION 'Invalid module scope'; END IF;
+FOREACH t IN ARRAY _tables LOOP
+EXECUTE format('SELECT count(*) FROM public.%I',t) INTO n;
+records := records || jsonb_build_array(jsonb_build_object('source',t,'count',n));
+END LOOP;
+FOR r IN SELECT c.*, child.relname child_name, child_ns.nspname child_schema, parent.relname parent_name FROM pg_constraint c JOIN pg_class child ON child.oid=c.conrelid JOIN pg_namespace child_ns ON child_ns.oid=child.relnamespace JOIN pg_class parent ON parent.oid=c.confrelid JOIN pg_namespace parent_ns ON parent_ns.oid=parent.relnamespace WHERE c.contype='f' AND parent_ns.nspname='public' AND parent.relname=ANY(_tables) LOOP
+SELECT string_agg(format('ch.%I = pa.%I',ca.attname,pa.attname),' AND ' ORDER BY ck.ordinality) INTO join_sql FROM unnest(r.conkey) WITH ORDINALITY ck(attnum,ordinality) JOIN unnest(r.confkey) WITH ORDINALITY pk(attnum,ordinality) ON ck.ordinality=pk.ordinality JOIN pg_attribute ca ON ca.attrelid=r.conrelid AND ca.attnum=ck.attnum JOIN pg_attribute pa ON pa.attrelid=r.confrelid AND pa.attnum=pk.attnum;
+EXECUTE format('SELECT count(*) FROM %I.%I ch JOIN public.%I pa ON %s',r.child_schema,r.child_name,r.parent_name,join_sql) INTO links;
+deps := deps || jsonb_build_array(jsonb_build_object('constraint',r.conname,'child',r.child_name,'childSchema',r.child_schema,'parent',r.parent_name,'definition',pg_get_constraintdef(r.oid),'referencingRows',links,'outsideScope',r.child_schema<>'public' OR NOT(r.child_name=ANY(_tables))));
+END LOOP;
+SELECT coalesce(jsonb_agg(jsonb_build_object('table',cl.relname,'name',tr.tgname,'definition',pg_get_triggerdef(tr.oid)) ORDER BY cl.relname,tr.tgname),'[]') INTO triggers FROM pg_trigger tr JOIN pg_class cl ON cl.oid=tr.tgrelid JOIN pg_namespace ns ON ns.oid=cl.relnamespace WHERE ns.nspname='public' AND cl.relname=ANY(_tables) AND NOT tr.tgisinternal;
+SELECT coalesce(jsonb_agg(jsonb_build_object('table',cl.relname,'name',c.conname,'definition',pg_get_constraintdef(c.oid)) ORDER BY cl.relname,c.conname),'[]') INTO schema_items FROM pg_constraint c JOIN pg_class cl ON cl.oid=c.conrelid JOIN pg_namespace ns ON ns.oid=cl.relnamespace WHERE ns.nspname='public' AND cl.relname=ANY(_tables);
+RETURN jsonb_build_object('records',records,'dependencies',deps,'triggers',triggers,'schemaFingerprint',md5(schema_items::text || triggers::text || (SELECT coalesce(jsonb_agg(d - 'referencingRows' ORDER BY d->>'constraint'),'[]')::text FROM jsonb_array_elements(deps) d)),'checkedAt',clock_timestamp());
+END $$;
+REVOKE ALL ON FUNCTION public.inspect_module_deletion_scope(text[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.inspect_module_deletion_scope(text[]) TO authenticated;
+COMMENT ON FUNCTION public.inspect_module_deletion_scope(text[]) IS 'Read-only administrator diagnostics; catalog inspection is not a successful isolated restore or deletion test. No deletion execution is provided.';
