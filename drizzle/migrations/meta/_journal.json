@@ -617,6 +617,13 @@
       "when": 1795271865490,
       "tag": "0087_google_sheets_sync_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1795274135498,
+      "tag": "0088_restrict_recycle_cleanup_execution",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,3 @@
+REVOKE EXECUTE ON FUNCTION public.cleanup_recycle_bin(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_recycle_bin(integer) TO service_role;
+COMMENT ON FUNCTION public.cleanup_recycle_bin(integer) IS 'Server-only legacy cleanup. Direct application-user execution is revoked; generic permanent purge remains unavailable pending verified recovery and dependency testing.';
