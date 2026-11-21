@@ -1,5 +1,11 @@
 # Roadmap
 
+## Customer Statements conversion
+- [ ] Inspect invoice/payment/allocation sources and reconcile actual historical balances; do not infer missing allocation history.
+- [ ] Convert the existing Wholesale worksheet in place with invoice rows, customer advances, combined filters and reconciled financial summaries; reuse the existing connection/queue and preserve Shop Daily Report.
+- [ ] Verify actual Google readback, duplicate/double-count prevention and automatic delivery; exercise supported payment flows without changing historical records.
+- [ ] Advance allocation requires an existing reliable ERP workflow or an explicitly approved additive extension if none exists.
+
 ## Wholesale Invoice Summary Google Sheets integration
 - [x] Inspected actual shop_sales/pos_customers/pos_payments/profiles schema and invoice editor. User chose to keep Payment In customer-level and unallocated: summary takes stored invoice paid/due only, never receipt allocation or sale_partial summation. Existing ERP payment/business logic remains untouched.
 - [x] Added one Wholesale Invoice Summary worksheet (897935945) with hidden in-sheet invoice-ID keyed slots/options/filter spill, twelve visible columns, Customer/date controls, six filtered SUBTOTAL Grand Totals, native filters/scalar-formula sorting and shared durable history/lease/retries. Initial five invoices delivered in successful job 513; Google readback verifies all amounts, Customer+exact date, four date presets, native row hiding/totals and native descending sort with invoice IDs intact. Shop report data/formulas/formatting/filters byte-identical to before.
