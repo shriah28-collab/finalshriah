@@ -1,0 +1,9 @@
+CREATE OR REPLACE FUNCTION public.gs_wholesale_summary_snapshot() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+ SELECT jsonb_build_object(
+ 'customers',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY name,id),'[]'::jsonb) FROM (SELECT c.id,c.name,c.created_at,c.opening_due,b.current_due AS erp_current_due,b.total_paid AS erp_total_paid,b.total_sales AS erp_total_sales FROM pos_customers c CROSS JOIN LATERAL pos_customer_balance(c.id)b WHERE NOT c.is_deleted)x),
+ 'invoices',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY created_at,id),'[]'::jsonb) FROM (SELECT s.id,s.invoice_number,s.customer_id,coalesce(c.name,nullif(s.customer_name,''),'Walk-in') customer_name,s.created_at,s.txn_date,s.subtotal,s.discount,s.tax,s.total,s.paid_amount,s.due_amount,s.payment_method,s.status,coalesce(p.full_name,'Unassigned') salesman_name FROM shop_sales s LEFT JOIN pos_customers c ON c.id=s.customer_id LEFT JOIN profiles p ON p.id=s.created_by WHERE NOT coalesce(s.is_deleted,false) AND coalesce(s.status,'')<>'cancelled')x),
+ 'payments',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY created_at,id),'[]'::jsonb) FROM (SELECT pp.id,pp.customer_id,coalesce(c.name,'Unknown customer') customer_name,pp.created_at,pp.notes,pp.amount,pp.allocated_amount,pp.method,pp.txn_date,pp.sale_id,pp.wh_expense_id,pp.kind FROM pos_payments pp LEFT JOIN pos_customers c ON c.id=pp.customer_id WHERE pp.kind<>'sale_partial' AND (pp.kind<>'payment_in' OR pp.sale_id IS NULL OR NOT EXISTS(SELECT 1 FROM shop_sales s WHERE s.id=pp.sale_id AND coalesce(s.is_deleted,false))))x),
+ 'allocations',(SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.created_at,a.id),'[]'::jsonb) FROM pos_payment_allocations a JOIN pos_customers c ON c.id=a.customer_id WHERE NOT c.is_deleted));
+$$;
+REVOKE ALL ON FUNCTION public.gs_wholesale_summary_snapshot() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gs_wholesale_summary_snapshot() TO service_role;

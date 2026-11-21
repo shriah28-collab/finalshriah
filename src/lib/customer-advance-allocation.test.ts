@@ -11,12 +11,13 @@ beforeAll(async()=>{
  CREATE FUNCTION rba_controlled(u uuid) RETURNS boolean LANGUAGE sql AS $$SELECT false$$;
  CREATE FUNCTION rba_has(u uuid,k text) RETURNS boolean LANGUAGE sql AS $$SELECT false$$;
  CREATE FUNCTION rba_read_ok(p text,u uuid) RETURNS boolean LANGUAGE sql AS $$SELECT true$$;
- CREATE TABLE pos_customers(id uuid PRIMARY KEY,name text,opening_due numeric DEFAULT 0,is_deleted boolean DEFAULT false);
+ CREATE TABLE pos_customers(id uuid PRIMARY KEY,name text,created_at timestamptz DEFAULT '2026-11-01T00:00:00Z',opening_due numeric DEFAULT 0,is_deleted boolean DEFAULT false);
  CREATE TABLE profiles(id uuid PRIMARY KEY,full_name text);
- CREATE TABLE shop_sales(id uuid PRIMARY KEY,invoice_number integer,customer_id uuid,customer_name text,txn_date date DEFAULT '2026-11-21',subtotal numeric DEFAULT 100,discount numeric DEFAULT 0,tax numeric DEFAULT 0,total numeric DEFAULT 100,paid_amount numeric DEFAULT 0,due_amount numeric DEFAULT 100,payment_method text DEFAULT 'due',status text DEFAULT 'completed',created_by uuid,is_deleted boolean DEFAULT false,updated_at timestamptz);
- CREATE TABLE pos_payments(id uuid PRIMARY KEY,customer_id uuid,amount numeric,method text DEFAULT 'cash',txn_date date DEFAULT '2026-11-21',sale_id uuid,wh_expense_id uuid,kind text DEFAULT 'payment_in',created_by uuid);
+ CREATE TABLE shop_sales(id uuid PRIMARY KEY,invoice_number integer,customer_id uuid,customer_name text,created_at timestamptz DEFAULT '2026-11-21T01:00:00Z',txn_date date DEFAULT '2026-11-21',subtotal numeric DEFAULT 100,discount numeric DEFAULT 0,tax numeric DEFAULT 0,total numeric DEFAULT 100,paid_amount numeric DEFAULT 0,due_amount numeric DEFAULT 100,payment_method text DEFAULT 'due',status text DEFAULT 'completed',created_by uuid,is_deleted boolean DEFAULT false,updated_at timestamptz);
+ CREATE TABLE pos_payments(id uuid PRIMARY KEY,customer_id uuid,amount numeric,created_at timestamptz DEFAULT '2026-11-21T02:00:00Z',notes text,method text DEFAULT 'cash',txn_date date DEFAULT '2026-11-21',sale_id uuid,wh_expense_id uuid,kind text DEFAULT 'payment_in',created_by uuid);
  CREATE FUNCTION gs_capture_wholesale_summary() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NULL;END$$;`);
  await db.exec(readFileSync(new URL('../../drizzle/migrations/0094_customer_advance_allocation.sql',import.meta.url),'utf8'));
+ await db.exec(readFileSync(new URL('../../drizzle/migrations/0095_customer_statement_ledger_snapshot.sql',import.meta.url),'utf8'));
 },30000);
 afterAll(async()=>{await db.close();});
 beforeEach(async()=>{await db.exec(`BEGIN;SET test.uid='${user}';INSERT INTO pos_customers(id,name) VALUES('${customer}','Customer'),('${other}','Other');INSERT INTO shop_sales(id,customer_id,created_by) VALUES('${sale}','${customer}','${user}');INSERT INTO pos_payments(id,customer_id,amount,created_by) VALUES('${payment}','${customer}',120,'${user}');`);});
@@ -45,4 +46,5 @@ describe('audited customer advance allocation',()=>{
  it('rejects a signed-in user without ERP payment permissions',async()=>{await db.exec(`SET test.uid='${other}'`);await expect(allocate()).rejects.toThrow('Permission denied');});
  it('clients cannot forge allocated amounts on receipts',async()=>{await db.exec(`UPDATE pos_payments SET allocated_amount=100 WHERE id='${payment}'`);expect(await amounts()).toEqual({paid:'0',due:'100',available:'120'});});
  it('snapshot preserves all actual invoice and receipt records with no inferred history',async()=>{const snapshot=(await db.query<{data:{invoices:unknown[];payments:{allocated_amount:number}[]}}>('SELECT gs_wholesale_summary_snapshot() data')).rows[0]?.data;expect(snapshot?.invoices).toHaveLength(1);expect(snapshot?.payments[0]?.allocated_amount).toBe(0);});
+ it('ledger snapshot carries ERP totals, transaction times and retained allocation evidence',async()=>{await allocate();const snapshot=(await db.query<{data:{customers:{id:string;erp_total_paid:number;erp_current_due:number}[];invoices:{created_at:string}[];payments:{created_at:string}[];allocations:{amount:number}[]}}>('SELECT gs_wholesale_summary_snapshot() data')).rows[0]?.data;expect(snapshot?.customers.find(c=>c.id===customer)?.erp_total_paid).toBe(120);expect(snapshot?.customers.find(c=>c.id===customer)?.erp_current_due).toBe(-20);expect(snapshot?.invoices[0]?.created_at).toBe('2026-11-21T01:00:00+00:00');expect(snapshot?.payments[0]?.created_at).toBe('2026-11-21T02:00:00+00:00');expect(snapshot?.allocations[0]?.amount).toBe(30);});
 });

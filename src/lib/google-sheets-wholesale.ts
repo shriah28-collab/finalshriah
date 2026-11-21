@@ -1,9 +1,9 @@
 /** Read-only presentation of authoritative Wholesale invoice summary fields. */
 export const WHOLESALE_SHEET_TITLE = 'Wholesale Invoice Summary';
 export const WHOLESALE_HEADERS = ['Invoice Number','Customer Name','Invoice Date','Subtotal','Discount','VAT','Net Amount','Paid Amount','Due Amount','Payment Method','Salesman Name','Payment Status'];
-export type WholesaleInvoice = { id:string; invoice_number:number|string; customer_id:string|null; customer_name:string; txn_date:string; subtotal:number; discount:number; tax:number; total:number; paid_amount:number; due_amount:number; payment_method:string; status:string; salesman_name:string; is_deleted?:boolean };
-export type WholesalePayment = {id:string;customer_id:string;customer_name:string;amount:number;allocated_amount:number;method:string;txn_date:string;kind:string;sale_id:string|null;wh_expense_id:string|null};
-export type WholesaleSnapshot = { customers:{id:string;name:string;opening_due?:number;erp_current_due?:number}[]; invoices:WholesaleInvoice[]; payments?:WholesalePayment[] };
+export type WholesaleInvoice = { id:string; invoice_number:number|string; customer_id:string|null; customer_name:string; txn_date:string; created_at?:string; subtotal:number; discount:number; tax:number; total:number; paid_amount:number; due_amount:number; payment_method:string; status:string; salesman_name:string; is_deleted?:boolean };
+export type WholesalePayment = {id:string;customer_id:string;customer_name:string;amount:number;allocated_amount:number;method:string;txn_date:string;created_at?:string;notes?:string|null;kind:string;sale_id:string|null;wh_expense_id:string|null};
+export type WholesaleSnapshot = { customers:{id:string;name:string;created_at?:string;opening_due?:number;erp_current_due?:number;erp_total_paid?:number;erp_total_sales?:number}[]; invoices:WholesaleInvoice[]; payments?:WholesalePayment[] };
 export type WholesaleRow = { key:string; values:(string|number)[]; option:string };
 export function invoicePaymentStatus(paid:number,due:number) { return due <= 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Unpaid'; }
 export const wholesaleCustomerOption = (id:string,name:string) => `${name} · ${id}`;

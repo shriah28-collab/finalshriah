@@ -1,5 +1,11 @@
 # Roadmap
 
+## Customer Statements ERP activity ledger redesign
+- [x] Shared the actual ERP chronological calculation with Google presentation, retaining invoice paid + residual receipts and neutral allocation/reversal evidence. Migration 0095 enriches the private snapshot with created timestamps and ERP totals; no business records or accounting rules changed.
+- [x] Redesigned worksheet 897935945 in place with eight ledger columns, keyed hidden activity slots, customer/date filters, opening/paid/current-due summary, cash/advance information and borders/alternating/red-green SAR formatting. Shop report/helper worksheets and spreadsheet timezone are byte-identical; Riyadh statement dates/presets do not change shared Google settings.
+- [x] Real signed-in Azzouz and Aklas statements match every sale/payment/running balance: Azzouz opening 0, paid 180 (includes non-cash adjustment 80), sales 532, current due 352, available cash advance 100; Aklas due 70; All Customers due 422. Thirty live customer/date filter combinations pass; repeat delivery changes zero activity slots. 132 focused tests pass; desktop and 384px ERP statements verified with no overflow; latest build OK.
+- [ ] Publish and verify automatic delivery through the existing durable queue; user approved publication. No temporary business transactions will be created for this presentation-only task.
+
 ## Customer Statements conversion
 - [x] Inspected live invoice/payment schema and balance RPC: no prior allocation workflow/history; non-cash expense adjustment SAR 80 is not advance money. Original six invoices SAR 602, invoice paid 0, cash advance 100, other credit 80, ERP current due 422; Azzouz due 352 and Aklas due 70.
 - [x] Renamed owned worksheet 897935945 in place to Customer Statements; preserved spreadsheet/account, independent Shop worksheets, existing controls and queue identity. Keyed Google readback verified all six invoices and two credits, no duplicates; All Customers/customer/custom date/four presets reconciled and original controls restored. Exact Shop sheet/helper grid, formulas, formatting, controls, merges and named ranges compare byte-identical before/after.

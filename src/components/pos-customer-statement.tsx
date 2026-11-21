@@ -1,4 +1,4 @@
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { customerStatementLedger } from "@/lib/customer-statement-ledger";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,19 +89,20 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
   const balance = useQuery({
     queryKey: ["pos-balance", customer?.id],
     enabled: open && !!customer?.id,
-    queryFn: () => fetchCustomerBalance(customer!.id),
+    queryFn: () => { if (!customer) throw new Error("Select a customer"); return fetchCustomerBalance(customer.id); },
   });
 
   const sales = useQuery({
     queryKey: ["pos-cust-sales", customer?.id],
     enabled: open && !!customer?.id,
     queryFn: async () => {
+      if (!customer) throw new Error("Select a customer");
       const { data, error } = await supabase
         .from("shop_sales")
         .select("id,invoice_number,total,paid_amount,due_amount,txn_date,created_at,status,payment_method")
-        .eq("customer_id", customer!.id)
+        .eq("customer_id", customer.id)
         .eq("is_deleted", false)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true }).order("id", { ascending: true });
       if (error) throw error;
       return data ?? [];
     },
@@ -111,11 +112,12 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
     queryKey: ["pos-cust-payments", customer?.id],
     enabled: open && !!customer?.id,
     queryFn: async () => {
+      if (!customer) throw new Error("Select a customer");
       const { data, error } = await supabase
         .from("pos_payments")
         .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id")
-        .eq("customer_id", customer!.id)
-        .order("created_at", { ascending: true });
+        .eq("customer_id", customer.id)
+        .order("created_at", { ascending: true }).order("id", { ascending: true });
       if (error) throw error;
       return data ?? [];
     },
@@ -123,45 +125,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
 
   const rows: StatementRow[] = useMemo(() => {
     if (!customer) return [];
-    const items: Array<{ ts: string; date: string; label: string; sub?: string; debit?: number; credit?: number }> = [];
-    for (const s of sales.data ?? []) {
-      if (s.status === "cancelled") continue;
-      items.push({
-        ts: s.created_at,
-        date: new Date(s.created_at).toLocaleDateString(),
-        label: `Sale #${s.invoice_number}`,
-        sub: `Paid ${Number(s.paid_amount).toFixed(2)} · Due ${Number(s.due_amount).toFixed(2)}`,
-        debit: Number(s.total),
-      });
-      if (Number(s.paid_amount) > 0) {
-        items.push({
-          ts: s.created_at,
-          date: new Date(s.created_at).toLocaleDateString(),
-          label: `Sale payment`,
-          sub: `Via ${s.payment_method}`,
-          credit: Number(s.paid_amount),
-        });
-      }
-    }
-    for (const p of payments.data ?? []) {
-      if (p.kind === "sale_partial") continue; // already counted with the sale
-      items.push({
-        ts: p.created_at,
-        date: new Date(p.created_at).toLocaleDateString(),
-        label: p.kind === "refund" ? "Refund" : "Payment In",
-        sub: p.notes ?? `via ${p.method}`,
-        credit: p.kind === "payment_in" ? unallocatedPaymentAmount(p) : Number(p.amount),
-      });
-    }
-    items.sort((a, b) => a.ts.localeCompare(b.ts));
-
-    let bal = customer.opening_due;
-    const out: StatementRow[] = [];
-    for (const it of items) {
-      bal += (it.debit ?? 0) - (it.credit ?? 0);
-      out.push({ date: it.date, label: it.label, sub: it.sub, debit: it.debit, credit: it.credit, balance: bal });
-    }
-    return out;
+    return customerStatementLedger(customer.opening_due, sales.data ?? [], payments.data ?? []);
   }, [customer, sales.data, payments.data]);
 
   async function handleShare() {

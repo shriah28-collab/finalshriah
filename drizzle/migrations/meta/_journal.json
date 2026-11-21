@@ -666,6 +666,13 @@
       "when": 1795294423967,
       "tag": "0094_customer_advance_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795297223235,
+      "tag": "0095_customer_statement_ledger_snapshot",
+      "breakpoints": true
     }
   ]
 }

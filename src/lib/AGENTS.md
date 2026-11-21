@@ -7,6 +7,6 @@
 - Shop queue enqueue wakes a fixed public callback with a hashed, one-use 30-second database capability; owner-scoped claims and existing retry callbacks prevent browser-dependent delivery.
 
 # Google Sheets Wholesale summary
-- Customer Statements retains the Wholesale worksheet ID/metadata and queue identity; stored shop_sales paid/due drive invoice rows, receipt residuals drive advances, and non-cash/legacy credits remain explicitly separate — prevents duplicate integrations, guessed history and double counting.
+- Customer Statements retains the Wholesale worksheet ID/metadata and queue identity; the shared customer-statement-ledger calculates chronological balances for both ERP UI and Google, with stored invoice paid plus residual receipts and neutral allocation audit activities — prevents alternate accounting, guessed history and double counting.
 - Wholesale capture/claims share the existing Google connection, target lease, history, capability callback and retry worker; Shop queue and worksheets remain independently owned — prevents duplicate integrations and cross-report writes.
-- Visible scalar INDEX formulas read a separate hidden filtered spill; native filters use SUBTOTAL totals and preserved criteria/sort specifications — enables independent filtering/sorting without sorting an array formula.
+- Visible scalar INDEX formulas read a hidden customer/date-filtered newest-first spill; ERP summary totals remain all-date while filtered activity totals are separate — date filters never reset running balances or mislabel period sums as current due.
