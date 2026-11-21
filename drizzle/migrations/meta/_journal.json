@@ -652,6 +652,13 @@
       "when": 1795286289006,
       "tag": "0092_shop_report_event_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795288884294,
+      "tag": "0093_wholesale_invoice_summary_sync",
+      "breakpoints": true
     }
   ]
 }

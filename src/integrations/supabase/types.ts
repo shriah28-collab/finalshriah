@@ -1441,6 +1441,7 @@ export type Database = {
           sync_immediate: boolean
           sync_update: boolean
           user_id: string
+          wholesale_summary_enabled: boolean
         }
         Insert: {
           account_email?: string | null
@@ -1466,6 +1467,7 @@ export type Database = {
           sync_immediate?: boolean
           sync_update?: boolean
           user_id: string
+          wholesale_summary_enabled?: boolean
         }
         Update: {
           account_email?: string | null
@@ -1491,6 +1493,7 @@ export type Database = {
           sync_immediate?: boolean
           sync_update?: boolean
           user_id?: string
+          wholesale_summary_enabled?: boolean
         }
         Relationships: []
       }
@@ -9730,12 +9733,17 @@ export type Database = {
         Args: { _lease: string; _user: string }
         Returns: Json
       }
+      gs_claim_wholesale_summary: {
+        Args: { _lease: string; _user?: string }
+        Returns: Json
+      }
       gs_consume_report_ticket: { Args: { _token: string }; Returns: string }
       gs_control: {
         Args: { _action: string; _job?: number; _user: string }
         Returns: undefined
       }
       gs_dispatch_shop_report: { Args: never; Returns: undefined }
+      gs_dispatch_wholesale_summary: { Args: never; Returns: undefined }
       gs_finish: {
         Args: {
           _code?: string
@@ -9752,6 +9760,10 @@ export type Database = {
         Returns: undefined
       }
       gs_queue_shop_report: { Args: { _user: string }; Returns: undefined }
+      gs_queue_wholesale_summary: {
+        Args: { _operation?: string; _record?: string; _user: string }
+        Returns: undefined
+      }
       gs_read_records: {
         Args: { _ids: string[]; _source: string }
         Returns: Json
@@ -9761,6 +9773,7 @@ export type Database = {
         Returns: number
       }
       gs_shop_report_snapshot: { Args: never; Returns: Json }
+      gs_wholesale_summary_snapshot: { Args: never; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

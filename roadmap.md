@@ -1,5 +1,10 @@
 # Roadmap
 
+## Wholesale Invoice Summary Google Sheets integration
+- [x] Inspected actual shop_sales/pos_customers/pos_payments/profiles schema and invoice editor. User chose to keep Payment In customer-level and unallocated: summary takes stored invoice paid/due only, never receipt allocation or sale_partial summation. Existing ERP payment/business logic remains untouched.
+- [x] Added one Wholesale Invoice Summary worksheet (897935945) with hidden in-sheet invoice-ID keyed slots/options/filter spill, twelve visible columns, Customer/date controls, six filtered SUBTOTAL Grand Totals, native filters/scalar-formula sorting and shared durable history/lease/retries. Initial five invoices delivered in successful job 513; Google readback verifies all amounts, Customer+exact date, four date presets, native row hiding/totals and native descending sort with invoice IDs intact. Shop report data/formulas/formatting/filters byte-identical to before.
+- [ ] User approved labelled temporary invoice tests and publication. Verify live create/edit/cumulative paid edits/full paid/soft-delete delivery, preserved source rows and Shop synchronization; publish and check the live callback. 79 focused/outbox/security/regression tests passed; preview build OK.
+
 ## Approved Google worksheet cleanup
 - [x] Deleted only the 34 approved unrelated worksheets from the existing spreadsheet. Exactly three worksheets remain: Shop Daily Report (sheet 506494587, only visible sheet), _Shop Daily Data fc001f97 and _Shop Daily Lists fc001f97 (both hidden). Spreadsheet ID and Google connection preserved; no ERP records or application functionality changed.
 - [x] Google API before/after comparison confirms every retained worksheet's cell values, formulas, formatting, merges, validation, conditional rules, dimensions and retained named ranges are identical, with no formula errors. Synchronization remains enabled in report-only mode, reconnect_required=false; recent jobs 510–512 successful. A fresh post-cleanup ERP-change delivery was not induced because this request forbids ERP record/report mutations; prior live automatic delivery and all required dependencies remain intact.

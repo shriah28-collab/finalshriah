@@ -64,7 +64,9 @@ export async function spreadsheetMetadata(userId: string, id: string) {
 export async function processGoogleSheetsBatch(reportUser?: string) {
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const lease = crypto.randomUUID();
-  const claim = reportUser ? await db.rpc('gs_claim_shop_report', { _lease: lease, _user: reportUser }) : await db.rpc('gs_claim', { _lease: lease });
+  const wholesale = await db.rpc('gs_claim_wholesale_summary', { _lease: lease, ...(reportUser ? { _user: reportUser } : {}) });
+  if (wholesale.error) throw wholesale.error;
+  const claim = wholesale.data ? wholesale : reportUser ? await db.rpc('gs_claim_shop_report', { _lease: lease, _user: reportUser }) : await db.rpc('gs_claim', { _lease: lease });
   if (claim.error) throw claim.error;
   if (!claim.data) return { processed: 0, state: 'idle' };
   const { target, source, jobs, backfill } = claim.data as unknown as { target: SyncTarget; source: SyncSource | null; jobs: SyncJob[]; backfill: boolean };
@@ -75,6 +77,19 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
   }
   try {
     if (!source || !target.spreadsheet_id) throw new SheetsError('Missing spreadsheet or worksheet configuration.', 400);
+    if (source.title === 'Wholesale Invoice Summary') {
+      const snapshot = await db.rpc('gs_wholesale_summary_snapshot');
+      if (snapshot.error) throw snapshot.error;
+      const { writeWholesaleSummary } = await import('./google-sheets-wholesale.server');
+      const result = await writeWholesaleSummary(target.user_id, target.spreadsheet_id, snapshot.data as unknown as import('./google-sheets-wholesale').WholesaleSnapshot);
+      const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: source.title });
+      if (finished.error) throw finished.error;
+      for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary'] as const) {
+        const wake = await db.rpc(name);
+        if (wake.error) console.error('Summary follow-up wake failed; durable job retained', wake.error.message);
+      }
+      return { processed: jobs.length, state: 'successful', ...result };
+    }
     if (target.report_only) {
       if (jobs.some(j => j.source_table !== 'shops' || j.record_id !== 'shop-daily-report')) throw new SheetsError('Unexpected record in Shop report-only batch.', 400);
       const snapshot = await db.rpc('gs_shop_report_snapshot');
@@ -85,6 +100,8 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       if (finished.error) throw finished.error;
       const wake = await db.rpc('gs_dispatch_shop_report');
       if (wake.error) console.error('Shop report follow-up wake failed; durable job retained', wake.error.message);
+      const wholesaleWake = await db.rpc('gs_dispatch_wholesale_summary');
+      if (wholesaleWake.error) console.error('Wholesale follow-up wake failed; durable job retained', wholesaleWake.error.message);
       return { processed: jobs.length, state: 'successful', ...result };
     }
     const recordsResult = await db.rpc('gs_read_records', { _source: source.table_name, _ids: uniqueRecords(jobs) });

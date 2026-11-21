@@ -1,5 +1,12 @@
 # Google Sheets transaction synchronization
 
+## Wholesale Invoice Summary
+- One new visible worksheet uses twelve business columns and hidden in-sheet invoice-ID data/options/filter spill, without additional worksheets or Google credentials. Each invoice is keyed by shop_sales.id; duplicate invoice numbers do not merge invoices. Atomic snapshot differences update/reuse stable slots and clear deleted/cancelled invoices; keyed Google readback gates success.
+- Source fields are shop_sales.subtotal/discount/tax/total/paid_amount/due_amount/payment_method/txn_date/invoice_number, customer names from pos_customers and creator names from profiles.full_name. Values are read without recomputing VAT. Paid/Partial/Unpaid is presentation of stored paid/due, not invoice lifecycle status.
+- Payment In remains customer-level and unallocated by the user's explicit choice. Such receipts and auto sale_partial rows are never summed into invoice paid amounts. Updating invoice paid/due through the existing invoice editor is reflected automatically; this integration does not invent allocations or change ERP balances.
+- Separate additive capture triggers on invoices/customers/payments/profile name changes queue Wholesale summary jobs in existing gs_sync_jobs; the per-target flag remains independent of Shop report-only mode. Coalesced pending jobs retain in-flight changes, retries and history. Existing Google connection, target lease, one-use callback tickets and managed minute retry worker are shared; no separate service or schedule was created.
+- Customer/date dropdowns operate on the hidden summary spill; scalar visible cells permit native sorting, retained filter criteria and SUBTOTAL grand totals. Helper columns are excluded from native sort ranges. Grand Total sits above the header, so native sorting/filtering never hides or sorts it.
+
 ## Focused Shop Daily Report
 - Targets can opt into report-only mode without deleting prior jobs, changing unrelated module settings, or replacing their OAuth handle or spreadsheet ID. Old module jobs remain visible as retained history but are not claimed in this mode.
 - Only Shop entries, Shop directory and Cashier directory changes queue this report, with coalesced pending refreshes and separate in-flight events. Historical source scanning is excluded by the claim function even if its original progress configuration remains stored.
