@@ -95,6 +95,7 @@ import { Route as AppSalesmanVisitShopIndexRouteImport } from './routes/_app/sal
 import { Route as AppSalesmanVisitShopPickRouteImport } from './routes/_app/salesman.visit-shop.pick'
 import { Route as ApiPublicGoogleSheetsReturnRouteImport } from './routes/api/public/google-sheets/return'
 import { Route as ApiPublicJobsGoogleSheetsSyncRouteImport } from './routes/api/public/jobs/google-sheets-sync'
+import { Route as ApiPublicJobsShopReportEventRouteImport } from './routes/api/public/jobs/shop-report-event'
 import { Route as AppSalesmanManagementNotificationsTemplatesIndexRouteImport } from './routes/_app/salesman-management.notifications.templates.index'
 import { Route as AppSalesmanManagementNotificationsTemplatesTemplateIdRouteImport } from './routes/_app/salesman-management.notifications.templates.$templateId'
 import { Route as AppSalesmanManagementRouteHistorySalesmanIdIndexRouteImport } from './routes/_app/salesman-management.route-history.$salesmanId.index'
@@ -550,6 +551,12 @@ const ApiPublicJobsGoogleSheetsSyncRoute =
     path: '/api/public/jobs/google-sheets-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsShopReportEventRoute =
+  ApiPublicJobsShopReportEventRouteImport.update({
+    id: '/api/public/jobs/shop-report-event',
+    path: '/api/public/jobs/shop-report-event',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppSalesmanManagementNotificationsTemplatesIndexRoute =
   AppSalesmanManagementNotificationsTemplatesIndexRouteImport.update({
     id: '/notifications/templates/',
@@ -683,6 +690,7 @@ export interface FileRoutesByFullPath {
   '/salesman/visit-shop/pick': typeof AppSalesmanVisitShopPickRoute
   '/api/public/google-sheets/return': typeof ApiPublicGoogleSheetsReturnRoute
   '/api/public/jobs/google-sheets-sync': typeof ApiPublicJobsGoogleSheetsSyncRoute
+  '/api/public/jobs/shop-report-event': typeof ApiPublicJobsShopReportEventRoute
   '/salesman-management/stock-transfers/': typeof AppSalesmanManagementStockTransfersIndexRoute
   '/salesman/visit-shop/': typeof AppSalesmanVisitShopIndexRoute
   '/salesman-management/notifications/templates/$templateId': typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
@@ -775,6 +783,7 @@ export interface FileRoutesByTo {
   '/salesman/visit-shop/pick': typeof AppSalesmanVisitShopPickRoute
   '/api/public/google-sheets/return': typeof ApiPublicGoogleSheetsReturnRoute
   '/api/public/jobs/google-sheets-sync': typeof ApiPublicJobsGoogleSheetsSyncRoute
+  '/api/public/jobs/shop-report-event': typeof ApiPublicJobsShopReportEventRoute
   '/salesman-management/stock-transfers': typeof AppSalesmanManagementStockTransfersIndexRoute
   '/salesman/visit-shop': typeof AppSalesmanVisitShopIndexRoute
   '/salesman-management/notifications/templates/$templateId': typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
@@ -872,6 +881,7 @@ export interface FileRoutesById {
   '/_app/salesman/visit-shop/pick': typeof AppSalesmanVisitShopPickRoute
   '/api/public/google-sheets/return': typeof ApiPublicGoogleSheetsReturnRoute
   '/api/public/jobs/google-sheets-sync': typeof ApiPublicJobsGoogleSheetsSyncRoute
+  '/api/public/jobs/shop-report-event': typeof ApiPublicJobsShopReportEventRoute
   '/_app/salesman-management/stock-transfers/': typeof AppSalesmanManagementStockTransfersIndexRoute
   '/_app/salesman/visit-shop/': typeof AppSalesmanVisitShopIndexRoute
   '/_app/salesman-management/notifications/templates/$templateId': typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
@@ -969,6 +979,7 @@ export interface FileRouteTypes {
     | '/salesman/visit-shop/pick'
     | '/api/public/google-sheets/return'
     | '/api/public/jobs/google-sheets-sync'
+    | '/api/public/jobs/shop-report-event'
     | '/salesman-management/stock-transfers/'
     | '/salesman/visit-shop/'
     | '/salesman-management/notifications/templates/$templateId'
@@ -1061,6 +1072,7 @@ export interface FileRouteTypes {
     | '/salesman/visit-shop/pick'
     | '/api/public/google-sheets/return'
     | '/api/public/jobs/google-sheets-sync'
+    | '/api/public/jobs/shop-report-event'
     | '/salesman-management/stock-transfers'
     | '/salesman/visit-shop'
     | '/salesman-management/notifications/templates/$templateId'
@@ -1157,6 +1169,7 @@ export interface FileRouteTypes {
     | '/_app/salesman/visit-shop/pick'
     | '/api/public/google-sheets/return'
     | '/api/public/jobs/google-sheets-sync'
+    | '/api/public/jobs/shop-report-event'
     | '/_app/salesman-management/stock-transfers/'
     | '/_app/salesman/visit-shop/'
     | '/_app/salesman-management/notifications/templates/$templateId'
@@ -1185,6 +1198,7 @@ export interface RootRouteChildren {
   ApiPublicSendTestPushRoute: typeof ApiPublicSendTestPushRoute
   ApiPublicGoogleSheetsReturnRoute: typeof ApiPublicGoogleSheetsReturnRoute
   ApiPublicJobsGoogleSheetsSyncRoute: typeof ApiPublicJobsGoogleSheetsSyncRoute
+  ApiPublicJobsShopReportEventRoute: typeof ApiPublicJobsShopReportEventRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1791,6 +1805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsGoogleSheetsSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/shop-report-event': {
+      id: '/api/public/jobs/shop-report-event'
+      path: '/api/public/jobs/shop-report-event'
+      fullPath: '/api/public/jobs/shop-report-event'
+      preLoaderRoute: typeof ApiPublicJobsShopReportEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/salesman-management/notifications/templates/': {
       id: '/_app/salesman-management/notifications/templates/'
       path: '/notifications/templates'
@@ -2075,6 +2096,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSendTestPushRoute: ApiPublicSendTestPushRoute,
   ApiPublicGoogleSheetsReturnRoute: ApiPublicGoogleSheetsReturnRoute,
   ApiPublicJobsGoogleSheetsSyncRoute: ApiPublicJobsGoogleSheetsSyncRoute,
+  ApiPublicJobsShopReportEventRoute: ApiPublicJobsShopReportEventRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

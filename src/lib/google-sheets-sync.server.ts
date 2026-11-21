@@ -61,10 +61,10 @@ export async function spreadsheetMetadata(userId: string, id: string) {
 }
 
 /** One serialized module batch per callback; no in-process detached jobs. */
-export async function processGoogleSheetsBatch() {
+export async function processGoogleSheetsBatch(reportUser?: string) {
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const lease = crypto.randomUUID();
-  const claim = await db.rpc('gs_claim', { _lease: lease });
+  const claim = reportUser ? await db.rpc('gs_claim_shop_report', { _lease: lease, _user: reportUser }) : await db.rpc('gs_claim', { _lease: lease });
   if (claim.error) throw claim.error;
   if (!claim.data) return { processed: 0, state: 'idle' };
   const { target, source, jobs, backfill } = claim.data as unknown as { target: SyncTarget; source: SyncSource | null; jobs: SyncJob[]; backfill: boolean };
@@ -83,6 +83,8 @@ export async function processGoogleSheetsBatch() {
       const result = await writeShopDailyReport(target.user_id, target.spreadsheet_id, snapshot.data as unknown as import('./google-sheets-shop-report').ShopReportSnapshot);
       const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: 'Shop Daily Report' });
       if (finished.error) throw finished.error;
+      const wake = await db.rpc('gs_dispatch_shop_report');
+      if (wake.error) console.error('Shop report follow-up wake failed; durable job retained', wake.error.message);
       return { processed: jobs.length, state: 'successful', ...result };
     }
     const recordsResult = await db.rpc('gs_read_records', { _source: source.table_name, _ids: uniqueRecords(jobs) });

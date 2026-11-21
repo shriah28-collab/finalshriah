@@ -1,5 +1,12 @@
 # Roadmap
 
+## Shop report borders and automatic incremental synchronization
+- [ ] Preserve the existing workbook/report controls and calculations; add durable cell borders, alternating rows and highlighted totals.
+- [ ] Deliver changed grouped rows through the existing durable queue with authenticated event-driven wakeups and retained retry history.
+- [ ] Publish approved update, then verify the public event callback and existing destination.
+- [ ] Run approved labelled temporary transaction create/edit/multiple-entry/soft-delete checks; retain audit history and leave existing entries unchanged.
+- [ ] Verify actual create/edit/delete/coalesced groups and Google readback without Settings/manual refresh; report any external blockers explicitly.
+
 ## Focused Google Sheets Shop Daily Report — 21 November 2026
 - [x] Reused connected account/master spreadsheet and authoritative Shop summary; added report-only queue scope without clearing other sync settings/history. Target now report_only=true; historical source claiming is excluded. No unrelated source exports invoked in this request.
 - [x] Created Shop Daily Report with twelve business fields, professional formatting, native ID-qualified shop/cashier dropdowns, date controls/presets, grouped rows and bottom filtered totals; hidden owned data/list sheets preserve independent controls. Existing-report duplication-before-initialization implemented (there was no existing report to replace in the live test).

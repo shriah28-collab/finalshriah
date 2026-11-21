@@ -1,4 +1,5 @@
 import { sheetsCall, spreadsheetMetadata, SheetsError } from './google-sheets-sync.server';
+import { shopReportDelta } from './google-sheets-shop-delta';
 import { groupShopReport, identityOption, shopReportFormula, SHOP_REPORT_HEADERS, SHOP_REPORT_TITLE, type ShopReportSnapshot } from './google-sheets-shop-report';
 
 type Layout = { report: number; data: number; lists: number; dataTitle: string; listsTitle: string; fresh: boolean };
@@ -7,7 +8,7 @@ const cell = (value: string | number): Cell => ({ userEnteredValue: typeof value
 const update = (sheetId: number, row: number, col: number, values: (string | number)[][]) => ({ updateCells: { start: { sheetId, rowIndex: row, columnIndex: col }, rows: values.map(v => ({ values: v.map(cell) })), fields: 'userEnteredValue' } });
 const range = (sheetId: number, row: number, endRow: number, col = 0, endCol = 12) => ({ sheetId, startRowIndex: row, endRowIndex: endRow, startColumnIndex: col, endColumnIndex: endCol });
 // Google formatting roles are isolated from the ERP theme and never change workbook-wide settings.
-const palette = { ink: { red: 0.08, green: 0.15, blue: 0.18 }, brand: { red: 0.04, green: 0.4, blue: 0.34 }, paper: { red: 1, green: 1, blue: 1 }, muted: { red: 0.91, green: 0.96, blue: 0.94 } };
+const palette = { ink: { red: 0.08, green: 0.15, blue: 0.18 }, brand: { red: 0.04, green: 0.4, blue: 0.34 }, paper: { red: 1, green: 1, blue: 1 }, muted: { red: 0.91, green: 0.96, blue: 0.94 }, stripe: { red: 0.96, green: 0.98, blue: 0.99 }, border: { red: 0.78, green: 0.83, blue: 0.85 } };
 
 async function ensureLayout(userId: string, id: string): Promise<Layout> {
   const meta = await sheetsCall(userId, `/v4/spreadsheets/${id}?fields=sheets(properties,developerMetadata)`);
@@ -35,18 +36,20 @@ async function ensureLayout(userId: string, id: string): Promise<Layout> {
 export async function writeShopDailyReport(userId: string, id: string, snapshot: ShopReportSnapshot) {
   const rows = groupShopReport(snapshot);
   const layout = await ensureLayout(userId, id), meta = await spreadsheetMetadata(userId, id);
+  const before = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${layout.dataTitle}'!A:O?valueRenderOption=UNFORMATTED_VALUE`);
+  const delta = shopReportDelta((before['values'] ?? []) as (string | number)[][], rows);
   const shopOptions = ['All Shops', ...new Set([...snapshot.shops.map(identityOption), ...rows.map(r => r.shopOption)])];
   const cashierOptions = ['All Cashiers', ...new Set([...snapshot.cashiers.map(identityOption), ...rows.map(r => r.cashierOption)])];
   const requests: Record<string, unknown>[] = [];
-  for (const [sheetId, requiredRows, cols] of [[layout.report, rows.length + 12, 12], [layout.data, rows.length + 2, 15], [layout.lists, Math.max(shopOptions.length, cashierOptions.length) + 1, 2]] as const) {
+  for (const [sheetId, requiredRows, cols] of [[layout.report, rows.length + 12, 12], [layout.data, delta.endRow + 1, 15], [layout.lists, Math.max(shopOptions.length, cashierOptions.length) + 1, 2]] as const) {
     const props = meta.sheets.find(s => s.properties.sheetId === sheetId)?.properties.gridProperties;
     if (!props) throw new SheetsError('Google did not return report worksheet dimensions.', 502);
     if (requiredRows > props.rowCount) requests.push({ appendDimension: { sheetId, dimension: 'ROWS', length: requiredRows - props.rowCount + 100 } });
     if (cols > props.columnCount) requests.push({ appendDimension: { sheetId, dimension: 'COLUMNS', length: cols - props.columnCount } });
   }
-  // Clear only ERP-owned data/list cells and the report spill area, never filter controls.
-  requests.push({ updateCells: { range: { sheetId: layout.data }, fields: 'userEnteredValue' } }, { updateCells: { range: { sheetId: layout.lists }, fields: 'userEnteredValue' } }, { updateCells: { range: { sheetId: layout.report, startRowIndex: 8 }, fields: 'userEnteredValue' } });
-  requests.push(update(layout.data, 0, 0, [['group_key', ...SHOP_REPORT_HEADERS, 'shop_option', 'cashier_option'], ...rows.map(r => [r.key, ...r.values, r.shopOption, r.cashierOption])]), update(layout.lists, 0, 0, Array.from({ length: Math.max(shopOptions.length, cashierOptions.length) }, (_, i) => [shopOptions[i] ?? '', cashierOptions[i] ?? ''])));
+  // Only changed grouped helper rows are written; stable slots survive retries/deletes.
+  requests.push({ updateCells: { range: { sheetId: layout.lists }, fields: 'userEnteredValue' } });
+  requests.push(update(layout.data, 0, 0, [['group_key', ...SHOP_REPORT_HEADERS, 'shop_option', 'cashier_option']]), ...delta.changes.map(change => update(layout.data, change.row, 0, [change.values])), update(layout.lists, 0, 0, Array.from({ length: Math.max(shopOptions.length, cashierOptions.length) }, (_, i) => [shopOptions[i] ?? '', cashierOptions[i] ?? ''])));
   // A2 is the initialized-layout marker, written in the same atomic data/layout batch.
   const initialized = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${SHOP_REPORT_TITLE}'!A2`);
   const fresh = layout.fresh || (initialized['values'] as string[][] | undefined)?.[0]?.[0] !== 'SHOP DAILY TRANSACTION REPORT';
@@ -60,9 +63,17 @@ export async function writeShopDailyReport(userId: string, id: string, snapshot:
     requests.push({ updateDimensionProperties: { range: { sheetId: layout.report, dimension: 'ROWS', startIndex: 0, endIndex: 8 }, properties: { pixelSize: 34 }, fields: 'pixelSize' } });
     requests.push({ repeatCell: { range: range(layout.report, 0, 2), cell: { userEnteredFormat: { backgroundColor: palette.brand, textFormat: { foregroundColor: palette.paper, bold: true, fontSize: 16 } } }, fields: 'userEnteredFormat' } });
     requests.push({ repeatCell: { range: range(layout.report, 7, 8), cell: { userEnteredFormat: { backgroundColor: palette.ink, textFormat: { foregroundColor: palette.paper, bold: true }, wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat' } });
-    requests.push({ addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: layout.report, startRowIndex: 8, endColumnIndex: 12 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: '=$A9="Grand Total"' }] }, format: { backgroundColor: palette.muted, textFormat: { bold: true } } } } } });
     for (const col of [1, 4]) requests.push({ setDataValidation: { range: range(layout.report, 5, 6, col, col + 1), rule: { condition: { type: 'DATE_IS_VALID' }, strict: true, showCustomUi: true } } });
   }
+  // Conditional formatting follows spill/filter movement and covers future rows.
+  const formatting = await sheetsCall(userId, `/v4/spreadsheets/${id}?fields=sheets(properties.sheetId,conditionalFormats)`);
+  type Rule = { booleanRule?: { condition?: { values?: { userEnteredValue?: string }[] } } };
+  const reportRules = ((formatting['sheets'] ?? []) as { properties: { sheetId: number }; conditionalFormats?: Rule[] }[]).find(s => s.properties.sheetId === layout.report)?.conditionalFormats ?? [];
+  const managed = ['=$A9="Grand Total"', '=AND($A9<>"",$A9<>"Grand Total",ISEVEN(ROW()))'];
+  for (let i = reportRules.length - 1; i >= 0; i--) if (managed.includes(reportRules[i]?.booleanRule?.condition?.values?.[0]?.userEnteredValue ?? '')) requests.push({ deleteConditionalFormatRule: { sheetId: layout.report, index: i } });
+  for (const [formula, format] of [[managed[1], { backgroundColor: palette.stripe }], [managed[0], { backgroundColor: palette.muted, textFormat: { bold: true } }]] as const) requests.push({ addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: layout.report, startRowIndex: 8, endColumnIndex: 12 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: formula }] }, format } } } });
+  const border = { style: 'SOLID', color: palette.border };
+  requests.push({ updateBorders: { range: { sheetId: layout.report, startRowIndex: 8, endColumnIndex: 12 }, top: border, bottom: border, left: border, right: border, innerHorizontal: border, innerVertical: border } });
   // The report subtitle/timestamp, headers, formulas and validation may refresh; selections may not.
   requests.push(update(layout.report, 2, 0, [[`All Shop daily transactions · SAR · Last synchronized: ${new Date().toISOString()}`]]), update(layout.report, 7, 0, [SHOP_REPORT_HEADERS]));
   for (const [col, listCol, count] of [[1, 'A', shopOptions.length], [4, 'B', cashierOptions.length]] as const) requests.push({ setDataValidation: { range: range(layout.report, 4, 5, col, col + 1), rule: { condition: { type: 'ONE_OF_RANGE', values: [{ userEnteredValue: `='${layout.listsTitle}'!$${listCol}$1:$${listCol}$${count}` }] }, strict: true, showCustomUi: true } } });
@@ -70,13 +81,15 @@ export async function writeShopDailyReport(userId: string, id: string, snapshot:
   requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 3, endColumnIndex: 12 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '#,##0.00;[Red]-#,##0.00' }, horizontalAlignment: 'RIGHT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
   requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 2, endColumnIndex: 3 }, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
   for (const col of [1, 4]) requests.push({ repeatCell: { range: range(layout.report, 5, 6, col, col + 1), cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
-  requests.push({ updateCells: { start: { sheetId: layout.report, rowIndex: 8, columnIndex: 0 }, rows: [{ values: [{ userEnteredValue: { formulaValue: shopReportFormula(layout.dataTitle, rows.length + 1) } }] }], fields: 'userEnteredValue' } });
+  requests.push({ updateCells: { start: { sheetId: layout.report, rowIndex: 8, columnIndex: 0 }, rows: [{ values: [{ userEnteredValue: { formulaValue: shopReportFormula(layout.dataTitle, delta.endRow) } }] }], fields: 'userEnteredValue' } });
   await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests });
-  const read = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${layout.dataTitle}'!A1:O${rows.length + 1}?valueRenderOption=UNFORMATTED_VALUE`);
+  const read = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${layout.dataTitle}'!A1:O${delta.endRow}?valueRenderOption=UNFORMATTED_VALUE`);
   const actual = (read['values'] ?? []) as (string | number)[][];
-  if (actual.length !== rows.length + 1 || rows.some((r, i) => r.key !== actual[i + 1]?.[0] || r.values.some((value, col) => String(value) !== String(actual[i + 1]?.[col + 1])))) throw new SheetsError('Shop report Google readback did not match the ERP snapshot. Retry is required.', 502);
+  const active = actual.slice(1).filter(r => r[0]);
+  const byKey = new Map(active.map(r => [String(r[0]), r]));
+  if (active.length !== rows.length || byKey.size !== rows.length || rows.some(r => r.values.some((value, col) => String(value) !== String(byKey.get(r.key)?.[col + 1])))) throw new SheetsError('Shop report Google readback did not match the ERP snapshot. Retry is required.', 502);
   const visible = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${SHOP_REPORT_TITLE}'!A9:L${rows.length + 10}`);
   const output = (visible['values'] ?? []) as (string | number)[][];
   if (!output.some(r => r[0] === 'Grand Total') || output.some(r => String(r[0]).startsWith('#'))) throw new SheetsError('Shop report filter formula did not calculate successfully in Google Sheets.', 502);
-  return { groups: rows.length, sheetId: layout.report, verified: true };
+  return { groups: rows.length, changedGroups: delta.changes.length, sheetId: layout.report, verified: true };
 }

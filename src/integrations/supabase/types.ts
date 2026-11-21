@@ -1290,6 +1290,27 @@ export type Database = {
         }
         Relationships: []
       }
+      gs_report_delivery_tickets: {
+        Row: {
+          consumed_at: string | null
+          expires_at: string
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          consumed_at?: string | null
+          expires_at: string
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          consumed_at?: string | null
+          expires_at?: string
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       gs_sync_jobs: {
         Row: {
           attempts: number
@@ -9705,10 +9726,16 @@ export type Database = {
       }
       find_login_email: { Args: { _identifier: string }; Returns: string }
       gs_claim: { Args: { _lease: string }; Returns: Json }
+      gs_claim_shop_report: {
+        Args: { _lease: string; _user: string }
+        Returns: Json
+      }
+      gs_consume_report_ticket: { Args: { _token: string }; Returns: string }
       gs_control: {
         Args: { _action: string; _job?: number; _user: string }
         Returns: undefined
       }
+      gs_dispatch_shop_report: { Args: never; Returns: undefined }
       gs_finish: {
         Args: {
           _code?: string

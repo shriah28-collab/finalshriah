@@ -645,6 +645,13 @@
       "when": 1795282220296,
       "tag": "0091_shop_daily_report_sync_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795286289006,
+      "tag": "0092_shop_report_event_delivery",
+      "breakpoints": true
     }
   ]
 }
