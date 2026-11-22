@@ -39,7 +39,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
 }
 
 export function legalHead(path: string, title: string, description: string) {
-  const url = `https://finalshriah.lovable.app${path}`;
+  const url = `https://shriah-erp.sh-ri-ah28.workers.dev${path}`;
   return {
     meta: [
       { title },
