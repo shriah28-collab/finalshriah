@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { aiComplete, parseJsonLoose, AiError } from "@/lib/ai.server";
 
 const SYSTEM_PROMPT = `You are a meticulous OCR + extraction assistant for handwritten and printed account sheets, receipts, and invoices.
 The document may be in Bangla, English, or mixed (including Bengali digits ০১২৩৪৫৬৭৮৯). Extract structured totals from it.
@@ -51,46 +52,12 @@ export const scanDocument = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
-
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Extract totals from this document. Reply with JSON only." },
-              { type: "image_url", image_url: { url: data.imageDataUrl } },
-            ],
-          },
-        ],
-        response_format: { type: "json_object" },
-      }),
-    });
-
-    if (res.status === 429) throw new Error("Rate limit reached. Try again shortly.");
-    if (res.status === 402) throw new Error("AI credits exhausted. Add credits in workspace settings.");
-    if (!res.ok) {
-      const t = await res.text();
-      throw new Error(`AI gateway error (${res.status}): ${t.slice(0, 200)}`);
-    }
-
-    const json = await res.json();
-    const content: string = json?.choices?.[0]?.message?.content ?? "{}";
-    let parsed: any = {};
+    let out: string;
     try {
-      parsed = JSON.parse(content);
-    } catch {
-      const m = content.match(/\{[\s\S]*\}/);
-      parsed = m ? JSON.parse(m[0]) : { raw_text: content, confidence: "low" };
+      out = await aiComplete({ system: SYSTEM_PROMPT, user: "Extract totals from this document. Reply with JSON only.", imageDataUrl: data.imageDataUrl, maxTokens: 4000, tier: "smart" });
+    } catch (e) {
+      if (e instanceof AiError) throw new Error(e.message);
+      throw e;
     }
-    return parsed;
+    try { return parseJsonLoose(out); } catch { return { raw_text: out, confidence: "low" }; }
   });

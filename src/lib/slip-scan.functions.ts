@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { aiComplete, parseJsonLoose, AiError } from "@/lib/ai.server";
 
 const SYSTEM_PROMPT = `Fast OCR for Saudi ATM / POS-Mada slips. Extract ONLY these 4 fields:
 - amount (INTEGER SAR — floor any decimals. e.g. 575.25 → 575). Main WITHDRAWAL or PURCHASE amount.
@@ -24,51 +25,13 @@ export const scanSlip = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
-      return { fallback: true, reason: "OCR_NOT_CONFIGURED", slip_type: "unknown", confidence: "low" };
-    }
-
     try {
-      const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash-lite",
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            {
-              role: "user",
-              content: [
-                { type: "text", text: "Extract slip info. Reply with JSON only." },
-                { type: "image_url", image_url: { url: data.imageDataUrl } },
-              ],
-            },
-          ],
-          response_format: { type: "json_object" },
-        }),
-      });
-
-      if (res.status === 429 || res.status === 402 || res.status >= 500) {
-        const reason = res.status === 402 ? "OCR_CREDITS_EXHAUSTED"
-          : res.status === 429 ? "OCR_RATE_LIMITED"
-          : "OCR_SERVICE_UNAVAILABLE";
-        return { fallback: true, reason, slip_type: "unknown", confidence: "low" };
-      }
-      if (!res.ok) {
-        return { fallback: true, reason: `OCR_ERROR_${res.status}`, slip_type: "unknown", confidence: "low" };
-      }
-
-      const json = await res.json();
-      const content: string = json?.choices?.[0]?.message?.content ?? "{}";
-      try {
-        return JSON.parse(content);
-      } catch {
-        const m = content.match(/\{[\s\S]*\}/);
-        return m ? JSON.parse(m[0]) : { slip_type: "unknown", confidence: "low", raw_text: content };
-      }
+      const out = await aiComplete({ system: SYSTEM_PROMPT, user: "Extract slip info. Reply with JSON only.", imageDataUrl: data.imageDataUrl, maxTokens: 400, tier: "fast" });
+      try { return parseJsonLoose(out); } catch { return { slip_type: "unknown", confidence: "low", raw_text: out }; }
     } catch (e: any) {
-      return { fallback: true, reason: "OCR_FETCH_FAILED", slip_type: "unknown", confidence: "low" };
+      const reason = e instanceof AiError
+        ? (e.code === "NOT_CONFIGURED" || e.code === "IMAGE_UNSUPPORTED" ? "OCR_NOT_CONFIGURED" : e.code === "CREDITS" ? "OCR_CREDITS_EXHAUSTED" : e.code === "RATE_LIMITED" ? "OCR_RATE_LIMITED" : "OCR_SERVICE_UNAVAILABLE")
+        : "OCR_FETCH_FAILED";
+      return { fallback: true, reason, slip_type: "unknown", confidence: "low" };
     }
   });
-
