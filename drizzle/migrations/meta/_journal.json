@@ -673,6 +673,13 @@
       "when": 1795297223235,
       "tag": "0095_customer_statement_ledger_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1795326086035,
+      "tag": "0096_wholesale_stock_inventory_sync",
+      "breakpoints": true
     }
   ]
 }

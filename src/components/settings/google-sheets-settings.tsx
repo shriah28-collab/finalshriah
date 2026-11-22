@@ -14,7 +14,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
-import { getSheetsOverview, startSheetsConnect, completeSheetsConnect, chooseSheetsSpreadsheet, sheetsSyncAction, updateSheetsSyncSettings, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync } from '@/lib/google-sheets-sync.functions';
+import { getSheetsOverview, startSheetsConnect, completeSheetsConnect, chooseSheetsSpreadsheet, sheetsSyncAction, updateSheetsSyncSettings, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync } from '@/lib/google-sheets-sync.functions';
 import type { SyncStatus } from '@/lib/google-sheets-sync';
 import { toast } from 'sonner';
 import { GoogleSheetsErrorLog } from './google-sheets-error-log';
@@ -41,6 +41,7 @@ export function GoogleSheetsSettings() {
   const [logOpen,setLogOpen] = useState(false);
   const enableReport = useServerFn(enableShopReportSync);
   const enableWholesale = useServerFn(enableWholesaleSummarySync);
+  const enableInventory = useServerFn(enableStockInventorySync);
   const [testResult,setTestResult] = useState<{ok:boolean;message:string}|null>(null);
   const [module,setModule] = useState('all'), [status,setStatus] = useState('all'), [from,setFrom] = useState(''), [to,setTo] = useState(''), [page,setPage] = useState(0);
   const [mode,setMode] = useState<'existing'|'new'>('new'), [link,setLink] = useState(''), [title,setTitle] = useState('ShRiAh ERP — Transactions'), [busy,setBusy] = useState(false);
@@ -81,6 +82,11 @@ export function GoogleSheetsSettings() {
       {!target.wholesale_summary_enabled && <Button variant="outline" disabled={busy || target.reconnect_required} onClick={async () => { if (await confirm({ title: 'Enable Customer Statements?', description: 'Use the existing Wholesale worksheet for customer invoices and advances, preserving its identity and automatically synchronizing invoice and payment changes. Shop Daily Report remains unchanged.', confirmText: 'Enable statements' })) run(() => enableWholesale(), 'Customer Statements queued'); }}><FileSpreadsheet className="h-4 w-4"/>Enable Customer Statements</Button>}
       {target.wholesale_summary_enabled && <Button variant="outline" disabled={busy || target.reconnect_required} onClick={() => run(() => enableWholesale(), 'Customer Statements refresh queued')}><RefreshCw className="h-4 w-4"/>Refresh Customer Statements</Button>}
       {target.wholesale_summary_enabled && <a className="block break-words text-sm text-primary underline underline-offset-4" href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}/edit`} target="_blank" rel="noopener noreferrer">Open Customer Statements in master spreadsheet</a>}
+    </section>}
+    {target?.spreadsheet_id && target.report_only && <section className="space-y-3 border-b border-border pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Wholesale Stock Inventory</h3><Badge variant="secondary">{target.stock_inventory_enabled ? 'Automatic sync enabled' : 'Not enabled'}</Badge></div>
+      {!target.stock_inventory_enabled && <Button variant="outline" disabled={busy || target.reconnect_required} onClick={async () => { if (await confirm({ title: 'Enable Wholesale Stock Inventory?', description: 'Add consolidated Wholesale product stock and purchase valuation to the existing spreadsheet. Customer Statements, Shop Daily Report and ERP records remain unchanged.', confirmText: 'Enable inventory' })) run(() => enableInventory(), 'Wholesale Stock Inventory queued'); }}><FileSpreadsheet className="h-4 w-4"/>Enable Wholesale Stock Inventory</Button>}
+      {target.stock_inventory_enabled && <a className="block break-words text-sm text-primary underline underline-offset-4" href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}/edit`} target="_blank" rel="noopener noreferrer">Open Wholesale Stock Inventory in master spreadsheet</a>}
     </section>}
     {target?.spreadsheet_id && <section className="space-y-3 border-b border-border pb-5"><h3 className="flex items-center gap-2 font-semibold"><Settings2 className="h-4 w-4"/>Sync settings</h3>
       {(target.report_only ? [['auto','Automatic synchronization',target.wholesale_summary_enabled ? 'Deliver Shop report, customer invoice and advance changes to Google Sheets.' : 'Deliver Shop daily transaction changes to Google Sheets.']] as const : [['auto','Automatic synchronization','Deliver queued changes to Google Sheets in the background.'],['sync_immediate','Sync every transaction immediately','When off, changes are delivered together once per hour.'],['sync_create','Sync new records','Send created records.'],['sync_update','Sync edits','Send updated records.'],['sync_delete','Sync deletions','Mark deleted records in the sheet.']] as const).map(([key,label,hint])=>{const checked = key==='auto' ? !target.paused : target[key] !== false;return <div key={key} className="flex items-start justify-between gap-4 rounded-md border border-border p-3"><div className="min-w-0"><Label htmlFor={`gs-${key}`} className="font-medium">{label}</Label><p className="text-xs text-muted-foreground">{hint}</p></div><Switch id={`gs-${key}`} checked={checked} disabled={busy} onCheckedChange={value=>run(()=>key==='auto'?action({data:{action:value?'resume':'pause'}}):saveSettings({data:{[key]:value}}),'Sync settings saved')}/></div>;})}

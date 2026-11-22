@@ -1436,6 +1436,7 @@ export type Database = {
           report_revision: number
           spreadsheet_id: string | null
           spreadsheet_title: string | null
+          stock_inventory_enabled: boolean
           sync_create: boolean
           sync_delete: boolean
           sync_immediate: boolean
@@ -1462,6 +1463,7 @@ export type Database = {
           report_revision?: number
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
+          stock_inventory_enabled?: boolean
           sync_create?: boolean
           sync_delete?: boolean
           sync_immediate?: boolean
@@ -1488,6 +1490,7 @@ export type Database = {
           report_revision?: number
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
+          stock_inventory_enabled?: boolean
           sync_create?: boolean
           sync_delete?: boolean
           sync_immediate?: boolean
@@ -9784,6 +9787,10 @@ export type Database = {
         Args: { _lease: string; _user: string }
         Returns: Json
       }
+      gs_claim_stock_inventory: {
+        Args: { _lease: string; _user?: string }
+        Returns: Json
+      }
       gs_claim_wholesale_summary: {
         Args: { _lease: string; _user?: string }
         Returns: Json
@@ -9794,6 +9801,7 @@ export type Database = {
         Returns: undefined
       }
       gs_dispatch_shop_report: { Args: never; Returns: undefined }
+      gs_dispatch_stock_inventory: { Args: never; Returns: undefined }
       gs_dispatch_wholesale_summary: { Args: never; Returns: undefined }
       gs_finish: {
         Args: {
@@ -9811,6 +9819,7 @@ export type Database = {
         Returns: undefined
       }
       gs_queue_shop_report: { Args: { _user: string }; Returns: undefined }
+      gs_queue_stock_inventory: { Args: { _user: string }; Returns: undefined }
       gs_queue_wholesale_summary: {
         Args: { _operation?: string; _record?: string; _user: string }
         Returns: undefined
@@ -9824,6 +9833,7 @@ export type Database = {
         Returns: number
       }
       gs_shop_report_snapshot: { Args: never; Returns: Json }
+      gs_stock_inventory_snapshot: { Args: never; Returns: Json }
       gs_wholesale_summary_snapshot: { Args: never; Returns: Json }
       has_role: {
         Args: {

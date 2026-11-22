@@ -11,3 +11,6 @@
 - Wholesale capture/claims share the existing Google connection, target lease, history, capability callback and retry worker; Shop queue and worksheets remain independently owned — prevents duplicate integrations and cross-report writes.
 - Visible scalar INDEX formulas read a hidden customer/date-filtered newest-first spill; ERP summary totals remain all-date while filtered activity totals are separate — date filters never reset running balances or mislabel period sums as current due.
 - Wholesale worksheet styling uses a format-only request helper that preserves values, formulas, conditional predicates, validation, native filters, merges and hidden sources — allows presentation updates without changing accounting or synchronization.
+
+# Google Sheets Wholesale inventory
+- Inventory uses the existing consolidated `shop_products.stock` and Wholesale stock-report valuation (`stock * purchase_price`), not profit/COGS calculations; hidden stable product-ID slots, read-only search, independent ownership and the shared durable lease/callback prevent duplicates and sibling-sheet writes. FIFO layers currently contain no rows; do not invent an average or substitute a different stock valuation without an explicit rule change.

@@ -188,3 +188,18 @@ export const enableWholesaleSummarySync = createServerFn({ method: 'POST' }).mid
   if (queued.error) throw queued.error;
   return { ok: true };
 });
+
+export const enableStockInventorySync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await requireAdmin(context.supabase, context.userId);
+  const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+  const target = await admin.from('gs_sync_targets').select('*').eq('user_id', context.userId).single();
+  if (target.error) throw target.error;
+  if (!target.data.spreadsheet_id || target.data.reconnect_required) throw new Error('Verify the existing Google spreadsheet connection first.');
+  if (!target.data.report_only) throw new Error('The inventory worksheet uses the existing focused report integration.');
+  const changed = await admin.from('gs_sync_targets').update({ stock_inventory_enabled: true }).eq('user_id', context.userId).or(`lease_until.is.null,lease_until.lt.${new Date().toISOString()}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch is running. Try again shortly.');
+  const queued = await admin.rpc('gs_queue_stock_inventory', { _user: context.userId });
+  if (queued.error) throw queued.error;
+  return { ok: true };
+});

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Wholesale Stock Inventory worksheet
+- [x] Existing Wholesale stock report uses consolidated shop_products.stock × purchase_price; live FIFO layers are empty. Reused current spreadsheet/account, durable jobs, owner lease, capability callback and minute fallback; no accounting or inventory rules changed.
+- [x] Created independently owned worksheet 1153989101 with exactly five visible columns, read-only B4 Product Search, hidden stable ERP IDs, SAR/totals/native filters, borders/stripes and frozen headings. Existing four worksheets/grid/formatting/controls and ERP snapshot are byte-identical.
+- [x] Google readback verifies 300 unique products, quantity 289, value SAR 7,167.043478263; Almarai search matches 13 products, quantity 58/value 967.8260869584; empty search/native filters/totals/retained search and filter selections and zero-change retries pass. 139 Google integration tests pass, including actual unchanged purchase/sale stock triggers in isolated PostgreSQL, return/adjustment stock-write capture, deletion, coalescing, in-flight follow-up and permission denial. Signed-in desktop/384px Settings verified, no overflow/runtime errors; build OK. No live ERP mutation tests performed; full return workflow live acceptance is not claimed.
+- [ ] Publish the approved inventory synchronization update and verify live automatic delivery.
+
 ## Wholesale worksheet premium formatting
 - [x] Inspected owned Customer Statements worksheet 897935945, retained complete Google grid/metadata and ERP snapshot baseline, selected filters and target configuration. Existing spreadsheet ID, all four worksheet identities and connection preserved.
 - [x] Applied only navy/white headers, grey secondary information, pale green/red summary and activity indicators, consistent Arial/SAR/right-aligned amounts, centred dates/references, 56px activity rows, content-aware widths and subtle borders. Existing conditional predicates/ranges, native filter, 17 frozen rows, merges and hidden helper columns unchanged.
