@@ -1,13 +1,14 @@
 import {sheetsCall,SheetsError} from './google-sheets-sync.server';
 import {STATEMENTS_TITLE,statementDelta} from './google-sheets-customer-statements';
 import {customerLedgerReport,LEDGER_MARKER,LEDGER_HEADERS,ledgerTodayFormula,ledgerFilterFormula,ledgerVisibleFormulas,ledgerSummaryFormula,type LedgerSnapshot} from './google-sheets-customer-ledger';
+import {wholesaleLedgerFormatting,type WholesaleConditionalRule} from './google-sheets-wholesale-format';
 
 const color={ink:{red:.08,green:.15,blue:.18},brand:{red:.04,green:.4,blue:.34},paper:{red:1,green:1,blue:1},panel:{red:.91,green:.96,blue:.94},stripe:{red:.96,green:.98,blue:.99},border:{red:.78,green:.83,blue:.85},credit:{red:.04,green:.46,blue:.28},debit:{red:.74,green:.13,blue:.2}};
 const range=(sheetId:number,startRowIndex:number,endRowIndex:number,startColumnIndex=0,endColumnIndex=8)=>({sheetId,startRowIndex,endRowIndex,startColumnIndex,endColumnIndex});
 const cell=(v:string|number)=>({userEnteredValue:typeof v==='number'?{numberValue:v}:{stringValue:v}});
 const update=(sheetId:number,rowIndex:number,columnIndex:number,rows:(string|number)[][])=>({updateCells:{start:{sheetId,rowIndex,columnIndex},rows:rows.map(r=>({values:r.map(cell)})),fields:'userEnteredValue'}});
 const formula=(sheetId:number,rowIndex:number,columnIndex:number,text:string)=>({updateCells:{start:{sheetId,rowIndex,columnIndex},rows:[{values:[{userEnteredValue:{formulaValue:text}}]}],fields:'userEnteredValue'}});
-type Sheet={properties:{sheetId:number;title:string;gridProperties:{rowCount:number;columnCount:number}};developerMetadata?:{metadataKey:string;metadataValue:string}[];conditionalFormats?:unknown[]};
+type Sheet={properties:{sheetId:number;title:string;gridProperties:{rowCount:number;columnCount:number}};developerMetadata?:{metadataKey:string;metadataValue:string}[];conditionalFormats?:WholesaleConditionalRule[]};
 type Values={values?:(string|number)[][]};
 
 /** Existing report, account, queue and sheet identity; no writes to the Shop report or ERP records. */
@@ -68,6 +69,8 @@ export async function writeWholesaleSummary(user:string,id:string,snapshot:Ledge
  const border={style:'SOLID',color:color.border};for(const [r,end]of [[7,9],[16,visibleLast]])requests.push({updateBorders:{range:range(sid,r,end),top:border,bottom:border,left:border,right:border,innerHorizontal:border,innerVertical:border}});
  // Native filter may hide rows; balances are already computed in chronological ERP order.
  requests.push({setBasicFilter:{filter:{range:range(sid,16,visibleLast)}}});
+ const formattingRules:WholesaleConditionalRule[]=fresh?['=$F18>0','=$G18<0','=$C18="Opening Balance"','=AND($A18<>"",ISEVEN(ROW()))'].map(condition=>({ranges:[{sheetId:sid,startRowIndex:17,startColumnIndex:0,endColumnIndex:8}],booleanRule:{condition:{type:'CUSTOM_FORMULA',values:[{userEnteredValue:condition}]},format:{}}})):sheet.conditionalFormats??[];
+ requests.push(...wholesaleLedgerFormatting(sid,Math.max(sheet.properties.gridProperties.rowCount,needed),formattingRules));
  await sheetsCall(user,`${path}:batchUpdate`,{requests});
  const result=await sheetsCall(user,`${path}/values:batchGet?ranges=${q}!J17:T${last}&ranges=${q}!A8:H${visibleLast}&ranges=${q}!V18:AF${last}&ranges=${q}!A18:H${visibleLast}&valueRenderOption=UNFORMATTED_VALUE`);
  const out=(result['valueRanges']??[])as Values[];

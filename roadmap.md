@@ -1,5 +1,11 @@
 # Roadmap
 
+## Wholesale worksheet premium formatting
+- [x] Inspected owned Customer Statements worksheet 897935945, retained complete Google grid/metadata and ERP snapshot baseline, selected filters and target configuration. Existing spreadsheet ID, all four worksheet identities and connection preserved.
+- [x] Applied only navy/white headers, grey secondary information, pale green/red summary and activity indicators, consistent Arial/SAR/right-aligned amounts, centred dates/references, 56px activity rows, content-aware widths and subtle borders. Existing conditional predicates/ranges, native filter, 17 frozen rows, merges and hidden helper columns unchanged.
+- [x] Actual Google before/after equality confirms every value/formula, effective financial result, validation, filter and merge unchanged; Shop and both helpers byte-identical, ERP snapshot/balances and entire sync configuration unchanged. Summary remains opening 0, paid 180, due 422, sales 602, received/available advance 100. 135 integration/accounting/mutation-boundary tests pass; derived Google-cell layout check has no clipping at desktop and retains horizontal mobile browsing; native Google client visual inspection is not claimed.
+- [ ] Publish the user-approved formatting-only writer and verify live persistence; no synchronization logic, business records or filter selections will be changed for testing.
+
 ## Customer Statements ERP activity ledger redesign
 - [x] Shared the actual ERP chronological calculation with Google presentation, retaining invoice paid + residual receipts and neutral allocation/reversal evidence. Migration 0095 enriches the private snapshot with created timestamps and ERP totals; no business records or accounting rules changed.
 - [x] Redesigned worksheet 897935945 in place with eight ledger columns, keyed hidden activity slots, customer/date filters, opening/paid/current-due summary, cash/advance information and borders/alternating/red-green SAR formatting. Shop report/helper worksheets and spreadsheet timezone are byte-identical; Riyadh statement dates/presets do not change shared Google settings.
