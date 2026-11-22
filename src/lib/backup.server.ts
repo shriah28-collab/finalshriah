@@ -7,9 +7,9 @@ const KEEP_DAYS = 30;
 const PAGE = 2000;
 
 export async function runBackup(env: BackupEnv) {
-  const base = env.SUPABASE_URL.replace(/\/$/, "");
-  const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+  const base = String(env.SUPABASE_URL ?? "").replace(/\/$/, "");
+  const key = String(env.SUPABASE_SERVICE_ROLE_KEY ?? "");
+  if (!base) throw new Error("Missing SUPABASE_URL");
   const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
   const rpc = async (fn: string, body: unknown) => {
     const r = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: "POST", headers: h, body: JSON.stringify(body ?? {}) });
@@ -22,6 +22,7 @@ export async function runBackup(env: BackupEnv) {
   const stamp = new Date().toISOString().slice(0, 10);
   const fileName = `backup-${stamp}.json.gz`;
   try {
+    if (!key) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY in scheduled environment");
     const list = (await rpc("backup_table_list", {})) as { table_name: string; row_count: number }[];
     const data: Record<string, unknown> = {};
     let rows = 0;
