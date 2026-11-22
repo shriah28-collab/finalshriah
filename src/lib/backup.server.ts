@@ -66,3 +66,16 @@ export async function runBackup(env: BackupEnv) {
     throw e;
   }
 }
+
+/** Daily housekeeping: purge Recycle Bin items older than 90 days and edit history older than 365 days. */
+export async function runCleanup(env: BackupEnv) {
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  const r = await fetch(`${base}/rest/v1/rpc/auto_cleanup`, {
+    method: "POST",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ _bin_days: 90, _history_days: 365 }),
+  });
+  if (!r.ok) throw new Error(`auto_cleanup failed: ${r.status} ${await r.text()}`);
+  return r.json();
+}

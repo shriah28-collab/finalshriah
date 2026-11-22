@@ -22,6 +22,7 @@ import { uploadProductImage } from "@/lib/image-upload";
 import { ALL_KEYS, isPaperKey, isShopKey, registryRows } from "@/lib/rba/registry";
 import { createRbaUser, setAccountLevel, updateRbaUser } from "@/lib/rba/rba.functions";
 import { MatrixView, RoleLevelEditor, StandardRolesCard } from "@/components/rba/role-levels";
+import { AuditLogTab } from "@/components/rba/audit-log";
 
 export const Route = createFileRoute("/_app/rules-by-ahsan")({
   head: () => ({
@@ -67,10 +68,11 @@ function RulesByAhsanPage() {
         : q.error || !q.data ? <p className="py-8 text-center text-sm text-destructive">Could not load. Please retry.</p>
         : (
           <Tabs defaultValue="users">
-            <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="users">Users</TabsTrigger><TabsTrigger value="roles">Roles</TabsTrigger><TabsTrigger value="matrix">Overview</TabsTrigger></TabsList>
+            <TabsList className="grid w-full grid-cols-4"><TabsTrigger value="users">Users</TabsTrigger><TabsTrigger value="roles">Roles</TabsTrigger><TabsTrigger value="matrix">Overview</TabsTrigger><TabsTrigger value="log">Activity</TabsTrigger></TabsList>
             <TabsContent value="users"><UsersTab data={q.data} refresh={refresh} /></TabsContent>
             <TabsContent value="roles"><RolesTab data={q.data} refresh={refresh} /></TabsContent>
             <TabsContent value="matrix"><MatrixTab data={q.data} /></TabsContent>
+            <TabsContent value="log"><AuditLogTab /></TabsContent>
           </Tabs>
         )}
     </div>
