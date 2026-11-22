@@ -41,8 +41,6 @@ export function GeneralSettings({ onDirty }: { onDirty: (dirty: boolean) => void
     <div className="grid gap-5 sm:grid-cols-2">
       <PreferenceSelect label="Default language" value={draft.language} options={[{ value: 'en', label: 'English' }, { value: 'bn', label: 'বাংলা' }, { value: 'ar', label: 'العربية' }]} onChange={value => change('language', value)} disabled={disabled} />
       <PreferenceSelect label="Display timezone" value={draft.timezone} options={['Asia/Riyadh', 'Asia/Dhaka', 'UTC', 'Europe/London', 'America/New_York'].map(value => ({ value, label: value }))} onChange={value => change('timezone', value)} disabled={disabled} />
-      <PreferenceSelect label="Date format" value={draft.dateFormat} options={['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'].map(value => ({ value, label: value }))} onChange={value => change('dateFormat', value)} disabled={disabled} />
-      <PreferenceSelect label="Time format" value={draft.timeFormat} options={[{ value: '12', label: '12-hour' }, { value: '24', label: '24-hour' }]} onChange={value => change('timeFormat', value)} disabled={disabled} />
       <PreferenceSelect label="Number formatting" value={draft.numberLocale} options={['en-GB', 'en-US', 'ar-SA', 'bn-BD'].map(value => ({ value, label: value }))} onChange={value => change('numberLocale', value)} disabled={disabled} />
       <PreferenceSelect label="Currency display (SAR)" value={draft.currencyDisplay} options={[{ value: 'code', label: 'Currency code' }, { value: 'symbol', label: 'Currency symbol' }]} onChange={value => change('currencyDisplay', value)} disabled={disabled} />
     </div></section>

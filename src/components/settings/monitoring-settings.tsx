@@ -2,29 +2,15 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link } from '@tanstack/react-router';
-import { Activity, RefreshCw, Database, ShieldCheck, Bell, Mail, HardDrive, Archive, Clock } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { getSystemDiagnostics, getSettingsAudit } from '@/lib/global-settings.functions';
+import { getSettingsAudit } from '@/lib/global-settings.functions';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { useAuth } from '@/hooks/use-auth';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { PreferenceSelect } from './preference-controls';
-
-export function SystemHealthSettings() {
-  const { user } = useAuth();
-  const get = useServerFn(getSystemDiagnostics);
-  const { general } = useGlobalPreferences();
-  const query = useQuery({ queryKey: ['system-diagnostics', user?.id], queryFn: () => get(), enabled: !!user, retry: false });
-  return <div className="space-y-5"><div className="flex items-center justify-between gap-3"><p className="text-xs text-muted-foreground">{query.data ? `Checked ${formatPresentationDate(query.data.checkedAt, general)}` : 'Not yet checked'}</p><Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />Refresh</Button></div>
-    {query.isLoading && <p role="status">Checking services…</p>}{query.isError && <p role="alert" className="text-destructive">Diagnostics could not be loaded.</p>}
-    {query.data && <div className="grid gap-3 sm:grid-cols-2">{([{ key: 'database', label: 'Database connection', Icon: Database }, { key: 'authentication', label: 'Authentication', Icon: ShieldCheck }, { key: 'push', label: 'Push registration', Icon: Bell }, { key: 'email', label: 'Email delivery', Icon: Mail }, { key: 'storage', label: 'Storage usage', Icon: HardDrive }, { key: 'backup', label: 'Backup snapshots', Icon: Archive }, { key: 'jobs', label: 'Background jobs', Icon: Clock }] as const).map(({ key, label, Icon }) => {
-      const item = query.data[key];
-      return <div key={key} className="rounded-md border border-border p-4"><div className="flex items-start justify-between gap-3"><Icon className="h-5 w-5 text-muted-foreground" /><Badge variant={item.status === 'critical' ? 'destructive' : 'secondary'} className={item.status === 'healthy' ? 'bg-success/10 text-success' : item.status === 'warning' ? 'bg-warning/10 text-warning' : ''}>{item.status}</Badge></div><h3 className="mt-3 text-sm font-semibold">{label}</h3><p className="mt-1 text-xs text-muted-foreground">{item.detail}</p></div>;
-    })}</div>}
-  </div>;
-}
 
 export function AuditSettings() {
   const get = useServerFn(getSettingsAudit);

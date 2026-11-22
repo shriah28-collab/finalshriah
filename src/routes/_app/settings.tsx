@@ -12,15 +12,17 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { SARAmount } from '@/components/sar-amount';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { Menu, Settings2, Palette, Bell, Download, Archive, Trash2, Activity as ActivityIcon, ShieldCheck, WifiOff, Search, X, LogOut, Plus, ChevronDown, FileSpreadsheet } from 'lucide-react';
+import { Menu, Settings2, Palette, Bell, Download, Archive, Trash2, Activity as ActivityIcon, ShieldCheck, HardDrive, WifiOff, Search, X, LogOut, Plus, ChevronDown, FileSpreadsheet } from 'lucide-react';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { GeneralSettings } from '@/components/settings/general-settings';
 import { AppearanceSettings } from '@/components/settings/appearance-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { BackupSettings } from '@/components/settings/backup-settings';
-import { AuditSettings, SystemHealthSettings } from '@/components/settings/monitoring-settings';
+import { AuditSettings } from '@/components/settings/monitoring-settings';
 import { OfflineSettings } from '@/components/settings/offline-settings';
 import { DeleteDataSettings } from '@/components/settings/delete-data-settings';
+import { StorageSettings } from '@/components/settings/storage-settings';
+import { LoginSecuritySettings } from '@/components/settings/login-security-settings';
 import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
@@ -31,23 +33,24 @@ export const Route = createFileRoute('/_app/settings')({
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: SettingsPage,
 });
-type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'health' | 'offline' | 'google-sheets';
+type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'security' | 'storage' | 'offline' | 'google-sheets';
 const SETTINGS_GROUPS = [
   { label: 'Application', items: [{ key: 'general', label: 'General Settings', icon: Settings2 }, { key: 'appearance', label: 'Appearance & Display', icon: Palette }] },
   { label: 'Notifications', items: [{ key: 'notifications', label: 'Notification Center', icon: Bell }] },
-  { label: 'Data Management', items: [{ key: 'backup', label: 'Backup & Restore', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
-  { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }, { key: 'health', label: 'System Health', icon: ShieldCheck }] },
+  { label: 'Data Management', items: [{ key: 'storage', label: 'Storage Usage', icon: HardDrive }, { key: 'backup', label: 'Backup', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
+  { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }, { key: 'security', label: 'Login Security', icon: ShieldCheck }] },
   { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }, { key: 'google-sheets', label: 'Google Sheets Integration', icon: FileSpreadsheet }] },
 ] as const;
 const SETTINGS_DESCRIPTIONS: Record<SettingKey, string> = {
-  general: 'Application name, language, date, time and number formats, and the page shown after login.',
+  general: 'Application name, language, number and currency format, and the page shown after login.',
   appearance: 'Theme, layout density, font size and animation for your own account.',
   notifications: 'Choose how and where you receive alerts and email notices.',
-  backup: 'Export your records and check recovery files.',
+  storage: 'See how much space the database and uploaded files use.',
+  backup: 'Make a backup of all records and download it.',
   recycle: 'Restore items that were deleted by mistake.',
   delete: 'Permanently remove business data. Handle with care.',
   audit: 'See who changed what and when.',
-  health: 'Live status of the database, sign-in and services.',
+  security: 'See who signed in, on which device, and sign a user out.',
   offline: 'Control what stays available when the connection drops.',
   'google-sheets': 'Send records to Google Sheets automatically.',
 };
@@ -157,7 +160,8 @@ function SettingsPage() {
               {active === 'recycle' && <RecycleBin />}
               {active === 'delete' && <DeleteDataSettings />}
               {active === 'audit' && <AuditSettings />}
-              {active === 'health' && <SystemHealthSettings />}
+              {active === 'security' && <LoginSecuritySettings />}
+              {active === 'storage' && <StorageSettings />}
               {active === 'offline' && <OfflineSettings />}
               {active === 'google-sheets' && <GoogleSheetsSettings />}
             </Suspense>}
