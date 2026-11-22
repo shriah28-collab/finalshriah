@@ -11,7 +11,13 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.pt_can_shop(_key text, _shop uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
-  SELECT auth.uid() IS NOT NULL AND (public.pt_is_admin() OR public.rba_has_scoped(auth.uid(), _key, _shop, NULL))
+  SELECT auth.uid() IS NOT NULL AND (
+    public.pt_is_admin() OR EXISTS (
+      SELECT 1 FROM public.rba_user_roles ur
+      JOIN public.rba_roles r ON r.id = ur.role_id AND r.status = 'active'
+      JOIN public.rba_role_permissions rp ON rp.role_id = r.id AND rp.permission_key = _key
+      WHERE ur.user_id = auth.uid() AND ur.status = 'active'
+        AND public.rba_ur_shop_ok(ur.id, ur.all_shops, _shop)))   -- cashier scope applies to Shop entries only
 $$;
 
 REVOKE ALL ON FUNCTION public.pt_can(text), public.pt_can_shop(text, uuid) FROM PUBLIC, anon;
