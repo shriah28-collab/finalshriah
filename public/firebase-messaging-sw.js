@@ -174,3 +174,25 @@ self.addEventListener("fetch", (event) => {
     })());
   }
 });
+
+// The app asks (when online) for every page's code to be stored, so all pages open without internet.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "precache") event.waitUntil(precacheAssets());
+});
+
+async function precacheAssets() {
+  try {
+    const res = await fetch("/asset-manifest.json", { cache: "no-store" });
+    if (!res.ok) return;
+    const { files } = await res.json();
+    if (!Array.isArray(files)) return;
+    const cache = await caches.open(SHELL_CACHE);
+    const missing = [];
+    for (const f of files) if (!(await cache.match(f))) missing.push(f);
+    for (let i = 0; i < missing.length; i += 6) {
+      await Promise.all(missing.slice(i, i + 6).map(async (f) => {
+        try { const r = await fetch(f); if (r.ok) await cache.put(f, r); } catch (e) { /* retried next start */ }
+      }));
+    }
+  } catch (e) { /* offline or no manifest: nothing to do */ }
+}

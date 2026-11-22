@@ -54,7 +54,10 @@ export function OfflineManager() {
   useEffect(() => {
     if (!user || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     if (isOfflinePreview(window.location.hostname, window.self !== window.top, import.meta.env.PROD, false)) return;
-    void navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" }).catch(() => {});
+    void navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" })
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => { if (navigator.onLine) reg.active?.postMessage({ type: "precache" }); })
+      .catch(() => {});
   }, [user?.id]);
 
   // Offline start: bring back the saved copy of the data. Online: keep the copy fresh.

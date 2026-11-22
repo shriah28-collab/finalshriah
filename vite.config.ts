@@ -15,6 +15,17 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ command }) => ({
   plugins: [
     tsConfigPaths(),
+    // Lists every built JS/CSS file so the offline worker can download all pages' code in advance.
+    {
+      name: "asset-manifest",
+      apply: "build",
+      generateBundle(this: any, _options: unknown, bundle: Record<string, unknown>) {
+        if (this.environment && this.environment.name !== "client") return;
+        const files = Object.keys(bundle).filter((f) => /^assets\/.+\.(js|css|woff2)$/.test(f)).map((f) => "/" + f);
+        if (!files.length) return;
+        this.emitFile({ type: "asset", fileName: "asset-manifest.json", source: JSON.stringify({ files }) });
+      },
+    },
     // Cloudflare Workers build output (only needed when building, not for the local dev server).
     ...(command === "build" ? [cloudflare({ viteEnvironment: { name: "ssr" } })] : []),
     tanstackStart({
