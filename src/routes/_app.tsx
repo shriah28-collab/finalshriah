@@ -73,6 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Workspace",
     items: [
       { to: "/purchase-tax", label: "Purchase Tax Management", icon: Receipt, pageKey: "purchase-tax" },
+      { to: "/shop-management", label: "Shop Management", icon: Store, adminOnly: true },
       { to: "/company-vault",     label: "Company Vault",     icon: FolderLock,    pageKey: "company-vault" },
       { to: "/daily-closing",     label: "Daily Closing",     icon: CalendarCheck, pageKey: "daily-closing" },
       { to: "/monthly-snapshot",  label: "Monthly Snapshot",  icon: CalendarRange, pageKey: "reports" },

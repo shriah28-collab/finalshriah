@@ -28,6 +28,7 @@ type FormState = {
   // Identity
   name: string; display_name: string; name_en: string; name_ar: string;
   legal_name: string; legal_name_ar: string; status: ShopStatus;
+  opening_cash: string; shop_type: "full_erp" | "simple_cash";
   // Legal & registration
   vat_number: string; cr_number: string; license_number: string;
   unified_number: string; reg_identifier: string; reg_expiry: string;
@@ -45,7 +46,7 @@ type FormState = {
 };
 
 const EMPTY: FormState = {
-  name: "", display_name: "", name_en: "", name_ar: "", legal_name: "", legal_name_ar: "", status: "active",
+  name: "", display_name: "", name_en: "", name_ar: "", legal_name: "", legal_name_ar: "", status: "active", opening_cash: "0", shop_type: "full_erp",
   vat_number: "", cr_number: "", license_number: "", unified_number: "", reg_identifier: "", reg_expiry: "",
   mobile: "", alt_mobile: "", landline: "", whatsapp: "", email: "", website: "",
   country: "Saudi Arabia", region: "", city: "", district: "",
@@ -61,6 +62,7 @@ const fromShop = (s: ShopRecord): FormState => ({
   name_en: s.name_en ?? "", name_ar: s.name_ar ?? "",
   legal_name: s.legal_name ?? "", legal_name_ar: s.legal_name_ar ?? "",
   status: s.status ?? "active",
+  opening_cash: String(s.opening_cash ?? 0), shop_type: s.shop_type ?? "full_erp",
   vat_number: s.vat_number ?? "", cr_number: s.cr_number ?? "", license_number: s.license_number ?? "",
   unified_number: s.unified_number ?? "", reg_identifier: s.reg_identifier ?? "", reg_expiry: s.reg_expiry ?? "",
   mobile: s.mobile ?? "", alt_mobile: s.alt_mobile ?? "", landline: s.landline ?? "",
@@ -238,6 +240,8 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
         legal_name: nullable(form.legal_name),
         legal_name_ar: nullable(form.legal_name_ar),
         status: form.status,
+        opening_cash: Number(form.opening_cash) || 0,
+        shop_type: form.shop_type,
         vat_number: nullable(form.vat_number),
         cr_number: nullable(form.cr_number),
         license_number: nullable(form.license_number),
@@ -388,6 +392,18 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
                 </Field>
                 <Field label="App Display Name" hint="sm.displayname">
                   <Input value={form.display_name} onChange={set("display_name")} placeholder="Optional short name shown in the app" />
+                </Field>
+                <Field label="Opening Cash (SAR)">
+                  <Input type="number" inputMode="decimal" step="0.01" value={form.opening_cash} onChange={set("opening_cash")} placeholder="0" />
+                </Field>
+                <Field label="Shop Type">
+                  <div className="flex gap-1.5" role="radiogroup" aria-label="Shop type">
+                    {([["full_erp", "Full ERP"], ["simple_cash", "Simple Cash"]] as const).map(([v, l]) => (
+                      <button key={v} type="button" role="radio" aria-checked={form.shop_type === v}
+                        onClick={() => setForm((f) => ({ ...f, shop_type: v }))}
+                        className={cn("flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition", form.shop_type === v ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:bg-muted")}>{l}</button>
+                    ))}
+                  </div>
                 </Field>
                 <Field label="Shop Status" hint="sm.status">
                   <div className="flex gap-1.5" role="radiogroup" aria-label="Shop status">

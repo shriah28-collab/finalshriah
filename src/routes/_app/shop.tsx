@@ -56,9 +56,7 @@ import {
 } from "@/components/shop-report-share";
 import { exportShopLedgerPDF } from "@/lib/shop-ledger-pdf";
 import { InfoButton } from "@/components/info-button";
-import { CashierManager } from "@/components/cashier-manager";
 import { CategoryManager } from "@/components/category-manager";
-import { ShopsManager as ShopsManagerInline } from "@/components/shops-manager";
 import { sendAuditEmail } from "@/lib/audit-email";
 
 const SHOP_KIND_MODULE = {
@@ -167,7 +165,7 @@ function ShopPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportImageUrl, setReportImageUrl] = useState<string | null>(null);
-  const [workspaceTool, setWorkspaceTool] = useState<"shops" | "cashiers" | "categories" | null>(null);
+  const [workspaceTool, setWorkspaceTool] = useState<"categories" | null>(null);
 
   useEffect(() => {
     if (!search.highlight) return;
@@ -1064,16 +1062,10 @@ function ShopPage() {
               Shop Tools
             </DropdownMenuLabel>
             <DropdownMenuItem
-              onClick={() => setWorkspaceTool("shops")}
+              onClick={() => navigate({ to: "/shop-management" })}
               className="cursor-pointer rounded-xl px-3 py-2.5 text-sm"
             >
-              <Store className="h-4 w-4 text-muted-foreground" /> Manage Shops
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => setWorkspaceTool("cashiers")}
-              className="cursor-pointer rounded-xl px-3 py-2.5 text-sm"
-            >
-              <Wallet className="h-4 w-4 text-muted-foreground" /> Cashiers
+              <Store className="h-4 w-4 text-muted-foreground" /> Shop Management
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => setWorkspaceTool("categories")}
@@ -1131,14 +1123,10 @@ function ShopPage() {
         <SheetContent side="bottom" className="rounded-t-3xl border-t border-border/60 p-0">
           <div className="border-b border-border/40 bg-background px-5 py-4">
             <p className="text-base font-display font-semibold">
-              {workspaceTool === "shops" ? "Manage Shops"
-                : workspaceTool === "cashiers" ? "Cashiers"
-                : workspaceTool === "categories" ? "Categories" : ""}
+              {workspaceTool === "categories" ? "Categories" : ""}
             </p>
           </div>
           <div className="px-5 py-5">
-            {workspaceTool === "shops" && <ShopsManagerInline />}
-            {workspaceTool === "cashiers" && <CashierManager />}
             {workspaceTool === "categories" && <CategoryManager />}
           </div>
         </SheetContent>
