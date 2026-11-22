@@ -22,7 +22,7 @@ type Suggestion = { thumbnail: string; image: string; title: string; source: str
 
 async function ddgSearch(query: string, limit: number): Promise<Suggestion[]> {
   const vqd = await getVqd(query);
-  if (!vqd) return [];
+  if (!vqd) throw new Error("blocked");
   const url = `https://duckduckgo.com/i.js?l=us-en&o=json&q=${encodeURIComponent(query)}&vqd=${vqd}&f=,,,,,&p=1`;
   const res = await fetch(url, {
     headers: {
@@ -32,7 +32,7 @@ async function ddgSearch(query: string, limit: number): Promise<Suggestion[]> {
     },
     signal: AbortSignal.timeout(6000),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`http ${res.status}`);
   const json: any = await res.json().catch(() => null);
   const results = (json?.results ?? []) as any[];
   return results.slice(0, limit).map((r) => ({
@@ -67,7 +67,7 @@ async function offByBarcode(code: string): Promise<Suggestion[]> {
     headers: { "User-Agent": OFF_UA, Accept: "application/json" },
     signal: AbortSignal.timeout(6000),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`http ${res.status}`);
   const j: any = await res.json().catch(() => null);
   const s = j?.status === 1 ? offToSuggestion(j.product) : null;
   return s ? [s] : [];
@@ -78,9 +78,31 @@ async function offSearch(query: string, limit: number): Promise<Suggestion[]> {
     `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${Math.min(24, limit * 3)}&fields=${OFF_FIELDS}`,
     { headers: { "User-Agent": OFF_UA, Accept: "application/json" }, signal: AbortSignal.timeout(7000) },
   );
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`http ${res.status}`);
   const j: any = await res.json().catch(() => null);
   return ((j?.products ?? []) as any[]).map(offToSuggestion).filter((x): x is Suggestion => !!x).slice(0, limit);
+}
+
+// Openverse: openly licensed photos (no key). Used as a last resort for products Open Food Facts does not have.
+async function openverseSearch(query: string, limit: number): Promise<Suggestion[]> {
+  const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=${Math.min(20, limit * 2)}&mature=false`, {
+    headers: { "User-Agent": OFF_UA, Accept: "application/json" },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!res.ok) throw new Error(`http ${res.status}`);
+  const j: any = await res.json().catch(() => null);
+  return ((j?.results ?? []) as any[])
+    .filter((r) => r?.url && (r?.thumbnail || r?.url))
+    .map((r) => ({ thumbnail: String(r.thumbnail || r.url), image: String(r.url), title: String(r.title ?? ""), source: "Openverse" }))
+    .slice(0, limit);
+}
+
+/** "Almarai Milk 360ml" -> ["Almarai Milk 360ml", "Almarai Milk", "Almarai"] so a too-specific name still finds something. */
+function simplerQueries(q: string): string[] {
+  const words = q.split(/\s+/).filter(Boolean);
+  const noSize = words.filter((w) => !/\d/.test(w));
+  const list = [q, noSize.join(" "), noSize.slice(0, 2).join(" "), noSize.slice(0, 1).join(" ")];
+  return [...new Set(list.map((x) => x.trim()).filter((x) => x.length >= 3))];
 }
 
 export const searchProductImages = createServerFn({ method: "POST" })
@@ -113,20 +135,28 @@ export const searchProductImages = createServerFn({ method: "POST" })
     };
 
     // Run every source at the same time; a source that is blocked or slow just returns nothing.
+    const report: string[] = [];
+    const track = (name: string, job: Promise<Suggestion[]>) =>
+      job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 24)}`); return [] as Suggestion[]; });
     const jobs: Promise<Suggestion[]>[] = [];
     const barcode = data.barcode?.trim();
-    if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(offByBarcode(barcode).catch(() => []));
-    const free = [data.brand, data.name, data.query].filter((x) => x && x.trim()).join(" ").trim() || data.itemCode?.trim() || "";
-    const offQuery = (data.query?.trim() || [data.brand, data.name].filter(Boolean).join(" ").trim() || free);
-    if (offQuery) jobs.push(offSearch(offQuery, data.limit).catch(() => []));
+    if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(track("off-barcode", offByBarcode(barcode)));
+    const offQuery = data.query?.trim() || [data.brand, data.name].filter(Boolean).join(" ").trim() || data.itemCode?.trim() || "";
+    if (offQuery) {
+      const variants = simplerQueries(offQuery);
+      variants.slice(0, 3).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, data.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(`${q} product`, data.limit))));
+    }
     const tried = new Set<string>();
     for (const q of queries) {
       if (tried.has(q)) continue;
       tried.add(q);
-      jobs.push(ddgSearch(q, data.limit).catch(() => []));
+      jobs.push(track("ddg", ddgSearch(q, data.limit)));
     }
-    for (const r of await Promise.all(jobs)) add(r);
-    return { suggestions: out };
+    // Best sources first: Open Food Facts (packaging photos), then web image search, then Openverse.
+    const results = await Promise.all(jobs);
+    for (const r of results) add(r);
+    return { suggestions: out, report: report.join(", ") };
   });
 
 export const saveRemoteProductImage = createServerFn({ method: "POST" })

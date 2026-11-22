@@ -42,7 +42,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
         },
       });
       setItems(res?.suggestions ?? []);
-      if (!res?.suggestions?.length) toast.message("No images found. Try a different keyword.");
+      if (!res?.suggestions?.length) toast.message(`No images found. Try a different keyword.${(res as any)?.report ? ` (${(res as any).report})` : ""}`);
     } catch (e: any) {
       toast.error(e?.message ?? "Search failed");
     } finally {
