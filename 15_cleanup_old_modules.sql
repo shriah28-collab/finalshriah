@@ -1,0 +1,5 @@
+-- Cleanup (applied to live DB as migration cleanup_old_purchaser_and_website_modules)
+-- Removed: 15 old purchaser_* tables (kept purchaser_companies = Purchase Tax suppliers),
+-- 8 unused website_* tables (kept website_settings), 5 deprecated rba_user_* / rba_role_pm_shops tables,
+-- all pm_* functions, apply_website_*_stock, 2 storage policies ("pm invoices read", "pm verification read").
+-- gs_read_records and selected_attachment_parent_read were patched to drop references to removed tables.

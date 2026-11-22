@@ -9,7 +9,7 @@ export const DATA_SCOPES = [
   { key: 'company-vault', label: 'Company Vault / Important Papers', tables: ['vault_documents', 'vault_transactions', 'vault_document_versions'], reason: 'Document versions, private attachments and linked history must be preserved until recovery is verified.' },
   { key: 'price-compare', label: 'Price Compare', tables: ['price_compare_products', 'price_compare_records'], reason: 'Parent/product dependencies require an isolated deletion test and verified recovery.' },
 ] as const;
-export const PROTECTED_SCOPES = ['auth', 'user_roles', 'app_settings', 'rba_roles', 'app_operation_audit', 'entity_history', 'zatca_invoices', 'purchaser_daily_ledgers', 'cash_flow_purchases'];
+export const PROTECTED_SCOPES = ['auth', 'user_roles', 'app_settings', 'rba_roles', 'app_operation_audit', 'entity_history', 'zatca_invoices', 'cash_flow_purchases'];
 
 export function validateDataScope(keys: string[]) {
   if (!keys.length || new Set(keys).size !== keys.length || keys.some(key => !DATA_SCOPES.some(scope => scope.key === key))) throw new Error('Invalid or unauthorized module selection');
