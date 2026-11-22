@@ -79,6 +79,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const confirm = useCallback<Ctx>((input) => {
     const next: ConfirmOptions = typeof input === "string" ? { description: input } : input;
+    // A previous question still waiting would never be answered (and could leave its caller stuck): treat it as cancelled.
+    resolver.current?.(false);
+    resolver.current = null;
     setOpts(next);
     setOpen(true);
     return new Promise<boolean>((resolve) => { resolver.current = resolve; });
