@@ -2,6 +2,7 @@
 // Compresses to max 1280px JPEG (~85% quality) to keep website fast.
 
 import { supabase } from "@/integrations/supabase/client";
+import { prepareUpload } from "@/lib/compress-upload";
 
 const BUCKET = "shop-product-images";
 const MAX_DIM = 1280;
@@ -55,7 +56,8 @@ export async function uploadProductImage(file: File): Promise<string> {
 }
 
 /** Upload an image or PDF as-is (used by Price Compare memo attachments). */
-export async function uploadAttachmentFile(file: File): Promise<string> {
+export async function uploadAttachmentFile(original: File): Promise<string> {
+  const file = original.type.startsWith("image/") ? original : await prepareUpload(original);
   const isImage = file.type.startsWith("image/");
   if (isImage) return uploadProductImage(file);
   const extMatch = /\.([a-zA-Z0-9]+)$/.exec(file.name);

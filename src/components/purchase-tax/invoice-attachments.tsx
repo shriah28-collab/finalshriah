@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { prepareUpload } from "@/lib/compress-upload";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, ImageIcon, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -65,9 +66,10 @@ export async function uploadAttachments(entryId: string, items: PendingImage[], 
   const done: string[] = [];
   try {
     for (const [i, it] of items.entries()) {
-      const ext = (it.file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const upF = await prepareUpload(it.file);
+      const ext = (upF.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
       const path = `${entryId}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from(PT_ATT_BUCKET).upload(path, it.file, { contentType: it.file.type, upsert: false });
+      const { error } = await supabase.storage.from(PT_ATT_BUCKET).upload(path, upF, { contentType: upF.type, upsert: false });
       if (error) throw error;
       done.push(path);
       const { error: e2 } = await sb.from("pt_entry_attachments").insert({ entry_id: entryId, path, file_name: it.file.name, content_type: it.file.type, size_bytes: it.file.size });

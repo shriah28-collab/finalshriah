@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { prepareUpload } from "@/lib/compress-upload";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -65,9 +66,10 @@ export function EmployeeEntryDialog({
       if (!amt || amt <= 0) throw new Error("Enter a valid amount");
       let url = keepUrl;
       if (file) {
-        const ext = file.name.split(".").pop();
+        const upFile = await prepareUpload(file);
+        const ext = upFile.name.split(".").pop();
         const path = `${user.id}/employees/entries/${Date.now()}.${ext}`;
-        const up = await supabase.storage.from("attachments").upload(path, file);
+        const up = await supabase.storage.from("attachments").upload(path, upFile);
         if (up.error) throw up.error;
         url = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
       }

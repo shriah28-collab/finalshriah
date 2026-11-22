@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { prepareUpload } from "@/lib/compress-upload";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -1062,9 +1063,10 @@ function OverviewEntryDialog({
       if (!amt || amt <= 0) throw new Error("Enter a valid amount");
       let url: string | null = null;
       if (file) {
-        const ext = file.name.split(".").pop();
+        const upFile = await prepareUpload(file);
+        const ext = upFile.name.split(".").pop();
         const path = `${user.id}/overview/${Date.now()}.${ext}`;
-        const up = await supabase.storage.from("attachments").upload(path, file);
+        const up = await supabase.storage.from("attachments").upload(path, upFile);
         if (up.error) throw up.error;
         url = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
       }

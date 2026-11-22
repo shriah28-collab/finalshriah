@@ -1,4 +1,5 @@
 import { useRbaSelf } from "@/hooks/use-rba";
+import { prepareUpload } from "@/lib/compress-upload";
 // Company Vault — shared types, status maths, permissions and file helpers.
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -226,7 +227,8 @@ export function useVaultPermissions() {
 }
 
 // ---------- files ----------
-export async function uploadVaultFile(file: File, prefix: string): Promise<{ path: string; name: string; mime: string }> {
+export async function uploadVaultFile(original: File, prefix: string): Promise<{ path: string; name: string; mime: string }> {
+  const file = await prepareUpload(original);
   const ext = (/\.([a-z0-9]+)$/i.exec(file.name)?.[1] ?? "bin").toLowerCase();
   const path = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from(VAULT_BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false });

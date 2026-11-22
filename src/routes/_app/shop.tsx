@@ -1,4 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
+import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -576,9 +577,10 @@ function ShopPage() {
     setBusy(true);
     let url = attachmentUrl;
     if (file) {
-      const ext = file.name.split(".").pop();
+      const upFile = await prepareUpload(file);
+      const ext = upFile.name.split(".").pop();
       const path = `${user.id}/shop/${Date.now()}.${ext}`;
-      const up = await supabase.storage.from("attachments").upload(path, file);
+      const up = await supabase.storage.from("attachments").upload(path, upFile);
       if (up.error) { setBusy(false); return toast.error(up.error.message); }
       url = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
     }
@@ -588,9 +590,10 @@ function ShopPage() {
     if (kind === "purchase" && ocrResult && !scanId) {
       let scanFileUrl: string | null = null;
       if (ocrFile) {
-        const ext = ocrFile.name.split(".").pop();
+        const upScan = await prepareUpload(ocrFile);
+        const ext = upScan.name.split(".").pop();
         const path = `${user.id}/ai-scan/${Date.now()}.${ext}`;
-        const up = await supabase.storage.from("attachments").upload(path, ocrFile);
+        const up = await supabase.storage.from("attachments").upload(path, upScan);
         if (!up.error) {
           scanFileUrl = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
         }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { prepareUpload } from "@/lib/compress-upload";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, ChevronDown, Download, Eye, FileText, Languages, Loader2, Paperclip, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -476,8 +477,9 @@ function SupplierDocuments({ companyId }: { companyId: string }) {
     const okType = /pdf|image\//i.test(file.type) || /\.(pdf|png|jpe?g|webp|heic|heif)$/i.test(file.name);
     if (!okType) return toast.error("Only PDF and image files are allowed.");
     setBusy(true);
-    const path = `${companyId}/${docType}/${crypto.randomUUID()}-${file.name.replace(/[^\w.()-]/g, "_")}`;
-    const up = await sb.storage.from(BUCKET).upload(path, file);
+    const upF = await prepareUpload(file);
+    const path = `${companyId}/${docType}/${crypto.randomUUID()}-${upF.name.replace(/[^\w.()-]/g, "_")}`;
+    const up = await sb.storage.from(BUCKET).upload(path, upF);
     if (up.error) { setBusy(false); return toast.error(up.error.message); }
     if (replaceId) {
       const old = docs.find((d) => d.id === replaceId);

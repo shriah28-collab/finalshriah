@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { prepareUpload } from "@/lib/compress-upload";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Save, Search, CalendarDays, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
@@ -1017,8 +1018,9 @@ function PtDayFinalVerification({ shop, shopName, date, locked }: { shop: string
     setFile(f); setPreview(URL.createObjectURL(f)); setPath(""); setBusy("upload");
     try {
       const { data: u } = await supabase.auth.getUser();
-      const p = `${u.user?.id}/${shop}/${date}/${crypto.randomUUID()}.${f.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg"}`;
-      const { error } = await supabase.storage.from(PT_BUCKET).upload(p, f, { contentType: f.type, upsert: false });
+      const upF = await prepareUpload(f);
+      const p = `${u.user?.id}/${shop}/${date}/${crypto.randomUUID()}.${upF.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg"}`;
+      const { error } = await supabase.storage.from(PT_BUCKET).upload(p, upF, { contentType: upF.type, upsert: false });
       if (error) throw error;
       setPath(p); toast.success("Image uploaded");
     } catch (e: any) { toast.error(`Upload failed: ${e?.message ?? e}`); setFile(null); setPreview(""); }
