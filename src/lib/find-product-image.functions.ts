@@ -11,6 +11,7 @@ const UA =
 async function getVqd(query: string): Promise<string | null> {
   const res = await fetch(`https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`, {
     headers: { "User-Agent": UA },
+    signal: AbortSignal.timeout(6000),
   });
   const html = await res.text();
   const m = html.match(/vqd=["']?(\d-[0-9-]+)["']?/) || html.match(/vqd=([0-9-]+)/);
@@ -29,6 +30,7 @@ async function ddgSearch(query: string, limit: number): Promise<Suggestion[]> {
       "Referer": "https://duckduckgo.com/",
       "Accept": "application/json",
     },
+    signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) return [];
   const json: any = await res.json().catch(() => null);
@@ -41,6 +43,44 @@ async function ddgSearch(query: string, limit: number): Promise<Suggestion[]> {
     width: r.width,
     height: r.height,
   }));
+}
+
+
+// Open Food Facts: free product database with packaging photos (works from server IPs, no key needed).
+const OFF_FIELDS = "code,product_name,brands,image_front_small_url,image_front_url,image_url";
+const OFF_UA = "ShriahERP/1.0 (product image lookup)";
+
+function offToSuggestion(p: any): Suggestion | null {
+  const full = p?.image_front_url || p?.image_url;
+  const thumb = p?.image_front_small_url || full;
+  if (!full || !thumb) return null;
+  return {
+    thumbnail: String(thumb),
+    image: String(full),
+    title: [p.brands, p.product_name].filter(Boolean).join(" · ") || String(p.code ?? ""),
+    source: "Open Food Facts",
+  };
+}
+
+async function offByBarcode(code: string): Promise<Suggestion[]> {
+  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`, {
+    headers: { "User-Agent": OFF_UA, Accept: "application/json" },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return [];
+  const j: any = await res.json().catch(() => null);
+  const s = j?.status === 1 ? offToSuggestion(j.product) : null;
+  return s ? [s] : [];
+}
+
+async function offSearch(query: string, limit: number): Promise<Suggestion[]> {
+  const res = await fetch(
+    `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=${Math.min(24, limit * 3)}&fields=${OFF_FIELDS}`,
+    { headers: { "User-Agent": OFF_UA, Accept: "application/json" }, signal: AbortSignal.timeout(7000) },
+  );
+  if (!res.ok) return [];
+  const j: any = await res.json().catch(() => null);
+  return ((j?.products ?? []) as any[]).map(offToSuggestion).filter((x): x is Suggestion => !!x).slice(0, limit);
 }
 
 export const searchProductImages = createServerFn({ method: "POST" })
@@ -63,23 +103,29 @@ export const searchProductImages = createServerFn({ method: "POST" })
     if (nameParts) queries.push(`${nameParts} product package white background`);
     if (data.itemCode?.trim() && !nameParts) queries.push(data.itemCode.trim());
 
-    const tried = new Set<string>();
     const out: Suggestion[] = [];
+    const add = (list: Suggestion[]) => {
+      for (const x of list) {
+        if (out.length >= data.limit) break;
+        if (!x.thumbnail || !x.image || out.find((y) => y.image === x.image)) continue;
+        out.push(x);
+      }
+    };
+
+    // Run every source at the same time; a source that is blocked or slow just returns nothing.
+    const jobs: Promise<Suggestion[]>[] = [];
+    const barcode = data.barcode?.trim();
+    if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(offByBarcode(barcode).catch(() => []));
+    const free = [data.brand, data.name, data.query].filter((x) => x && x.trim()).join(" ").trim() || data.itemCode?.trim() || "";
+    const offQuery = (data.query?.trim() || [data.brand, data.name].filter(Boolean).join(" ").trim() || free);
+    if (offQuery) jobs.push(offSearch(offQuery, data.limit).catch(() => []));
+    const tried = new Set<string>();
     for (const q of queries) {
-      if (out.length >= data.limit) break;
       if (tried.has(q)) continue;
       tried.add(q);
-      try {
-        const r = await ddgSearch(q, data.limit);
-        for (const s of r) {
-          if (out.find((x) => x.image === s.image)) continue;
-          out.push(s);
-          if (out.length >= data.limit) break;
-        }
-      } catch {
-        // ignore individual query failures
-      }
+      jobs.push(ddgSearch(q, data.limit).catch(() => []));
     }
+    for (const r of await Promise.all(jobs)) add(r);
     return { suggestions: out };
   });
 
