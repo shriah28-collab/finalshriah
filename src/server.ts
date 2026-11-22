@@ -69,6 +69,14 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   // Cloudflare cron trigger (see wrangler.jsonc): daily database backup.
   async scheduled(_event: unknown, env: any, ctx: any) {
+    // TEMP diagnostics: proves the cron fired and which settings it can see.
+    try {
+      await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/backup_ping`, {
+        method: "POST",
+        headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ _detail: `cron fired; url=${!!env.SUPABASE_URL} serviceKey=${!!env.SUPABASE_SERVICE_ROLE_KEY}` }),
+      });
+    } catch { /* ignore */ }
     const { runBackup, runCleanup } = await import("./lib/backup.server");
     const e = { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY };
     // Backup first; housekeeping only runs after the backup succeeded.
