@@ -3,5 +3,5 @@
 -- 8 unused website_* tables (kept website_settings), 5 deprecated rba_user_* / rba_role_pm_shops tables,
 -- all pm_* functions, apply_website_*_stock, 2 storage policies ("pm invoices read", "pm verification read").
 -- gs_read_records and selected_attachment_parent_read were patched to drop references to removed tables.
--- Later: pt_balance permission check; dropped pt_day_counts, pt_get_ledger;
+-- Later: pt_balance permission check; (pt_day_counts and pt_get_ledger were dropped by mistake and restored by migration restore_pt_get_ledger_and_day_counts);
 -- backup_runs + backup_* functions + db-backups bucket; auto_cleanup(); rba audit triggers; dropped legacy adjust_warehouse_stock + warehouse_stock_adjustments.
