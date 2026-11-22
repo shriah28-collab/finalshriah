@@ -35,8 +35,7 @@ function NoAccessPage() {
         <h1 className="font-display text-2xl font-bold">No workspace assigned</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Your account has no pages assigned yet. Please ask an admin to give you a role in
-          <span className="font-medium text-foreground"> Rules By Ahsan</span> or page access in
-          <span className="font-medium text-foreground"> Team &amp; Access</span>.
+          <span className="font-medium text-foreground"> Rules By Ahsan</span>.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <Button onClick={recheck} className="gap-2"><RefreshCw className="h-4 w-4" /> Check again</Button>

@@ -84,7 +84,6 @@ function SettingsPage() {
       <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workspace & account</p>
       <div className="grid gap-1">
         <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/shop-management">Shop Management</Link></Button>
-        <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/team">Team & Access</Link></Button>
         <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/rules-by-ahsan">Rules By Ahsan</Link></Button>
         <Button variant="ghost" size="sm" className="justify-start text-muted-foreground" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
       </div>

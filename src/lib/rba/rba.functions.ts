@@ -8,7 +8,7 @@ async function assertManager(context: any) {
   if (!data) throw new Error("You don't have permission to perform this action.");
 }
 
-/** Creates a login account controlled by Rules By Ahsan (uses the same login scheme as Team & Access). */
+/** Creates a login account controlled by Rules By Ahsan (custom login scheme). */
 export const createRbaUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({
@@ -66,7 +66,7 @@ export const updateRbaUser = createServerFn({ method: "POST" })
     await assertManager(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: adm } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", data.user_id).in("role", ["admin", "super_admin"]);
-    if (adm?.length) throw new Error("Admin accounts are managed in Team & Access");
+    if (adm?.length) throw new Error("Manager and Super Admin accounts are changed from the account level menu");
     const { error } = await (supabaseAdmin as any).from("profiles")
       .update({ full_name: data.full_name, mobile: data.mobile || null, is_disabled: !data.active }).eq("id", data.user_id);
     if (error) throw new Error(error.message);
@@ -100,5 +100,21 @@ export const setAccountLevel = createServerFn({ method: "POST" })
     } else {
       await (supabaseAdmin as any).rpc("rba_assign_basic", { _uid: data.user_id });
     }
+    return { ok: true };
+  });
+
+/** Permanently deletes a login account. Managers can delete staff only; a Super Admin can delete anyone except themselves. */
+export const deleteRbaUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ user_id: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertManager(context);
+    if (data.user_id === context.userId) throw new Error("You cannot delete your own account");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: mine } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "super_admin");
+    const { data: target } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", data.user_id).in("role", ["admin", "super_admin"]);
+    if (target?.length && !mine?.length) throw new Error("Only a Super Admin can delete a Manager or Super Admin");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.user_id);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });

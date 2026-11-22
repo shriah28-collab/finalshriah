@@ -20,7 +20,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { showActionError } from "@/lib/permission-warning";
 import { uploadProductImage } from "@/lib/image-upload";
 import { ALL_KEYS, isPaperKey, isShopKey, registryRows } from "@/lib/rba/registry";
-import { createRbaUser, setAccountLevel, updateRbaUser } from "@/lib/rba/rba.functions";
+import { createRbaUser, deleteRbaUser, setAccountLevel, updateRbaUser } from "@/lib/rba/rba.functions";
 import { MatrixView, RoleLevelEditor, StandardRolesCard } from "@/components/rba/role-levels";
 import { AuditLogTab } from "@/components/rba/audit-log";
 
@@ -89,6 +89,7 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
   const [eff, setEff] = useState<string | null>(null);
   const save = useServerFn(updateRbaUser);
   const setLevel = useServerFn(setAccountLevel);
+  const removeUser = useServerFn(deleteRbaUser);
   const confirm = useConfirm();
   const me = useUserAccess();
   const { user: authUser } = useAuth();
@@ -104,6 +105,11 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
   const toggleDisabled = async (u: U) => {
     try { await save({ data: { user_id: u.id, full_name: u.name, mobile: u.mobile ?? "", active: u.disabled, new_password: "" } }); toast.success(u.disabled ? "User enabled" : "User disabled"); refresh(); }
     catch (e) { showActionError(e, "Could not update user"); }
+  };
+  const deleteUser = async (u: U) => {
+    if (!(await confirm({ title: `Delete ${u.name}?`, description: "This permanently deletes the login account and its role assignments. Business records they created stay. This cannot be undone. To stop someone from logging in without deleting, use Disable User.", confirmText: "Delete User", tone: "danger" } as any))) return;
+    try { await removeUser({ data: { user_id: u.id } }); toast.success("User deleted"); refresh(); }
+    catch (e) { showActionError(e, "Could not delete user"); }
   };
   const manageUser = data.users.find((u) => u.id === manage);
   const effUser = data.users.find((u) => u.id === eff);
@@ -141,6 +147,7 @@ function UsersTab({ data, refresh }: { data: Data; refresh: () => void }) {
                     {me.isSuperAdmin && !u.isSuper && u.isAdmin && <DropdownMenuItem onClick={() => changeLevel(u, "staff")}>Remove Manager</DropdownMenuItem>}
                     {me.isSuperAdmin && !u.isSuper && <DropdownMenuItem onClick={() => changeLevel(u, "super_admin")}>Make Super Admin</DropdownMenuItem>}
                     {me.isSuperAdmin && u.isSuper && u.id !== authUser?.id && <DropdownMenuItem onClick={() => changeLevel(u, "manager")}>Make Manager</DropdownMenuItem>}
+                    {u.id !== authUser?.id && (!u.isAdmin || me.isSuperAdmin) && <DropdownMenuItem className="text-destructive" onClick={() => deleteUser(u)}><Trash2 className="mr-2 h-4 w-4" />Delete User</DropdownMenuItem>}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}

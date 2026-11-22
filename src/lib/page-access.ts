@@ -5,7 +5,7 @@ export type PageKey =
   | "summary" | "shop" | "reports"
   | "daily-closing"
   | "ai-insights" | "employees"
-  | "settings" | "team" | "backup-center" | "business-export" | "store-admin"
+  | "settings" | "backup-center" | "business-export" | "store-admin"
   | "company-transactions"
   | "sales-return"
   | "my-expenses"
@@ -27,7 +27,6 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "employees",        label: "Employees" },
   { key: "company-transactions", label: "Company Transactions" },
   { key: "settings",         label: "Settings" },
-  { key: "team",             label: "Team & Access" },
   { key: "backup-center",    label: "Backup Center" },
   { key: "business-export",  label: "Backup & Export Center" },
   { key: "store-admin",      label: "WholeSale" },

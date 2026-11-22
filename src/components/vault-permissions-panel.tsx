@@ -34,7 +34,7 @@ export function VaultPermissionsPanel() {
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         Admins always have full access. Tick the roles allowed for each action. A user with several roles gets every right any of their roles has.
-        Users also need the "Company Vault" page turned on in Team &amp; Access.
+        Users also need the "Company Vault" page turned on in Rules By Ahsan.
       </p>
       {VAULT_CAPS.map((c) => (
         <div key={c.key} className="rounded-[18px] border border-border/60 bg-card p-3 shadow-sm">

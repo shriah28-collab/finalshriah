@@ -164,7 +164,7 @@ function InvoiceSettingsPage() {
   }, [seller]);
 
   if (loading || q.isLoading || !st || !seller || !q.data) return <div className="flex flex-col items-center gap-2 py-20 text-sm text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" />Loading settings…</div>;
-  if (!canManage) return <div className="p-6 text-sm">You don't have permission to manage Invoice Settings. Ask an admin to grant "Manage Invoice Settings" in Team & Access.</div>;
+  if (!canManage) return <div className="p-6 text-sm">You don't have permission to manage Invoice Settings. Ask an admin to grant "Manage Invoice Settings" in Rules By Ahsan.</div>;
   const S = st as any;
   const setK = (k: string, v: any) => setSt({ ...st, [k]: v } as any);
   const moveCol = (k: "a4_columns" | "am80_fields", i: number, d: -1 | 1) => { const a = [...S[k]] as ColPref[]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setK(k, a); };
@@ -474,11 +474,11 @@ function InvoiceSettingsPage() {
       <Card title="Permissions & security">
         <ul className="space-y-1 text-sm">
           <li>Issue invoices, print, download XML and create credit/debit notes: staff who can open Wholesale sales.</li>
-          <li>Invoice Settings and business details: admins, and users given "Manage Invoice Settings" in Team & Access. Everyone else only uses the settings when printing.</li>
+          <li>Invoice Settings and business details: admins, and users given "Manage Invoice Settings" in Rules By Ahsan. Everyone else only uses the settings when printing.</li>
           <li>Private key and ZATCA secrets: kept on the server, never shown or sent to the browser.</li>
           <li>Issued documents, the counter and the hash chain: can't be edited, reset or deleted by anyone.</li>
         </ul>
-        <Button asChild size="sm" variant="outline" className="mt-3"><Link to="/team">Manage in Team & Access</Link></Button>
+        <Button asChild size="sm" variant="outline" className="mt-3"><Link to="/rules-by-ahsan">Manage in Rules By Ahsan</Link></Button>
       </Card>
     ),
     validation: (

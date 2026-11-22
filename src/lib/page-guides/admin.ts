@@ -21,17 +21,9 @@ export const ADMIN_GUIDES: PageGuide[] = [
     ] },
     { title: "Permissions", entries: [{ name: "Access", text: "Admins only. Admin accounts can't be edited or disabled here." }] },
   ]),
-  g("/team", "Team & Access", "The older user and page-access system, kept alongside Rules By Ahsan.", [
-    { title: "Features", entries: [
-      { name: "Create user", text: "Name, mobile, email, username and password." },
-      { name: "User menu", text: "Edit (role and page access), Reset Password, Enable/Disable, Delete.", path: "Team & Access → User → ⋮" },
-      { name: "Effective access", text: "Role defaults plus extra page grants. Admins always have full access." },
-    ] },
-    { title: "Permissions", entries: [{ name: "Access", text: "Admins only." }] },
-  ]),
   g("/settings", "Settings", "Global preferences, notifications, protected data management, diagnostics and offline availability.", [
     { title: "Groups", entries: [
-      { name: "Team / Roles & Permissions", text: "Shortcuts to Team & Access and Rules By Ahsan." },
+      { name: "Team / Roles & Permissions", text: "Shortcuts to Shop Management and Rules By Ahsan." },
       { name: "Backup / Recycle Bin / Activity", text: "Backup Center, restore deleted records and the Activity Log." },
       { name: "Notifications", text: "Push notifications and email recipients." },
       { name: "Security / Logout", text: "Sign out." },
