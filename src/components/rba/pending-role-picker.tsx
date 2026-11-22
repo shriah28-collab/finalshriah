@@ -22,7 +22,7 @@ export function PendingRolePicker({ value, onChange, name }: { value: PendingRol
   const [eff, setEff] = useState(false);
 
   const fakeUser: U | null = useMemo(() => data ? {
-    id: "pending", name: name || "New employee", contact: null, mobile: null, disabled: false, isAdmin: false,
+    id: "pending", name: name || "New employee", contact: null, mobile: null, disabled: false, isAdmin: false, isSuper: false,
     assigns: value.map((v, i) => ({ id: `p${i}`, userId: "pending", roleId: v.role_id, status: "active", allShops: v.scope === "all_view", scope: v.scope, shopIds: v.shop_ids, cashierIds: [] })),
   } : null, [data, value, name]);
 

@@ -78,3 +78,27 @@ export const updateRbaUser = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+/**
+ * Account level: Super Admin (everything), Manager (everything except Super Admin accounts) or Staff (roles from Rules By Ahsan).
+ * Only a Super Admin can change levels. Manager = the existing `admin` login role; Super Admin = `super_admin` + `admin`.
+ */
+export const setAccountLevel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ user_id: z.string().uuid(), level: z.enum(["staff", "manager", "super_admin"]) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: mine } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "super_admin");
+    if (!mine?.length) throw new Error("Only a Super Admin can change account levels");
+    if (data.user_id === context.userId && data.level !== "super_admin") throw new Error("You cannot lower your own level");
+    const { error: dErr } = await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id).in("role", ["super_admin", "admin", "manager"] as any);
+    if (dErr) throw new Error(dErr.message);
+    const roles = data.level === "super_admin" ? ["super_admin", "admin"] : data.level === "manager" ? ["admin"] : [];
+    if (roles.length) {
+      const { error } = await supabaseAdmin.from("user_roles").insert(roles.map((role) => ({ user_id: data.user_id, role })) as any);
+      if (error) throw new Error(error.message);
+    } else {
+      await (supabaseAdmin as any).rpc("rba_assign_basic", { _uid: data.user_id });
+    }
+    return { ok: true };
+  });

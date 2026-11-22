@@ -10,15 +10,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { useConfirm } from "@/hooks/use-confirm";
 import { showActionError } from "@/lib/permission-warning";
-import { ACTION_LABEL, ALL_KEYS, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey } from "@/lib/rba/registry";
+import { BASE_ROLE_NAME, ACTION_LABEL, ALL_KEYS, RBA_PAGES, featureKey, featureKeys, isPaperKey, isShopKey, pageKeys, pageViewKey } from "@/lib/rba/registry";
 
 export const db = supabase as any;
 export type Shop = { id: string; name: string };
 export type Cashier = { id: string; name: string; shop_id: string };
-export type Role = { id: string; name: string; description: string | null; icon: string; status: string; keys: Set<string>; users: number };
+export type Role = { id: string; name: string; description: string | null; icon: string; status: string; keys: Set<string>; users: number; base?: boolean };
 export type Assign = { id: string; userId: string; roleId: string; status: string; allShops: boolean; scope: Scope; shopIds: string[]; cashierIds: string[] };
 export type Scope = "specific" | "all_view" | "hide";
-export type U = { id: string; name: string; contact: string | null; mobile: string | null; disabled: boolean; isAdmin: boolean; assigns: Assign[] };
+export type U = { id: string; name: string; contact: string | null; mobile: string | null; disabled: boolean; isAdmin: boolean; isSuper: boolean; assigns: Assign[] };
 export type Emp = { id: string; name: string; userId: string | null; shopName: string | null; status: string };
 export type Data = { users: U[]; shops: Shop[]; cashiers: Cashier[]; roles: Role[]; employees: Emp[] };
 export const chk = (r: any) => { if (r?.error) throw r.error; return r; };
@@ -38,19 +38,21 @@ export async function loadRbaAdmin(): Promise<Data> {
   ]);
   for (const r of [profiles, roles, rp, ur, ss, cs, shops, cashiers]) chk(r);
   const admins = new Set((legacy.data ?? []).filter((r: any) => r.role === "admin" || r.role === "super_admin").map((r: any) => r.user_id));
+  const supers = new Set((legacy.data ?? []).filter((r: any) => r.role === "super_admin").map((r: any) => r.user_id));
   const keysBy: Record<string, Set<string>> = {};
   for (const r of rp.data) if (ALL_KEYS.includes(r.permission_key)) (keysBy[r.role_id] ??= new Set()).add(r.permission_key);
-  const assigns: Assign[] = ur.data.map((a: any) => ({
+  const baseIds = new Set(roles.data.filter((r: any) => r.name === BASE_ROLE_NAME).map((r: any) => r.id));
+  const assigns: Assign[] = ur.data.filter((a: any) => !baseIds.has(a.role_id)).map((a: any) => ({
     id: a.id, userId: a.user_id, roleId: a.role_id, status: a.status, allShops: a.all_shops, scope: (a.shop_scope ?? (a.all_shops ? "all_view" : "specific")) as Scope,
     shopIds: ss.data.filter((x: any) => x.user_role_id === a.id).map((x: any) => x.shop_id),
     cashierIds: cs.data.filter((x: any) => x.user_role_id === a.id).map((x: any) => x.cashier_id),
   }));
-  const rolesOut: Role[] = roles.data.map((r: any) => ({ ...r, keys: keysBy[r.id] ?? new Set(), users: assigns.filter((a) => a.roleId === r.id).length }));
+  const rolesOut: Role[] = roles.data.map((r: any) => ({ ...r, base: baseIds.has(r.id), keys: keysBy[r.id] ?? new Set(), users: baseIds.has(r.id) ? ur.data.filter((a: any) => a.role_id === r.id).length : assigns.filter((a) => a.roleId === r.id).length }));
   const users = profiles.data.map((p: any) => ({
     id: p.id,
     name: p.full_name || p.username || (p.email ? String(p.email).split("@")[0] : "User"),
     contact: p.mobile || (p.email && !String(p.email).endsWith("@users.local") ? p.email : null) || p.username || null,
-    mobile: p.mobile ?? null, disabled: !!p.is_disabled, isAdmin: admins.has(p.id),
+    mobile: p.mobile ?? null, disabled: !!p.is_disabled, isAdmin: admins.has(p.id), isSuper: supers.has(p.id),
     assigns: assigns.filter((a) => a.userId === p.id),
   })).sort((a: U, b: U) => a.name.localeCompare(b.name));
   return { users, shops: shops.data, cashiers: cashiers.data, roles: rolesOut,
@@ -86,7 +88,7 @@ export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }
             </div>
           )}
           {emp?.status === "inactive" && <p className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-[12px] text-muted-foreground">Login blocked while Employee is inactive.</p>}
-          {!user.assigns.length && <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No roles yet. This user follows the old system until a role is assigned.</p>}
+          {!user.assigns.length && <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No role yet. This user only has Price Compare and My Wallet until you give a role.</p>}
           {user.assigns.map((a) => {
             const r = role(a.roleId);
             const shopRole = !!r && [...r.keys].some((k) => isShopKey(k) || isPaperKey(k));
@@ -168,7 +170,7 @@ export function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U
           <section>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step 1 · Role</p>
             <div className="space-y-1">
-              {data.roles.filter((r) => r.id === roleId || !taken.has(r.id)).map((r) => (
+              {data.roles.filter((r) => !r.base && (r.id === roleId || !taken.has(r.id))).map((r) => (
                 <button key={r.id} type="button" disabled={!!assign} onClick={() => setRoleId(r.id)}
                   className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${roleId === r.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
                   <span className="flex-1"><span className="font-medium">{r.name}</span>{r.status === "disabled" && <span className="ml-2 text-[11px] text-muted-foreground">(disabled)</span>}</span>
@@ -235,7 +237,7 @@ export function EffectiveDialog({ user, data, onClose }: { user: U; data: Data; 
       <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
         <DialogHeader className="border-b border-border/50 px-4 pb-4 pt-8"><DialogTitle>{user.name} · Effective Access</DialogTitle></DialogHeader>
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm">
-          {user.isAdmin ? <p>Admin — full access to everything.</p> : !user.assigns.length ? <p className="text-muted-foreground">No roles — this user follows the old Roles &amp; Permission system.</p> : (
+          {user.isAdmin ? <p>Admin — full access to everything.</p> : !user.assigns.length ? <p className="text-muted-foreground">No extra role — only Price Compare and My Wallet.</p> : (
             <>
               <div><p className="text-[11px] font-semibold uppercase text-muted-foreground">Roles</p>
                 <div className="mt-1 flex flex-wrap gap-1">{active.length ? active.map((x) => <Badge key={x.a.id}>{x.r.name}</Badge>) : <Badge variant="outline">No active role — no access</Badge>}</div></div>
@@ -288,7 +290,7 @@ export function MultiRoleDialog({ user, data, onClose, onSaved }: { user: U; dat
   const [sel, setSel] = useState<Set<string>>(new Set(current));
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const roles = data.roles.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const roles = data.roles.filter((r) => !r.base && r.name.toLowerCase().includes(q.trim().toLowerCase()));
   const flip = (id: string) => { const n = new Set(sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n); };
   const save = async () => {
     setBusy(true);
