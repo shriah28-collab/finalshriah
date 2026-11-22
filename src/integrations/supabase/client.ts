@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
+import { createQueueingFetch } from '@/lib/offline-queue';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -28,6 +29,14 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 
+/** Public (non-secret) connection values, also used by the offline sync. */
+export function getSupabasePublicConfig() {
+  return {
+    url: (import.meta.env['VITE_SUPABASE_URL'] || process.env['SUPABASE_URL']) as string,
+    key: (import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_PUBLISHABLE_KEY']) as string,
+  };
+}
+
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
   // Fall back to process.env for SSR (server-side rendering)
@@ -46,7 +55,8 @@ function createSupabaseClient() {
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {
-      fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
+      // Offline-safe: entries typed without internet are saved on the device and sent later (see offline-queue.ts).
+      fetch: createQueueingFetch(createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY), { supabaseUrl: SUPABASE_URL }),
     },
     auth: {
       storage: brokeredPreviewStorage(),

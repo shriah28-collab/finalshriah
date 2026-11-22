@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { WorkingDateProvider } from "@/hooks/use-working-date";
 import { WorkingDatePill } from "@/components/working-date-pill";
+import { OfflineManager } from "@/components/offline-manager";
 
 import { useUserAccess } from "@/hooks/use-user-access";
 import { pageKeyFromPath, type PageKey } from "@/lib/page-access";
@@ -448,6 +449,8 @@ function AppLayout() {
           <Outlet />
         </div>
       </main>
+
+      <OfflineManager />
 
       {/* Bottom nav — mobile (glassmorphism). */}
       <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pointer-events-none md:hidden">

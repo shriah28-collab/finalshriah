@@ -13,7 +13,7 @@ export function OfflineSettings() {
   const [busy, setBusy] = useState(false);
   const query = useQuery({ queryKey: ['offline-device-status'], queryFn: offlineStatus });
   const preview = typeof window === 'undefined' || isOfflinePreview(location.hostname, window.self !== window.top, import.meta.env.PROD, false);
-  return <div className="space-y-5"><PreferenceSwitch label="Enable Offline Mode" detail="Published app only; public offline page and application assets. Financial records remain online-only." checked={preferences.user.offline} disabled={busy} onChange={async offline => { setBusy(true); try { await preferences.updateUser({ ...preferences.user, offline }); await query.refetch(); } catch (error) { showActionError(error); } finally { setBusy(false); } }} />
+  return <div className="space-y-5"><PreferenceSwitch label="Enable Offline Mode" detail="Older optional offline page. Offline entry (shop, wholesale, employee expenses) is always on and does not need this switch." checked={preferences.user.offline} disabled={busy} onChange={async offline => { setBusy(true); try { await preferences.updateUser({ ...preferences.user, offline }); await query.refetch(); } catch (error) { showActionError(error); } finally { setBusy(false); } }} />
     <div className="divide-y divide-border border-y border-border">{[
       ['Connection', query.data?.online ? 'Online' : 'Offline'], ['Offline availability', preview ? 'Disabled in editor preview' : query.data?.installed ? 'Offline page installed' : 'Not installed'],
       ['Pending synchronization', '0 — offline changes are not supported'], ['Last successful synchronization', 'Not applicable — no queued writes'],

@@ -110,3 +110,67 @@ self.addEventListener("notificationclick", (event) => {
     if (self.clients.openWindow) await self.clients.openWindow(target);
   })());
 });
+
+/* ------------------------------------------------------------------------------------------
+ * App shell cache (offline start). Online users always get the live page (network first);
+ * the last good copy of each visited page is kept so the app can still open without internet.
+ * Only same-origin GET page loads and hashed /assets files are touched. API calls, server
+ * functions and Supabase requests are never cached here.
+ * ------------------------------------------------------------------------------------------ */
+const SHELL_CACHE = "shriah-shell-v1";
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((n) => n.startsWith("shriah-shell-") && n !== SHELL_CACHE).map((n) => caches.delete(n)));
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_serverFn") || url.pathname.startsWith("/~oauth")) return;
+
+  // Hashed build files never change: serve from cache, fill it on first use.
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
+
+  // Page loads: live first, last good copy when there is no connection.
+  if (req.mode === "navigate") {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const res = await fetch(req);
+        const type = res.headers.get("content-type") || "";
+        if (res.ok && !res.redirected && type.includes("text/html")) {
+          cache.put(url.pathname + url.search, res.clone()).catch(() => {});
+          cache.put("/__last", new Response(url.pathname + url.search)).catch(() => {});
+        }
+        return res;
+      } catch (err) {
+        const hit = await cache.match(url.pathname + url.search);
+        if (hit) return hit;
+        const last = await cache.match("/__last");
+        const lastUrl = last ? await last.text() : "";
+        if (lastUrl && lastUrl !== url.pathname + url.search) {
+          return new Response(
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>ShRiAh ERP</title><script>location.replace(" + JSON.stringify(lastUrl) + ")</script>",
+            { headers: { "content-type": "text/html; charset=utf-8" } },
+          );
+        }
+        throw err;
+      }
+    })());
+  }
+});

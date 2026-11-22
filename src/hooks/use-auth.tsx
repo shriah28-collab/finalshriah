@@ -53,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (typeof window !== 'undefined' && session?.user.id) {
             try { localStorage.removeItem(`erp_order_notifications_v1:${session.user.id}`); } catch {}
           }
+          void import('@/lib/offline-cache').then((m) => m.clearQueryCache()).catch(() => {});
           await supabase.auth.signOut();
         },
       }}
