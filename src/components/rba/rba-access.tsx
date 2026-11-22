@@ -1,7 +1,7 @@
 // Rules By Ahsan — shared access data and dialogs, used by Settings → Rules By Ahsan and the Employee pages.
 import { useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2, Check, Eye } from "lucide-react";
+import { Pencil, Plus, Trash2, Check, Eye, Store, ShieldCheck, Users as UsersIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -62,7 +62,6 @@ export async function loadRbaAdmin(): Promise<Data> {
 export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }: { user: U; data: Data; onClose: () => void; refresh: () => void; onEffective: () => void }) {
   const confirm = useConfirm();
   const [editing, setEditing] = useState<Assign | "new" | null>(null);
-  const [multi, setMulti] = useState(false);
   const role = (id: string) => data.roles.find((r) => r.id === id);
   const shopName = (id: string) => data.shops.find((x) => x.id === id)?.name ?? "Shop";
   const cashierName = (id: string) => data.cashiers.find((x) => x.id === id)?.name ?? "Cashier";
@@ -76,47 +75,72 @@ export function ManageAccessDialog({ user, data, onClose, refresh, onEffective }
     try { chk(await db.from("rba_user_roles").update({ status: a.status === "active" ? "disabled" : "active" }).eq("id", a.id)); refresh(); }
     catch (e) { showActionError(e, "Could not update role"); }
   };
+  const initials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "U";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:translate-y-0 max-sm:rounded-b-none">
-        <DialogHeader className="border-b border-border/50 px-4 pb-4 pt-8"><DialogTitle>{user.name} · Access</DialogTitle></DialogHeader>
-        <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
-          {emp && (
-            <div className="flex items-center gap-2 text-[12px]">
-              <span className="text-muted-foreground">Status:</span>
-              <Badge variant={emp.status === "inactive" ? "outline" : "secondary"}>{emp.status === "inactive" ? "Inactive Employee" : "Active Employee"}</Badge>
+        <DialogHeader className="border-b border-border/50 bg-muted/30 px-4 pb-4 pt-6 text-left">
+          <div className="flex items-center gap-3 pr-8">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">{initials}</div>
+            <div className="min-w-0">
+              <DialogTitle className="truncate text-base">{user.name}</DialogTitle>
+              <p className="truncate text-[12px] text-muted-foreground">{user.contact ?? "Access & roles"}</p>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {emp && <Badge variant={emp.status === "inactive" ? "outline" : "secondary"}>{emp.status === "inactive" ? "Inactive employee" : "Active employee"}</Badge>}
+            <Badge variant="outline" className="gap-1"><ShieldCheck className="h-3 w-3" />{user.assigns.length} role{user.assigns.length === 1 ? "" : "s"}</Badge>
+            <Badge variant="outline">+ Price Compare &amp; My Wallet</Badge>
+          </div>
+        </DialogHeader>
+        <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+          {emp?.status === "inactive" && <p className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-[12px] text-muted-foreground">Login blocked while Employee is inactive.</p>}
+          {!user.assigns.length && (
+            <div className="rounded-xl border border-dashed border-border p-5 text-center">
+              <UsersIcon className="mx-auto mb-2 h-6 w-6 text-muted-foreground/60" />
+              <p className="text-sm font-medium">No role yet</p>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">This user only has Price Compare and My Wallet. Tap “Add role” to give more.</p>
             </div>
           )}
-          {emp?.status === "inactive" && <p className="rounded-lg bg-muted/60 px-2.5 py-1.5 text-[12px] text-muted-foreground">Login blocked while Employee is inactive.</p>}
-          {!user.assigns.length && <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No role yet. This user only has Price Compare and My Wallet until you give a role.</p>}
           {user.assigns.map((a) => {
             const r = role(a.roleId);
             const shopRole = !!r && [...r.keys].some((k) => isShopKey(k) || isPaperKey(k));
+            const cashierRole = !!r && [...r.keys].some(isShopKey);
             return (
-              <div key={a.id} className="rounded-xl border border-border/60 p-3">
-                <div className="flex items-center gap-2">
-                  <p className="flex-1 text-sm font-semibold">{r?.name ?? "Role"}</p>
-                  {r?.status === "disabled" && <Badge variant="outline">Role disabled</Badge>}
+              <div key={a.id} className={`rounded-2xl border p-3 shadow-sm transition ${a.status === "active" ? "border-border/60 bg-card" : "border-border/40 bg-muted/30 opacity-75"}`}>
+                <div className="flex items-start gap-2.5">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-[18px] w-[18px]" /></div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-semibold">{r?.name ?? "Role"}</p>
+                      {r?.status === "disabled" && <Badge variant="outline" className="text-[10px]">Role disabled</Badge>}
+                    </div>
+                    {r?.description && <p className="line-clamp-2 text-[12px] text-muted-foreground">{r.description}</p>}
+                  </div>
                   <Switch checked={a.status === "active"} onCheckedChange={() => toggle(a)} aria-label="Assignment active" />
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {a.scope === "all_view" ? <Badge variant="secondary">ALL SHOP VIEW</Badge> : a.scope === "hide" ? <Badge variant="outline">{shopRole ? "ALL SHOP HIDE" : "Shop Scope: Not Assigned"}</Badge> : a.shopIds.length ? a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>) : <Badge variant="outline">Shop Scope: Not Assigned</Badge>}
-                  {a.scope !== "hide" && (a.cashierIds.length ? a.cashierIds.map((id) => <Badge key={id} variant="outline">{cashierName(id)}</Badge>) : <Badge variant="outline">All Cashiers</Badge>)}
-                </div>
-                <div className="mt-2 flex items-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(a)}><Pencil className="mr-1 h-3.5 w-3.5" />Scope</Button>
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove(a)}><Trash2 className="mr-1 h-3.5 w-3.5" />Remove</Button>
+                {shopRole && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/40 px-2.5 py-2">
+                    <Store className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    {a.scope === "all_view" ? <Badge variant="secondary">All shops</Badge>
+                      : a.scope === "hide" ? <Badge variant="outline">No shops</Badge>
+                      : a.shopIds.length ? a.shopIds.map((id) => <Badge key={id} variant="secondary">{shopName(id)}</Badge>)
+                      : <span className="text-[12px] font-medium text-amber-700 dark:text-amber-400">No shop chosen yet — tap “Edit shops”</span>}
+                    {cashierRole && a.scope !== "hide" && (a.cashierIds.length ? a.cashierIds.map((id) => <Badge key={id} variant="outline">{cashierName(id)}</Badge>) : <Badge variant="outline">All cashiers</Badge>)}
+                  </div>
+                )}
+                <div className="mt-2 flex items-center justify-end gap-1">
+                  {shopRole && <Button size="sm" variant="ghost" className="h-8" onClick={() => setEditing(a)}><Pencil className="mr-1 h-3.5 w-3.5" />Edit shops</Button>}
+                  <Button size="sm" variant="ghost" className="h-8 text-destructive hover:text-destructive" onClick={() => remove(a)}><Trash2 className="mr-1 h-3.5 w-3.5" />Remove</Button>
                 </div>
               </div>
             );
           })}
         </div>
-        <div className="grid grid-cols-3 gap-2 border-t border-border/50 px-4 py-3">
-          <Button variant="outline" onClick={() => setMulti(true)} disabled={!data.roles.length}><Check className="mr-1 h-4 w-4" />Roles</Button>
-          <Button variant="outline" onClick={onEffective}><Eye className="mr-1 h-4 w-4" />Effective Access</Button>
-          <Button onClick={() => setEditing("new")} disabled={!data.roles.length}><Plus className="mr-1 h-4 w-4" />Assign Role</Button>
+        <div className="flex gap-2 border-t border-border/50 bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <Button variant="outline" className="flex-1" onClick={onEffective}><Eye className="mr-1.5 h-4 w-4" />Preview access</Button>
+          <Button className="flex-1" onClick={() => setEditing("new")} disabled={!data.roles.some((r) => !r.base)}><Plus className="mr-1.5 h-4 w-4" />Add role</Button>
         </div>
-        {multi && <MultiRoleDialog user={user} data={data} onClose={() => setMulti(false)} onSaved={() => { setMulti(false); refresh(); }} />}
         {editing && <AssignDialog user={user} data={data} assign={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
       </DialogContent>
     </Dialog>
@@ -137,7 +161,7 @@ export function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U
   const shopRole = true; // scope is always editable; it only affects shop/paper permissions
   const [shopQ, setShopQ] = useState("");
   const [cashQ, setCashQ] = useState("");
-  const cashierOpts = scope === "hide" ? [] : data.cashiers.filter((c) => allShops || shopIds.includes(c.shop_id));
+  const cashierOpts = scope === "hide" || !cashierRole ? [] : data.cashiers.filter((c) => allShops || shopIds.includes(c.shop_id));
   const shopName = (id: string) => data.shops.find((x) => x.id === id)?.name ?? "";
   const toggleIn = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
 
@@ -168,12 +192,12 @@ export function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U
         <DialogHeader className="border-b border-border/50 px-4 pb-4 pt-8"><DialogTitle>{assign ? "Edit assignment" : "Assign role"}</DialogTitle></DialogHeader>
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
           <section>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step 1 · Role</p>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">1 · Choose role</p>
             <div className="space-y-1">
               {data.roles.filter((r) => !r.base && (r.id === roleId || !taken.has(r.id))).map((r) => (
                 <button key={r.id} type="button" disabled={!!assign} onClick={() => setRoleId(r.id)}
                   className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${roleId === r.id ? "border-primary bg-primary/5" : "border-border/60"}`}>
-                  <span className="flex-1"><span className="font-medium">{r.name}</span>{r.status === "disabled" && <span className="ml-2 text-[11px] text-muted-foreground">(disabled)</span>}</span>
+                  <span className="flex-1"><span className="font-medium">{r.name}</span>{r.status === "disabled" && <span className="ml-2 text-[11px] text-muted-foreground">(disabled)</span>}{r.description && <span className="mt-0.5 line-clamp-2 block text-[11px] text-muted-foreground">{r.description}</span>}</span>
                   {roleId === r.id && <Check className="h-4 w-4 text-primary" />}
                 </button>
               ))}
@@ -182,26 +206,22 @@ export function AssignDialog({ user, data, assign, onClose, onSaved }: { user: U
           {shopRole && (
             <>
               <section>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step 2 · Shop scope</p>
-                <p className="mb-1.5 text-[12px] text-muted-foreground">Optional. All Shop View only widens where the ticked permissions apply — it never adds Create, Edit or Delete.</p>
-                {paperRole && <p className="mb-1.5 text-[12px] text-muted-foreground">{cashierRole ? "Also decides which shops' Important Papers documents this role can see." : "Decides which shops' Important Papers documents this role can see. Documents without a shop stay visible."}</p>}
-                {(cashierRole ? [["specific", "Specific Shops"], ["all_view", "All Shop View"], ["hide", "All Shop Hide"]] : [["all_view", "All Shops"], ["specific", "Selected Shops"], ["hide", "No Shop Documents"]]) .map(([v, l]) => [v as Scope, l] as [Scope, string]).map(([v, l]) => (
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">2 · Which shops?</p>
+                <p className="mb-1.5 text-[12px] text-muted-foreground">This user can use the role only in the shops you choose.</p>
+                {(cashierRole ? [["specific", "Selected shops"], ["all_view", "All shops"], ["hide", "No shops"]] : [["specific", "Selected shops"], ["all_view", "All shops"], ["hide", "No shops"]]).map(([v, l]) => [v as Scope, l] as [Scope, string]).map(([v, l]) => (
                   <button key={v} type="button" onClick={() => setScope(v)}
                     className={`mb-1 flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${scope === v ? "border-primary bg-primary/5" : "border-border/60"}`}>
                     <span className={`h-3.5 w-3.5 rounded-full border ${scope === v ? "border-[5px] border-primary" : "border-muted-foreground"}`} />{l}
                   </button>
                 ))}
-                {scope === "all_view" && <Badge variant="secondary" className="mt-1">{cashierRole ? "ALL SHOP VIEW" : "ALL SHOPS"}</Badge>}
-                {scope === "hide" && <Badge variant="outline" className="mt-1">{cashierRole ? "ALL SHOP HIDE · no shop visibility" : "NO SHOP DOCUMENTS"}</Badge>}
-                {scope === "specific" && !cashierRole && <Badge variant="outline" className="mb-1 mt-1">Selected Shops Only</Badge>}
-                {scope === "specific" && <input value={shopQ} onChange={(e) => setShopQ(e.target.value)} placeholder="Search Shops..." className="mb-1 h-8 w-full rounded-md border border-border/60 bg-background px-2 text-sm" />}
+                                                                {scope === "specific" && <input value={shopQ} onChange={(e) => setShopQ(e.target.value)} placeholder="Search Shops..." className="mb-1 h-8 w-full rounded-md border border-border/60 bg-background px-2 text-sm" />}
                 {scope === "specific" && data.shops.filter((s) => s.name.toLowerCase().includes(shopQ.trim().toLowerCase())).map((s) => (
                   <label key={s.id} className="mb-1 flex items-center gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
                     <Checkbox checked={shopIds.includes(s.id)} onCheckedChange={(c) => setShopIds(toggleIn(shopIds, s.id, !!c))} />{s.name}
                   </label>
                 ))}
               </section>
-              {scope !== "hide" && <section>
+              {scope !== "hide" && cashierRole && <section>
                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Allowed cashiers</p>
                 <p className="mb-1.5 text-[12px] text-muted-foreground">None ticked = any cashier of the chosen shops.</p>
                 <input value={cashQ} onChange={(e) => setCashQ(e.target.value)} placeholder="Search Cashiers..." className="mb-1 h-8 w-full rounded-md border border-border/60 bg-background px-2 text-sm" />
