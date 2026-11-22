@@ -56,7 +56,16 @@ export function OfflineManager() {
     if (isOfflinePreview(window.location.hostname, window.self !== window.top, import.meta.env.PROD, false)) return;
     void navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" })
       .then(() => navigator.serviceWorker.ready)
-      .then((reg) => { if (navigator.onLine) reg.active?.postMessage({ type: "precache" }); })
+      .then((reg) => {
+        // Download every page's code only after the app has finished loading and the phone is idle, so it never slows the page the user opened.
+        const conn = (navigator as any).connection;
+        if (!navigator.onLine || conn?.saveData) return;
+        window.setTimeout(() => {
+          const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => void);
+          const go = () => reg.active?.postMessage({ type: "precache" });
+          if (ric) ric(go, { timeout: 20_000 }); else go();
+        }, 25_000);
+      })
       .catch(() => {});
   }, [user?.id]);
 

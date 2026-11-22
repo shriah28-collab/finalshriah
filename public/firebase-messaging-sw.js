@@ -187,10 +187,16 @@ async function precacheAssets() {
     const { files } = await res.json();
     if (!Array.isArray(files)) return;
     const cache = await caches.open(SHELL_CACHE);
+    // Drop files of older builds so the stored copy does not keep growing.
+    const keep = new Set(files);
+    for (const k of await cache.keys()) {
+      const p = new URL(k.url).pathname;
+      if (p.startsWith("/assets/") && !keep.has(p)) await cache.delete(k);
+    }
     const missing = [];
     for (const f of files) if (!(await cache.match(f))) missing.push(f);
-    for (let i = 0; i < missing.length; i += 6) {
-      await Promise.all(missing.slice(i, i + 6).map(async (f) => {
+    for (let i = 0; i < missing.length; i += 2) {
+      await Promise.all(missing.slice(i, i + 2).map(async (f) => {
         try { const r = await fetch(f); if (r.ok) await cache.put(f, r); } catch (e) { /* retried next start */ }
       }));
     }

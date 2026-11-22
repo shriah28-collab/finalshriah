@@ -7,7 +7,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 const DB = "shriah-offline";
 const MAX_ENTRY_BYTES = 600_000;
-const MAX_TOTAL_BYTES = 10_000_000;
+const MAX_TOTAL_BYTES = 4_000_000;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -23,7 +23,7 @@ function open(): Promise<IDBDatabase> {
 }
 const req = <T,>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
-type Saved = { savedAt: number; entries: { key: unknown[]; data: unknown }[] };
+type Saved = { savedAt: number; entries: { key: unknown[]; json: string }[] };
 
 export async function saveQueryCache(qc: QueryClient, userId: string) {
   if (typeof indexedDB === "undefined") return;
@@ -36,7 +36,7 @@ export async function saveQueryCache(qc: QueryClient, userId: string) {
     try { json = JSON.stringify(q.state.data); } catch { continue; }
     if (json.length > MAX_ENTRY_BYTES || total + json.length > MAX_TOTAL_BYTES) continue;
     total += json.length;
-    entries.push({ key: q.queryKey as unknown[], data: q.state.data });
+    entries.push({ key: q.queryKey as unknown[], json });
   }
   const db = await open();
   await req(db.transaction("cache", "readwrite").objectStore("cache").put({ savedAt: Date.now(), entries } satisfies Saved, `qc:${userId}`));
@@ -50,7 +50,7 @@ export async function restoreQueryCache(qc: QueryClient, userId: string): Promis
   let n = 0;
   for (const e of saved.entries) {
     if (qc.getQueryData(e.key) !== undefined) continue;
-    qc.setQueryData(e.key, e.data);
+    try { qc.setQueryData(e.key, JSON.parse(e.json)); } catch { continue; }
     n++;
   }
   return n;
@@ -62,13 +62,19 @@ export async function clearQueryCache() {
   await req(db.transaction("cache", "readwrite").objectStore("cache").clear());
 }
 
-/** Saves a fresh copy a few seconds after the data last changed (online only). */
+/** Saves a fresh copy in the background, well after the data last changed (online only). Never while the app is busy. */
 export function startQueryCachePersistence(qc: QueryClient, userId: string): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const unsub = qc.getQueryCache().subscribe(() => {
+  const unsub = qc.getQueryCache().subscribe((event) => {
+    // Only react when a request actually brought new data, not on every internal change.
+    if (event.type !== "updated" || event.action.type !== "success") return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => { void saveQueryCache(qc, userId).catch(() => {}); }, 5000);
+    timer = setTimeout(() => {
+      const run = () => { void saveQueryCache(qc, userId).catch(() => {}); };
+      const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => void);
+      if (ric) ric(run, { timeout: 10_000 }); else run();
+    }, 30_000);
   });
   return () => { unsub(); if (timer) clearTimeout(timer); };
 }
