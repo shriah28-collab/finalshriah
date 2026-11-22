@@ -82,21 +82,6 @@ export const RBA_PAGES: RbaPage[] = [
   { key: "sales_return", label: "Sales Returns", pageKey: "sales-return", features: [
     { key: "", label: "Returns", actions: ["create", "edit", "delete", "share", "export"] },
   ] },
-  { key: "salesman", label: "Salesman", pageKey: "salesman", features: [
-    { key: "expenses", label: "Expenses", actions: ["create", "edit", "delete"] },
-    { key: "cash_deposit", label: "Cash Deposit", actions: ["create"] },
-    { key: "collections", label: "Collections", actions: ["create"] },
-    { key: "stock_request", label: "Stock Request", actions: ["create"] },
-    { key: "stock_return", label: "Stock Return", actions: ["create"] },
-  ] },
-  { key: "salesman_management", label: "Salesman Management", pageKey: "salesman-management", features: [
-    { key: "expenses", label: "Salesman Expenses", actions: ["create", "edit", "delete"] },
-    { key: "cash_deposits", label: "Cash Deposits", actions: ["create", "edit", "delete"] },
-    { key: "customer_assign", label: "Customer Assignment", actions: ["create", "delete"] },
-    { key: "stock", label: "Salesman Stock", actions: ["create", "edit"] },
-    { key: "stock_requests", label: "Stock Requests", actions: ["edit"] },
-    { key: "templates", label: "Notification Templates", actions: ["create", "edit", "delete"] },
-  ] },
   { key: "ai_insights", label: "Ask AI", pageKey: "ai-insights", features: [] },
   { key: "settings", label: "Settings", pageKey: "settings", features: [] },
 ];

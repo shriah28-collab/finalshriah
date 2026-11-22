@@ -139,8 +139,7 @@ export function useUserAccess(): UserAccess {
   // that produces the "Access Denied" flash right after login. Each branch
   // only fires if the target page is actually in `allowed`.
   const roleHome: string | null =
-    isSalesman && allowed.includes("salesman") ? "/salesman"
-    : isCashier && allowed.includes("shop") ? "/shop"
+    isCashier && allowed.includes("shop") ? "/shop"
     : (isDeliveryman || isSalesDelivery) && allowed.includes("store-admin") ? "/store-admin"
     : (isAdmin || isManager) && allowed.includes("summary") ? "/summary"
     : null;

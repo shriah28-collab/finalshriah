@@ -99,7 +99,6 @@ type Summary = {
   overview: { income: number; expense: number };
   warehouse: { itemCount: number; totalQty: number; totalValue: number };
   branches: { name: string; type: string }[];
-  salesman: { totalSales: number; totalCollected: number; totalDue: number };
   counts: Record<string, number>;
 };
 
@@ -112,8 +111,6 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
   const employees = data.employees ?? [];
   const closings = data.daily_closings ?? [];
   const overview = data.overview_entries ?? [];
-  const salesmanSales = (data as any).salesman_sales ?? [];
-  const salesmanPayments = (data as any).salesman_payments ?? [];
 
   // Per-shop
   const shopMap = new Map<string, { name: string; cash: number; bank: number; credit: number; pos: number; expense: number; total: number }>();
@@ -176,13 +173,7 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
     else oExpense += num(o.amount);
   }
 
-  // Salesman
-  const sSales = salesmanSales.filter((r: any) => !r.is_deleted).reduce((s: number, r: any) => s + num(r.total), 0);
-  const sPaid = salesmanSales.filter((r: any) => !r.is_deleted).reduce((s: number, r: any) => s + num(r.paid_amount), 0);
-  const sPayments = (salesmanPayments as any[]).reduce((s: number, r: any) => s + num(r.amount), 0);
-  const sDue = salesmanSales.filter((r: any) => !r.is_deleted).reduce((s: number, r: any) => s + num(r.due_amount), 0);
-
-  const collections = wPaid + sPaid + sPayments;
+  const collections = wPaid;
   const income = oIncome + totalSales;
   const totalExpense = expenses + oExpense;
   const profit = income - totalExpense;
@@ -206,7 +197,6 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
     overview: { income: oIncome, expense: oExpense },
     warehouse: { itemCount: activeItems.length, totalQty: activeItems.reduce((s: number, i: any) => s + num(i.quantity), 0), totalValue: totalStockValue },
     branches: shops.filter((s: any) => !s.is_deleted).map((s: any) => ({ name: s.name, type: s.shop_type ?? "standard" })),
-    salesman: { totalSales: sSales, totalCollected: sPaid + sPayments, totalDue: sDue },
     counts,
   };
 }
@@ -403,19 +393,6 @@ export async function generateBusinessSummaryPDF(onProgress?: ExportProgress): P
   });
   y = (doc as any).lastAutoTable.finalY + 15;
 
-  // Salesman
-  y = sectionHeader(doc, "Salesman Financial Summary", y);
-  autoTable(doc, {
-    startY: y,
-    head: [["Metric", "Amount"]],
-    body: [
-      ["Total Salesman Sales", money(s.salesman.totalSales)],
-      ["Total Collected", money(s.salesman.totalCollected)],
-      ["Outstanding Due", money(s.salesman.totalDue)],
-    ],
-    styles: { fontSize: 9 },
-    headStyles: { fillColor: [60, 90, 140] },
-  });
   y = (doc as any).lastAutoTable.finalY + 15;
 
   // Branch list
@@ -438,7 +415,7 @@ export async function generateBusinessSummaryPDF(onProgress?: ExportProgress): P
       ["Total Revenue", money(s.totals.income)],
       ["Total Expenses", money(s.totals.expenses)],
       ["Net Profit / Loss", money(s.totals.profit)],
-      ["Customer Receivable", money(s.customers.totalDue + s.salesman.totalDue + s.wholesale.totalDue)],
+      ["Customer Receivable", money(s.customers.totalDue + s.wholesale.totalDue)],
       ["Supplier Payable", money(s.suppliers.totalPayable)],
       ["Stock Value", money(s.warehouse.totalValue)],
     ],

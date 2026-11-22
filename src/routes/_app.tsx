@@ -22,9 +22,7 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { pageKeyFromPath, type PageKey } from "@/lib/page-access";
 import { Card } from "@/components/ui/card";
 import { OrderNotificationsProvider } from "@/hooks/use-order-notifications";
-import { StockRequestAlerts } from "@/components/stock-request-alerts";
 import { NotificationBell } from "@/components/notification-bell";
-import { SalesmanNotificationBell } from "@/components/salesman-notification-bell";
 import { GlobalRefreshButton } from "@/components/global-refresh-button";
 import { useFcmRegister } from "@/hooks/use-fcm";
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
@@ -65,7 +63,6 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/shop",          label: "Shop",       icon: Store,       pageKey: pageKeyFromPath("/shop") ?? undefined },
       { to: "/daily-report",  label: "Daily Report", icon: FileBarChart, pageKey: pageKeyFromPath("/shop") ?? undefined },
       { to: "/store-admin",   label: "Wholesale",  icon: Globe,       pageKey: pageKeyFromPath("/store-admin") ?? undefined },
-      { to: "/salesman-management", label: "Salesman Management", icon: Users, pageKey: "salesman-management" },
       { to: "/reports",       label: "Reports",    icon: FileBarChart, pageKey: "reports" },
       { to: "/sales-return",  label: "Sales Return",  icon: Undo2,    pageKey: "sales-return" },
       { to: "/my-expenses",   label: "My Wallet",     icon: ArrowUpCircle, pageKey: "my-expenses" },
@@ -149,7 +146,6 @@ function AppLayout() {
   const currentKey = pageKeyFromPath(pathname);
   const routeAllowed = !currentKey || access.hasPage(currentKey);
   const canAi = access.hasPage("ai-insights");
-  const isSalesmanOnly = access.isSalesman && !access.isAdmin;
 
   if (!routeAllowed && access.rbaActive) {
     return (
@@ -160,16 +156,6 @@ function AppLayout() {
     );
   }
   if (!routeAllowed) return <Navigate to={access.primaryRoute as any} replace />;
-
-  if (isSalesmanOnly) {
-    return (
-      <WorkingDateProvider>
-        <OrderNotificationsProvider>
-          <Outlet />
-        </OrderNotificationsProvider>
-      </WorkingDateProvider>
-    );
-  }
 
   const isItemActive = (item: NavItem) => {
     if (!pathname.startsWith(item.to)) return false;
@@ -288,7 +274,6 @@ function AppLayout() {
   return (
     <WorkingDateProvider>
     <OrderNotificationsProvider>
-    <StockRequestAlerts />
     <div className="min-h-screen bg-background text-foreground">
       {/* Desktop sidebar */}
       <aside
@@ -388,7 +373,7 @@ function AppLayout() {
           <PageGuideButton />
           <WorkingDatePill />
           <GlobalRefreshButton />
-          {isSalesmanOnly ? <SalesmanNotificationBell /> : <NotificationBell />}
+          <NotificationBell />
         </div>
       </header>
 
@@ -421,13 +406,13 @@ function AppLayout() {
 
           <div className="flex items-center gap-1.5">
             <PageGuideButton />
-            {!isSalesmanOnly && <WorkingDatePill />}
-            {!isSalesmanOnly && <GlobalRefreshButton />}
-            {isSalesmanOnly ? <SalesmanNotificationBell /> : <NotificationBell />}
+            <WorkingDatePill />
+            <GlobalRefreshButton />
+            <NotificationBell />
           </div>
         </div>
 
-        {canAi && !isSalesmanOnly && (
+        {canAi && (
           <div className="px-3 pb-2">
             <button
               type="button"
@@ -451,20 +436,19 @@ function AppLayout() {
       <main
         className={cn(
           "mobile-scroll-page pb-bottom-nav md:pt-14",
-          isSalesmanOnly ? "pt-[56px]" : "pt-[112px]",
+          "pt-[112px]",
           sidebarCollapsed ? "md:ms-[72px]" : "md:ms-64"
         )}
       >
         <div className={cn(
           "mx-auto flex max-w-7xl min-w-0 flex-col overflow-visible md:max-w-none md:gap-6 md:p-6 xl:p-8",
-          isSalesmanOnly ? "gap-0 p-0" : "gap-4 p-4",
+          "gap-4 p-4",
         )}>
           <Outlet />
         </div>
       </main>
 
-      {/* Bottom nav — mobile (glassmorphism). Hidden inside Salesman module (it ships its own nav). */}
-      {!pathname.startsWith("/salesman") && (
+      {/* Bottom nav — mobile (glassmorphism). */}
       <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pointer-events-none md:hidden">
         <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-2xl border border-border/60 bg-background px-2 py-1.5 shadow-sm">
           {(BOTTOM.length ? BOTTOM : []).map((item) => {
@@ -494,7 +478,6 @@ function AppLayout() {
           })}
         </div>
       </nav>
-      )}
     </div>
     </OrderNotificationsProvider>
     </WorkingDateProvider>

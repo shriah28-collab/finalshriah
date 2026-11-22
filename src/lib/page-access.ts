@@ -11,8 +11,6 @@ export type PageKey =
   | "my-expenses"
   | "employee-expenses"
   | "price-compare"
-  | "salesman"
-  | "salesman-management"
   | "company-vault"
   | "invoice-settings";
 
@@ -35,8 +33,6 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "my-expenses",      label: "My Wallet (Employee)" },
   { key: "employee-expenses", label: "Employee Wallet (Admin)" },
   { key: "price-compare",    label: "Price Compare" },
-  { key: "salesman",         label: "Salesman" },
-  { key: "salesman-management", label: "Salesman Management" },
   { key: "company-vault",    label: "Company Vault" },
   { key: "invoice-settings", label: "Manage Invoice Settings" },
 ];
@@ -61,7 +57,7 @@ const ROLE_DEFAULTS: Record<AppRole, PageKey[]> = {
   verifier:    ["price-compare", "my-expenses"],
   deliveryman: ["store-admin", "price-compare", "my-expenses"],
   sales_delivery: ["store-admin", "price-compare", "my-expenses"],
-  salesman:    ["salesman", "price-compare", "my-expenses"],
+  salesman:    ["price-compare", "my-expenses"],
   staff:       ["summary", "shop", "reports", "price-compare", "my-expenses"],
   viewer:      [], // viewer only sees explicitly-granted pages
 };
