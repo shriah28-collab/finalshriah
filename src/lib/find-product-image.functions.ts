@@ -97,6 +97,38 @@ async function openverseSearch(query: string, limit: number): Promise<Suggestion
     .slice(0, limit);
 }
 
+// Bing image search page (public HTML). Best effort: works from most server IPs, silently skipped if blocked.
+async function bingSearch(query: string, limit: number): Promise<Suggestion[]> {
+  const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&form=HDRSC2&first=1&setlang=en-US&cc=US`, {
+    headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", Accept: "text/html" },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!res.ok) throw new Error(`http ${res.status}`);
+  const html = await res.text();
+  const out: Suggestion[] = [];
+  const re = /class="iusc"[^>]*?\sm="([^"]+)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.length < limit) {
+    try {
+      const j = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+      if (j?.murl && /^https?:\/\//.test(j.murl)) out.push({ thumbnail: String(j.turl || j.murl), image: String(j.murl), title: String(j.t ?? ""), source: "Bing" });
+    } catch { /* skip bad entry */ }
+  }
+  if (!out.length) throw new Error("no results");
+  return out;
+}
+
+// Open Food Facts' newer search service is much more stable than the old search.pl.
+async function offSearchV2(query: string, limit: number): Promise<Suggestion[]> {
+  const res = await fetch(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=${Math.min(24, limit * 3)}&fields=code,product_name,brands,image_front_small_url,image_front_url,image_url`, {
+    headers: { "User-Agent": OFF_UA, Accept: "application/json" },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!res.ok) throw new Error(`http ${res.status}`);
+  const j: any = await res.json().catch(() => null);
+  return ((j?.hits ?? []) as any[]).map(offToSuggestion).filter((x): x is Suggestion => !!x).slice(0, limit);
+}
+
 /** "Almarai Milk 360ml" -> ["Almarai Milk 360ml", "Almarai Milk", "Almarai"] so a too-specific name still finds something. */
 function simplerQueries(q: string): string[] {
   const words = q.split(/\s+/).filter(Boolean);
@@ -144,8 +176,11 @@ export const searchProductImages = createServerFn({ method: "POST" })
     const offQuery = data.query?.trim() || [data.brand, data.name].filter(Boolean).join(" ").trim() || data.itemCode?.trim() || "";
     if (offQuery) {
       const variants = simplerQueries(offQuery);
-      variants.slice(0, 3).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, data.limit))));
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(`${q} product`, data.limit))));
+      // Web image search first (best coverage), then the food database, then open-licence photos.
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product`, data.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, data.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, data.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(q, data.limit))));
     }
     const tried = new Set<string>();
     for (const q of queries) {
