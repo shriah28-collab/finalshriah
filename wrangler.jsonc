@@ -6,8 +6,7 @@
   "main": "src/server.ts",
   // Public (non-secret) values. Kept here so every deploy restores them.
   // Secrets (SUPABASE_SERVICE_ROLE_KEY, LOVABLE_CRON_SECRET) stay in the Cloudflare dashboard.
-  // Backup (temporary 10-min test schedule)
-  "triggers": { "crons": ["*/10 * * * *"] },
+  // Automatic backup is OFF for now. To turn on later: add "triggers": { "crons": ["0 21 * * *"] } (00:00 Riyadh).
   "vars": {
     "SUPABASE_URL": "https://zxhdnvvwzaxjeopcpxqx.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_3T2Ig4MrGwTj40R9BmpRPQ_JBc4DnKZ"
