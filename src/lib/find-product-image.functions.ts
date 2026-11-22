@@ -98,6 +98,16 @@ async function openverseSearch(query: string, limit: number): Promise<Suggestion
 }
 
 // Bing image search page (public HTML). Best effort: works from most server IPs, silently skipped if blocked.
+/** Keeps only results whose title/address mention enough of the searched words (Bing sometimes returns unrelated default pictures). */
+function relevant(query: string, text: string): boolean {
+  const stop = new Set(["product", "package", "packaging", "the", "and", "for", "with"]);
+  const tokens = query.toLowerCase().split(/[^a-z0-9\u0600-\u06ff]+/).filter((t) => t.length >= 3 && !stop.has(t) && !/^\d+[a-z]*$/.test(t));
+  if (!tokens.length) return true;
+  const hay = text.toLowerCase();
+  const hits = tokens.filter((t) => hay.includes(t)).length;
+  return hits >= Math.ceil(tokens.length / 2);
+}
+
 async function bingSearch(query: string, limit: number): Promise<Suggestion[]> {
   const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&form=HDRSC2&first=1&setlang=en-US&cc=US`, {
     headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", Accept: "text/html" },
@@ -111,10 +121,10 @@ async function bingSearch(query: string, limit: number): Promise<Suggestion[]> {
   while ((m = re.exec(html)) && out.length < limit) {
     try {
       const j = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
-      if (j?.murl && /^https?:\/\//.test(j.murl)) out.push({ thumbnail: String(j.turl || j.murl), image: String(j.murl), title: String(j.t ?? ""), source: "Bing" });
+      if (j?.murl && /^https?:\/\//.test(j.murl) && relevant(query, `${j.t ?? ""} ${j.desc ?? ""} ${j.purl ?? ""} ${j.murl}`)) out.push({ thumbnail: String(j.turl || j.murl), image: String(j.murl), title: String(j.t ?? ""), source: "Bing" });
     } catch { /* skip bad entry */ }
   }
-  if (!out.length) throw new Error("no results");
+  if (!out.length) throw new Error("no relevant results");
   return out;
 }
 
