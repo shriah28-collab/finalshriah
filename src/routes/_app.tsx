@@ -61,7 +61,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/summary",       label: "Home",       icon: Home,        pageKey: pageKeyFromPath("/summary") ?? undefined },
       { to: "/shop",          label: "Shop",       icon: Store,       pageKey: pageKeyFromPath("/shop") ?? undefined },
-      { to: "/daily-report",  label: "Daily Report", icon: FileBarChart, pageKey: pageKeyFromPath("/shop") ?? undefined },
+      { to: "/daily-report",  label: "Daily Report", icon: FileBarChart, pageKey: "daily-report" },
       { to: "/store-admin",   label: "Wholesale",  icon: Globe,       pageKey: pageKeyFromPath("/store-admin") ?? undefined },
       { to: "/reports",       label: "Reports",    icon: FileBarChart, pageKey: "reports" },
       { to: "/sales-return",  label: "Sales Return",  icon: Undo2,    pageKey: "sales-return" },
@@ -72,7 +72,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "Workspace",
     items: [
-      { to: "/purchase-tax", label: "Purchase Tax Management", icon: Receipt, adminOnly: true },
+      { to: "/purchase-tax", label: "Purchase Tax Management", icon: Receipt, pageKey: "purchase-tax" },
       { to: "/company-vault",     label: "Company Vault",     icon: FolderLock,    pageKey: "company-vault" },
       { to: "/daily-closing",     label: "Daily Closing",     icon: CalendarCheck, pageKey: "daily-closing" },
       { to: "/monthly-snapshot",  label: "Monthly Snapshot",  icon: CalendarRange, pageKey: "reports" },

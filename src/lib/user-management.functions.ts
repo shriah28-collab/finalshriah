@@ -56,11 +56,15 @@ async function assertSuperAdmin(context: any) {
  */
 async function assertCanManage(context: any, targetUserId: string) {
   await assertAdmin(context);
+  const callerRoles = await getCallerRoles(context);
+  if (callerRoles.includes("super_admin")) return;
   if (await isTargetSuperAdmin(targetUserId)) {
-    const callerRoles = await getCallerRoles(context);
-    if (!callerRoles.includes("super_admin")) {
-      throw new Error("Only a Super Admin can modify a Super Admin account");
-    }
+    throw new Error("Only a Super Admin can modify a Super Admin account");
+  }
+  // A Manager (admin without Super Admin) can edit themselves and staff, but only a Super Admin can change another Manager.
+  if (targetUserId !== context.userId) {
+    const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", targetUserId).eq("role", "admin").maybeSingle();
+    if (data) throw new Error("Only a Super Admin can modify or remove a Manager");
   }
 }
 

@@ -67,19 +67,20 @@ function PurchaseTaxPage() {
   const [tab, setTab] = useState<Tab>("daily");
   // Admin-only module: its own shop list, independent of Purchaser Management permissions.
   const { data: shops = [] } = useQuery<{ id: string; name: string }[]>({
-    queryKey: ["pt", "shops"], enabled: access.isAdmin, staleTime: 60_000,
+    queryKey: ["pt", "shops"], enabled: access.has("purchase_tax.view"), staleTime: 60_000,
     queryFn: async () => { const { data, error } = await sb.rpc("pt_list_shops"); if (error) throw error; return data ?? []; },
   });
   const [shop, setShop] = useState("");
   const [date, setDate] = useState(riyadhToday());
   const shopId = shop || shops[0]?.id || "";
+  const visibleTabs = TABS.filter((t) => t.key === "daily" || t.key === "ledger" ? true : t.key === "verification" ? access.has("purchase_tax.verify.view") : access.isAdmin);
   const shopName = shops.find((s) => s.id === shopId)?.name ?? "";
 
-  if (!access.isAdmin) return (
+  if (!access.loading && !access.has("purchase_tax.view")) return (
     <div className="mx-auto max-w-md p-8 text-center">
       <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-muted-foreground/60" />
       <h2 className="font-display text-xl font-semibold">Access Restricted</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Purchase Tax Management is currently available to Admins only.</p>
+      <p className="mt-1 text-sm text-muted-foreground">You do not have access to Purchase Tax Management.</p>
     </div>
   );
 
@@ -100,7 +101,7 @@ function PurchaseTaxPage() {
         </div>
       </div>
       <div className="flex min-w-0 gap-1.5 overflow-x-auto">
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={cn("flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition", tab === t.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>
             <t.icon className="h-3.5 w-3.5" />{t.label}<FeatureHint id={`pt.tab.${t.key}`} />
@@ -108,8 +109,8 @@ function PurchaseTaxPage() {
         ))}
       </div>
       {tab === "daily" && shopId && <DailyTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
-      {tab === "verification" && shopId && <VerificationTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
-      {tab === "companies" && <CompaniesTab />}
+      {tab === "verification" && shopId && access.has("purchase_tax.verify.view") && <VerificationTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
+      {tab === "companies" && access.isAdmin && <CompaniesTab />}
       {tab === "ledger" && <TaxLedgerTab shops={shops} />}
     </div>
   );
@@ -194,6 +195,7 @@ type PtFilters = { sub: "all" | "purchase" | "cash_in"; pay: string; status: str
 const SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Highest amount"], ["low", "Lowest amount"]] as const;
 
 function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName: string; date: string; onDate: (d: string) => void }) {
+  const access = useUserAccess();
   const { data, isLoading, error, refetch } = useEntries(shopId, date);
   const { data: bal } = usePtBalance(shopId, date);
   const locked = bal?.ledger_status === "locked";
@@ -278,7 +280,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
       {isLoading ? <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />)}</div>
         : error ? <div className="rounded-2xl border border-destructive/40 p-4 text-center text-sm text-destructive">Could not load entries. <button className="underline" onClick={() => refetch()}>Retry</button></div>
         : !entries.length ? <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No entries {q ? "match your search" : `for ${date}`}.</div>
-        : <div className="space-y-1.5">{entries.map((e) => <PtEntryCard key={e.id} e={e} locked={locked} onEdit={(x) => { setEdit(x); setNewOpen(true); }} onShare={shareEntry} />)}</div>}
+        : <div className="space-y-1.5">{entries.map((e) => <PtEntryCard key={e.id} e={e} locked={locked} onEdit={access.has("purchase_tax.entry.edit") ? (x) => { setEdit(x); setNewOpen(true); } : undefined} onShare={shareEntry} />)}</div>}
 
       <DailyClosingCard bal={bal} date={date} shopName={shopName} />
 
@@ -286,7 +288,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
       <NewEntrySheet open={newOpen} onClose={() => { setNewOpen(false); setEdit(null); }} shopId={shopId} date={date} locked={locked} edit={edit} />
       {share.dialogs}
 
-      <Button onClick={() => locked ? toast.message("This day is closed and locked. Reopen it from Daily Closing to add entries.") : setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.new" /></span></Button>
+      {access.has("purchase_tax.entry.create") && <Button onClick={() => locked ? toast.message("This day is closed and locked. Reopen it from Daily Closing to add entries.") : setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.new" /></span></Button>}
     </div>
   );
 }
@@ -295,6 +297,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
 function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: string; shopName: string }) {
   const qc = useQueryClient();
   const [reason, setReason] = useState<any>(null);
+  const access = useUserAccess();
   const { data: closings = [] } = usePtClosings(bal?.ledger_id);
   if (!bal?.ledger_id) return null;
   const locked = bal.ledger_status === "locked";
@@ -310,13 +313,13 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
       </div>
       <p className="text-[11px] text-muted-foreground">{bal.verified} verified · {bal.pending} pending · {bal.rejected} rejected · Cash Remaining <b className="text-foreground">{formatSAR(bal.cash_remaining)}</b></p>
       {!locked && !ready && <p className="rounded-xl bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">Verify every purchase and resolve rejected entries before closing this day.</p>}
-      {!locked && (
+      {!locked && access.has("purchase_tax.close.close") && (
         <Button className="w-full rounded-xl" disabled={!ready}
           onClick={() => setReason({ title: "Close & Lock this day?", desc: `${shopName} · ${date} · Cash Remaining ${formatSAR(bal.cash_remaining)} is recorded in history, not carried forward.`, label: "Note (optional)", required: false, action: "Close & Lock", ok: "Day closed and locked", fn: (n: string) => call("pt_close_day", { _ledger: bal.ledger_id, _note: n }) })}>
           <Lock className="mr-1 h-4 w-4" />Close & Lock Day<FeatureHint id="pt.close.action" />
         </Button>
       )}
-      {locked && (
+      {locked && access.isAdmin && (
         <Button variant="outline" className="w-full rounded-xl"
           onClick={() => setReason({ title: "Reopen this day?", desc: `${shopName} · ${date} — the day becomes editable again. All closings stay in history.`, label: "Reason (required)", required: true, action: "Reopen Day", ok: "Day reopened", fn: (r: string) => call("pt_reopen_day", { _ledger: bal.ledger_id, _reason: r }) })}>
           Reopen Day<FeatureHint id="pt.close.reopen" />
@@ -341,6 +344,7 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
 /** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. Optional lead (bulk-select checkbox) and extra (verification action row). */
 function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, extra }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void; lead?: ReactNode; extra?: ReactNode }) {
   const qc = useQueryClient();
+  const access = useUserAccess();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<any>(null);
   const { data: audit = [] } = useQuery<any[]>({
@@ -425,7 +429,7 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
             {(onEdit || onShare || canChange) && (
               <div className="flex flex-wrap gap-2">
                 {onEdit && <Button size="sm" variant="outline" className="rounded-lg" disabled={!canChange} title={canChange ? "Edit this entry" : locked ? "Day is locked" : "Verified entries cannot be edited"} onClick={() => { setOpen(false); onEdit(e); }}><Pencil className="mr-1 h-3.5 w-3.5" />Edit<FeatureHint id="pt.entry.edit" /></Button>}
-                {canChange && <Button size="sm" variant="outline" className="rounded-lg text-destructive" onClick={() => setReason({ title: "Delete this entry?", desc: `${M.label} · ${formatSAR(e.gross_halalas)} — it is removed from all totals and kept in the audit history.`, label: "Reason (required)", required: true, action: "Delete entry", ok: "Entry deleted", fn: del })}><Trash2 className="mr-1 h-3.5 w-3.5" />Delete<FeatureHint id="pt.entry.delete" /></Button>}
+                {canChange && access.has("purchase_tax.entry.delete") && <Button size="sm" variant="outline" className="rounded-lg text-destructive" onClick={() => setReason({ title: "Delete this entry?", desc: `${M.label} · ${formatSAR(e.gross_halalas)} — it is removed from all totals and kept in the audit history.`, label: "Reason (required)", required: true, action: "Delete entry", ok: "Entry deleted", fn: del })}><Trash2 className="mr-1 h-3.5 w-3.5" />Delete<FeatureHint id="pt.entry.delete" /></Button>}
                 {onShare && <Button size="sm" variant="outline" className="rounded-lg" onClick={() => { setOpen(false); onShare(e); }}><Share2 className="mr-1 h-3.5 w-3.5" />Share<FeatureHint id="pt.entry.share" /></Button>}
               </div>
             )}

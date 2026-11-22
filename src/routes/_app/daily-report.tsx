@@ -41,7 +41,7 @@ function DailyReportPage() {
   const [shopSel, setShopSel] = useState<string>("all");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [tab, setTab] = useState("shop");
-  const canView = access.allowed.includes("shop");
+  const canView = access.hasPage("daily-report");
 
   const shopsQ = useQuery<Shop[]>({
     queryKey: ["daily-report", "shops", user?.id],
@@ -135,7 +135,7 @@ function DailyReportPage() {
       <TabsContent value="shop" className="mt-4">
       <section aria-label="Shop summary" className="space-y-3">
         {!access.loading && !canView ? (
-          <State icon={<AlertTriangle className="h-5 w-5" />} text="You do not have access to Shop Page data." />
+          <State icon={<AlertTriangle className="h-5 w-5" />} text="You do not have access to the Daily Report." />
         ) : loading ? (
           <State icon={<Loader2 className="h-5 w-5 animate-spin" />} text="Loading daily summary…" />
         ) : error ? (
