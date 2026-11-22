@@ -32,7 +32,7 @@ export const translateSupplierName = createServerFn({ method: "POST" })
       const out = await aiComplete({ system, user: `Translate this company legal name to ${targetLang}: ${data.text}`, maxTokens: 200, tier: "fast" });
       let translation = "";
       try { translation = String(parseJsonLoose(out)?.translation ?? "").trim(); } catch { translation = out.replace(/^["'`\s]+|["'`\s]+$/g, ""); }
-      if (!translation) throw new Error("Translation service returned no result.");
+      if (!translation || translation.startsWith("{") || translation.includes("[object")) throw new Error("Translation service returned no result.");
       return { translation };
     } catch (e) {
       if (e instanceof AiError) throw new Error(e.message);

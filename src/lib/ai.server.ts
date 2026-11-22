@@ -63,8 +63,9 @@ async function viaWorkersAi(ai: any, r: AiRequest): Promise<string> {
       max_tokens: r.maxTokens ?? 400,
       temperature: 0.1,
     });
-    const text = typeof out === "string" ? out : out?.response ?? out?.result?.response ?? "";
-    return String(text).trim();
+    const raw = typeof out === "string" ? out : out?.response ?? out?.result?.response ?? "";
+    // Workers AI hands back an already-parsed object when the answer looks like JSON.
+    return (typeof raw === "string" ? raw : JSON.stringify(raw ?? "")).trim();
   } catch (e: any) {
     throw new AiError(`AI service is unavailable (${String(e?.message ?? e).slice(0, 120)}).`);
   }
