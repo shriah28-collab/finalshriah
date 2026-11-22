@@ -56,7 +56,6 @@ import {
 } from "@/components/shop-report-share";
 import { exportShopLedgerPDF } from "@/lib/shop-ledger-pdf";
 import { InfoButton } from "@/components/info-button";
-import { CategoryManager } from "@/components/category-manager";
 import { sendAuditEmail } from "@/lib/audit-email";
 
 const SHOP_KIND_MODULE = {
@@ -165,7 +164,6 @@ function ShopPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportImageUrl, setReportImageUrl] = useState<string | null>(null);
-  const [workspaceTool, setWorkspaceTool] = useState<"categories" | null>(null);
 
   useEffect(() => {
     if (!search.highlight) return;
@@ -1067,12 +1065,6 @@ function ShopPage() {
             >
               <Store className="h-4 w-4 text-muted-foreground" /> Shop Management
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => setWorkspaceTool("categories")}
-              className="cursor-pointer rounded-xl px-3 py-2.5 text-sm"
-            >
-              <Package className="h-4 w-4 text-muted-foreground" /> Categories
-            </DropdownMenuItem>
             <DropdownMenuSeparator className="my-1" />
             <DropdownMenuItem
               onClick={() => setImportOpen(true)}
@@ -1117,20 +1109,6 @@ function ShopPage() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-
-      {/* Workspace tools sheet */}
-      <Sheet open={workspaceTool !== null} onOpenChange={(o) => !o && setWorkspaceTool(null)}>
-        <SheetContent side="bottom" className="rounded-t-3xl border-t border-border/60 p-0">
-          <div className="border-b border-border/40 bg-background px-5 py-4">
-            <p className="text-base font-display font-semibold">
-              {workspaceTool === "categories" ? "Categories" : ""}
-            </p>
-          </div>
-          <div className="px-5 py-5">
-            {workspaceTool === "categories" && <CategoryManager />}
-          </div>
-        </SheetContent>
-      </Sheet>
 
       {/* Generate Report dialog */}
       <Dialog open={reportOpen} onOpenChange={(o) => { setReportOpen(o); if (!o) setReportImageUrl(null); }}>
