@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FeatureHint } from "@/components/feature-hint";
 import { ShopFormDialog, LogoImage } from "@/components/shop-management/shop-form-dialog";
+import { ShopCashiers } from "@/components/shop-management/shop-cashiers";
 import {
   SHOP_STATUS_LABEL, shopDisplayName, shopMatchesQuery, useShops,
   type ShopRecord, type ShopStatus,
@@ -203,6 +204,7 @@ function ShopManagementPage() {
               </SheetHeader>
 
               <div className="space-y-4 text-sm">
+                <ShopCashiers shopId={viewing.id} shopName={shopDisplayName(viewing)} />
                 <DetailGroup title="Identity">
                   <DetailRow label="English Name" value={viewing.name_en} />
                   <DetailRow label="Arabic Name" value={viewing.name_ar} rtl />
