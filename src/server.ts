@@ -67,6 +67,13 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 }
 
 export default {
+  // Cloudflare cron trigger (see wrangler.jsonc): daily database backup.
+  async scheduled(_event: unknown, env: any, ctx: any) {
+    const { runBackup } = await import("./lib/backup.server");
+    const job = runBackup({ SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY })
+      .catch((e) => console.error("backup failed", e));
+    ctx?.waitUntil ? ctx.waitUntil(job) : await job;
+  },
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
