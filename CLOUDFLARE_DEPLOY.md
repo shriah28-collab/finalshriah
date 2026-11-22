@@ -10,8 +10,10 @@ This branch removes the Lovable build wrapper and points the app at its own Supa
 - Deploy command: `npx wrangler deploy`
 - Worker name: `shriah-erp` (matches `wrangler.jsonc`)
 
-## Variables (Settings -> Variables and Secrets)
-Plain text:
+## Variables
+The two plain-text values below now live in `wrangler.jsonc` (`vars`), because deploys from Git remove
+plain variables that were added by hand in the dashboard. Only the secrets are set in the dashboard.
+Plain text (already in wrangler.jsonc):
 - `SUPABASE_URL` = https://zxhdnvvwzaxjeopcpxqx.supabase.co
 - `SUPABASE_PUBLISHABLE_KEY` = the publishable key from Supabase (same value as in `.env`)
 
