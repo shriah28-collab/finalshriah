@@ -8,7 +8,7 @@
  * only queued if the network call itself fails.
  *
  * Safety rules:
- *  - Only the tables in OFFLINE_TABLES (shop entries, wholesale sales/payments/expenses, employee expenses).
+ *  - Only the tables in OFFLINE_TABLES (shop entries, wholesale sales/payments/expenses, employee expenses, Price Compare).
  *  - Inserts get a client generated `id` before the first attempt, so a replay can never create a duplicate
  *    (a 409 "already exists" on replay counts as done).
  *  - Items the server rejects (permission, validation, stock rules) are kept as "failed" with the server
@@ -24,8 +24,10 @@ export const OFFLINE_TABLES = new Set([
   "wholesale_expenses",
   "employee_expenses",
   "employee_entries",
+  "price_compare_products",
+  "price_compare_records",
 ]);
-export const OFFLINE_BUCKETS = new Set(["attachments"]);
+export const OFFLINE_BUCKETS = new Set(["attachments", "shop-product-images"]);
 
 const TABLE_LABEL: Record<string, string> = {
   shop_entries: "Shop entry",
@@ -36,6 +38,8 @@ const TABLE_LABEL: Record<string, string> = {
   wholesale_expenses: "Wholesale expense",
   employee_expenses: "Employee expense",
   employee_entries: "Employee entry",
+  price_compare_products: "Price Compare product",
+  price_compare_records: "Price Compare price",
 };
 
 export type QueuedItem = {
