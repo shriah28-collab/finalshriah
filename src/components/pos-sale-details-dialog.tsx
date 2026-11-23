@@ -352,7 +352,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex max-h-[92dvh] max-w-lg flex-col gap-0 overflow-hidden p-0"
+        className="entry-popup flex max-h-[92dvh] max-w-lg flex-col gap-0 overflow-hidden p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader className="border-b border-border px-4 py-3">
@@ -588,11 +588,13 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
             </>
           ) : (
             <>
+              <div className="flex w-full gap-2 [&>*]:flex-1">
               {rbaAccess.can("wholesale.sale.edit") && <Button variant="outline" size="sm" onClick={() => { if (!sd.can("allow_invoice_edit")) return showPermissionWarning("allow_invoice_edit"); setEditing(true); }}><Pencil className="mr-1 h-4 w-4" /> Edit</Button>}
-              <Button size="sm" className="min-w-[7rem] flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={!!invBusy} onClick={handleDefaultInvoice}>
+              <Button size="sm" className="min-w-0 bg-primary text-primary-foreground hover:bg-primary/90" disabled={!!invBusy} onClick={handleDefaultInvoice}>
                 {invBusy === "print" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Printer className="mr-1 h-4 w-4" />} Invoice
               </Button>
-              <Button size="sm" variant="outline" className="min-w-[7rem] flex-1 border-success/40 text-success" disabled={!!invBusy} onClick={handleShareWhatsApp}>
+              </div>
+              <Button size="lg" variant="outline" className="h-12 w-full border-success/40 bg-success/10 text-base font-semibold text-success" disabled={!!invBusy} onClick={handleShareWhatsApp}>
                 {invBusy === "share" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <MessageCircle className="mr-1 h-4 w-4" />} Share WhatsApp
               </Button>
             </>

@@ -661,7 +661,7 @@ export function PurchaseDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
+      <DialogContent className="entry-popup max-w-md gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-border px-5 py-4 text-left">
           <DialogTitle className="font-display text-base">Purchase Entry</DialogTitle>
         </DialogHeader>
@@ -819,7 +819,7 @@ function PaymentDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
+      <DialogContent className="entry-popup max-w-md gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-border px-5 py-4 text-left">
           <DialogTitle className="font-display text-base">
             {isIn ? "Payment In" : "Payment Out"}

@@ -134,7 +134,7 @@ export function PurchaseDetailsDialog({ open, onOpenChange, purchaseId }: Props)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[92dvh] max-w-lg flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="entry-popup flex max-h-[92dvh] max-w-lg flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-border px-4 py-3 text-left">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Truck className="h-4 w-4 text-amber-600" />
