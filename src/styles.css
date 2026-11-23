@@ -751,12 +751,12 @@ html[data-ui="v2"] header button[class*="rounded-full"]:not([aria-label="Search 
 
 /* ---------- NEW UI · entry form & sheets ---------- */
 @media (min-width: 768px) {
-  html[data-ui="v2"] [role="dialog"][data-side="bottom"] {
-    width: min(38rem, calc(100% - 2rem)) !important; max-width: 38rem !important;
+  html[data-ui="v2"] [role="dialog"][data-side="bottom"], html[data-ui="v2"] [role="dialog"].inset-x-0.bottom-0 {
+    left: 0; right: 0; width: min(38rem, calc(100% - 2rem)) !important; max-width: 38rem !important;
     margin-inline: auto; inset-inline: 0; bottom: 1rem; border-radius: 1.75rem !important; border: 1px solid var(--border);
   }
 }
-html[data-ui="v2"] [role="dialog"][data-side="bottom"] { border-radius: 1.75rem 1.75rem 0 0; background: var(--popover); box-shadow: var(--shadow-elegant); }
+html[data-ui="v2"] [role="dialog"][data-side="bottom"], html[data-ui="v2"] [role="dialog"].inset-x-0.bottom-0 { border-radius: 1.75rem 1.75rem 0 0; background: var(--popover); box-shadow: var(--shadow-elegant); }
 html[data-ui="v2"] [role="dialog"] h2 { font-size: 1.25rem; letter-spacing: -0.02em; }
 html[data-ui="v2"] [role="dialog"] label, html[data-ui="v2"] [role="dialog"] [data-slot="label"] { font-size: 0.78rem; font-weight: 600; color: var(--muted-foreground); letter-spacing: 0.01em; }
 /* Entry type tabs → icon-over-label segmented cards */
