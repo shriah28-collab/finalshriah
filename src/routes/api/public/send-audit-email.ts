@@ -6,8 +6,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { sendGmail } from "@/lib/gmail.server";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
 
 type AuditPayload = {
   action: "created" | "edited" | "deleted";
@@ -250,49 +250,4 @@ function renderAuditHtml(action: string, module: string, p: AuditPayload, extras
   </div>`;
 }
 
-async function sendGmail(args: { to: string; subject: string; html: string }): Promise<{ ok: boolean; error?: string }> {
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  const gmailKey = process.env.GOOGLE_MAIL_API_KEY;
-  if (!lovableKey || !gmailKey) return { ok: false, error: "Gmail connector not configured" };
-
-  const mime = [
-    `From: shriah28@gmail.com`,
-    `To: ${args.to}`,
-    `Subject: ${encodeHeader(args.subject)}`,
-    "MIME-Version: 1.0",
-    'Content-Type: text/html; charset="UTF-8"',
-    "",
-    args.html,
-  ].join("\r\n");
-  const raw = b64urlEncodeString(mime);
-
-  try {
-    const r = await fetch(`${GATEWAY_URL}/users/me/messages/send`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": gmailKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ raw }),
-    });
-    if (!r.ok) {
-      const txt = await r.text().catch(() => "");
-      return { ok: false, error: `Email provider rejected delivery (${r.status})` };
-    }
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || "fetch failed" };
-  }
-}
-
-function encodeHeader(s: string) {
-  if (/^[\x20-\x7E]*$/.test(s)) return s;
-  return `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=`;
-}
-function b64urlEncodeString(s: string) {
-  const bytes = new TextEncoder().encode(s);
-  let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 

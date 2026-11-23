@@ -5,7 +5,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/server.ts",
   // Public (non-secret) values. Kept here so every deploy restores them.
-  // Secrets (SUPABASE_SERVICE_ROLE_KEY, LOVABLE_CRON_SECRET) stay in the Cloudflare dashboard.
+  // Secrets (SUPABASE_SERVICE_ROLE_KEY, GOOGLE_SERVICE_ACCOUNT_JSON, Gmail and Firebase keys) stay in the Cloudflare dashboard.
   // Automatic backup is OFF for now. To turn on later: add "triggers": { "crons": ["0 21 * * *"] } (00:00 Riyadh).
   // Free Cloudflare Workers AI (used for name translation when no ANTHROPIC_API_KEY secret is set).
   "ai": { "binding": "AI" },

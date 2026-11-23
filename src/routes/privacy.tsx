@@ -51,7 +51,7 @@ function PrivacyPage() {
         </ul> },
         { title: "Website analytics", body: <>
           <p>Our hosting provider's visitor analytics records the pages visited, where visitors came from, their country, browser, operating system and device type, how long they stay, how fast pages load, errors, and which buttons and links are clicked. It uses no cookies, stores nothing on your device, doesn't keep IP addresses and doesn't identify visitors. Detailed data is kept for 90 days and daily summaries for a year.</p>
-          <p>Lovable collects this data for us. <a href="https://lovable.dev/privacy" target="_blank" rel="noreferrer">Lovable's privacy policy</a> explains how it handles it.</p>
+          <p>This data is handled by our hosting provider, Cloudflare. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare's privacy policy</a> explains how it handles it.</p>
           <p>Signing in stores a session token in your browser so you stay logged in. If you enable push notifications, Google Firebase receives a device token to deliver them.</p>
         </> },
         { title: "Sharing of information", body: <p>We do not sell personal information. We share data only with service providers that host and operate the Service (cloud hosting, Google APIs you connect, notification delivery), with tax authorities where legally required, or when required by law.</p> },

@@ -46,7 +46,7 @@ export const getSystemDiagnostics = createServerFn({ method: 'POST' }).middlewar
     authentication: { status: auth.error || auth.data.user?.id !== context.userId ? 'critical' : 'healthy', detail: 'Current session validation' },
     push: { status: tokens.error ? 'unavailable' : tokens.count ? 'healthy' : 'warning', detail: tokens.error ? 'Device registration could not be read' : `${tokens.count ?? 0} registered devices; delivery not verified` },
     email: { status: !admin || email?.error ? 'unavailable' : email?.data?.some(r => r.status === 'failed') ? 'warning' : email?.data?.length ? 'healthy' : 'unavailable', detail: !admin ? 'Administrator access required' : email?.data?.length ? 'Recent delivery log checked' : 'No recent delivery evidence' },
-    storage: { status: 'unavailable', detail: 'Total storage usage is available in Lovable Cloud, not this diagnostic' },
+    storage: { status: 'unavailable', detail: 'Total storage usage is shown under Settings → Storage Usage' },
     backup: { status: 'unavailable', detail: 'Daily snapshot inventory is platform-managed; not verified here' },
     jobs: { status: 'unavailable', detail: 'No supported background-job diagnostic connected' },
   };

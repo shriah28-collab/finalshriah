@@ -1,11 +1,11 @@
-// Sends order notification emails via Gmail (connector gateway) to every
+// Sends order notification emails via Gmail to every
 // active recipient in notification_recipients. Public endpoint (called right
 // after the anonymous customer places an order) but it ONLY sends when the
 // referenced order exists AND was created within the last 5 minutes.
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from '@supabase/supabase-js';
+import { sendGmail } from "@/lib/gmail.server";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
 
 export const Route = createFileRoute("/api/public/send-order-email")({
   server: {
@@ -174,60 +174,6 @@ function renderOrderHtml(shopName: string, order: any): string {
   </div>`;
 }
 
-async function sendGmail(args: { to: string; subject: string; html: string }): Promise<{ ok: boolean; error?: string }> {
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  const gmailKey = process.env.GOOGLE_MAIL_API_KEY;
-  if (!lovableKey || !gmailKey) {
-    return { ok: false, error: "Gmail connector not configured" };
-  }
-
-  // RFC 2822 message
-  const mime = [
-    `From: shriah28@gmail.com`,
-    `To: ${args.to}`,
-    `Subject: ${encodeHeader(args.subject)}`,
-    "MIME-Version: 1.0",
-    'Content-Type: text/html; charset="UTF-8"',
-    "",
-    args.html,
-  ].join("\r\n");
-
-  const raw = b64urlEncodeString(mime);
-
-  try {
-    const r = await fetch(`${GATEWAY_URL}/users/me/messages/send`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": gmailKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ raw }),
-    });
-    if (!r.ok) {
-      const txt = await r.text().catch(() => "");
-      console.warn("[gmail] delivery failed", r.status);
-      return { ok: false, error: `Email provider rejected delivery (${r.status})` };
-    }
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || "fetch failed" };
-  }
-}
-
-function encodeHeader(s: string): string {
-  // RFC 2047 encoded-word for any non-ASCII
-  if (/^[\x20-\x7E]*$/.test(s)) return s;
-  return `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=`;
-}
-
-function b64urlEncodeString(s: string): string {
-  // Encode as UTF-8 then base64url
-  const bytes = new TextEncoder().encode(s);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 async function logSend(orderId: string | null, to: string, subject: string, result: { ok: boolean; error?: string }) {
   try {
