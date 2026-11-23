@@ -925,3 +925,4 @@ html[data-ui="v2"] .sc-full [data-v="zero"] * { color: var(--muted-foreground) !
 html.dark[data-ui="v2"] .sc-full .sc-cash[data-v="pos"] { color: #34d399; }
 html.dark[data-ui="v2"] .sc-full .sc-bank[data-v="pos"] { color: #22d3ee; }
 html[data-ui="v2"] .shop-card.sc-full { flex-direction: row !important; }
+html[data-ui="v2"] .sc-full .sc-name > span.truncate { align-self: center; line-height: 1.2; }
