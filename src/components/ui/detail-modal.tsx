@@ -21,8 +21,8 @@ export function ModalHeader({
 }: { icon: React.ElementType; title: React.ReactNode; subtitle?: React.ReactNode; tone?: ModalTone; extra?: React.ReactNode }) {
   const t = TONE[tone];
   return (
-    <div className="flex items-center gap-3 px-5 pb-3 pr-16 pt-7 text-left">
-      <div className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", t.soft, t.text)}>
+    <div className="flex items-center gap-3 px-4 pb-2 pr-14 pt-5 text-left">
+      <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", t.soft, t.text)}>
         <Icon className="h-5 w-5" />
       </div>
       <div className="min-w-0">
@@ -41,7 +41,7 @@ export function SummaryCard({
 }: { label: string; amount: React.ReactNode; meta?: React.ReactNode; status?: string; tone?: ModalTone; statusIcon?: React.ElementType }) {
   const t = TONE[tone];
   return (
-    <div className={cn("rounded-[22px] border p-4", t.soft, t.ring)}>
+    <div className={cn("rounded-[20px] border p-3", t.soft, t.ring)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className={cn("text-[10.5px] font-semibold uppercase tracking-wider", t.text)}>{label}</p>
@@ -72,9 +72,9 @@ export function DetailRow({
 }: { icon?: React.ElementType; label: string; children: React.ReactNode; tone?: ModalTone; multiline?: boolean }) {
   const t = TONE[tone];
   return (
-    <div className={cn("flex gap-3 px-4 py-3.5", multiline ? "items-start" : "items-center")}>
+    <div className={cn("flex gap-3 px-3.5 py-2.5", multiline ? "items-start" : "items-center")}>
       {Icon ? (
-        <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-[14px]", t.soft, t.text)}>
+        <div className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-[12px]", t.soft, t.text)}>
           <Icon className="h-4 w-4" />
         </div>
       ) : null}
@@ -89,7 +89,7 @@ export function DetailRow({
 }
 
 export function ModalBody({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("space-y-4 px-5 pb-2", className)}>{children}</div>;
+  return <div className={cn("space-y-2.5 px-4 pb-2", className)}>{children}</div>;
 }
 
 export function ModalActions({ className, children }: { className?: string; children: React.ReactNode }) {

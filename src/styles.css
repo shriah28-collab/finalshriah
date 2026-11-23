@@ -951,3 +951,7 @@ html[data-ui="v2"] .entry-popup h2, html[data-ui="v2"] .entry-popup [class*="Dia
   html[data-ui="v2"] .entry-popup .text-sm { font-size: 0.84rem; }
   html[data-ui="v2"] .entry-popup button[class*="h-9"] { min-height: 2.4rem; }
 }
+
+/* ---------- NEW UI · clean page headers (title + subtitle removed; actions stay) ---------- */
+html[data-ui="v2"] main h1:not([class*="leading-none"]) { display: none; }
+html[data-ui="v2"] main h1 + p, html[data-ui="v2"] main h1 + div[class*="text-muted"] { display: none; }

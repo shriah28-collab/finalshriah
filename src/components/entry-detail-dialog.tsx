@@ -195,21 +195,23 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
               </Button>
             )}
 
-            <Button variant="outline" className={shareButtonClass} onClick={handleShare}>
-              <MessageCircle className="mr-2 h-4 w-4" /> Share via WhatsApp
-            </Button>
           </ModalBody>
         )}
 
-        <ModalActions>
-          <Button variant="outline" className="shadow-sm" onClick={handleEdit} disabled={!entry}>
-            <Pencil className="mr-1.5 h-4 w-4" /> Edit
+        <div className="space-y-2 px-4 pb-4 pt-2">
+          <div className="flex gap-2 [&>*]:h-10 [&>*]:flex-1 [&>*]:rounded-2xl [&>*]:text-sm [&>*]:font-semibold">
+            <Button variant="outline" className="shadow-sm" onClick={handleEdit} disabled={!entry}>
+              <Pencil className="mr-1.5 h-4 w-4" /> Edit
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={!entry || deleting}>
+              {deleting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Trash2 className="mr-1.5 h-4 w-4" />}
+              Delete
+            </Button>
+          </div>
+          <Button className="h-12 w-full rounded-2xl text-base font-semibold" onClick={handleShare} disabled={!entry}>
+            <MessageCircle className="mr-2 h-5 w-5" /> Share via WhatsApp
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={!entry || deleting}>
-            {deleting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Trash2 className="mr-1.5 h-4 w-4" />}
-            Delete
-          </Button>
-        </ModalActions>
+        </div>
         <AttachmentLightbox open={!!lightbox} url={lightbox} onClose={() => setLightbox(null)} />
       </DialogContent>
     </Dialog>
