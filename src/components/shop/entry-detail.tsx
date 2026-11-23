@@ -227,7 +227,7 @@ export function EntryDetail({
 
   return (
     <Dialog open={!!entry} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="entry-popup max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="entry-popup max-h-[90vh] gap-2 overflow-y-auto p-4 pt-5 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="capitalize">{entryType} entry</DialogTitle>
         </DialogHeader>
@@ -236,7 +236,7 @@ export function EntryDetail({
             Entry details unavailable
           </div>
         ) : (
-        <div className="space-y-3 text-sm">
+        <div className="space-y-1.5 text-sm">
           <Row k="Date" v={entry?.txn_date ?? "—"} />
           <Row k="Shop" v={shop?.name ?? "—"} />
           <Row k="Cashier" v={cashier?.name ?? "—"} />
@@ -263,9 +263,9 @@ export function EntryDetail({
           )}
           {entry.notes && <Row k="Notes" v={entry.notes} />}
 
-          <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-xs">
-              <p className="font-semibold text-primary">Synced to Transactions</p>
-            <p className="mt-1 text-muted-foreground">
+          <div className="rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-[10px] leading-snug">
+              <p className="text-[10px] font-semibold text-primary">Synced to Transactions</p>
+            <p className="mt-0.5 text-muted-foreground">
               {entryType === "sale" && "Cash sale → Cash In · Bank sale → Bank balance · Credit → no cash effect"}
               {entryType === "purchase" && "Recorded as Warehouse Purchase (Cash Out)"}
               {entryType === "expense" && "Recorded as Shop Expense (Cash Out)"}
@@ -299,23 +299,23 @@ export function EntryDetail({
           )}
         </div>
         )}
-        <DialogFooter className="gap-2 sm:!justify-between">
-          {entryId ? <EditHistoryButton entityType="shop_entries" entityId={entryId} variant="outline" label="History" /> : <span />}
-          <div className="flex flex-wrap gap-2">
-            {canShare !== false && <Button
-              variant="outline"
-              onClick={() => entry && shareShopEntryAsImage(entry, shop?.name, cashier?.name)}
-              disabled={!hasEntry}
-            >
-              <Share2 className="mr-1 h-4 w-4" /> Share as Image
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:!justify-start sm:space-x-0">
+          <div className="flex w-full items-stretch gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&_button]:w-full">
+            {entryId ? <EditHistoryButton entityType="shop_entries" entityId={entryId} variant="outline" label="History" /> : null}
+            {canEdit && <Button variant="outline" size="sm" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
+              <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
             </Button>}
-            {canEdit && <Button variant="outline" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
-              <Pencil className="mr-1 h-4 w-4" /> Edit
-            </Button>}
-            {canDelete && <Button variant="destructive" onClick={() => entryId && onDelete(entryId)} disabled={!entryId}>
-              <Trash2 className="mr-1 h-4 w-4" /> Delete
+            {canDelete && <Button variant="destructive" size="sm" onClick={() => entryId && onDelete(entryId)} disabled={!entryId}>
+              <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
             </Button>}
           </div>
+          {canShare !== false && <Button
+            className="h-12 w-full text-base font-semibold"
+            onClick={() => entry && shareShopEntryAsImage(entry, shop?.name, cashier?.name)}
+            disabled={!hasEntry}
+          >
+            <Share2 className="mr-2 h-5 w-5" /> Share as Image
+          </Button>}
         </DialogFooter>
 
         {fullscreen && url && (
@@ -337,7 +337,7 @@ export function EntryDetail({
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0">
+    <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-1.5 last:border-0 last:pb-0">
       <span className="text-xs uppercase tracking-wider text-muted-foreground">{k}</span>
       <span className="text-right">{v}</span>
     </div>

@@ -944,3 +944,10 @@ html[data-ui="v2"] .shop-summary { gap: 0 !important; row-gap: 0 !important; }
   }
   html[data-ui="v2"] [role="dialog"][data-state="open"].entry-popup.entry-popup.entry-popup.entry-popup::before { display: none; }
 }
+/* Entry popup: tighter so it fits without scrolling */
+html[data-ui="v2"] .entry-popup h2, html[data-ui="v2"] .entry-popup [class*="DialogTitle"] { font-size: 1.05rem; }
+@media (max-width: 639px) {
+  html[data-ui="v2"] [role="dialog"][data-state="open"].entry-popup.entry-popup.entry-popup.entry-popup { padding-bottom: 1rem; }
+  html[data-ui="v2"] .entry-popup .text-sm { font-size: 0.84rem; }
+  html[data-ui="v2"] .entry-popup button[class*="h-9"] { min-height: 2.4rem; }
+}
