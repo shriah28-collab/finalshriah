@@ -1,88 +1,224 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, CircleAlert, FileSpreadsheet, Link2, Unplug, RefreshCw, Pause, Play, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Settings2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import { Progress } from '@/components/ui/progress';
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/hooks/use-auth';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
-import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, sheetsSyncAction, updateSheetsSyncSettings, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync } from '@/lib/google-sheets-sync.functions';
+import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync } from '@/lib/google-sheets-sync.functions';
 import type { SyncStatus } from '@/lib/google-sheets-sync';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { GoogleSheetsErrorLog } from './google-sheets-error-log';
 
+const sheetUrl = (id: string) => `https://docs.google.com/spreadsheets/d/${id}/edit`;
+const jobTitle = (job: { worksheet_name?: string | null; record_id: string; source_table: string }) =>
+  job.worksheet_name === 'Wholesale Invoice Summary' ? 'Customer Statements'
+  : job.worksheet_name === 'Wholesale Stock Inventory' ? 'Stock Inventory'
+  : job.record_id === 'shop-daily-report' ? 'Shop Daily Report'
+  : job.source_table.replaceAll('_', ' ');
+
+function Card({ children, className }: { children?: ReactNode; className?: string }) {
+  return <section className={cn('rounded-2xl border border-border bg-card p-5 shadow-sm', className)}>{children}</section>;
+}
+
+function Step({ n, done, title, children }: { n: number; done?: boolean; title: string; children?: ReactNode }) {
+  return <div className="flex gap-4">
+    <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold', done ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary')}>
+      {done ? <CheckCircle2 className="h-4 w-4" /> : n}
+    </div>
+    <div className="min-w-0 flex-1 space-y-3 pb-1">
+      <p className="pt-1 text-sm font-semibold">{title}</p>
+      {children}
+    </div>
+  </div>;
+}
+
+type ReportCardProps = { icon: ReactNode; title: string; text: string; enabled: boolean; disabled?: boolean; hint?: string; busy: boolean; onEnable: () => void; onRefresh: () => void };
+function ReportCard({ icon, title, text, enabled, disabled, hint, busy, onEnable, onRefresh }: ReportCardProps) {
+  return <div className={cn('flex flex-col justify-between gap-4 rounded-xl border p-4 transition-colors', enabled ? 'border-success/30 bg-success/5' : 'border-border bg-background')}>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className={cn('flex h-9 w-9 items-center justify-center rounded-lg', enabled ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground')}>{icon}</span>
+        <Badge variant="secondary" className={enabled ? 'bg-success/15 text-success' : ''}>{enabled ? 'Active' : 'Off'}</Badge>
+      </div>
+      <p className="font-semibold">{title}</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">{text}</p>
+    </div>
+    {enabled
+      ? <Button variant="outline" size="sm" disabled={busy} onClick={onRefresh}><RefreshCw className="h-4 w-4" />Refresh now</Button>
+      : <div className="space-y-1"><Button size="sm" disabled={busy || disabled} onClick={onEnable}>Turn on</Button>{disabled && hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}</div>}
+  </div>;
+}
+
 export function GoogleSheetsSettings() {
-  const {user} = useAuth(), confirm = useConfirm(), qc = useQueryClient();
-  const {general} = useGlobalPreferences();
-  const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), action = useServerFn(sheetsSyncAction), saveSettings = useServerFn(updateSheetsSyncSettings), test = useServerFn(testSheetsConnection);
-  const [logOpen,setLogOpen] = useState(false);
-  const enableReport = useServerFn(enableShopReportSync);
-  const enableWholesale = useServerFn(enableWholesaleSummarySync);
-  const enableInventory = useServerFn(enableStockInventorySync);
-  const [testResult,setTestResult] = useState<{ok:boolean;message:string}|null>(null);
-  const [module,setModule] = useState('all'), [status,setStatus] = useState('all'), [from,setFrom] = useState(''), [to,setTo] = useState(''), [page,setPage] = useState(0);
-  const [mode,setMode] = useState<'existing'|'new'>('new'), [link,setLink] = useState(''), [email,setEmail] = useState(''), [title,setTitle] = useState('ShRiAh ERP — Transactions'), [busy,setBusy] = useState(false);
-  const query = useQuery({queryKey:['google-sheets-sync',user?.id,module,status,from,to,page],queryFn:() => get({data:{page,...(module==='all'?{}:{module}),...(status==='all'?{}:{status:status as SyncStatus}),...(from?{from}:{}),...(to?{to}:{})}}),enabled:!!user,retry:false,refetchInterval:60000});
+  const { user } = useAuth(), confirm = useConfirm(), qc = useQueryClient();
+  const { general } = useGlobalPreferences();
+  const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), action = useServerFn(sheetsSyncAction), test = useServerFn(testSheetsConnection);
+  const enableReport = useServerFn(enableShopReportSync), enableWholesale = useServerFn(enableWholesaleSummarySync), enableInventory = useServerFn(enableStockInventorySync);
+  const [logOpen, setLogOpen] = useState(false), [historyOpen, setHistoryOpen] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [status, setStatus] = useState('all'), [page, setPage] = useState(0);
+  const [mode, setMode] = useState<'existing' | 'new'>('new'), [link, setLink] = useState(''), [email, setEmail] = useState(''), [title, setTitle] = useState('ShRiAh ERP'), [busy, setBusy] = useState(false);
+  const query = useQuery({
+    queryKey: ['google-sheets-sync', user?.id, status, page],
+    queryFn: () => get({ data: { page, ...(status === 'all' ? {} : { status: status as SyncStatus }) } }),
+    enabled: !!user, retry: false, refetchInterval: 60000,
+  });
   const data = query.data, target = data?.target;
-  const refresh = () => qc.invalidateQueries({queryKey:['google-sheets-sync',user?.id]});
-  const run = async (fn:()=>Promise<unknown>,message:string) => {setBusy(true);try {await fn();await refresh();toast.success(message);}catch(error){showActionError(error);}finally{setBusy(false);}};
+  const refresh = () => qc.invalidateQueries({ queryKey: ['google-sheets-sync', user?.id] });
+  const run = async (fn: () => Promise<unknown>, message: string) => { setBusy(true); try { await fn(); await refresh(); toast.success(message); } catch (error) { showActionError(error); } finally { setBusy(false); } };
+  const timestamp = (value: string | null | undefined) => value ? formatPresentationDate(value, general) : 'Not yet';
+
+  // One tap: save the connection, then immediately prove that Google answers.
   const connect = async () => {
-    setBusy(true);
-    try {await connectAccount();setTestResult(null);await refresh();toast.success('Connected. Run Test Connection next.');}
-    catch(error){showActionError(error);}finally{setBusy(false);}
+    setBusy(true); setTestResult(null);
+    try { await connectAccount(); const result = await test(); setTestResult(result); await refresh(); if (result.ok) toast.success('Connected to Google'); }
+    catch (error) { showActionError(error); } finally { setBusy(false); }
   };
-  const setFilter = (setter:(value:string)=>void,value:string) => {setter(value);setPage(0);};
-  const timestamp = (value: string|null|undefined) => value ? formatPresentationDate(value,general) : 'Not yet';
+  const runTest = async () => {
+    setBusy(true); setTestResult(null);
+    try { setTestResult(await test()); await refresh(); } catch (error) { showActionError(error); } finally { setBusy(false); }
+  };
+
   if (query.isLoading) return <p role="status" className="text-sm text-muted-foreground">Loading Google Sheets…</p>;
-  if (query.isError) return <div role="alert" className="space-y-3"><p className="text-destructive">Google Sheets status could not be loaded.</p><Button variant="outline" onClick={() => query.refetch()}><RefreshCw className="h-4 w-4"/>Retry</Button></div>;
-  if (!data?.allowed) return <p role="alert" className="text-sm text-muted-foreground">Administrator access is required for full ERP exports.</p>;
-  const pending = data.counts.pending+data.counts.processing;
-  const initialDone = !!target?.initial_completed && pending===0 && data.counts.failed===0;
-  return <div className="min-w-0 space-y-7">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5"><div className="flex items-center gap-3"><FileSpreadsheet className="h-8 w-8 text-success"/><div><h3 className="font-semibold">Google Sheets</h3><p className="text-xs text-muted-foreground">{target?.account_email ?? (data.connected?'Service account ready':'Not configured')}</p></div></div><div className="flex items-center gap-2"><Badge variant={target?.reconnect_required?'destructive':'secondary'}>{target?.reconnect_required?'Reconnect required':data.connected?'Connected':data.configured?'Not connected':'Setup required'}</Badge><Button size="icon" variant="ghost" aria-label="Refresh Google Sheets status" title="Refresh status" onClick={() => query.refetch()} disabled={query.isFetching}><RefreshCw className="h-4 w-4"/></Button></div></div>
-    {!data.configured && <p role="alert" className="text-sm text-destructive">Google service account key is not added yet. Add the secret GOOGLE_SERVICE_ACCOUNT_JSON in Cloudflare (steps below), then refresh this page.</p>}
-    <div className="flex flex-wrap gap-2"><Button onClick={connect} disabled={busy || !data.configured}><Link2 className="h-4 w-4"/>{target?.account_email?'Reconnect':'Connect Google Sheets'}</Button>{data.connected && <Button variant="outline" disabled={busy} onClick={async()=>{setBusy(true);setTestResult(null);try{const res=await test();setTestResult(res);await refresh();}catch(error){showActionError(error);}finally{setBusy(false);}}}><PlugZap className="h-4 w-4"/>Test Connection</Button>}{data.connected && <Button variant="outline" disabled={busy} onClick={async () => {if(await confirm({title:'Disconnect Google Account?',description:'Automatic export will stop and the saved spreadsheet selection will be cleared. Existing Google worksheets and ERP records will remain unchanged.',confirmText:'Disconnect',tone:'warning'})) run(() => action({data:{action:'disconnect'}}),'Google Sheets disconnected');}}><Unplug className="h-4 w-4"/>Disconnect Google Account</Button>}</div>
-    {testResult && <p role="status" className={`break-words text-sm ${testResult.ok?'text-success':'text-destructive'}`}>{testResult.message}</p>}
-    {target?.spreadsheet_id && <section className="space-y-3 border-b border-border pb-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Shop Daily Report</h3><Badge variant="secondary">{target.report_only ? 'Enabled' : 'Not enabled'}</Badge></div><p className="break-words text-sm font-medium">{target.spreadsheet_title}</p><p className="break-all text-xs text-muted-foreground">Spreadsheet ID: {target.spreadsheet_id}</p><Button variant="outline" disabled={busy || target.reconnect_required} onClick={async () => { if (target.report_only) { run(() => action({ data: { action: 'initial' } }), 'Shop Daily Report refresh queued'); return; } if (await confirm({ title: 'Enable Shop Daily Report only?', description: 'Use this master spreadsheet for Shop daily transactions only. Existing worksheets, other module settings and sync history remain preserved. An existing Shop Daily Report worksheet will be backed up before its layout is replaced.', confirmText: 'Enable Shop report' })) run(() => enableReport(), 'Shop Daily Report queued'); }}><FileSpreadsheet className="h-4 w-4"/>{target.report_only ? 'Refresh Shop Daily Report' : 'Enable Shop Daily Report'}</Button>{target.report_only && <a className="block break-all text-sm text-primary underline underline-offset-4" href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}/edit`} target="_blank" rel="noopener noreferrer">Open master spreadsheet</a>}</section>}
-    {!data.connected && <section className="space-y-2 rounded-md border border-border p-4 text-sm"><p className="font-medium">Setup (one time)</p><ol className="list-decimal space-y-1 pl-5 text-muted-foreground"><li>Create a Google Cloud project, enable <b>Google Sheets API</b>.</li><li>Create a <b>Service Account</b> and download its JSON key.</li><li>Add the whole JSON text as the Cloudflare secret <span className="font-mono">GOOGLE_SERVICE_ACCOUNT_JSON</span>.</li><li>Open this page again.</li></ol></section>}
-    {data.connected && data.serviceAccountEmail && <section className="space-y-1 rounded-md border border-border p-4 text-sm"><p className="font-medium">If you use your own spreadsheet, share it with this email (Editor)</p><p className="break-all font-mono text-xs">{data.serviceAccountEmail}</p></section>}
-    {data.connected && target && !target.spreadsheet_id && <form className="space-y-4 border-y border-border py-5" onSubmit={async event => {event.preventDefault();run(() => choose({data:mode==='new'?{title,email}:{id:link}}),mode==='new'?'Spreadsheet created and shared with you':'Spreadsheet connected');}}>
-      <div className="flex flex-wrap gap-2"><Button type="button" variant={mode==='new'?'secondary':'ghost'} onClick={() => setMode('new')}><Plus className="h-4 w-4"/>Create for me</Button><Button type="button" variant={mode==='existing'?'secondary':'ghost'} onClick={() => setMode('existing')}><FileSpreadsheet className="h-4 w-4"/>I have a spreadsheet</Button></div>
-      {mode==='new'?<div className="space-y-3"><div className="space-y-2"><Label htmlFor="gs-title">Spreadsheet name</Label><Input id="gs-title" value={title} maxLength={120} required onChange={e=>setTitle(e.target.value)}/></div><div className="space-y-2"><Label htmlFor="gs-email">Your Google email (the sheet will be shared with you)</Label><Input id="gs-email" type="email" value={email} required onChange={e=>setEmail(e.target.value)} placeholder="you@gmail.com"/></div></div>:<div className="space-y-2"><Label htmlFor="gs-link">Google spreadsheet link or ID</Label><Input id="gs-link" value={link} required onChange={e=>setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…"/></div>}
-      <Button type="submit" disabled={busy || target?.reconnect_required}><FileSpreadsheet className="h-4 w-4"/>{mode==='new'?'Create spreadsheet':'Select spreadsheet'}</Button>
-    </form>}
-    {target?.spreadsheet_id && !target.report_only && <section className="space-y-4 border-y border-border py-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><a href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}/edit`} target="_blank" rel="noopener noreferrer" className="break-words font-medium text-primary underline underline-offset-4">{target.spreadsheet_title}</a><p className="mt-1 break-all text-xs text-muted-foreground">Spreadsheet ID: <span className="font-mono">{target.spreadsheet_id}</span></p><p className="mt-1 text-xs text-muted-foreground">Last successful sync: {timestamp(target.last_success_at)}</p></div><Badge variant="secondary">{target.paused?'Paused':target.reconnect_required?'Connection expired':'Automatic sync active'}</Badge></div><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={busy} onClick={()=>run(()=>action({data:{action:target.paused?'resume':'pause'}}),target.paused?'Synchronization resumed':'Synchronization paused')}>{target.paused?<Play className="h-4 w-4"/>:<Pause className="h-4 w-4"/>}{target.paused?'Resume':'Pause'}</Button><Button variant="outline" size="sm" disabled={busy || target.initial_requested} onClick={async()=>{if(await confirm({title:'Synchronize historical records again?',description:'Existing worksheet records will be matched by their unique ERP IDs.',confirmText:'Queue full sync'})) run(()=>action({data:{action:'initial'}}),'Historical synchronization queued');}}><History className="h-4 w-4"/>Full historical sync</Button></div>
-      <div className="space-y-2"><div className="flex justify-between gap-2 text-xs"><span>{initialDone?'Historical export complete':target.initial_requested?'Scanning historical records':target.initial_completed?'Historical delivery pending':'Historical export not started'}</span><span>{Math.min(target.initial_source,data.sources.length)} / {data.sources.length} sources scanned</span></div><Progress value={data.sources.length?Math.min(100,target.initial_source/data.sources.length*100):0}/>{data.counts.failed>0 && <p className="text-xs text-destructive">{data.counts.failed} failed jobs need attention.</p>}</div>
-    </section>}
-    {target?.spreadsheet_id && target.report_only && <section className="space-y-3 border-b border-border pb-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Customer Statements</h3><Badge variant="secondary">{target.wholesale_summary_enabled ? 'Automatic sync enabled' : 'Not enabled'}</Badge></div>
-      {!target.wholesale_summary_enabled && <Button variant="outline" disabled={busy || target.reconnect_required} onClick={async () => { if (await confirm({ title: 'Enable Customer Statements?', description: 'Use the existing Wholesale worksheet for customer invoices and advances, preserving its identity and automatically synchronizing invoice and payment changes. Shop Daily Report remains unchanged.', confirmText: 'Enable statements' })) run(() => enableWholesale(), 'Customer Statements queued'); }}><FileSpreadsheet className="h-4 w-4"/>Enable Customer Statements</Button>}
-      {target.wholesale_summary_enabled && <Button variant="outline" disabled={busy || target.reconnect_required} onClick={() => run(() => enableWholesale(), 'Customer Statements refresh queued')}><RefreshCw className="h-4 w-4"/>Refresh Customer Statements</Button>}
-      {target.wholesale_summary_enabled && <a className="block break-words text-sm text-primary underline underline-offset-4" href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}/edit`} target="_blank" rel="noopener noreferrer">Open Customer Statements in master spreadsheet</a>}
-    </section>}
-    {target?.spreadsheet_id && target.report_only && <section className="space-y-3 border-b border-border pb-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Wholesale Stock Inventory</h3><Badge variant="secondary">{target.stock_inventory_enabled ? 'Automatic sync enabled' : 'Not enabled'}</Badge></div>
-      {!target.stock_inventory_enabled && <Button variant="outline" disabled={busy || target.reconnect_required} onClick={async () => { if (await confirm({ title: 'Enable Wholesale Stock Inventory?', description: 'Add consolidated Wholesale product stock and purchase valuation to the existing spreadsheet. Customer Statements, Shop Daily Report and ERP records remain unchanged.', confirmText: 'Enable inventory' })) run(() => enableInventory(), 'Wholesale Stock Inventory queued'); }}><FileSpreadsheet className="h-4 w-4"/>Enable Wholesale Stock Inventory</Button>}
-      {target.stock_inventory_enabled && <a className="block break-words text-sm text-primary underline underline-offset-4" href={`https://docs.google.com/spreadsheets/d/${target.spreadsheet_id}/edit`} target="_blank" rel="noopener noreferrer">Open Wholesale Stock Inventory in master spreadsheet</a>}
-    </section>}
-    {target?.spreadsheet_id && <section className="space-y-3 border-b border-border pb-5"><h3 className="flex items-center gap-2 font-semibold"><Settings2 className="h-4 w-4"/>Sync settings</h3>
-      {(target.report_only ? [['auto','Automatic synchronization',target.wholesale_summary_enabled ? 'Deliver Shop report, customer invoice and advance changes to Google Sheets.' : 'Deliver Shop daily transaction changes to Google Sheets.']] as const : [['auto','Automatic synchronization','Deliver queued changes to Google Sheets in the background.'],['sync_immediate','Sync every transaction immediately','When off, changes are delivered together once per hour.'],['sync_create','Sync new records','Send created records.'],['sync_update','Sync edits','Send updated records.'],['sync_delete','Sync deletions','Mark deleted records in the sheet.']] as const).map(([key,label,hint])=>{const checked = key==='auto' ? !target.paused : target[key] !== false;return <div key={key} className="flex items-start justify-between gap-4 rounded-md border border-border p-3"><div className="min-w-0"><Label htmlFor={`gs-${key}`} className="font-medium">{label}</Label><p className="text-xs text-muted-foreground">{hint}</p></div><Switch id={`gs-${key}`} checked={checked} disabled={busy} onCheckedChange={value=>run(()=>key==='auto'?action({data:{action:value?'resume':'pause'}}):saveSettings({data:{[key]:value}}),'Sync settings saved')}/></div>;})}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3 text-sm"><span>Last successful sync</span><span className="font-medium">{timestamp(target.last_success_at)}</span></div>
-      <Button variant="outline" size="sm" onClick={()=>setLogOpen(true)}><CircleAlert className="h-4 w-4"/>View sync error logs ({data.counts.failed})</Button><GoogleSheetsErrorLog open={logOpen} onOpenChange={setLogOpen} sources={data.sources} spreadsheetId={target?.spreadsheet_id ?? null} failedCount={data.counts.failed}/>
-    </section>}
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{(['pending','processing','successful','failed'] as const).map(value=><div key={value} className="rounded-md border border-border p-3"><p className="text-xs capitalize text-muted-foreground">{value}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{data.counts[value].toLocaleString()}</p></div>)}</div>
-    <section className="min-w-0 space-y-4"><div className="flex items-center justify-between gap-3"><h3 className="flex items-center gap-2 font-semibold"><History className="h-4 w-4"/>Sync history</h3><span className="text-xs text-muted-foreground">{target?.report_only ? (target.wholesale_summary_enabled ? 'Shop + Customer Statements · retained history' : 'Shop Daily Report only · retained history') : `${data.sources.length} record sources`}</span></div><div className="grid min-w-0 gap-3 sm:grid-cols-2"><div className="min-w-0 space-y-2"><Label>Module</Label><Select value={module} onValueChange={value=>setFilter(setModule,value)}><SelectTrigger aria-label="Sync module"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All modules</SelectItem>{data.sources.map(source=><SelectItem key={source.table_name} value={source.table_name}>{source.title.replace(/^ERP /,'')}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Status</Label><Select value={status} onValueChange={value=>setFilter(setStatus,value)}><SelectTrigger aria-label="Sync status"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{(['pending','processing','successful','failed'] as const).map(value=><SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label htmlFor="gs-from">From (UTC)</Label><Input id="gs-from" type="date" value={from} max={to || undefined} onChange={e=>setFilter(setFrom,e.target.value)}/></div><div className="space-y-2"><Label htmlFor="gs-to">To (UTC)</Label><Input id="gs-to" type="date" value={to} min={from || undefined} onChange={e=>setFilter(setTo,e.target.value)}/></div></div>
-      <div className="divide-y divide-border border-y border-border">{data.jobs.map(job=><div key={job.id} className="space-y-2 py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium capitalize">{job.worksheet_name === 'Wholesale Invoice Summary' ? 'Customer Statements' : job.record_id === 'shop-daily-report' ? 'Shop Daily Report' : job.source_table.replaceAll('_',' ')}</p><Badge variant={job.status==='failed'?'destructive':'secondary'}>{job.status==='successful'?<CheckCircle2 className="mr-1 h-3 w-3"/>:job.status==='failed'?<CircleAlert className="mr-1 h-3 w-3"/>:null}{job.status}</Badge></div><p className="break-all text-xs text-muted-foreground">{job.transaction_number?`${job.transaction_number} · `:''}{job.record_id}</p><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{job.operation} · {timestamp(job.created_at)} · {job.attempts} attempts</span>{job.status==='failed' && <Button variant="outline" size="sm" disabled={busy} aria-label={`Retry job ${job.id}`} onClick={()=>run(()=>action({data:{action:'retry',jobId:job.id}}),'Job queued for retry')}><RotateCcw className="h-3 w-3"/>Retry</Button>}</div>{job.error && <p role="alert" className="break-words text-xs text-destructive">{job.error}</p>}</div>)}</div>
-      {!data.jobs.length && <p className="py-5 text-center text-sm text-muted-foreground">No matching synchronization jobs.</p>}
-      {(page>0 || data.jobs.length===50) && <div className="flex items-center justify-between"><Button variant="outline" size="icon" title="Previous page" aria-label="Previous sync history page" disabled={page===0} onClick={()=>setPage(page-1)}><ChevronLeft className="h-4 w-4"/></Button><span className="text-xs text-muted-foreground">Page {page+1}</span><Button variant="outline" size="icon" title="Next page" aria-label="Next sync history page" disabled={data.jobs.length<50} onClick={()=>setPage(page+1)}><ChevronRight className="h-4 w-4"/></Button></div>}
-    </section>
+  if (query.isError) return <div role="alert" className="space-y-3"><p className="text-destructive">Google Sheets status could not be loaded.</p><Button variant="outline" onClick={() => query.refetch()}><RefreshCw className="h-4 w-4" />Retry</Button></div>;
+  if (!data?.allowed) return <p role="alert" className="text-sm text-muted-foreground">Administrator access is required.</p>;
+
+  const hasSheet = !!target?.spreadsheet_id;
+  const reportOn = !!target?.report_only;
+  const needsAttention = !!target?.reconnect_required;
+  const statusLabel = !data.configured ? 'Setup required' : needsAttention ? 'Needs attention' : hasSheet ? 'Connected' : target ? 'Almost ready' : 'Not connected';
+  const statusTone = !data.configured || needsAttention ? 'bg-destructive/10 text-destructive' : hasSheet ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning';
+  const pending = data.counts.pending + data.counts.processing;
+
+  return <div className="min-w-0 space-y-5">
+    {/* Header */}
+    <Card className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success"><FileSpreadsheet className="h-6 w-6" /></span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold">Google Sheets</h3>
+            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', statusTone)}><span className="h-1.5 w-1.5 rounded-full bg-current" />{statusLabel}</span>
+          </div>
+          <p className="truncate text-sm text-muted-foreground">{hasSheet ? target?.spreadsheet_title : 'Send your daily reports to a live Google spreadsheet'}</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        {hasSheet && <Button asChild variant="outline" size="sm"><a href={sheetUrl(target!.spreadsheet_id!)} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Open sheet</a></Button>}
+        <Button size="icon" variant="ghost" aria-label="Refresh" title="Refresh" onClick={() => query.refetch()} disabled={query.isFetching}><RefreshCw className={cn('h-4 w-4', query.isFetching && 'animate-spin')} /></Button>
+      </div>
+    </Card>
+
+    {/* Get started */}
+    {!hasSheet && <Card className="space-y-6">
+      <div><h3 className="font-semibold">Get started</h3><p className="text-sm text-muted-foreground">Three quick steps to connect your spreadsheet.</p></div>
+      <Step n={1} done={data.configured} title="Add the Google key">
+        {data.configured
+          ? <p className="text-sm text-muted-foreground">Key found.</p>
+          : <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground"><li>In Google Cloud, enable <b>Google Sheets API</b> and <b>Google Drive API</b>.</li><li>Create a <b>Service Account</b> and download its JSON key.</li><li>Add the JSON text as the Cloudflare secret <span className="font-mono text-xs">GOOGLE_SERVICE_ACCOUNT_JSON</span>, then reload.</li></ol>}
+      </Step>
+      <Step n={2} done={!!target && !needsAttention} title="Connect">
+        <Button disabled={busy || !data.configured} onClick={connect}><PlugZap className="h-4 w-4" />{target ? 'Test connection again' : 'Connect Google Sheets'}</Button>
+        {testResult && <p role="status" className={cn('break-words text-sm', testResult.ok ? 'text-success' : 'text-destructive')}>{testResult.message}</p>}
+      </Step>
+      <Step n={3} title="Choose a spreadsheet">
+        {target && !needsAttention ? <form className="space-y-4" onSubmit={event => { event.preventDefault(); run(() => choose({ data: mode === 'new' ? { title, email } : { id: link } }), mode === 'new' ? 'Spreadsheet created and shared with you' : 'Spreadsheet connected'); }}>
+          <div className="inline-flex rounded-lg bg-muted p-1">
+            <button type="button" onClick={() => setMode('new')} className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm', mode === 'new' ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground')}><Plus className="h-4 w-4" />Create for me</button>
+            <button type="button" onClick={() => setMode('existing')} className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm', mode === 'existing' ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground')}><FileSpreadsheet className="h-4 w-4" />I have one</button>
+          </div>
+          {mode === 'new'
+            ? <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2"><Label htmlFor="gs-title">Spreadsheet name</Label><Input id="gs-title" value={title} maxLength={120} required onChange={e => setTitle(e.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="gs-email">Your Google email</Label><Input id="gs-email" type="email" value={email} required onChange={e => setEmail(e.target.value)} placeholder="you@gmail.com" /></div>
+              </div>
+            : <div className="space-y-3">
+                {data.serviceAccountEmail && <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs"><p className="mb-1 flex items-center gap-1.5 font-medium"><Mail className="h-3.5 w-3.5" />Share your sheet with this email (Editor)</p><p className="break-all font-mono">{data.serviceAccountEmail}</p></div>}
+                <div className="space-y-2"><Label htmlFor="gs-link">Spreadsheet link</Label><Input id="gs-link" value={link} required onChange={e => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
+              </div>}
+          <Button type="submit" disabled={busy}><FileSpreadsheet className="h-4 w-4" />{mode === 'new' ? 'Create spreadsheet' : 'Use this spreadsheet'}</Button>
+        </form> : <p className="text-sm text-muted-foreground">Finish step 2 first.</p>}
+      </Step>
+    </Card>}
+
+    {/* Reports */}
+    {hasSheet && <Card className="space-y-4">
+      <div><h3 className="font-semibold">What to send</h3><p className="text-sm text-muted-foreground">Each report becomes a tab in your spreadsheet and stays updated automatically.</p></div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <ReportCard icon={<Store className="h-4 w-4" />} title="Shop Daily Report" text="Daily POS, cash, bank, credit, purchase, expense and withdraw by shop and cashier." enabled={reportOn} busy={busy || needsAttention}
+          onEnable={async () => { if (await confirm({ title: 'Turn on Shop Daily Report?', description: 'Shop daily transactions will be sent to your spreadsheet. An existing Shop Daily Report tab is backed up before its layout is replaced.', confirmText: 'Turn on', tone: 'safe' })) run(() => enableReport(), 'Shop Daily Report queued'); }}
+          onRefresh={() => run(() => action({ data: { action: 'initial' } }), 'Refresh queued')} />
+        <ReportCard icon={<Users className="h-4 w-4" />} title="Customer Statements" text="Wholesale invoices, payments and running balance for every customer." enabled={!!target?.wholesale_summary_enabled} disabled={!reportOn} hint="Turn on Shop Daily Report first." busy={busy || needsAttention}
+          onEnable={async () => { if (await confirm({ title: 'Turn on Customer Statements?', description: 'Customer invoices, payments and advances will be kept updated in your spreadsheet.', confirmText: 'Turn on', tone: 'safe' })) run(() => enableWholesale(), 'Customer Statements queued'); }}
+          onRefresh={() => run(() => enableWholesale(), 'Refresh queued')} />
+        <ReportCard icon={<Boxes className="h-4 w-4" />} title="Stock Inventory" text="Wholesale product stock and purchase value in one overview." enabled={!!target?.stock_inventory_enabled} disabled={!reportOn} hint="Turn on Shop Daily Report first." busy={busy || needsAttention}
+          onEnable={async () => { if (await confirm({ title: 'Turn on Stock Inventory?', description: 'Wholesale product stock and purchase value will be added to your spreadsheet.', confirmText: 'Turn on', tone: 'safe' })) run(() => enableInventory(), 'Stock Inventory queued'); }}
+          onRefresh={() => run(() => enableInventory(), 'Refresh queued')} />
+      </div>
+    </Card>}
+
+    {/* Status */}
+    {hasSheet && <Card className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h3 className="font-semibold">Sync status</h3><p className="text-sm text-muted-foreground">Last successful sync: <span className="font-medium text-foreground">{timestamp(target?.last_success_at)}</span></p></div>
+        <label className="flex items-center gap-3 text-sm"><span>Automatic sync</span><Switch checked={!target?.paused} disabled={busy} onCheckedChange={value => run(() => action({ data: { action: value ? 'resume' : 'pause' } }), value ? 'Automatic sync on' : 'Automatic sync paused')} /></label>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([['pending', 'Waiting', 'bg-warning'], ['processing', 'Sending', 'bg-primary'], ['successful', 'Done', 'bg-success'], ['failed', 'Failed', 'bg-destructive']] as const).map(([key, label, dot]) =>
+          <div key={key} className="rounded-xl border border-border bg-background p-3"><p className="flex items-center gap-2 text-xs text-muted-foreground"><span className={cn('h-2 w-2 rounded-full', dot)} />{label}</p><p className="mt-1.5 text-2xl font-semibold tabular-nums">{data.counts[key].toLocaleString()}</p></div>)}
+      </div>
+      {pending > 0 && <p className="text-xs text-muted-foreground">{pending} update{pending === 1 ? '' : 's'} on the way to Google.</p>}
+      {data.counts.failed > 0 && <Button variant="outline" size="sm" onClick={() => setLogOpen(true)}><CircleAlert className="h-4 w-4 text-destructive" />Review {data.counts.failed} failed</Button>}
+      <GoogleSheetsErrorLog open={logOpen} onOpenChange={setLogOpen} sources={data.sources} spreadsheetId={target?.spreadsheet_id ?? null} failedCount={data.counts.failed} />
+    </Card>}
+
+    {/* History */}
+    {hasSheet && <Card className="space-y-4">
+      <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setHistoryOpen(v => !v)} aria-expanded={historyOpen}>
+        <span className="flex items-center gap-2 font-semibold"><History className="h-4 w-4" />Recent activity</span>
+        <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', historyOpen && 'rotate-180')} />
+      </button>
+      {historyOpen && <div className="space-y-4">
+        <div className="max-w-[200px]"><Select value={status} onValueChange={value => { setStatus(value); setPage(0); }}><SelectTrigger aria-label="Filter by status"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All</SelectItem>{(['pending', 'processing', 'successful', 'failed'] as const).map(value => <SelectItem key={value} value={value} className="capitalize">{value}</SelectItem>)}</SelectContent></Select></div>
+        <div className="divide-y divide-border">
+          {data.jobs.map(job => <div key={job.id} className="space-y-1 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium capitalize">{jobTitle(job)}</p>
+              <Badge variant={job.status === 'failed' ? 'destructive' : 'secondary'}>{job.status === 'successful' ? <CheckCircle2 className="mr-1 h-3 w-3" /> : job.status === 'failed' ? <CircleAlert className="mr-1 h-3 w-3" /> : null}{job.status}</Badge>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{timestamp(job.created_at)} · {job.attempts} attempt{job.attempts === 1 ? '' : 's'}</span>
+              {job.status === 'failed' && <Button variant="outline" size="sm" disabled={busy} aria-label={`Retry job ${job.id}`} onClick={() => run(() => action({ data: { action: 'retry', jobId: job.id } }), 'Queued for retry')}><RotateCcw className="h-3 w-3" />Retry</Button>}
+            </div>
+            {job.error && <p role="alert" className="break-words text-xs text-destructive">{job.error}</p>}
+          </div>)}
+        </div>
+        {!data.jobs.length && <p className="py-4 text-center text-sm text-muted-foreground">Nothing here yet.</p>}
+        {(page > 0 || data.jobs.length === 50) && <div className="flex items-center justify-between">
+          <Button variant="outline" size="icon" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <span className="text-xs text-muted-foreground">Page {page + 1}</span>
+          <Button variant="outline" size="icon" aria-label="Next page" disabled={data.jobs.length < 50} onClick={() => setPage(page + 1)}><ChevronRight className="h-4 w-4" /></Button>
+        </div>}
+      </div>}
+    </Card>}
+
+    {/* Manage */}
+    {target && <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+      <div className="min-w-0 text-xs text-muted-foreground">{target.account_email && <p className="truncate">Google account: <span className="font-mono">{target.account_email}</span></p>}{testResult && hasSheet && <p className={cn('break-words', testResult.ok ? 'text-success' : 'text-destructive')}>{testResult.message}</p>}</div>
+      <div className="flex gap-2">
+        {hasSheet && <Button variant="outline" size="sm" disabled={busy} onClick={runTest}><PlugZap className="h-4 w-4" />Test connection</Button>}
+        <Button variant="outline" size="sm" disabled={busy} className="text-destructive hover:text-destructive" onClick={async () => { if (await confirm({ title: 'Disconnect Google Sheets?', description: 'Automatic sending will stop and the spreadsheet choice is cleared. Your Google spreadsheet and ERP records are not deleted.', confirmText: 'Disconnect', tone: 'warning' })) run(() => action({ data: { action: 'disconnect' } }), 'Google Sheets disconnected'); }}><Unplug className="h-4 w-4" />Disconnect</Button>
+      </div>
+    </div>}
   </div>;
 }
