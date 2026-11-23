@@ -251,12 +251,6 @@ function CompanyVaultPage() {
           <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Company Vault</h1>
           <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">Important papers, expiry tracking and occasional payments.</p>
         </div>
-        <div className="flex shrink-0 gap-2">
-          {perm.isAdmin && <Button variant="outline" size="icon" className="rounded-full" aria-label="Company Vault permissions" title="Company Vault permissions" onClick={() => setPermissionsOpen(true)}><ShieldCheck className="h-4 w-4" /></Button>}
-          {can("manage_categories") && (
-            <Button variant="outline" size="icon" className="rounded-full" onClick={() => setManage(true)} aria-label="Categories"><FolderCog className="h-4 w-4" /></Button>
-          )}
-        </div>
       </div>
 
       {/* Tabs */}
@@ -290,6 +284,9 @@ function CompanyVaultPage() {
               </NSelect>
               <Button variant="outline" size="icon" className={cn("h-10 w-10 rounded-full", showFilters && "bg-muted")} onClick={() => setShowFilters((s) => !s)} aria-label="Filters"><SlidersHorizontal className="h-4 w-4" /></Button><FeatureHint id="g:/company-vault|Filter & sort" />
             </>
+          )}
+          {can("manage_categories") && (
+            <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setManage(true)} aria-label="Categories" title="Categories"><FolderCog className="h-4 w-4" /></Button>
           )}
         </div>
         {showFilters && tab !== "transactions" && tab !== "attention" && (

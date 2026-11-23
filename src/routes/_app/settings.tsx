@@ -115,7 +115,6 @@ function SettingsPage() {
   return <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{preferences.general.displayName}</p>
         <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">Manage your workspace, data and connections.</p>
       </div>
