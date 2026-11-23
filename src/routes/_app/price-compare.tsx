@@ -415,7 +415,7 @@ function PriceCompareInner() {
 
       {/* Floating Action Button */}
       {product ? (
-        <div className="fixed bottom-5 right-5 z-40 print:hidden flex flex-col items-end gap-2">
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.75rem)] right-5 md:bottom-5 z-40 print:hidden flex flex-col items-end gap-2">
           {fabOpen && (
             <div className="flex flex-col items-end gap-2 animate-in fade-in slide-in-from-bottom-2">
               {canCreate && <FabItem label="Add Price Record" icon={<Plus className="h-4 w-4" />}
@@ -441,7 +441,7 @@ function PriceCompareInner() {
       ) : (
         <button
           onClick={() => setNewProductOpen(true)}
-          className="fixed bottom-5 right-5 z-40 h-14 w-14 rounded-full grid place-items-center shadow-xl bg-primary text-primary-foreground hover:scale-105 transition-all print:hidden"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.75rem)] right-5 md:bottom-5 z-40 h-14 w-14 rounded-full grid place-items-center shadow-xl bg-primary text-primary-foreground hover:scale-105 transition-all print:hidden"
           aria-label="Add product"
         >
           <Plus className="h-6 w-6" />

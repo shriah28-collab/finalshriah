@@ -164,8 +164,8 @@ function CompanyTransactionsPage() {
   return (
     <div className="mobile-page-stack animate-fade-in">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="font-display text-xl font-bold tracking-tight flex items-center gap-2">
             <Building2 className="h-5 w-5 text-primary" /> Company Transactions
           </h1>
@@ -173,11 +173,11 @@ function CompanyTransactionsPage() {
             Head office income &amp; expenses — not linked to any shop.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setExportOpen(true)} className="h-9 gap-1.5">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Button variant="outline" onClick={() => setExportOpen(true)} className="h-9 flex-1 gap-1.5 sm:flex-none">
             <FileText className="h-4 w-4" /> Export PDF
           </Button>
-          <Button onClick={() => { setEditing(null); setOpenForm(true); }} disabled={!user} className="h-9 gap-1.5">
+          <Button onClick={() => { setEditing(null); setOpenForm(true); }} disabled={!user} className="h-9 flex-1 gap-1.5 sm:flex-none">
             <Plus className="h-4 w-4" /> Add
           </Button>
         </div>
