@@ -528,3 +528,37 @@ export const RADIUS_MAP: Record<ThemeOptions["rounded"], string> = {
   soft: "0.875rem",
   round: "1.5rem",
 };
+
+// "New UI" (Aurora) palettes. Applied inline over the classic theme when appearance.ui === 'new'.
+export const V2_VARS: Record<"light" | "dark", Record<string, string>> = {
+  light: {
+    "--background": "#f3f2f9", "--foreground": "#15122e",
+    "--card": "#ffffff", "--card-foreground": "#15122e",
+    "--popover": "#ffffff", "--popover-foreground": "#15122e",
+    "--primary": "#6b4cff", "--primary-foreground": "#ffffff", "--primary-glow": "#18c8e8",
+    "--secondary": "#ebe9f5", "--secondary-foreground": "#2a2650",
+    "--muted": "#ebe9f5", "--muted-foreground": "#6a6785",
+    "--accent": "#ece8ff", "--accent-foreground": "#4a2fd0",
+    "--border": "#e3e0f0", "--input": "#dcd8ee", "--ring": "#6b4cff",
+    "--sidebar": "#ffffff", "--sidebar-foreground": "#15122e",
+    "--sidebar-primary": "#6b4cff", "--sidebar-primary-foreground": "#ffffff",
+    "--sidebar-accent": "#ece8ff", "--sidebar-accent-foreground": "#4a2fd0",
+    "--sidebar-border": "#e3e0f0", "--sidebar-ring": "#6b4cff",
+    "--radius": "1.25rem",
+  },
+  dark: {
+    "--background": "#090912", "--foreground": "#f2f1fb",
+    "--card": "#13131f", "--card-foreground": "#f2f1fb",
+    "--popover": "#181827", "--popover-foreground": "#f2f1fb",
+    "--primary": "#8f80ff", "--primary-foreground": "#0a0916", "--primary-glow": "#36e0d0",
+    "--secondary": "#1d1d2d", "--secondary-foreground": "#f2f1fb",
+    "--muted": "#1b1b2a", "--muted-foreground": "#a3a0bd",
+    "--accent": "#262248", "--accent-foreground": "#d6d0ff",
+    "--border": "rgba(255,255,255,0.08)", "--input": "rgba(255,255,255,0.11)", "--ring": "#8f80ff",
+    "--sidebar": "#0e0e18", "--sidebar-foreground": "#f2f1fb",
+    "--sidebar-primary": "#8f80ff", "--sidebar-primary-foreground": "#0a0916",
+    "--sidebar-accent": "#262248", "--sidebar-accent-foreground": "#d6d0ff",
+    "--sidebar-border": "rgba(255,255,255,0.08)", "--sidebar-ring": "#8f80ff",
+    "--radius": "1.25rem",
+  },
+};

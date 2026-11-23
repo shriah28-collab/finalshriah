@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save, RotateCcw, Sun, Moon, Monitor } from 'lucide-react';
+import { Save, RotateCcw, Sun, Moon, Monitor, Sparkles, LayoutTemplate } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
@@ -19,7 +19,11 @@ export function AppearanceSettings({ onDirty }: { onDirty: (value: boolean) => v
   useEffect(() => { return () => theme.resetOptions(); }, []);
   const change = (next: Partial<typeof draft>) => setDraft(previous => ({ ...previous, ...next }));
   return <form className="space-y-6" onSubmit={async event => { event.preventDefault(); setBusy(true); try { await preferences.updateUser({ ...preferences.user, appearance: appearanceSchema.parse(draft) }); toast.success('Display preferences saved'); } catch (error) { showActionError(error); } finally { setBusy(false); } }}>
-    <section className="space-y-3"><h3 className="text-sm font-semibold">Theme</h3>
+    <section className="space-y-3"><h3 className="text-sm font-semibold">Interface style</h3>
+    <div className="grid grid-cols-2 gap-2">{([{ ui: 'classic', Icon: LayoutTemplate, label: 'Classic', hint: 'Current look' }, { ui: 'new', Icon: Sparkles, label: 'New UI', hint: 'Aurora · modern' }] as const).map(({ ui, Icon, label, hint }) => <Button key={ui} type="button" variant={draft.ui === ui ? 'default' : 'outline'} className="h-16 flex-col gap-0.5 rounded-md" onClick={async () => { change({ ui }); try { await preferences.updateUser({ ...preferences.user, appearance: appearanceSchema.parse({ ...preferences.user.appearance, ui }) }); } catch (error) { showActionError(error); } }}><span className="flex items-center gap-1.5"><Icon className="h-4 w-4" />{label}</span><span className="text-[10px] font-normal opacity-70">{hint}</span></Button>)}</div>
+    <p className="text-xs text-muted-foreground">Switches the whole app instantly. Works in Light and Dark.</p>
+    </section>
+    <section className="space-y-3 border-t border-border pt-6"><h3 className="text-sm font-semibold">Theme</h3>
     <div className="grid grid-cols-3 gap-2">{([{ mode: 'light', Icon: Sun, label: 'Light' }, { mode: 'dark', Icon: Moon, label: 'Dark' }, { mode: 'system', Icon: Monitor, label: 'System' }] as const).map(({ mode, Icon, label }) => <Button key={mode} type="button" variant={draft.mode === mode ? 'default' : 'outline'} className="h-16 flex-col rounded-md" onClick={() => { change({ mode }); if (mode === 'system') theme.setThemeId(matchMedia('(prefers-color-scheme: dark)').matches ? 'emerald-dark' : 'soft-white'); else theme.setThemeId(mode === 'dark' ? 'emerald-dark' : 'soft-white'); }}><Icon className="h-4 w-4" />{label}</Button>)}</div>
     </section>
     <section className="space-y-1 border-t border-border pt-6"><h3 className="text-sm font-semibold">Layout</h3>

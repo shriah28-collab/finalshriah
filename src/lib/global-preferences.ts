@@ -18,6 +18,7 @@ export const appearanceSchema = z.object({
   pageSize: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).default(25),
   fontSize: z.enum(['small', 'standard', 'large']).default('standard'),
   motion: z.enum(['off', 'subtle', 'full']).default('full'),
+  ui: z.enum(['classic', 'new']).default('classic'),
 });
 export const notificationSchema = z.object({
   enabled: z.boolean().default(true), push: z.boolean().default(true),

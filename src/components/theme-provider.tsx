@@ -5,6 +5,7 @@ import {
   DEFAULT_THEME_ID,
   DEFAULT_OPTIONS,
   RADIUS_MAP,
+  V2_VARS,
   getTheme,
   type ThemeDef,
   type ThemeOptions,
@@ -40,7 +41,7 @@ const STORAGE_THEME = "theme-id-v1";
 const STORAGE_OPTIONS = "theme-options-v1";
 const STORAGE_LEGACY = "theme"; // legacy light/dark key
 
-function applyTheme(themeId: string, options: ThemeOptions) {
+function applyTheme(themeId: string, options: ThemeOptions, ui: 'classic' | 'new' = 'classic') {
   if (typeof document === "undefined") return;
   const def = getTheme(themeId);
   const root = document.documentElement;
@@ -55,6 +56,15 @@ function applyTheme(themeId: string, options: ThemeOptions) {
 
   // Apply option-derived variables
   root.style.setProperty("--radius", RADIUS_MAP[options.rounded]);
+
+  // New UI: override palette + flag the document so the v2 stylesheet applies
+  if (ui === "new") {
+    for (const [k, v] of Object.entries(V2_VARS[def.mode === "dark" ? "dark" : "light"])) root.style.setProperty(k, v);
+    root.setAttribute("data-ui", "v2");
+  } else {
+    root.removeAttribute("data-ui");
+  }
+  try { localStorage.setItem("ui-version", ui); } catch { /* ignore */ }
 
   // Compact mode shrinks base spacing/typography slightly
   root.classList.toggle("ui-compact", options.compact);
@@ -82,7 +92,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     media.addEventListener('change', changed);
     return () => media.removeEventListener('change', changed);
   }, []);
-  useEffect(() => { applyTheme(themeId, options); }, [themeId, options.compact, options.motion]);
+  useEffect(() => { applyTheme(themeId, options, appearance.ui ?? 'classic'); }, [themeId, options.compact, options.motion, appearance.ui]);
   const value = useMemo<Ctx>(() => ({
     theme: dark ? 'dark' : 'light',
     toggle: () => setPreview({ mode: dark ? 'light' : 'dark' }),
