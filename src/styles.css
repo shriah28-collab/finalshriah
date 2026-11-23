@@ -904,3 +904,23 @@ html[data-ui="v2"] .sc-full .sc-last { font-size: 0.68rem; }
 html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full .sc-cash [class*="text-2xl"] { font-size: 1rem; }
 html[data-ui="v2"] .sc-full .sc-bank [class*="text-base"] { font-size: 0.74rem; }
 html[data-ui="v2"] .sc-full .sc-bank::before { font-size: 0.68rem; }
+
+/* Shop card v3: name + two colored amount chips (wraps for long numbers) */
+html[data-ui="v2"] .shop-card.sc-full { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; padding: 0.55rem 0.75rem; }
+html[data-ui="v2"] .sc-full .sc-last { display: none; }
+html[data-ui="v2"] .sc-full .sc-name > span:first-child { flex: none; height: 2.3rem; width: 2.3rem; }
+html[data-ui="v2"] .sc-full .sc-name > span.truncate { flex: 3 1 0; min-width: 3.4rem; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.01em; }
+html[data-ui="v2"] .sc-full .sc-cash, html[data-ui="v2"] .sc-full .sc-bank { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 0.1rem; min-width: 5.4rem; padding: 0.3rem 0.65rem !important; border-radius: 0.8rem; text-align: right; }
+html[data-ui="v2"] .sc-full .sc-cash::before, html[data-ui="v2"] .sc-full .sc-bank::before { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; line-height: 1; color: inherit; opacity: 0.8; }
+html[data-ui="v2"] .sc-full .sc-cash::before { content: "Cash"; }
+html[data-ui="v2"] .sc-full .sc-bank::before { content: "Bank"; }
+html[data-ui="v2"] .sc-full .sc-cash .inline-flex > span:first-child, html[data-ui="v2"] .sc-full .sc-bank .inline-flex > span:first-child { display: none; }
+html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full .sc-cash [class*="text-2xl"], html[data-ui="v2"] .sc-full .sc-bank [class*="text-base"] { font-size: 0.95rem; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+html[data-ui="v2"] .sc-full .sc-bank > div { display: block; margin: 0; }
+html[data-ui="v2"] .sc-full .sc-cash[data-v="pos"] { background: color-mix(in oklab, #10b981 15%, transparent) !important; color: #0f9f6e; }
+html[data-ui="v2"] .sc-full .sc-bank[data-v="pos"] { background: color-mix(in oklab, #06b6d4 15%, transparent) !important; color: #0b86a8; }
+html[data-ui="v2"] .sc-full .sc-cash[data-v="neg"], html[data-ui="v2"] .sc-full .sc-bank[data-v="neg"] { background: color-mix(in oklab, #f43f5e 14%, transparent) !important; color: #e11d48; }
+html[data-ui="v2"] .sc-full [data-v="zero"] { background: var(--muted) !important; color: var(--muted-foreground); }
+html[data-ui="v2"] .sc-full [data-v="zero"] * { color: var(--muted-foreground) !important; }
+html[data-ui="v2"][data-theme="dark"] .sc-full .sc-cash[data-v="pos"] { color: #34d399; }
+html[data-ui="v2"][data-theme="dark"] .sc-full .sc-bank[data-v="pos"] { color: #22d3ee; }

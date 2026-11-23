@@ -1640,7 +1640,7 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
         </>
       ) : (
         <>
-          <div className={cn("sc-cash rounded-xl border px-3 py-2.5", cashPosition >= 0 ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]") }>
+          <div data-v={cashPosition > 0 ? "pos" : cashPosition < 0 ? "neg" : "zero"} className={cn("sc-cash rounded-xl border px-3 py-2.5", cashPosition >= 0 ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]") }>
             <div className="flex items-center justify-between">
               <span className="sc-label text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Shop Cash Position</span>
               <span onClick={(e) => e.stopPropagation()}>
@@ -1649,7 +1649,7 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
             </div>
             <SARAmount value={cashPosition} size="xl" showSign className={cn("mt-1", cashPosition >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500")} />
           </div>
-          <div className={cn("sc-bank flex items-center justify-between gap-2 rounded-xl border px-3 py-2", expectedBank >= 0 ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-orange-500/30 bg-orange-500/[0.06]") }>
+          <div data-v={expectedBank > 0 ? "pos" : expectedBank < 0 ? "neg" : "zero"} className={cn("sc-bank flex items-center justify-between gap-2 rounded-xl border px-3 py-2", expectedBank >= 0 ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-orange-500/30 bg-orange-500/[0.06]") }>
             <div className="min-w-0">
               <div className="flex items-center gap-1">
                 <span className="sc-label text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Expected Bank Balance</span>
