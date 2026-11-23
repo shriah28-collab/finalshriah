@@ -1,3 +1,4 @@
+import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -94,6 +95,7 @@ function AppLayout() {
   const nav = useNavigate();
   const router = useRouter();
   const qc = useQueryClient();
+  useAutoRefresh(!!user);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);

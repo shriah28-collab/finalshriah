@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 import { createQueueingFetch } from '@/lib/offline-queue';
+import { isBusinessWrite, notifyDataWritten } from '@/lib/data-written';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -24,7 +25,13 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     }
 
     headers.set('apikey', supabaseKey);
-    return fetch(input, { ...init, headers });
+    const result = fetch(input, { ...init, headers });
+    try {
+      const method = init?.method || (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET');
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url;
+      if (isBusinessWrite(method, url)) result.then((r) => { if (r.ok) notifyDataWritten(); }).catch(() => {});
+    } catch { /* never affect the request */ }
+    return result;
   };
 }
 
