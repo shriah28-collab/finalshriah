@@ -47,15 +47,20 @@ export const connectSheetsServiceAccount = createServerFn({method:'POST'}).middl
   return {ok:true,email};
 });
 
-export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({id:z.string().max(300).optional(),title:z.string().min(1).max(120).optional()}).refine(value => !!value.id !== !!value.title,'Choose an existing spreadsheet or create a new one.').parse(input)).handler(async ({context,data}) => {
+export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({id:z.string().max(300).optional(),title:z.string().min(1).max(120).optional(),email:z.string().trim().email().max(200).optional()}).refine(value => !!value.id !== !!value.title,'Choose an existing spreadsheet or create a new one.').refine(value => !value.title || !!value.email,'Enter your Google email so the new spreadsheet can be shared with you.').parse(input)).handler(async ({context,data}) => {
   await requireAdmin(context.supabase,context.userId);
   const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
   const existing = await admin.from('gs_sync_targets').select('*').eq('user_id',context.userId).maybeSingle();
   if (existing.error) throw existing.error;
   if (existing.data?.spreadsheet_id) throw new Error('Disconnect the current export before selecting another spreadsheet.');
   const {sheetsCall,spreadsheetMetadata,verifySheetsWrite} = await import('./google-sheets-sync.server');
-  if (data.title) throw new Error('Create the spreadsheet in your own Google account, share it with the service account email (Editor), then paste its link.');
-  const id = spreadsheetId(data.id ?? '');
+  let id: string;
+  if (data.title) {
+    const created = await sheetsCall(context.userId,'/v4/spreadsheets',{properties:{title:data.title}});
+    id = String(created['spreadsheetId']);
+    const {shareSpreadsheet} = await import('./google-sheets-sync.server');
+    await shareSpreadsheet(id,data.email!);
+  } else id = spreadsheetId(data.id ?? '');
   const metadata = await spreadsheetMetadata(context.userId,id);
   await verifySheetsWrite(context.userId,id);
   const saved = await admin.from('gs_sync_targets').upsert({user_id:context.userId,spreadsheet_id:id,spreadsheet_title:metadata.title,enabled:false,paused:false,reconnect_required:false,initial_requested:false,initial_completed:false,initial_source:0,initial_cursor:null,next_attempt_at:new Date().toISOString()});

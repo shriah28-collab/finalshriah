@@ -39,6 +39,21 @@ export async function sheetsCall(_userId: string, path: string, body?: Record<st
   catch { throw new SheetsError(sheetsApiError(response.status, text, false), 502); }
 }
 
+/** Give a person (your own Google account) edit access to a spreadsheet the service account created. */
+export async function shareSpreadsheet(id: string, email: string) {
+  const token = await getGoogleAccessToken();
+  const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions?sendNotificationEmail=false`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'user', role: 'writer', emailAddress: email }), signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    console.error('Drive share failed', { status: response.status, body: text.slice(0, 300) });
+    const hint = /SERVICE_DISABLED|has not been used|accessNotConfigured/i.test(text) ? 'Enable "Google Drive API" in the same Google Cloud project, wait a minute, then try again.' : 'Google did not allow sharing with that email.';
+    throw new SheetsError(`Spreadsheet was created but could not be shared: ${hint}`, response.status);
+  }
+}
+
 /** Harmless isolated worksheet; verify readback before any export can start. */
 export async function verifySheetsWrite(userId: string, id: string) {
   const title = `ERP Connection Test ${crypto.randomUUID().slice(0, 8)}`;
