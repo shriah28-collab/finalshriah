@@ -55,7 +55,6 @@ const TITLE_FIELDS: Record<SoftDeletableTable, (r: any) => string> = {
   shop_entries: (r) => `${r.entry_type}`,
   warehouse_ledger: (r) => `${r.entry_type} · ${r.party_name ?? ""}`,
   warehouse_items: (r) => `${r.product_name} (qty ${r.quantity})`,
-  ai_scans: (r) => `Scan · ${new Date(r.created_at).toLocaleDateString()}`,
   categories: (r) => r.name,
   sub_categories: (r) => r.name,
   parties: (r) => `${r.name}${r.party_type ? ` (${r.party_type})` : ""}`,

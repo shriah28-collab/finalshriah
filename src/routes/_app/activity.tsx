@@ -81,7 +81,6 @@ const ENTITY_LABEL: Record<string, string> = {
   categories: "Category",
   sub_categories: "Sub-category",
   parties: "Party",
-  ai_scans: "OCR Scan",
   daily_closings: "Daily Closing",
   monthly_closings: "Monthly Closing",
   company_transactions: "Company Transaction",

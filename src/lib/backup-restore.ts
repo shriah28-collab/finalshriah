@@ -25,7 +25,6 @@ export const BACKUP_TABLES = [
   "cash_in_hand_snapshots",
   "overview_categories",
   "overview_entries",
-  "ai_scans",
   "company_aliases",
   "entity_history",
 ] as const;
@@ -39,8 +38,8 @@ export const BACKUP_MODULES = {
   shop: ["shops","cashiers","shop_entries"],
   users: ["profiles","user_roles","user_shop_access","user_page_access"],
   reports: ["overview_categories","overview_entries","entity_history"],
-  ai: ["ai_scans","company_aliases"],
-  attachments: ["ai_scans"],
+  ai: ["company_aliases"],
+  attachments: [],
 } as const;
 
 export type BackupModuleKey = keyof typeof BACKUP_MODULES;
@@ -424,7 +423,7 @@ export async function exportModule(
 
 export async function exportAttachmentsManifest(onProgress?: (msg: string, pct: number) => void) {
   onProgress?.("Collecting attachment references…", 10);
-  const sources = ["shop_entries","warehouse_ledger","employee_entries","transactions","ai_scans","overview_entries"];
+  const sources = ["shop_entries","warehouse_ledger","employee_entries","transactions","overview_entries"];
   const manifest: any[] = [];
   for (let i = 0; i < sources.length; i++) {
     const t = sources[i];

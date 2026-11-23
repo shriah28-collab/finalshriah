@@ -11,7 +11,7 @@ export const WIPE_GROUPS: WipeGroup[] = [
     label: "Shop entries & cash flow",
     description: "Daily sale / purchase / expense / withdraw entries, cash flow, handovers, closings, snapshots, scanned slips.",
     tables: [
-      "transactions", "shop_entries", "entry_warning_log", "ai_scans", "cash_flow_cash_in", "cash_flow_day_locks", "cash_flow_purchases",
+      "transactions", "shop_entries", "entry_warning_log", "cash_flow_cash_in", "cash_flow_day_locks", "cash_flow_purchases",
       "cash_handovers", "cash_in_hand_snapshots", "cash_returns", "cf_activity_log", "cf_closing_proofs", "cf_purchase_attachments",
       "daily_closings", "monthly_closings", "monthly_snapshots", "profit_snapshots", "owner_report_snapshots", "overview_entries", "overview_categories",
     ],

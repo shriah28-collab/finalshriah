@@ -7,7 +7,6 @@ const TableEnum = z.enum([
   "shop_entries",
   "warehouse_ledger",
   "warehouse_items",
-  "ai_scans",
   "categories",
   "sub_categories",
   "parties",
