@@ -93,19 +93,17 @@ function EmployeesIndex() {
     ...(rba.isAdmin ? [["No Role", employees.filter(e => { const i = info.get(e.id); return !i?.user?.isAdmin && !i?.roles.length; }).length]] : []),
   ];
   return <div className="min-w-0 space-y-6 animate-fade-in">
-    <header className="flex items-center justify-end gap-1">
-      <Button onClick={() => setAddOpen(true)} className="rounded-xl px-4"><Plus className="h-4 w-4" />Add</Button><FeatureHint id="emp.add" />
-      <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Directory actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><FeatureHint id="emp.menu" /><DropdownMenuContent align="end">
+    <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(280px,0.38fr)_minmax(0,0.62fr)]">
+      <section className="min-w-0 space-y-3">
+        <div className="emp-toolbar grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2">
+          <div className="relative min-w-0"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search employees" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employees…" className="h-11 rounded-xl bg-card pl-9" maxLength={80} /><FeatureHint id="emp.search" className="absolute right-3 top-3.5" /></div>
+          <Button variant="outline" onClick={() => setFilterOpen(true)} className="h-11 rounded-xl px-3"><SlidersHorizontal className="h-4 w-4" /><span className="text-xs">Filter{countFilters ? ` (${countFilters})` : ""}</span><FeatureHint id="emp.filter" /></Button>
+          <Button onClick={() => setAddOpen(true)} aria-label="Add employee" className="h-11 rounded-xl px-3 sm:px-4"><Plus className="h-4 w-4" /><span className="max-sm:hidden">Add</span></Button><FeatureHint id="emp.add" />
+          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Directory actions" className="h-11 w-11 rounded-xl"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><FeatureHint id="emp.menu" /><DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => setOverviewOpen(true)}><Users className="h-4 w-4" />Employee Overview<FeatureHint id="emp.menu.overview" className="ml-auto" /></DropdownMenuItem>
         <DropdownMenuItem onClick={() => setExportOpen(true)}><FileText className="h-4 w-4" />Export PDF<FeatureHint id="emp.menu.export" className="ml-auto" /></DropdownMenuItem>
         <DropdownMenuItem asChild><Link to="/my-expenses"><Wallet className="h-4 w-4" />Employee Wallet<FeatureHint id="emp.menu.wallet" className="ml-auto" /></Link></DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>
-    </header>
-    <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(280px,0.38fr)_minmax(0,0.62fr)]">
-      <section className="min-w-0 space-y-3">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <div className="relative min-w-0"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search employees" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employees…" className="h-11 rounded-xl bg-card pl-9" maxLength={80} /><FeatureHint id="emp.search" className="absolute right-3 top-3.5" /></div>
-          <Button variant="outline" onClick={() => setFilterOpen(true)} className="h-11 rounded-xl px-3"><SlidersHorizontal className="h-4 w-4" /><span className="text-xs">Filter{countFilters ? ` (${countFilters})` : ""}</span><FeatureHint id="emp.filter" /></Button>
         </div>
         <p className="text-xs text-muted-foreground">{filtered.length} employees{countFilters > 0 && <Button variant="link" size="sm" className="h-auto px-2 py-0 text-xs" onClick={() => { setStatusFilter("active"); setRoleFilter("all"); setShopFilter("all"); }}>Clear filters</Button>}</p>
         {isLoading ? <div className="h-48 animate-pulse rounded-2xl bg-muted" /> : !filtered.length ? <div className="py-10 text-center"><Users className="mx-auto mb-3 h-7 w-7 text-muted-foreground" /><p className="text-sm">{employees.length ? "No matching employees" : "No employees yet"}</p></div> : <div className="space-y-2">

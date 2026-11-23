@@ -955,3 +955,13 @@ html[data-ui="v2"] .entry-popup h2, html[data-ui="v2"] .entry-popup [class*="Dia
 /* ---------- NEW UI · clean page headers (title + subtitle removed; actions stay) ---------- */
 html[data-ui="v2"] main h1:not([class*="leading-none"]) { display: none; }
 html[data-ui="v2"] main h1 + p, html[data-ui="v2"] main h1 + div[class*="text-muted"] { display: none; }
+
+/* v2 mobile: tighter vertical rhythm (page header removed) */
+@media (max-width: 767px) {
+  html[data-ui="v2"] main > div { gap: .6rem !important; padding-top: .35rem !important; }
+  html[data-ui="v2"] main .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: .75rem !important; }
+  html[data-ui="v2"] main .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: .6rem !important; }
+  html[data-ui="v2"] main .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: .5rem !important; }
+  html[data-ui="v2"] main h1:not([class*="leading-none"]) { margin: 0 !important; }
+  html[data-ui="v2"] .emp-toolbar { grid-template-columns: minmax(0,1fr) auto auto auto; }
+}

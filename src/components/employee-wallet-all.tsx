@@ -231,6 +231,28 @@ export function AllEmployeeWalletPage() {
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Balance</p>
             <SARAmount value={totals.balance} size="md" className={cn(totals.balance >= 0 ? "text-primary" : "text-destructive")} />
           </div>
+        </div>
+      </div>
+
+      {/* Date preset chips + actions menu */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+          {presetChips.map((p) => (
+            <button
+              key={p.key}
+              onClick={() => applyPreset(p.key)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
+                preset === p.key
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border/60 bg-card text-muted-foreground hover:border-primary/40",
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="icon" variant="outline" className="h-9 w-9 shrink-0" aria-label="More actions">
@@ -259,24 +281,6 @@ export function AllEmployeeWalletPage() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
-
-      {/* Date preset chips */}
-      <div className="flex flex-wrap gap-1.5">
-        {presetChips.map((p) => (
-          <button
-            key={p.key}
-            onClick={() => applyPreset(p.key)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
-              preset === p.key
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border/60 bg-card text-muted-foreground hover:border-primary/40",
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
       </div>
       {preset === "custom" && (
         <div className="grid grid-cols-2 gap-2">
