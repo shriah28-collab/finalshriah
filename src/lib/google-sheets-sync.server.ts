@@ -32,7 +32,10 @@ export async function sheetsCall(_userId: string, path: string, body?: Record<st
     // Provider diagnostics only; never log credentials or record payloads.
     console.error('Google Sheets request failed', { method, path: apiPath, status: response.status, body: text.slice(0, 500) });
     const reconnect = response.status === 401;
-    const hint = response.status === 403 && /PERMISSION_DENIED|does not have permission|caller does not/i.test(text) ? ' Share the spreadsheet with the service account email as Editor.' : '';
+    const creating = method === 'POST' && apiPath === '/v4/spreadsheets';
+    const hint = response.status === 403 && /PERMISSION_DENIED|does not have permission|caller does not/i.test(text)
+      ? (creating ? ' Enable "Google Drive API" (and Google Sheets API) in the same Google Cloud project, wait a minute, then try again.' : ' Share the spreadsheet with the service account email as Editor.')
+      : '';
     throw new SheetsError(sheetsApiError(response.status, text, reconnect) + hint, response.status, response.headers.get('Retry-After'), reconnect);
   }
   try { return text ? JSON.parse(text) as Record<string, unknown> : {}; }
