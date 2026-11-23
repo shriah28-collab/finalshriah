@@ -789,3 +789,7 @@ html[data-ui="v2"] button[class*="bg-destructive"] { border-radius: 0.95rem; box
 html[data-ui="v2"] button:active:not(:disabled) { transform: scale(0.97); }
 /* Badges / chips */
 html[data-ui="v2"] [class*="rounded-full"][class*="border"][class*="px-"][class*="text-xs"] { font-weight: 600; }
+
+/* header action icons: always readable */
+html[data-ui="v2"] header .ms-auto button, html[data-ui="v2"] header .ms-auto a { color: var(--foreground); opacity: 1; }
+html[data-ui="v2"] header .ms-auto button:hover { background: color-mix(in oklab, var(--primary) 10%, transparent); color: var(--primary); }
