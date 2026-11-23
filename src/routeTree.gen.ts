@@ -47,6 +47,7 @@ import { Route as AppSalesmanManagementRouteImport } from './routes/_app/salesma
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppShopRouteImport } from './routes/_app/shop'
 import { Route as AppShopManagementRouteImport } from './routes/_app/shop-management'
+import { Route as AppLiveTrackingRouteImport } from './routes/_app/live-tracking'
 import { Route as AppStoreAdminRouteImport } from './routes/_app/store-admin'
 import { Route as AppSummaryRouteImport } from './routes/_app/summary'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
@@ -292,6 +293,11 @@ const AppShopRoute = AppShopRouteImport.update({
 const AppShopManagementRoute = AppShopManagementRouteImport.update({
   id: '/shop-management',
   path: '/shop-management',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLiveTrackingRoute = AppLiveTrackingRouteImport.update({
+  id: '/live-tracking',
+  path: '/live-tracking',
   getParentRoute: () => AppRoute,
 } as any)
 const AppStoreAdminRoute = AppStoreAdminRouteImport.update({
@@ -644,6 +650,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
   '/shop-management': typeof AppShopManagementRoute
+  '/live-tracking': typeof AppLiveTrackingRoute
   '/store-admin': typeof AppStoreAdminRoute
   '/summary': typeof AppSummaryRoute
   '/team': typeof AppTeamRoute
@@ -738,6 +745,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
   '/shop-management': typeof AppShopManagementRoute
+  '/live-tracking': typeof AppLiveTrackingRoute
   '/store-admin': typeof AppStoreAdminRoute
   '/summary': typeof AppSummaryRoute
   '/team': typeof AppTeamRoute
@@ -835,6 +843,7 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/_app/shop': typeof AppShopRoute
   '/_app/shop-management': typeof AppShopManagementRoute
+  '/_app/live-tracking': typeof AppLiveTrackingRoute
   '/_app/store-admin': typeof AppStoreAdminRoute
   '/_app/summary': typeof AppSummaryRoute
   '/_app/team': typeof AppTeamRoute
@@ -933,6 +942,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/shop-management'
+    | '/live-tracking'
     | '/store-admin'
     | '/summary'
     | '/team'
@@ -1027,6 +1037,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/shop-management'
+    | '/live-tracking'
     | '/store-admin'
     | '/summary'
     | '/team'
@@ -1123,6 +1134,7 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/_app/shop'
     | '/_app/shop-management'
+    | '/_app/live-tracking'
     | '/_app/store-admin'
     | '/_app/summary'
     | '/_app/team'
@@ -1467,6 +1479,13 @@ declare module '@tanstack/react-router' {
       path: '/shop-management'
       fullPath: '/shop-management'
       preLoaderRoute: typeof AppShopManagementRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/live-tracking': {
+      id: '/_app/live-tracking'
+      path: '/live-tracking'
+      fullPath: '/live-tracking'
+      preLoaderRoute: typeof AppLiveTrackingRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/store-admin': {
@@ -2021,6 +2040,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppShopRoute: typeof AppShopRoute
   AppShopManagementRoute: typeof AppShopManagementRoute
+  AppLiveTrackingRoute: typeof AppLiveTrackingRoute
   AppStoreAdminRoute: typeof AppStoreAdminRoute
   AppSummaryRoute: typeof AppSummaryRoute
   AppTeamRoute: typeof AppTeamRoute
@@ -2065,6 +2085,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppShopRoute: AppShopRoute,
   AppShopManagementRoute: AppShopManagementRoute,
+  AppLiveTrackingRoute: AppLiveTrackingRoute,
   AppStoreAdminRoute: AppStoreAdminRoute,
   AppSummaryRoute: AppSummaryRoute,
   AppTeamRoute: AppTeamRoute,
