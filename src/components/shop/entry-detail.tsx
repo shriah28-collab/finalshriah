@@ -34,8 +34,6 @@ import { toast } from "sonner";
 import { useWorkingDate } from "@/hooks/use-working-date";
 import { cn } from "@/lib/utils";
 import { useSignedAttachmentUrl } from "@/lib/attachment-url";
-import { scanDocument } from "@/lib/ai-scan.functions";
-import { scanDocumentCached } from "@/lib/ocr-cache";
 import { EditHistoryButton } from "@/components/edit-history";
 import { shareToWhatsApp } from "@/lib/whatsapp-share";
 import { SAR } from "@/lib/format";
@@ -71,7 +69,6 @@ function shopEntryAmount(e: any): number {
   if (k === "withdraw") return +e.withdraw_amount || 0;
   return 0;
 }
-import { WithdrawSlipScan } from "@/components/withdraw-slip-scan";
 import { DuplicateWarningDialog, type DuplicateWarningKind } from "@/components/duplicate-warning-dialog";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { showActionError } from "@/lib/permission-warning";
@@ -194,7 +191,7 @@ function shareShopEntryAsImage(entry: any, shopName?: string, cashierName?: stri
 }
 
 export function EntryDetail({
-  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true, canShare = true,
+  entry, shops, cashiers, onClose, onEdit, onDelete, canEdit = true, canDelete = true, canShare = true,
 }: {
   entry: any | null;
   shops: Shop[];
@@ -205,7 +202,6 @@ export function EntryDetail({
   canEdit?: boolean;
   canDelete?: boolean;
   canShare?: boolean;
-  onViewScan: (scanId: string) => void;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
   const url: string | null = useSignedAttachmentUrl(entry?.attachment_url ?? null);
@@ -258,40 +254,6 @@ export function EntryDetail({
           {entryType === "purchase" && (
             <>
               <Row k="Purchase Amount" v={<SARAmount value={entry?.purchase_amount ?? 0} size="sm" />} />
-              {entry.ocr_scan_id && (() => {
-                const edited =
-                  entry.ocr_original_amount != null &&
-                  Math.abs(Number(entry.purchase_amount) - Number(entry.ocr_original_amount)) > 0.001;
-                const low = entry.ocr_confidence === "low";
-                return (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-muted/40 p-2">
-                    {edited ? (
-                      <Badge className="gap-1 bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" /> Modified from OCR
-                      </Badge>
-                    ) : low ? (
-                      <Badge className="gap-1 bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" /> Low Confidence
-                      </Badge>
-                    ) : (
-                      <Badge className="gap-1 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" /> OCR Verified
-                      </Badge>
-                    )}
-                    {edited && entry.ocr_original_amount != null && (
-                      <span className="text-[11px] text-muted-foreground">
-                        OCR: <SARAmount value={Number(entry.ocr_original_amount)} size="sm" />
-                      </span>
-                    )}
-                    <Button
-                      type="button" variant="outline" size="sm" className="ml-auto h-7 px-2 text-xs"
-                      onClick={() => onViewScan(entry.ocr_scan_id)}
-                    >
-                      <Eye className="mr-1 h-3 w-3" /> View Scan
-                    </Button>
-                  </div>
-                );
-              })()}
             </>
           )}
           {entryType === "expense" && (

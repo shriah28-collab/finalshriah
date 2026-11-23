@@ -34,8 +34,6 @@ import { toast } from "sonner";
 import { useWorkingDate } from "@/hooks/use-working-date";
 import { cn } from "@/lib/utils";
 import { useSignedAttachmentUrl } from "@/lib/attachment-url";
-import { scanDocument } from "@/lib/ai-scan.functions";
-import { scanDocumentCached } from "@/lib/ocr-cache";
 import { EditHistoryButton } from "@/components/edit-history";
 import { shareToWhatsApp } from "@/lib/whatsapp-share";
 import { SAR } from "@/lib/format";
@@ -55,7 +53,6 @@ import {
   type ShopReportInput, type ShopReportRow,
 } from "@/components/shop-report-share";
 const EntryDetail = lazy(() => import("@/components/shop/entry-detail").then((m) => ({ default: m.EntryDetail })));
-const ScanDetailDialog = lazy(() => import("@/components/shop/scan-detail-dialog").then((m) => ({ default: m.ScanDetailDialog })));
 const ShopImportDialog = lazy(() => import("@/components/shop-import-dialog").then((m) => ({ default: m.ShopImportDialog })));
 import { InfoButton } from "@/components/info-button";
 import { sendAuditEmail } from "@/lib/audit-email";
@@ -74,7 +71,6 @@ function shopEntryAmount(e: any): number {
   if (k === "withdraw") return +e.withdraw_amount || 0;
   return 0;
 }
-import { WithdrawSlipScan } from "@/components/withdraw-slip-scan";
 import { DuplicateWarningDialog, type DuplicateWarningKind } from "@/components/duplicate-warning-dialog";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { showActionError } from "@/lib/permission-warning";
@@ -108,30 +104,6 @@ type ShopCardSummary = {
   expenseTot: number;
   lastDate: string | null;
 };
-type OcrResult = {
-  date?: string | null;
-  cash_buy_total?: number | null;
-  due_buy_total?: number | null;
-  cost?: number | null;
-  grand_total?: number | null;
-  rows?: { description: string; amount: number; confidence?: "low" | "medium" | "high" }[];
-  raw_text?: string;
-  confidence?: "low" | "medium" | "high";
-  field_confidence?: {
-    totals?: "low" | "medium" | "high";
-    rows?: "low" | "medium" | "high";
-    date?: "low" | "medium" | "high";
-  };
-  notes?: string | null;
-};
-
-// Sum of detected line items (ignoring NaN/null)
-function sumRows(rows?: OcrResult["rows"]): number | null {
-  if (!rows || rows.length === 0) return null;
-  const s = rows.reduce((a, r) => a + (Number.isFinite(Number(r.amount)) ? Number(r.amount) : 0), 0);
-  return Math.round(s * 100) / 100;
-}
-
 const DRAFT_KEY = "shop_entry_draft_v1";
 const LAST_SHOP_KEY = "shop_last_shop_v1";
 
@@ -147,12 +119,10 @@ function ShopPage() {
   const canEntry = (e: any, act: "edit" | "delete" | "share" | "print") => !!e && (act === "edit" || act === "delete"
     ? access.canShopEntry(act, e)
     : access.canShop(`shop.${e.entry_type}.${act}`, e.shop_id));
-  const runScan = useServerFn(scanDocument);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [detail, setDetail] = useState<any | null>(null);
   const [editing, setEditing] = useState<any | null>(null);
-  const [scanViewer, setScanViewer] = useState<{ scanId?: string; live?: OcrResult & { file_url?: string | null } } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   // Filters for Per-Shop Summary & Recent Entries
@@ -271,17 +241,6 @@ function ShopPage() {
     details?: { date?: string; shop?: string; cashier?: string; amount?: string; entryType?: string };
   } | null>(null);
 
-  // OCR purchase state
-  const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
-  const [ocrFile, setOcrFile] = useState<File | null>(null);
-  const [ocrFilePreview, setOcrFilePreview] = useState<string | null>(null);
-  const [ocrOriginalAmount, setOcrOriginalAmount] = useState<number | null>(null);
-  const [ocrLinkedScanId, setOcrLinkedScanId] = useState<string | null>(null);
-  const [ocrScanning, setOcrScanning] = useState(false);
-  const [ocrMismatchAck, setOcrMismatchAck] = useState(false);
-  const ocrCamRef = useRef<HTMLInputElement>(null);
-  const ocrImgRef = useRef<HTMLInputElement>(null);
-  const ocrPdfRef = useRef<HTMLInputElement>(null);
 
   // Load draft + remember last shop
   useEffect(() => {
@@ -380,18 +339,7 @@ function ShopPage() {
     setPos(""); setCashSale(""); setBankSale(""); setCreditSale(""); setDueReceivable("");
     setPurchaseAmt(""); setExpenseAmt(""); setWithdrawAmt("");
     setNotes(""); setFile(null); setAttachmentUrl(null);
-    resetOcr();
     try { localStorage.removeItem(DRAFT_KEY); } catch {/* noop */}
-  };
-
-  const resetOcr = () => {
-    setOcrResult(null);
-    setOcrFile(null);
-    setOcrFilePreview(null);
-    setOcrOriginalAmount(null);
-    setOcrLinkedScanId(null);
-    setOcrScanning(false);
-    setOcrMismatchAck(false);
   };
 
   const loadEditing = (e: any) => {
@@ -412,65 +360,8 @@ function ShopPage() {
     setAttachmentUrl(e.attachment_url ?? null);
     setFile(null);
     setDetail(null);
-    // Reset OCR state - existing OCR data stays in DB and is shown via badge
-    resetOcr();
-    setOcrLinkedScanId(e.ocr_scan_id ?? null);
-    setOcrOriginalAmount(e.ocr_original_amount ?? null);
     setFormOpen(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const fileToDataUrl = (f: File) =>
-    new Promise<string>((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(String(r.result));
-      r.onerror = () => reject(r.error);
-      r.readAsDataURL(f);
-    });
-
-  const handleOcrFile = async (f: File) => {
-    if (f.type === "application/pdf") {
-      toast.error("PDF preview not supported here. Upload a page screenshot.");
-      return;
-    }
-    setOcrFile(f);
-    setOcrFilePreview(URL.createObjectURL(f));
-    setOcrResult(null);
-    setOcrLinkedScanId(null);
-    setOcrOriginalAmount(null);
-    setOcrScanning(true);
-    setOcrMismatchAck(false);
-    try {
-      const dataUrl = await fileToDataUrl(f);
-      const r = (await scanDocumentCached({ imageDataUrl: dataUrl, mimeType: f.type })) as OcrResult;
-      setOcrResult(r);
-
-      // Priority: calculated line-item sum > OCR detected total > nothing
-      const detected = r.grand_total ?? r.cash_buy_total ?? r.due_buy_total ?? null;
-      const calc = sumRows(r.rows);
-      const lowConf = r.confidence === "low" || r.field_confidence?.totals === "low";
-      const diff = detected != null && calc != null ? Math.abs(calc - detected) : 0;
-      // Prefer calculated sum if it disagrees with OCR or OCR confidence is low
-      const preferCalc = calc != null && (detected == null || lowConf || diff > 1);
-      const chosen = preferCalc ? calc : detected;
-
-      if (chosen != null) {
-        setPurchaseAmt(String(chosen));
-        // Track what OCR originally read so the comparison card stays meaningful
-        setOcrOriginalAmount(detected != null ? Number(detected) : Number(chosen));
-      }
-      if (r.date) setDate(r.date);
-      toast.success(
-        preferCalc && detected != null
-          ? `Used calculated sum (SAR ${calc}) — OCR total differed by ${diff}`
-          : "Scan complete — fields auto-filled",
-      );
-    } catch (err: any) {
-      toast.error(err?.message ?? "Scan failed");
-      setOcrResult(null);
-    } finally {
-      setOcrScanning(false);
-    }
   };
 
   const logWarning = useCallback(async (params: {
@@ -586,29 +477,6 @@ function ShopPage() {
       url = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
     }
 
-    // If purchase and we have a live OCR scan not yet persisted, save it to ai_scans
-    let scanId = ocrLinkedScanId;
-    if (kind === "purchase" && ocrResult && !scanId) {
-      let scanFileUrl: string | null = null;
-      if (ocrFile) {
-        const upScan = await prepareUpload(ocrFile);
-        const ext = upScan.name.split(".").pop();
-        const path = `${user.id}/ai-scan/${Date.now()}.${ext}`;
-        const up = await supabase.storage.from("attachments").upload(path, upScan);
-        if (!up.error) {
-          scanFileUrl = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
-        }
-      }
-      const ins = await (supabase as any).from("ai_scans").insert({
-        file_url: scanFileUrl,
-        file_type: ocrFile?.type ?? null,
-        raw_text: ocrResult.raw_text ?? null,
-        extracted: ocrResult,
-        status: "shop",
-      }).select("id").single();
-      if (!ins.error) scanId = ins.data?.id ?? null;
-    }
-
     const payload: any = {
       txn_date: date,
       shop_id: shopId,
@@ -625,9 +493,6 @@ function ShopPage() {
       withdraw_amount: kind === "withdraw" ? num(withdrawAmt) : 0,
       notes: notes || null,
       attachment_url: url,
-      ocr_scan_id: kind === "purchase" ? scanId : null,
-      ocr_original_amount: kind === "purchase" ? ocrOriginalAmount : null,
-      ocr_confidence: kind === "purchase" ? (ocrResult?.confidence ?? null) : null,
     };
 
     const res = editing
@@ -689,15 +554,6 @@ function ShopPage() {
       return toast.error("Notes is required.");
     }
 
-
-    // OCR mismatch confirmation gate
-    if (kind === "purchase" && ocrResult) {
-      const calc = sumRows(ocrResult.rows);
-      const ocrTotal = ocrOriginalAmount;
-      if (calc != null && ocrTotal != null && Math.abs(calc - ocrTotal) > 1 && !ocrMismatchAck) {
-        return toast.error("OCR total doesn't match line-item sum — review and confirm the comparison card.");
-      }
-    }
 
     // Duplicate detection — blocks save (hard) or asks for confirmation (soft).
     const dup = findDuplicate();
@@ -974,14 +830,8 @@ function ShopPage() {
   const shopNamesById = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
   const openDetail = useCallback((entry: any) => {
     setFormOpen(false);
-    setScanViewer(null);
     setDetail(entry);
   }, []);
-  const openScanViewer = useCallback((scanId: string) => {
-    setDetail(null);
-    setScanViewer({ scanId });
-  }, []);
-
   // Build the share-ready Shop Report payload from current filters & perShop data.
   const buildReportInput = (): ShopReportInput => {
     const rows: ShopReportRow[] = perShop.map((r: any) => {
@@ -1393,7 +1243,6 @@ function ShopPage() {
                     activeFilters={activeFilters}
                     cashierName={cashierName}
                     onOpen={openDetail}
-                    onOpenScan={openScanViewer}
                   />
                 );
               })}
@@ -1421,19 +1270,11 @@ function ShopPage() {
           onClose={() => setDetail(null)}
           onEdit={loadEditing}
           onDelete={remove}
-          onViewScan={openScanViewer}
           canEdit={canEntry(detail, "edit")}
           canDelete={canEntry(detail, "delete")}
           canShare={canEntry(detail, "share")}
         />
       </Suspense>)}
-
-      {scanViewer && <Suspense fallback={null}><ScanDetailDialog
-        open={!!scanViewer}
-        scanId={scanViewer?.scanId}
-        live={scanViewer?.live}
-        onClose={() => setScanViewer(null)}
-      /></Suspense>}
 
       {/* Premium Floating Action Button + Quick Actions */}
       <ShopFab
@@ -1613,178 +1454,8 @@ function ShopPage() {
 
           {kind === "purchase" && !simpleMode && (
             <div className="space-y-3">
-              {/* Scan upload row */}
-              {!ocrResult && !ocrScanning && (
-                <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-3">
-                  <div className="mb-2 flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <span className="text-xs font-semibold">Scan purchase sheet (optional)</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <ScanBtn icon={Camera} label="Camera" onClick={() => ocrCamRef.current?.click()} />
-                    <ScanBtn icon={Upload} label="Image" onClick={() => ocrImgRef.current?.click()} />
-                    <ScanBtn icon={FileText} label="PDF" onClick={() => ocrPdfRef.current?.click()} />
-                  </div>
-                  <input ref={ocrCamRef} type="file" accept="image/*" capture="environment" hidden
-                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) handleOcrFile(f); }} />
-                  <input ref={ocrImgRef} type="file" accept="image/jpeg,image/png,image/webp" hidden
-                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) handleOcrFile(f); }} />
-                  <input ref={ocrPdfRef} type="file" accept="application/pdf" hidden
-                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) handleOcrFile(f); }} />
-                </div>
-              )}
-
-              {ocrScanning && (
-                <div className="flex items-center gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm">
-                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                  Scanning sheet…
-                </div>
-              )}
-
               <AmountField label="Total Purchase" value={purchaseAmt} onChange={setPurchaseAmt} big />
 
-              {/* OCR status badges */}
-              {(ocrResult || ocrLinkedScanId) && (() => {
-                const edited =
-                  ocrOriginalAmount != null && Math.abs(num(purchaseAmt) - Number(ocrOriginalAmount)) > 0.001;
-                const conf = ocrResult?.confidence ?? null;
-                const low = conf === "low";
-                const medium = conf === "medium";
-                const high = conf === "high";
-                const confStyle = low
-                  ? "bg-rose-500/15 text-rose-600 dark:text-rose-300 ring-1 ring-rose-500/30"
-                  : medium
-                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-300 ring-1 ring-amber-500/30"
-                  : high
-                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 ring-1 ring-emerald-500/30"
-                  : "bg-muted text-muted-foreground ring-1 ring-border";
-                const dotStyle = low
-                  ? "bg-rose-500"
-                  : medium
-                  ? "bg-amber-500"
-                  : high
-                  ? "bg-emerald-500"
-                  : "bg-muted-foreground";
-                return (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {conf && (
-                        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider", confStyle)}>
-                          <span className={cn("h-1.5 w-1.5 rounded-full", dotStyle, low && "animate-pulse")} />
-                          {conf} confidence
-                        </span>
-                      )}
-                      {edited && (
-                        <Badge className="gap-1 bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-300">
-                          <AlertTriangle className="h-3 w-3" /> Modified
-                        </Badge>
-                      )}
-                      {!edited && high && (
-                        <Badge className="gap-1 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300">
-                          <CheckCircle2 className="h-3 w-3" /> Verified
-                        </Badge>
-                      )}
-                      {ocrOriginalAmount != null && edited && (
-                        <span className="text-[11px] text-muted-foreground">
-                          OCR: <SARAmount value={Number(ocrOriginalAmount)} size="sm" />
-                        </span>
-                      )}
-                      <Button
-                        type="button" variant="outline" size="sm" className="ml-auto h-7 px-2 text-xs"
-                        onClick={() => setScanViewer({
-                          scanId: ocrLinkedScanId ?? undefined,
-                          live: ocrResult ? { ...ocrResult, file_url: ocrFilePreview } : undefined,
-                        })}
-                      >
-                        <Eye className="mr-1 h-3 w-3" /> View Scan
-                      </Button>
-                      <Button
-                        type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs"
-                        onClick={resetOcr}
-                      >
-                        <X className="mr-1 h-3 w-3" /> Remove
-                      </Button>
-                    </div>
-                    {(low || medium) && (
-                      <div className={cn(
-                        "flex items-start gap-2 rounded-xl border p-2.5 text-[11px]",
-                        low
-                          ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                          : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-                      )}>
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          {low
-                            ? "Low confidence scan — please verify the detected total before saving."
-                            : "Medium confidence — double-check the amount looks right."}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Smart validation: line-item sum vs OCR total */}
-              {ocrResult && (() => {
-                const calc = sumRows(ocrResult.rows);
-                const ocrTotal = ocrOriginalAmount;
-                if (calc == null || ocrTotal == null) return null;
-                const diff = Math.round((calc - ocrTotal) * 100) / 100;
-                const absDiff = Math.abs(diff);
-                const mismatch = absDiff > 1;
-                const used = num(purchaseAmt);
-                const usedCalc = Math.abs(used - calc) < 0.01;
-                return (
-                  <div className={cn(
-                    "rounded-2xl border p-3 space-y-2",
-                    mismatch
-                      ? "border-amber-500/40 bg-amber-500/5"
-                      : "border-emerald-500/30 bg-emerald-500/5",
-                  )}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Total validation
-                      </span>
-                      <span className={cn(
-                        "text-[10px] font-semibold uppercase tracking-wider",
-                        mismatch ? "text-amber-600 dark:text-amber-300" : "text-emerald-600 dark:text-emerald-300",
-                      )}>
-                        {mismatch ? "Mismatch" : "Matches"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-lg bg-background/60 p-2">
-                        <p className="text-[9px] uppercase text-muted-foreground">Calculated</p>
-                        <div className="mt-0.5"><SARAmount value={calc} size="sm" /></div>
-                        {usedCalc && <p className="mt-0.5 text-[9px] font-semibold text-emerald-600 dark:text-emerald-300">USED</p>}
-                      </div>
-                      <div className="rounded-lg bg-background/60 p-2">
-                        <p className="text-[9px] uppercase text-muted-foreground">OCR Total</p>
-                        <div className="mt-0.5"><SARAmount value={ocrTotal} size="sm" /></div>
-                        {!usedCalc && <p className="mt-0.5 text-[9px] font-semibold text-emerald-600 dark:text-emerald-300">USED</p>}
-                      </div>
-                      <div className="rounded-lg bg-background/60 p-2">
-                        <p className="text-[9px] uppercase text-muted-foreground">Difference</p>
-                        <div className="mt-0.5"><SARAmount value={absDiff} size="sm" /></div>
-                      </div>
-                    </div>
-                    {mismatch && (
-                      <label className="flex items-center gap-2 rounded-lg bg-background/60 px-2.5 py-2 text-[11px] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={ocrMismatchAck}
-                          onChange={(e) => setOcrMismatchAck(e.target.checked)}
-                          className="h-3.5 w-3.5 accent-primary"
-                        />
-                        <span>
-                          I've reviewed the totals and confirm{" "}
-                          <SARAmount value={used} size="sm" /> is correct.
-                        </span>
-                      </label>
-                    )}
-                  </div>
-                );
-              })()}
             </div>
           )}
 
@@ -1795,14 +1466,6 @@ function ShopPage() {
           {kind === "withdraw" && !simpleMode && (
             <>
               <AmountField label="Withdraw Amount" value={withdrawAmt} onChange={setWithdrawAmt} big />
-              <WithdrawSlipScan
-                onApply={({ amount, date: d, note, file: slipFile }) => {
-                  setWithdrawAmt(String(Math.floor(Number(amount) || 0)));
-                  if (d) setDate(d);
-                  setNotes((prev) => (prev && prev.trim().length > 0 ? prev : note));
-                  setFile(slipFile);
-                }}
-              />
             </>
           )}
 
@@ -2049,14 +1712,12 @@ const ShopEntryRow = memo(function ShopEntryRow({
   activeFilters,
   cashierName,
   onOpen,
-  onOpenScan,
 }: {
   entry: any;
   shopName: string;
   activeFilters: ShopFilterKey[];
   cashierName?: string | null;
   onOpen: (entry: any) => void;
-  onOpenScan: (scanId: string) => void;
 }) {
   const defaultTotal =
     entry.entry_type === "sale"
@@ -2083,8 +1744,6 @@ const ShopEntryRow = memo(function ShopEntryRow({
   const filterLabel = applicable.length > 0
     ? applicable.map((f) => FILTER_FIELD[f].label).join(" + ")
     : null;
-
-  const hasOcr = !!entry.ocr_scan_id;
 
   return (
     <li
@@ -2128,11 +1787,6 @@ const ShopEntryRow = memo(function ShopEntryRow({
               {cashierName}
             </Badge>
           )}
-          {hasOcr && (
-            <Badge className="h-5 gap-1 border-primary/30 bg-primary/10 px-1.5 text-[9px] font-semibold uppercase tracking-wider text-primary hover:bg-primary/15">
-              <Sparkles className="h-2.5 w-2.5" /> OCR
-            </Badge>
-          )}
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{entry.txn_date}{entry.notes ? ` · ${entry.notes}` : ""}</p>
       </div>
@@ -2144,35 +1798,9 @@ const ShopEntryRow = memo(function ShopEntryRow({
           </span>
         )}
       </div>
-      {hasOcr && (
-        <button
-          type="button"
-          onClick={(ev) => { ev.stopPropagation(); onOpenScan(entry.ocr_scan_id); }}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
-          aria-label="View OCR scan"
-        >
-          <Eye className="h-4 w-4" />
-        </button>
-      )}
-
     </li>
   );
 });
-
-function ScanBtn({
-  icon: Icon, label, onClick,
-}: { icon: React.ElementType; label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex flex-col items-center justify-center gap-1 rounded-xl border border-border bg-background px-2 py-2.5 text-xs font-medium transition-all hover:border-primary/50 hover:bg-primary/5 active:scale-95"
-    >
-      <Icon className="h-4 w-4 text-primary" />
-      {label}
-    </button>
-  );
-}
 
 // ============================================================
 // Premium Floating Action Button + Quick Action Speed Dial
