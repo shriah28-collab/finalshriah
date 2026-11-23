@@ -674,7 +674,7 @@ html[data-ui="v2"] tbody tr { border-color: color-mix(in oklab, var(--border) 70
     border-radius: 1.75rem 1.75rem 0 0 !important;
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
-  html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side])::before {
+  html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side]):not(.bottom-0)::before {
     content: ""; display: block; width: 2.5rem; height: 4px; border-radius: 999px;
     background: color-mix(in oklab, var(--foreground) 18%, transparent); margin: 0 auto 0.75rem;
   }
@@ -800,3 +800,7 @@ html[data-ui="v2"] header .ms-auto button:hover { background: color-mix(in oklab
   html[data-ui="v2"] * { scrollbar-width: none; }
   html[data-ui="v2"] *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
+
+/* Sheet/dialog inner bars follow the popup surface (no colour bands) */
+html[data-ui="v2"] [role="dialog"] [class*="bg-background"] { background-color: color-mix(in oklab, var(--popover) 96%, transparent); }
+html[data-ui="v2"] [role="dialog"].bg-background { background-color: var(--popover); }
