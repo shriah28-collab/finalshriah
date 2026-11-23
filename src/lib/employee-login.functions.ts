@@ -130,7 +130,16 @@ export const createEmployeeLogin = createServerFn({ method: "POST" })
       if (!hasRole?.length) await db.from("user_roles").insert({ user_id: uid, role: "staff" });
       const { error: le } = await db.from("employees").update({ user_id: uid }).eq("id", emp.id);
       if (le) throw new Error(le.message);
+      // Same role picked more than once → one assignment (unique user+role); merge shops.
+      const merged = new Map<string, (typeof data.roles)[number]>();
       for (const r of data.roles) {
+        const prev = merged.get(r.role_id);
+        if (!prev) { merged.set(r.role_id, { ...r, shop_ids: [...r.shop_ids] }); continue; }
+        const rank = { hide: 0, specific: 1, all_view: 2 } as const;
+        if (rank[r.scope] > rank[prev.scope]) prev.scope = r.scope;
+        prev.shop_ids = [...new Set([...prev.shop_ids, ...r.shop_ids])];
+      }
+      for (const r of merged.values()) {
         const { data: ur, error: re } = await db.from("rba_user_roles").insert({
           user_id: uid, role_id: r.role_id, status: "active", all_shops: r.scope === "all_view", shop_scope: r.scope, assigned_by: context.userId,
         }).select("id").single();
