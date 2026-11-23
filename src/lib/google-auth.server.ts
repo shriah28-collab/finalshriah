@@ -1,16 +1,18 @@
 // Google service-account sign-in (no OAuth popup). The key JSON lives in the Cloudflare secret
 // GOOGLE_SERVICE_ACCOUNT_JSON. The spreadsheet must be shared with the service account's email (Editor).
-type ServiceAccount = { client_email: string; private_key: string };
+type ServiceAccount = { client_email: string; private_key: string; project_id?: string };
 
 export function readServiceAccount(): ServiceAccount | null {
   const raw = process.env['GOOGLE_SERVICE_ACCOUNT_JSON'];
   if (!raw) return null;
   try {
     const json = JSON.parse(raw);
-    if (typeof json.client_email === 'string' && typeof json.private_key === 'string') return { client_email: json.client_email, private_key: json.private_key.replace(/\\n/g, '\n') };
+    if (typeof json.client_email === 'string' && typeof json.private_key === 'string') return { client_email: json.client_email, private_key: json.private_key.replace(/\\n/g, '\n'), project_id: typeof json.project_id === 'string' ? json.project_id : undefined };
   } catch { /* fall through */ }
   return null;
 }
+
+export function serviceAccountProject(): string | null { return readServiceAccount()?.project_id ?? null; }
 
 export function serviceAccountEmail(): string | null { return readServiceAccount()?.client_email ?? null; }
 

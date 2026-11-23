@@ -1,4 +1,4 @@
-import { getGoogleAccessToken } from './google-auth.server';
+import { getGoogleAccessToken, serviceAccountProject, serviceAccountEmail } from './google-auth.server';
 import { encodeRecord, googleRowRequests, retryPlan, uniqueRecords, type SyncTarget, type SyncSource, type SyncJob } from './google-sheets-sync';
 import { SHEETS_SCOPES, sheetsApiPath, sheetsApiError } from './google-sheets-api';
 
@@ -34,7 +34,7 @@ export async function sheetsCall(_userId: string, path: string, body?: Record<st
     const reconnect = response.status === 401;
     const creating = method === 'POST' && apiPath === '/v4/spreadsheets';
     const hint = response.status === 403 && /PERMISSION_DENIED|does not have permission|caller does not/i.test(text)
-      ? (creating ? ' Enable "Google Drive API" (and Google Sheets API) in the same Google Cloud project, wait a minute, then try again.' : ' Share the spreadsheet with the service account email as Editor.')
+      ? (creating ? ` Key belongs to Google Cloud project "${serviceAccountProject() ?? 'unknown'}" (${serviceAccountEmail() ?? ''}). Google says: ${(() => { try { const j = JSON.parse(text); return [j.error?.status, j.error?.message, ...(j.error?.details ?? []).map((d: any) => d.reason ?? d.metadata?.consumer)].filter(Boolean).join(' | '); } catch { return text.slice(0, 200); } })()}. Easiest fix: create the sheet yourself and use "I have a spreadsheet".` : ' Share the spreadsheet with the service account email as Editor.')
       : '';
     throw new SheetsError(sheetsApiError(response.status, text, reconnect) + hint, response.status, response.headers.get('Retry-After'), reconnect);
   }
