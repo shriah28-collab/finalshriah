@@ -29,8 +29,11 @@ export function useRbaSelf() {
   const q = useQuery<RbaSelf>({
     queryKey: ["rba-self", user?.id],
     enabled: !!user,
-    staleTime: 0,
-    refetchOnMount: "always",
+    // Fresh for 60 s: every component that reads access used to trigger its own refetch
+    // (3+ identical calls per page). Admin changes still show up within a minute or on
+    // the explicit invalidate in the Rules By Ahsan screens.
+    staleTime: 60_000,
+    refetchOnMount: true,
     refetchOnWindowFocus: true,
     retry: 3,
     queryFn: async () => {

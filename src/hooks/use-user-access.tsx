@@ -51,51 +51,46 @@ export function useUserAccess(): UserAccess {
   const { data: rba, isLoading: rbaLoading } = useRbaSelf();
 
 
-  const { data: roles = [], isLoading: rolesLoading } = useQuery({
-    queryKey: ["my-roles", user?.id],
+  // One round trip for roles, page grants, shop access and landing page
+  // (was 4 separate queries on every app load).
+  type Basics = { roles: string[]; grants: string[]; shopIds: string[]; landingPage: string | null };
+  const { data: basics, isLoading: basicsLoading } = useQuery<Basics>({
+    queryKey: ["my-access-basics", user?.id],
     enabled: !!user,
-    staleTime: Infinity,
+    staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
     queryFn: async () => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user!.id);
-      return (data ?? []).map((r: any) => String(r.role));
+      const { data, error } = await (supabase as any).rpc("my_access_basics");
+      if (!error && data) {
+        return {
+          roles: (data.roles ?? []).map(String),
+          grants: (data.grants ?? []).map(String),
+          shopIds: (data.shop_ids ?? []).map(String),
+          landingPage: (data.landing_page as string | null) ?? null,
+        };
+      }
+      // Fallback: the original separate queries, in case the function is unavailable.
+      const [r, g, sh, pr] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", user!.id),
+        (supabase as any).from("user_page_access").select("page_key").eq("user_id", user!.id),
+        supabase.from("user_shop_access").select("shop_id").eq("user_id", user!.id),
+        (supabase as any).from("profiles").select("landing_page").eq("id", user!.id).maybeSingle(),
+      ]);
+      return {
+        roles: (r.data ?? []).map((x: any) => String(x.role)),
+        grants: (g.data ?? []).map((x: any) => String(x.page_key)),
+        shopIds: (sh.data ?? []).map((x: any) => String(x.shop_id)),
+        landingPage: (pr.data?.landing_page as string | null) ?? null,
+      };
     },
   });
-
-  const { data: grants = [], isLoading: grantsLoading } = useQuery({
-    queryKey: ["my-page-grants", user?.id],
-    enabled: !!user,
-    staleTime: Infinity,
-    gcTime: 30 * 60_000,
-    queryFn: async () => {
-      const { data } = await (supabase as any)
-        .from("user_page_access").select("page_key").eq("user_id", user!.id);
-      return (data ?? []).map((r: any) => String(r.page_key));
-    },
-  });
-
-  const { data: shopIds = [], isLoading: shopsLoading } = useQuery({
-    queryKey: ["my-shop-access", user?.id],
-    enabled: !!user,
-    staleTime: Infinity,
-    gcTime: 30 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("user_shop_access").select("shop_id").eq("user_id", user!.id);
-      return (data ?? []).map((r: any) => String(r.shop_id));
-    },
-  });
-
-  const { data: landingPage = null } = useQuery<string | null>({
-    queryKey: ["my-landing-page", user?.id],
-    enabled: !!user,
-    staleTime: Infinity,
-    gcTime: 30 * 60_000,
-    queryFn: async () => {
-      const { data } = await (supabase as any)
-        .from("profiles").select("landing_page").eq("id", user!.id).maybeSingle();
-      return (data?.landing_page as string | null) ?? null;
-    },
-  });
+  const roles = basics?.roles ?? [];
+  const grants = basics?.grants ?? [];
+  const shopIds = basics?.shopIds ?? [];
+  const landingPage = basics?.landingPage ?? null;
+  const rolesLoading = basicsLoading;
+  const grantsLoading = false;
+  const shopsLoading = false;
 
   const isSuperAdmin = roles.includes("super_admin");
   // Treat super_admin as admin everywhere (existing has_role('admin') checks already apply
