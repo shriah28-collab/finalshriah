@@ -1729,24 +1729,6 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
         })
         .single();
       if (error) throw error;
-      // Fire-and-forget: trigger real FCM push + email notifications to admins.
-      try {
-        const orderId = (data as any)?.id;
-        if (orderId) {
-          fetch("/api/public/send-order-push", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId }),
-            keepalive: true,
-          }).catch(() => {});
-          fetch("/api/public/send-order-email", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId }),
-            keepalive: true,
-          }).catch(() => {});
-        }
-      } catch { /* noop */ }
       return data;
     },
     onSuccess: (data) => {

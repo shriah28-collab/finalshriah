@@ -16,7 +16,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
 import { FeatureHintHost } from "@/components/feature-hint";
 import { ConfirmProvider } from "@/hooks/use-confirm";
-import { initPushNotifications } from "@/lib/push-notifications";
 import { InvoiceHostsBridge } from "@/components/invoice-hosts-bridge";
 import { GlobalPreferencesProvider } from '@/components/global-preferences-provider';
 
@@ -109,14 +108,14 @@ function RootComponent() {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
-        if (event === "INITIAL_SESSION") void initPushNotifications();
+        
         return;
       }
 
       if (event === "SIGNED_OUT") {
         queryClient.clear();
       } else {
-        if (event === "SIGNED_IN") void initPushNotifications();
+        
         queryClient.invalidateQueries({ refetchType: event === "SIGNED_IN" ? "all" : "inactive" });
       }
       router.invalidate();

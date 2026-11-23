@@ -24,7 +24,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
 import { refreshWholesaleDataInBackground, traceWholesaleFlow } from "@/lib/wholesale-query-utils";
-import { sendAuditEmail } from "@/lib/audit-email";
 
 
 
@@ -598,22 +597,6 @@ export function TransactionDialog({
       // Fire-and-forget audit email (never blocks)
       try {
         const r: any = row;
-        sendAuditEmail({
-          action: isEdit ? "edited" : "created",
-          module: kind === "sale" ? "Wholesale Sale" : "Wholesale Purchase",
-          userName: null,
-          recordId: r?.id,
-          newValues: {
-            invoice_number: r?.invoice_number,
-            customer_or_supplier: kind === "sale" ? r?.customer_name : r?.supplier_name,
-            mobile: kind === "sale" ? r?.customer_mobile : r?.supplier_mobile,
-            total: r?.total,
-            discount: r?.discount,
-            items: Array.isArray(r?.items) ? r.items.length : undefined,
-          },
-          notes: notes || null,
-          amount: Number(r?.total ?? 0),
-        });
       } catch (e) { /* noop */ }
       // Clear all in-memory entry/cart state so a stale form never lingers.
       updateLines([]);

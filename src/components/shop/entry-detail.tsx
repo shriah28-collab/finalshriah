@@ -53,7 +53,6 @@ import {
   type ShopReportInput, type ShopReportRow,
 } from "@/components/shop-report-share";
 import { InfoButton } from "@/components/info-button";
-import { sendAuditEmail } from "@/lib/audit-email";
 
 const SHOP_KIND_MODULE = {
   sale: "Shop Sale",

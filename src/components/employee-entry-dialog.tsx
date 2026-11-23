@@ -14,7 +14,6 @@ import { Paperclip, ArrowDownCircle, ArrowUpCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useWorkingDate } from "@/hooks/use-working-date";
-import { sendAuditEmail } from "@/lib/audit-email";
 
 type EntryType = "given" | "received";
 export type EntryRow = {
@@ -96,19 +95,6 @@ export function EmployeeEntryDialog({
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       try {
-        sendAuditEmail({
-          action: editing ? "edited" : "created",
-          module: "Employee Transaction",
-          userName: user?.email || null,
-          recordId: entry?.id ?? null,
-          oldValues: editing ? entry : null,
-          newValues: {
-            employee_id: employeeId, entry_type: type, amount: parseFloat(amount || "0"),
-            txn_date: date, notes: notes.trim() || null,
-          },
-          notes: notes.trim() || null,
-          amount: parseFloat(amount || "0"),
-        });
       } catch (e) { /* noop */ }
       onOpenChange(false);
     },

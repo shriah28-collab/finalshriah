@@ -32,7 +32,6 @@ import { shareEmployeeEntry } from "@/components/employee-share-card";
 import { EmployeeEntryDetailDialog } from "@/components/employee-entry-detail-dialog";
 import { buildEmployeeStatementImage, shareStatementBlobWhatsApp, type StatementInput } from "@/components/employee-history-share";
 import { softDelete } from "@/lib/soft-delete";
-import { sendAuditEmail } from "@/lib/audit-email";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -435,11 +434,6 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
     mutationFn: async (row: any) => {
       const { error } = await (supabase as any).from("employee_expenses").delete().eq("id", row.id);
       if (error) throw error;
-      sendAuditEmail({
-        action: "deleted", module: "Employee Wallet",
-        recordId: row.id, amount: Number(row.amount), notes: row.note,
-        oldValues: { employee_id: row.employee_id, kind: row.kind, amount: row.amount, category: row.category, note: row.note, txn_date: row.txn_date, attachment_url: row.attachment_url },
-      });
     },
     onSuccess: () => {
       toast.success("Entry deleted");

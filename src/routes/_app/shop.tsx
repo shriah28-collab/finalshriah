@@ -55,7 +55,6 @@ import {
 const EntryDetail = lazy(() => import("@/components/shop/entry-detail").then((m) => ({ default: m.EntryDetail })));
 const ShopImportDialog = lazy(() => import("@/components/shop-import-dialog").then((m) => ({ default: m.ShopImportDialog })));
 import { InfoButton } from "@/components/info-button";
-import { sendAuditEmail } from "@/lib/audit-email";
 
 const SHOP_KIND_MODULE = {
   sale: "Shop Sale",
@@ -518,18 +517,6 @@ function ShopPage() {
     // Fire-and-forget audit email (never blocks the transaction)
     try {
       const shopName = shops.find((s) => s.id === shopId)?.name || null;
-      sendAuditEmail({
-        action: editing ? "edited" : "created",
-        module: SHOP_KIND_MODULE[kind as keyof typeof SHOP_KIND_MODULE] || "Other",
-        shopName,
-        userName: user?.email || null,
-        userEmail: user?.email || null,
-        recordId: saved?.id ?? editing?.id ?? null,
-        oldValues: editing ? editing : null,
-        newValues: saved,
-        notes: notes || null,
-        amount: shopEntryAmount(saved || payload),
-      });
     } catch (e) { /* noop */ }
   };
 
@@ -592,17 +579,6 @@ function ShopPage() {
       setDetail(null);
       try {
         const k = existing?.entry_type;
-        sendAuditEmail({
-          action: "deleted",
-          module: SHOP_KIND_MODULE[k as keyof typeof SHOP_KIND_MODULE] || "Other",
-          shopName: shops.find((s) => s.id === existing?.shop_id)?.name || null,
-          userName: user?.email || null,
-          userEmail: user?.email || null,
-          recordId: id,
-          oldValues: existing || { id },
-          notes: existing?.notes || null,
-          amount: existing ? shopEntryAmount(existing) : null,
-        });
       } catch (e) { /* noop */ }
     }
   };

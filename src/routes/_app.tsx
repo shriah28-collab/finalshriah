@@ -25,7 +25,6 @@ import { Card } from "@/components/ui/card";
 import { OrderNotificationsProvider } from "@/hooks/use-order-notifications";
 import { NotificationBell } from "@/components/notification-bell";
 import { GlobalRefreshButton } from "@/components/global-refresh-button";
-import { useFcmRegister } from "@/hooks/use-fcm";
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 
 // Lazy-load heavy chrome — neither blocks first paint, both ship their own chunk.
@@ -126,9 +125,6 @@ function AppLayout() {
     window.addEventListener("lovable:open-ai-copilot", open);
     return () => window.removeEventListener("lovable:open-ai-copilot", open);
   }, []);
-
-  // Auto-register FCM token if permission already granted (admins/staff).
-  useFcmRegister();
 
   // Memoize derived nav groups so they don't recompute on every keystroke /
   // unrelated state change. Recomputes only when role/page access changes.

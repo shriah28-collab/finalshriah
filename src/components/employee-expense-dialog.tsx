@@ -16,7 +16,6 @@ import { Camera, Image as ImageIcon, X, ArrowUpCircle, ArrowDownCircle } from "l
 import { toast } from "sonner";
 import { compressImage } from "@/lib/image-upload";
 import { cn } from "@/lib/utils";
-import { sendAuditEmail } from "@/lib/audit-email";
 import type { WalletKind, WalletRow } from "@/lib/employee-wallet";
 
 // Keep the old exported name so existing imports keep working.
@@ -130,21 +129,11 @@ export function EmployeeExpenseDialog({
       if (editing && expense) {
         const { error } = await (supabase as any).from("employee_expenses").update(payload).eq("id", expense.id);
         if (error) throw error;
-        sendAuditEmail({
-          action: "edited", module: "Employee Wallet",
-          recordId: expense.id, amount: amt, notes: note.trim(),
-          oldValues, newValues: payload,
-        });
       } else {
         const { data: ins, error } = await (supabase as any).from("employee_expenses").insert({
           ...payload, created_by: user.id, user_id: user.id,
         }).select("id").single();
         if (error) throw error;
-        sendAuditEmail({
-          action: "created", module: "Employee Wallet",
-          recordId: ins?.id ?? null, amount: amt, notes: note.trim(),
-          newValues: payload,
-        });
       }
       return { kind, status };
     },

@@ -28,7 +28,6 @@ const CompanyTransactionsExportDialog = lazy(() => import("@/components/company-
 import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { softDelete } from "@/lib/soft-delete";
-import { sendAuditEmail } from "@/lib/audit-email";
 
 export const Route = createFileRoute("/_app/company-transactions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -159,15 +158,6 @@ function CompanyTransactionsPage() {
     setDeleteId(null);
     setRows((prev) => (prev ?? []).filter((r) => r.id !== deleteId));
     try {
-      sendAuditEmail({
-        action: "deleted",
-        module: "Company Transaction",
-        userName: user?.email || null,
-        recordId: deleteId,
-        oldValues: existing || { id: deleteId },
-        notes: (existing as any)?.notes || null,
-        amount: Number((existing as any)?.amount ?? 0),
-      });
     } catch (e) { /* noop */ }
   };
 
@@ -512,16 +502,6 @@ function CompanyTxnForm({
         toast.success("Saved");
       }
       try {
-        sendAuditEmail({
-          action: editing ? "edited" : "created",
-          module: "Company Transaction",
-          userName: user?.email || null,
-          recordId: editing?.id ?? null,
-          oldValues: editing ? editing : null,
-          newValues: payload,
-          notes: notes.trim() || null,
-          amount: amt,
-        });
       } catch (e) { /* noop */ }
       onSaved();
     } catch (e: any) {
