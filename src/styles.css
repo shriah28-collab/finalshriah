@@ -926,3 +926,8 @@ html.dark[data-ui="v2"] .sc-full .sc-cash[data-v="pos"] { color: #34d399; }
 html.dark[data-ui="v2"] .sc-full .sc-bank[data-v="pos"] { color: #22d3ee; }
 html[data-ui="v2"] .shop-card.sc-full { flex-direction: row !important; }
 html[data-ui="v2"] .sc-full .sc-name > span.truncate { align-self: center; line-height: 1.2; }
+/* equal-size Cash/Bank chips across all shops */
+html[data-ui="v2"] .sc-full .sc-cash, html[data-ui="v2"] .sc-full .sc-bank { flex: 0 0 6.5rem !important; width: 6.5rem; min-width: 0; padding: 0.3rem 0.5rem !important; }
+html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full .sc-cash [class*="text-2xl"], html[data-ui="v2"] .sc-full .sc-bank [class*="text-base"] { font-size: 0.9rem; }
+html[data-ui="v2"] .sc-full .sc-name > span.truncate { flex: 1 1 0; align-self: center !important; }
+html[data-ui="v2"] .shop-card.sc-full { align-items: center !important; }
