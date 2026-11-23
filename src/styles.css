@@ -875,3 +875,14 @@ html[data-ui="v2"] .shop-toprow { position: relative; height: 0; margin: 0 !impo
 html[data-ui="v2"] .shop-toprow > button, html[data-ui="v2"] .shop-toprow > [data-state] { position: absolute; right: 0; top: 0.35rem; z-index: 2; }
 html[data-ui="v2"] .shop-toprow button[aria-label="Shop actions"] { position: absolute; right: 0; top: 0.35rem; height: 2.5rem; width: 2.5rem; border-radius: 0.9rem; }
 html[data-ui="v2"] .shop-ranges { margin-right: 3.1rem; }
+/* Shop card: compact two-row layout, icon beside name */
+html[data-ui="v2"] .shop-card.sc-full { grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "icon name cash" "icon last bank"; column-gap: 0.7rem; row-gap: 0.1rem; padding: 0.7rem 1rem; align-items: center; }
+html[data-ui="v2"] .sc-full .sc-name { display: contents; }
+html[data-ui="v2"] .sc-full .sc-name > span:first-child { grid-area: icon; align-self: center; height: 2.5rem; width: 2.5rem; }
+html[data-ui="v2"] .sc-full .sc-name > span.truncate { grid-area: name; align-self: end; line-height: 1.25; }
+html[data-ui="v2"] .sc-full .sc-name > span.ml-auto { display: none; }
+html[data-ui="v2"] .sc-full .sc-last { grid-area: last; align-self: start; padding-left: 0; margin-top: 0; line-height: 1.25; }
+html[data-ui="v2"] .sc-full .sc-cash { align-self: end; line-height: 1.2; }
+html[data-ui="v2"] .sc-full .sc-bank { align-self: start; line-height: 1.2; }
+html[data-ui="v2"] .sc-full .sc-cash *, html[data-ui="v2"] .sc-full .sc-bank * { line-height: 1.2; }
+html[data-ui="v2"] .sc-full .sc-bank > div { margin: 0; }
