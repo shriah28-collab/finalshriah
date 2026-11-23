@@ -858,8 +858,8 @@ function ShopPage() {
 
   return (
     <div className="space-y-5 pb-32">
-      <div className="flex items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-2 rounded-full border border-border/50 bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+      <div className="shop-toprow flex items-center justify-between gap-3">
+        <div className="shop-pill inline-flex items-center gap-2 rounded-full border border-border/50 bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
           <Store className="h-3.5 w-3.5 text-primary" />
           <span>Shops</span>
           <span className="text-foreground/80">· {shops.length}</span>
@@ -1026,7 +1026,7 @@ function ShopPage() {
       /></Suspense>}
 
       {/* Date range pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="shop-ranges flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
           { k: "today", l: "Today" },
           { k: "yesterday", l: "Yesterday" },
@@ -1064,7 +1064,7 @@ function ShopPage() {
 
       {/* Per-shop summary cards */}
       <div className="flex items-center justify-between">
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        <h2 className="shop-h2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
           Per-shop summary
         </h2>
         <button
@@ -1077,7 +1077,7 @@ function ShopPage() {
           Refresh
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="shop-summary grid grid-cols-2 gap-3 md:grid-cols-4">
         {shopCardSummaries.map((summary) => (
           <ShopSummaryCard
             key={summary.shop.id}
@@ -1111,8 +1111,8 @@ function ShopPage() {
       )}
 
       {/* Recent entries */}
-      <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <Card className="shop-recent overflow-hidden">
+        <div className="sr-head flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <Wallet className="h-4 w-4 text-primary" />
             <span className="text-sm font-semibold">
@@ -1124,7 +1124,7 @@ function ShopPage() {
           <span className="text-xs text-muted-foreground">{filteredEntries.length}</span>
         </div>
         {/* Entry type filter pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="sr-types flex items-center gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {([
             { k: "all", l: "All" },
             { k: "pos_sale", l: "POS Sale" },
@@ -1164,7 +1164,7 @@ function ShopPage() {
           })}
         </div>
         {/* Filter total — premium compact summary */}
-        <div className="border-b border-border/60 bg-gradient-to-r from-primary/8 via-primary/5 to-transparent px-4 py-3">
+        <div className="sr-net border-b border-border/60 bg-gradient-to-r from-primary/8 via-primary/5 to-transparent px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/80">
@@ -1603,13 +1603,14 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
       type="button"
       onClick={onToggle}
       className={cn(
-        "group relative flex flex-col gap-3 overflow-hidden rounded-2xl border p-3.5 text-left active:scale-[0.99]",
+        "shop-card group relative flex flex-col gap-3 overflow-hidden rounded-2xl border p-3.5 text-left active:scale-[0.99]",
+        !simple && "sc-full",
         active
           ? "border-primary/70 bg-gradient-to-br from-primary/[0.14] via-primary/[0.04] to-transparent"
           : "border-border/60 bg-gradient-to-b from-card to-card/90 hover:border-primary/30",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="sc-name flex min-w-0 items-center gap-2">
         <span className={cn(
           "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
           simple ? "bg-amber-500/10 text-amber-500" : active ? "bg-primary/15 text-primary" : "bg-primary/10 text-primary",
@@ -1639,19 +1640,19 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
         </>
       ) : (
         <>
-          <div className={cn("rounded-xl border px-3 py-2.5", cashPosition >= 0 ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]") }>
+          <div className={cn("sc-cash rounded-xl border px-3 py-2.5", cashPosition >= 0 ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]") }>
             <div className="flex items-center justify-between">
-              <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Shop Cash Position</span>
+              <span className="sc-label text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Shop Cash Position</span>
               <span onClick={(e) => e.stopPropagation()}>
                 <InfoButton size="xs" info={{ title: "Shop Cash Position", what: "Net cash held by this shop. Total Cash minus Total Cost over the selected period.", formula: "Total Cash − Total Cost  =  (Cash Sale + Bank Withdraw) − (Purchase + Expense)", inputs: [`Total Cash: SAR ${(cashTot + withdrawTot).toFixed(2)}  (Cash Sale ${cashTot.toFixed(2)} + Bank Withdraw ${withdrawTot.toFixed(2)})`, `Total Cost: SAR ${(purchaseTot + expenseTot).toFixed(2)}  (Purchase ${purchaseTot.toFixed(2)} + Expense ${expenseTot.toFixed(2)})`, `Cash Position: SAR ${cashPosition.toFixed(2)}`] }} />
               </span>
             </div>
             <SARAmount value={cashPosition} size="xl" showSign className={cn("mt-1", cashPosition >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500")} />
           </div>
-          <div className={cn("flex items-center justify-between gap-2 rounded-xl border px-3 py-2", expectedBank >= 0 ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-orange-500/30 bg-orange-500/[0.06]") }>
+          <div className={cn("sc-bank flex items-center justify-between gap-2 rounded-xl border px-3 py-2", expectedBank >= 0 ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-orange-500/30 bg-orange-500/[0.06]") }>
             <div className="min-w-0">
               <div className="flex items-center gap-1">
-                <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Expected Bank Balance</span>
+                <span className="sc-label text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Expected Bank Balance</span>
                 <span onClick={(e) => e.stopPropagation()}>
                   <InfoButton size="xs" info={{ title: "Expected Bank Balance", what: "Net bank position based on bank sales and bank withdrawals.", formula: "Bank Sale − Bank Withdraw", inputs: [`Bank Sale: SAR ${bankTot.toFixed(2)}`, `Bank Withdraw: SAR ${withdrawTot.toFixed(2)}`] }} />
                 </span>
@@ -1662,7 +1663,7 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
         </>
       )}
 
-      <p className="text-[10px] leading-none text-muted-foreground/80">
+      <p className="sc-last text-[10px] leading-none text-muted-foreground/80">
         {lastDate ? `Last activity · ${lastDate}` : "No activity"}
       </p>
     </button>

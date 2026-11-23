@@ -836,3 +836,37 @@ html[data-ui="v2"] [class*="text-[0.62em]"] { font-size: max(0.7rem, 0.62em); }
   html[data-ui="v2"] button[class*="h-6"]:not([class*=" w-"]):not(.fixed):not(.absolute),
   html[data-ui="v2"] button[class*="h-7"]:not([class*=" w-"]):not(.fixed):not(.absolute) { min-height: 2rem; }
 }
+
+/* ---------- NEW UI · Shop page (list layout) ---------- */
+html[data-ui="v2"] .shop-pill { display: none; }
+html[data-ui="v2"] .shop-toprow { justify-content: flex-end; }
+html[data-ui="v2"] .shop-h2 { font-size: 0.95rem; letter-spacing: -0.01em; text-transform: none; font-weight: 700; color: var(--foreground); }
+/* period tabs -> segmented control */
+html[data-ui="v2"] .shop-ranges { background: var(--muted); border-radius: 1rem; padding: 4px; gap: 0; overflow: hidden; }
+html[data-ui="v2"] .shop-ranges > button { flex: 1 1 0; min-width: 0; min-height: 2.4rem; padding: 0.5rem 0 !important; border: 0 !important; border-radius: 0.8rem; background: transparent !important; background-image: none !important; box-shadow: none !important; color: var(--muted-foreground); font-size: 0.78rem; letter-spacing: 0; text-align: center; }
+html[data-ui="v2"] .shop-ranges > button.bg-primary { background: var(--card) !important; color: var(--primary) !important; box-shadow: 0 1px 3px rgb(20 10 60 / 0.18) !important; }
+/* per-shop summary -> one list */
+html[data-ui="v2"] .shop-summary { grid-template-columns: 1fr; gap: 0; background: var(--card); border: 1px solid var(--border); border-radius: 1.25rem; overflow: hidden; box-shadow: 0 6px 18px rgb(26 16 64 / 0.06); }
+html[data-ui="v2"] .shop-card { border: 0 !important; border-top: 1px solid var(--border) !important; border-radius: 0 !important; background-image: none !important; background-color: transparent !important; box-shadow: none !important; padding: 0.85rem 1rem; }
+html[data-ui="v2"] .shop-card:first-child { border-top: 0 !important; }
+html[data-ui="v2"] .shop-card[class*="border-primary/70"] { background-color: color-mix(in oklab, var(--primary) 9%, transparent) !important; }
+html[data-ui="v2"] .shop-card.sc-full { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "name cash" "last bank"; column-gap: 0.75rem; row-gap: 0.15rem; align-items: center; }
+html[data-ui="v2"] .sc-full .sc-name { grid-area: name; }
+html[data-ui="v2"] .sc-full .sc-name > span:first-child { height: 2.3rem; width: 2.3rem; border-radius: 0.8rem; }
+html[data-ui="v2"] .sc-full .sc-name > span.truncate { font-size: 0.95rem; font-weight: 700; }
+html[data-ui="v2"] .sc-full .sc-last { grid-area: last; font-size: 0.74rem; padding-left: 2.95rem; margin-top: -0.9rem; color: var(--muted-foreground); }
+html[data-ui="v2"] .sc-full .sc-cash { grid-area: cash; border: 0 !important; background: transparent !important; padding: 0 !important; text-align: right; }
+html[data-ui="v2"] .sc-full .sc-cash > div:first-child { display: none; }
+html[data-ui="v2"] .sc-full .sc-cash [class*="mt-1"] { margin-top: 0; }
+html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full .sc-cash [class*="text-2xl"] { font-size: 1.1rem; font-weight: 800; }
+html[data-ui="v2"] .sc-full .sc-bank { grid-area: bank; border: 0 !important; background: transparent !important; padding: 0 !important; justify-content: flex-end; text-align: right; gap: 0.35rem; }
+html[data-ui="v2"] .sc-full .sc-bank::before { content: "Bank"; font-size: 0.72rem; color: var(--muted-foreground); }
+html[data-ui="v2"] .sc-full .sc-bank > div { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 0.35rem; }
+html[data-ui="v2"] .sc-full .sc-bank > div > div:first-child { display: none; }
+html[data-ui="v2"] .sc-full .sc-bank [class*="mt-0.5"] { margin-top: 0; }
+html[data-ui="v2"] .sc-full .sc-bank [class*="text-base"] { font-size: 0.8rem; font-weight: 600; }
+/* recent entries */
+html[data-ui="v2"] .sr-head > div span.text-sm { font-size: 0.95rem; font-weight: 700; }
+html[data-ui="v2"] .sr-types { background: transparent; border-bottom: 0; padding: 0.5rem 0.75rem 0.25rem; }
+html[data-ui="v2"] .sr-types > button { min-height: 2.1rem; border-radius: 0.8rem; padding-inline: 0.85rem; font-size: 0.78rem; }
+html[data-ui="v2"] .sr-net { margin: 0.5rem 0.75rem; border: 0; border-radius: 1rem; background-image: none; background-color: color-mix(in oklab, var(--primary) 9%, transparent); }
