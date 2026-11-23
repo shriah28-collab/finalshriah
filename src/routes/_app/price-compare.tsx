@@ -186,15 +186,7 @@ function PriceCompareInner() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-muted/30 to-background print:bg-white pb-28">
-      {/* Top bar */}
-      <div className="sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden">
-        <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-2.5">
-          <h1 className="text-base sm:text-lg font-semibold flex-1 truncate">Price Compare</h1>
-          <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setScanOpen(true)} title="Scan barcode">
-            <ScanLine className="h-5 w-5" />
-          </Button>
+  const moreMenu = (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full"><MoreVertical className="h-5 w-5" /></Button>
@@ -222,6 +214,15 @@ function PriceCompareInner() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+  );
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-muted/30 to-background print:bg-white pb-28">
+      {/* Top bar */}
+      <div className={cn("sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
+        <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-2.5">
+          <h1 className="text-base sm:text-lg font-semibold flex-1 truncate">Price Compare</h1>
+          {moreMenu}
         </div>
       </div>
 
@@ -236,6 +237,7 @@ function PriceCompareInner() {
             onSelect={handleSelect}
             onScan={() => setScanOpen(true)}
             onAdd={() => setNewProductOpen(true)}
+            menu={moreMenu}
           />
         ) : (
           <>
@@ -631,7 +633,7 @@ function FabItem({ label, icon, onClick, tone }: { label: string; icon: React.Re
 
 function LandingView({
   query, onQueryChange, debouncedQuery, category, onCategoryChange,
-  onSelect, onScan, onAdd,
+  onSelect, onScan, onAdd, menu,
 }: {
   query: string;
   onQueryChange: (v: string) => void;
@@ -641,6 +643,7 @@ function LandingView({
   onSelect: (p: PCProduct) => void;
   onScan: () => void;
   onAdd: () => void;
+  menu?: React.ReactNode;
 }) {
   const categoriesQuery = useQuery({
     queryKey: ["pc-landing-categories"],
@@ -671,8 +674,11 @@ function LandingView({
     <div className="pt-4 pb-8 space-y-4">
       {/* Premium hero search */}
       <div className="rounded-3xl border bg-gradient-to-br from-primary/10 via-card to-card p-4 sm:p-5 shadow-sm">
-        <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-          Price Compare
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+            Price Compare
+          </div>
+          <div className="-my-2 -mr-2">{menu}</div>
         </div>
         <div className="mt-1 text-lg sm:text-xl font-bold">Find & compare product prices</div>
 
