@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { parseSmartQuery } from "@/lib/smart-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { SEARCH_ENTITIES_KEY, loadSearchEntities } from "@/lib/search-entities";
 import { parseErpIntent, hasErpIntent } from "@/lib/erp-query";
 import { runMetric, runReport, type MetricResult, type ReportResult } from "@/lib/erp-runner";
 import { ErpMetricCard, ErpReportCard } from "@/components/erp-result-card";
@@ -74,6 +76,7 @@ function uid() { return Math.random().toString(36).slice(2, 9); }
 
 function AiInsightsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const search = Route.useSearch();
   const access = useUserAccess();
   const [input, setInput] = useState("");
@@ -119,17 +122,9 @@ function AiInsightsPage() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [p, c, e, s] = await Promise.all([
-        supabase.from("parties").select("name").eq("is_deleted", false).limit(200),
-        supabase.from("cashiers").select("name").eq("is_deleted", false).limit(200),
-        supabase.from("employees").select("name").eq("is_deleted", false).limit(200),
-        supabase.from("shops").select("name").eq("is_deleted", false).limit(100),
-      ]);
+      const ent = await queryClient.fetchQuery({ queryKey: SEARCH_ENTITIES_KEY, queryFn: loadSearchEntities, staleTime: 10 * 60_000 });
       if (!alive) return;
-      const pn = (p.data ?? []).map((r: any) => r.name).filter(Boolean);
-      const cn = (c.data ?? []).map((r: any) => r.name).filter(Boolean);
-      const en = (e.data ?? []).map((r: any) => r.name).filter(Boolean);
-      const sn = (s.data ?? []).map((r: any) => r.name).filter(Boolean);
+      const pn = ent.parties, cn = ent.cashiers, en = ent.employees, sn = ent.shops.map((x) => x.name);
       setParties(pn); setCashiers(cn); setEmployees(en); setShops(sn);
       buildDictionary({ shops: sn, cashiers: cn, employees: en, parties: pn });
     })();
@@ -223,7 +218,7 @@ function AiInsightsPage() {
     setLoading(true);
     try {
       const sq = parseSmartQuery(text);
-      const erp = parseErpIntent(text, { cashiers, employees, parties });
+      const erp = parseErpIntent(text, { shops, cashiers, employees, parties });
 
       const draft = detectEntryIntent(text, sq, erp);
       if (draft) {

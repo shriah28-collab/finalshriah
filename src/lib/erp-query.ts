@@ -2,6 +2,7 @@
 // employee / party), and report mode. Pure functions only.
 
 import { SHOP_ORDER } from "./shop-order";
+import { bnToEn } from "./bn-normalize";
 
 export type ErpMetric =
   | "cash_sale" | "pos_sale" | "bank_sale" | "credit_sale" | "total_sale"
@@ -25,6 +26,7 @@ export type ErpIntent = {
 };
 
 export type ErpEntities = {
+  shops?: string[];
   cashiers?: string[];
   employees?: string[];
   parties?: string[];
@@ -69,7 +71,6 @@ const METRIC_PHRASES: Array<[RegExp, ErpMetric]> = [
 
 const REPORT_RE = /\ball\s*shop\s*report\b|\bfull\s*report\b|\bcompany\s*summary\b|\ball\s*shops\s*summary\b|\bcompany\s*report\b|\breport\b|\bsummary\b/;
 
-const SHOP_NAMES = [...SHOP_ORDER, "Warehouse"];
 
 const DEFAULT_CASHIERS = ["Anwer", "Imran", "Sajib", "Saiful"];
 
@@ -83,7 +84,7 @@ function matchName(low: string, names: string[]): string | null {
 
 export function parseErpIntent(input: string, entities: ErpEntities = {}): ErpIntent {
   const matched: string[] = [];
-  const low = " " + (input || "").toLowerCase() + " ";
+  const low = " " + bnToEn(input || "").toLowerCase() + " ";
 
   let reportMode = false;
   const reportHit = low.match(REPORT_RE);
@@ -91,8 +92,10 @@ export function parseErpIntent(input: string, entities: ErpEntities = {}): ErpIn
 
   // Shop scope
   let scope: ErpScope = "all";
-  for (const name of SHOP_NAMES) {
-    const re = new RegExp(`\\b${name.toLowerCase()}\\b`);
+  // Shops come from the database; the built-in list is only a fallback.
+  const shopPool = entities.shops?.length ? entities.shops : SHOP_ORDER;
+  for (const name of [...shopPool, "Warehouse"]) {
+    const re = new RegExp(`\\b${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
     const m = low.match(re);
     if (m) {
       scope = name.toLowerCase() === "warehouse" ? "warehouse" : name;
@@ -102,7 +105,7 @@ export function parseErpIntent(input: string, entities: ErpEntities = {}): ErpIn
   }
 
   // Cashier — defaults + provided
-  const cashierPool = Array.from(new Set([...(entities.cashiers ?? []), ...DEFAULT_CASHIERS]));
+  const cashierPool = entities.cashiers?.length ? entities.cashiers : DEFAULT_CASHIERS;
   const cashier = matchName(low, cashierPool);
   if (cashier) matched.push(cashier.toLowerCase());
 

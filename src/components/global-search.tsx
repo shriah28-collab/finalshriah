@@ -3,14 +3,17 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Search, Loader2, X } from "lucide-react";
+import { Search, Loader2, X, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SAR } from "@/lib/format";
 import { useBackClose } from "@/hooks/use-back-close";
 import { parseSmartQuery } from "@/lib/smart-query";
+import { bnToEn } from "@/lib/bn-normalize";
+import { loadSearchEntities, SEARCH_ENTITIES_KEY } from "@/lib/search-entities";
+import { useUserAccess } from "@/hooks/use-user-access";
 
-type Source = "all" | "shop" | "warehouse" | "employee" | "transaction";
-type SourceTable = "shop_entries" | "warehouse_ledger" | "employee_entries" | "company_transactions" | "app_settings" | "parties";
+type Source = "all" | "shop" | "warehouse" | "employee" | "transaction" | "customer" | "product";
+type SourceTable = "shop_entries" | "warehouse_ledger" | "employee_entries" | "company_transactions" | "app_settings" | "parties" | "pos_customers" | "shop_products";
 
 type Hit = {
   key: string;
@@ -61,9 +64,6 @@ function nextMonthStart(month: string) {
   return `${y}-${m}-01`;
 }
 
-function debugMagicSearch(label: string, payload: Record<string, unknown>) {
-  if (typeof console !== "undefined") console.debug(`[MagicSearch] ${label}`, payload);
-}
 
 function highlight(text: string | null | undefined, q: string) {
   if (!text) return null;
@@ -140,14 +140,23 @@ export function GlobalSearch({
   open, onOpenChange,
 }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const navigate = useNavigate();
+  const access = useUserAccess();
+  // Only search what this person is allowed to open (the database also enforces it).
+  const allowed: Record<Exclude<Source, "all">, boolean> = {
+    shop: access.hasPage("shop"),
+    warehouse: access.hasPage("store-admin"),
+    employee: access.hasPage("employees"),
+    transaction: access.hasPage("company-transactions"),
+    customer: access.hasPage("store-admin") && access.can("wholesale.customers.view"),
+    product: access.hasPage("store-admin") && access.can("wholesale.products.view"),
+  };
+  const allowedKey = Object.values(allowed).map(Number).join("");
   const [q, setQ] = useState("");
   const [source, setSource] = useState<Source>("all");
   const [includeClosed, setIncludeClosed] = useState(false);
-  const [openMonthStart, setOpenMonthStart] = useState<string | null>(() => calendarMonthStart());
-  const [openMonthReady, setOpenMonthReady] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const dq = useDebounced(q.trim(), 250);
+  const dq = bnToEn(useDebounced(q.trim(), 250));
 
   useBackClose(open, onOpenChange);
 
@@ -177,36 +186,18 @@ export function GlobalSearch({
 
   // Default search scope = the current OPEN month (day after the latest
   // closed month). Falls back to the start of the current calendar month.
-  useEffect(() => {
-    if (!open) return;
-    setOpenMonthReady(false);
-    (async () => {
-      const { data, error } = await supabase
-        .from("monthly_closings")
-        .select("month")
-        .eq("status", "closed")
-        .order("month", { ascending: false })
-        .limit(1);
-      if (error) {
-        const fallback = calendarMonthStart();
-        setOpenMonthStart(fallback);
-        setOpenMonthReady(true);
-        debugMagicSearch("open-month-boundary", { status: "fallback", from: fallback, error: error.message });
-        return;
-      }
-      const last = data?.[0]?.month;
-      if (last) {
-        const from = nextMonthStart(last);
-        setOpenMonthStart(from);
-        debugMagicSearch("open-month-boundary", { lastClosedMonth: last, from });
-      } else {
-        const from = calendarMonthStart();
-        setOpenMonthStart(from);
-        debugMagicSearch("open-month-boundary", { lastClosedMonth: null, from });
-      }
-      setOpenMonthReady(true);
-    })();
-  }, [open]);
+  const monthQuery = useQuery<string>({
+    queryKey: ["search-open-month-start"],
+    enabled: open,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("monthly_closings").select("month").eq("status", "closed").order("month", { ascending: false }).limit(1);
+      const last = error ? null : data?.[0]?.month;
+      return last ? nextMonthStart(last) : calendarMonthStart();
+    },
+  });
+  const openMonthStart: string | null = monthQuery.data ?? null;
+  const openMonthReady = !monthQuery.isLoading;
 
   const openFullWorkspace = (query?: string) => {
     onOpenChange(false);
@@ -214,36 +205,18 @@ export function GlobalSearch({
     navigate({ to: "/ai-insights", search: (trimmed ? { q: trimmed } : {}) as any });
   };
 
-  // Entity names — fetched once per session, used to enrich the parser + suggestions.
-  const { data: entities = { parties: [], cashiers: [], employees: [], shops: [] as Array<{id:string;name:string}> } } = useQuery<{
-    parties: string[]; cashiers: string[]; employees: string[]; shops: Array<{id:string;name:string}>;
-  }>({
-    queryKey: ["magic-search-entities"],
+  // Entity names come from the database and are shared with the Ask AI page.
+  const { data: entities = { parties: [], cashiers: [], employees: [], shops: [] as Array<{ id: string; name: string }> } } = useQuery({
+    queryKey: SEARCH_ENTITIES_KEY,
     enabled: open,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const [{ data: pts }, { data: wh }, { data: csh }, { data: emp }, { data: shp }] = await Promise.all([
-        supabase.from("parties").select("name").eq("is_deleted", false).limit(200),
-        supabase.from("warehouse_ledger").select("party_name").eq("is_deleted", false).not("party_name", "is", null).limit(200),
-        supabase.from("cashiers").select("name").eq("is_deleted", false).limit(100),
-        supabase.from("employees").select("name").eq("is_deleted", false).limit(200),
-        supabase.from("shops").select("id,name").eq("is_deleted", false).limit(50),
-      ]);
-      const parties = new Set<string>();
-      (pts ?? []).forEach((p: any) => p?.name && parties.add(p.name));
-      (wh ?? []).forEach((w: any) => w?.party_name && parties.add(w.party_name));
-      return {
-        parties: Array.from(parties),
-        cashiers: (csh ?? []).map((c: any) => c.name).filter(Boolean),
-        employees: (emp ?? []).map((e: any) => e.name).filter(Boolean),
-        shops: (shp ?? []).map((s: any) => ({ id: s.id, name: s.name })).filter((s) => s.name),
-      };
-    },
+    staleTime: 10 * 60_000,
+    queryFn: loadSearchEntities,
   });
 
   // Keyboard shortcut: Cmd/Ctrl+K — and listen for global open events.
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) { onOpenChange(false); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         onOpenChange(!open);
@@ -311,41 +284,27 @@ export function GlobalSearch({
 
   const { data: results = [], isFetching } = useQuery<Hit[]>({
     enabled,
-    queryKey: ["global-search", dq, source, effectiveFrom, sq.dateTo, sq.types.join(","), sq.amount ?? "", includeClosed],
+    queryKey: ["global-search", dq, source, effectiveFrom, sq.dateTo, sq.types.join(","), sq.amount ?? "", includeClosed, allowedKey],
     queryFn: async () => {
       const like = `%${esc(searchText || dq)}%`;
       const tasks: Promise<Hit[]>[] = [];
-      debugMagicSearch("query", {
-        query: dq,
-        source,
-        includeClosed,
-        openMonthStart,
-        effectiveFrom,
-        dateTo: sq.dateTo,
-        amount: numVal,
-        text: hasText ? searchText : null,
-      });
 
       // Helper builders — refine by parsed entry types
       const typeSet = new Set(sq.types);
       // "Azzouz 7000" — scope strictly to the shop module.
       const shopOnly = !!matchedShop;
-      const wantShop = (source === "all" || source === "shop") &&
+      const wantShop = allowed.shop && (source === "all" || source === "shop") &&
         (typeSet.size === 0 || typeSet.has("sale") || typeSet.has("purchase") || typeSet.has("withdraw") || typeSet.has("expense"));
-      const wantWh = !shopOnly && (source === "all" || source === "warehouse") &&
+      const wantWh = allowed.warehouse && !shopOnly && (source === "all" || source === "warehouse") &&
         (typeSet.size === 0 || typeSet.has("warehouse") || typeSet.has("purchase") || typeSet.has("sale"));
-      const wantEmp = !shopOnly && (source === "all" || source === "employee") &&
+      const wantEmp = allowed.employee && !shopOnly && (source === "all" || source === "employee") &&
         (typeSet.size === 0 || typeSet.has("employee"));
-      const wantTxn = !shopOnly && (source === "all" || source === "transaction") &&
+      const wantTxn = allowed.transaction && !shopOnly && (source === "all" || source === "transaction") &&
         (typeSet.size === 0);
 
+      const wantCus = allowed.customer && !shopOnly && (hasText || /^[0-9]{5,}$/.test(dq)) && typeSet.size === 0 && (source === "all" || source === "customer");
+      const wantProd = allowed.product && !shopOnly && hasText && typeSet.size === 0 && (source === "all" || source === "product");
       const shopTypes = ["sale", "purchase", "withdraw", "expense"].filter((t) => typeSet.has(t as any));
-      const applyDate = <T extends { gte: any; lte: any }>(qb: T): T => {
-        if (sq.dateFrom) (qb as any).gte("txn_date", sq.dateFrom);
-        if (sq.dateTo) (qb as any).lte("txn_date", sq.dateTo);
-        return qb;
-      };
-      void applyDate;
 
       // Shop entries: notes + amount fields
       if (wantShop) tasks.push((async () => {
@@ -524,6 +483,36 @@ export function GlobalSearch({
         });
       })());
 
+      // Customers (wholesale) — name, Arabic name, phone, alias. Not date-bound.
+      if (wantCus) tasks.push((async () => {
+        const { data } = await supabase.from("pos_customers")
+          .select("id, name, name_ar, phone, alias, opening_due")
+          .eq("is_deleted", false)
+          .or(`name.ilike.${like},name_ar.ilike.${like},phone.ilike.${like},alias.ilike.${like}`)
+          .order("name").limit(LIMIT);
+        return (data ?? []).map((r: any): Hit => ({
+          key: `cu-${r.id}`, source: "customer", sourceTable: "pos_customers", sourceRecordId: r.id, recordId: r.id,
+          title: r.name, subtitle: ["Customer", r.phone].filter(Boolean).join(" · "),
+          amount: Number(r.opening_due ?? 0), date: null,
+          matchedField: "Customer", raw: r,
+        }));
+      })());
+
+      // Products — name, Bengali/Arabic name, item code, barcode, keywords. Cost price is never read here.
+      if (wantProd) tasks.push((async () => {
+        const { data } = await supabase.from("shop_products")
+          .select("id, name, name_bn, name_ar, item_code, barcode, price, stock")
+          .eq("is_deleted", false)
+          .or(`name.ilike.${like},name_bn.ilike.${like},name_ar.ilike.${like},item_code.ilike.${like},barcode.ilike.${like},search_keywords.ilike.${like}`)
+          .order("name").limit(LIMIT);
+        return (data ?? []).map((r: any): Hit => ({
+          key: `pr-${r.id}`, source: "product", sourceTable: "shop_products", sourceRecordId: r.id, recordId: r.id,
+          title: r.name, subtitle: ["Product", r.item_code, `Stock ${Number(r.stock ?? 0)}`].filter(Boolean).join(" · "),
+          amount: Number(r.price ?? 0), date: null,
+          matchedField: "Product", raw: r,
+        }));
+      })());
+
       // Opening balances (app_settings + parties) — surfaced for numeric searches
       if (includeClosed && isNumeric && numVal != null && (source === "all" || source === "warehouse")) tasks.push((async () => {
         const hits: Hit[] = [];
@@ -591,12 +580,6 @@ export function GlobalSearch({
         }
         seen.add(dedupeKey);
         return true;
-      });
-      debugMagicSearch("matches", {
-        query: dq,
-        rawCount: rawHits.length,
-        uniqueCount: all.length,
-        duplicateKeys,
       });
 
       // ── Smart amount correction (trailing-zero variants) ────────────────
@@ -689,7 +672,6 @@ export function GlobalSearch({
               seenV.add(k);
               return true;
             });
-            debugMagicSearch("smart-correction", { target: numVal, variant: v, count: all.length });
             break;
           }
         }
@@ -822,7 +804,6 @@ export function GlobalSearch({
         });
         dedupedSim.sort((a, b) => (a.delta ?? 0) - (b.delta ?? 0));
         all = dedupedSim.slice(0, 20);
-        debugMagicSearch("similar-fallback", { target: numVal, lo, hi, count: all.length });
       } else {
         // Sort exact pass: numeric exact first, then date desc
         all.sort((a, b) => {
@@ -846,12 +827,6 @@ export function GlobalSearch({
   const handleClick = (h: Hit) => {
     if ((h.raw as any)?._opening) {
       onOpenChange(false);
-      debugMagicSearch("navigate", {
-        searchResultId: h.key,
-        sourceTable: h.sourceTable,
-        sourceRecordId: h.sourceRecordId,
-        target: "/settings",
-      });
       navigate({ to: "/settings" });
       return;
     }
@@ -861,20 +836,8 @@ export function GlobalSearch({
     if (h.source === "employee") {
       const empId = (h.raw as any).employee_id;
       if (empId) {
-        debugMagicSearch("navigate", {
-          searchResultId: h.key,
-          sourceTable: h.sourceTable,
-          sourceRecordId: h.sourceRecordId,
-          target: `/employees/${empId}?highlight=${h.recordId}`,
-        });
         navigate({ to: "/employees/$employeeId", params: { employeeId: empId }, search: { highlight: h.recordId } as any });
       } else {
-        debugMagicSearch("navigate", {
-          searchResultId: h.key,
-          sourceTable: h.sourceTable,
-          sourceRecordId: h.sourceRecordId,
-          target: `/employees?highlight=${h.recordId}`,
-        });
         navigate({ to: "/employees", search: { highlight: h.recordId } as any });
       }
       return;
@@ -882,40 +845,30 @@ export function GlobalSearch({
     if (h.source === "shop") {
       const shopId = (h.raw as any).shop_id ?? undefined;
       const search = { highlight: h.recordId, date: h.date ?? undefined, shop: shopId } as any;
-      debugMagicSearch("navigate", {
-        searchResultId: h.key,
-        sourceTable: h.sourceTable,
-        sourceRecordId: h.sourceRecordId,
-        target: "/shop",
-        search,
-      });
       navigate({ to: "/shop", search });
       return;
     }
+    if (h.source === "customer") { navigate({ to: "/store-admin", search: { tab: "customers" } as any }); return; }
+    if (h.source === "product") { navigate({ to: "/store-admin", search: { tab: "products" } as any }); return; }
     if (h.source === "warehouse") {
       navigate({ to: "/store-admin", search: { highlight: h.recordId } as any });
       return;
     }
     // transaction
     const search = { highlight: h.recordId, date: h.date ?? undefined } as any;
-    debugMagicSearch("navigate", {
-      searchResultId: h.key,
-      sourceTable: h.sourceTable,
-      sourceRecordId: h.sourceRecordId,
-      target: "/company-transactions",
-      search,
-    });
     navigate({ to: "/company-transactions", search });
   };
 
 
-  const chips: { v: Source; label: string }[] = [
+  const chips = ([
     { v: "all", label: "All" },
     { v: "shop", label: "Shop" },
-    { v: "warehouse", label: "Warehouse" },
-    { v: "employee", label: "Employee" },
-    { v: "transaction", label: "Transaction" },
-  ];
+    { v: "warehouse", label: "Wholesale" },
+    { v: "customer", label: "Customers" },
+    { v: "product", label: "Products" },
+    { v: "employee", label: "Employees" },
+    { v: "transaction", label: "Company" },
+  ] as { v: Source; label: string }[]).filter((c) => c.v === "all" || allowed[c.v as Exclude<Source, "all">]);
 
   const showEmptyState = !enabled;
 
@@ -950,7 +903,7 @@ export function GlobalSearch({
                 autoCorrect="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder="Search records…  e.g. 7000, wifi, salary"
+                placeholder="Search records, customers, products…"
                 style={{
                   color: "#111827",
                   caretColor: "#111827",
@@ -976,7 +929,35 @@ export function GlobalSearch({
               </button>
             </form>
 
+            {/* Filters */}
+            <div className="flex items-center gap-1.5 overflow-x-auto border-t border-border/30 px-3 py-2" role="tablist" aria-label="Search in">
+              {chips.map((c) => (
+                <button
+                  key={c.v}
+                  type="button"
+                  role="tab"
+                  aria-selected={source === c.v}
+                  onClick={() => setSource(c.v)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                    source === c.v ? "border-primary bg-primary text-primary-foreground" : "border-border/60 text-muted-foreground hover:bg-muted/50",
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+              <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 pl-2 text-[11px] text-muted-foreground">
+                <input type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" />
+                Closed months
+              </label>
+            </div>
+
             {/* Results */}
+            {!enabled && (
+              <p className="border-t border-border/30 px-4 py-4 text-center text-xs text-muted-foreground/70">
+                Type a name, amount, phone or product. Example: 7000, wifi, Azzouz 7000, আজ বিক্রি
+              </p>
+            )}
             {enabled && (
               <div className="border-t border-border/30">
                 {results.length === 0 && !isFetching ? (
@@ -1014,6 +995,14 @@ export function GlobalSearch({
                 )}
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => openFullWorkspace()}
+              className="flex w-full items-center justify-center gap-1.5 border-t border-border/30 px-3 py-2.5 text-[12px] font-medium text-primary hover:bg-muted/40"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {q.trim() ? `Ask AI: “${q.trim().slice(0, 40)}”` : "Open Ask AI"}
+            </button>
           </div>
         </div>
       )}

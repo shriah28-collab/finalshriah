@@ -1,0 +1,31 @@
+// One shared list of shop / cashier / employee / party names, read from the
+// database. Used by both the search bar and the Ask AI page so they always
+// agree and never rely on a hard-coded list.
+import { supabase } from "@/integrations/supabase/client";
+
+export type SearchEntities = {
+  parties: string[];
+  cashiers: string[];
+  employees: string[];
+  shops: Array<{ id: string; name: string }>;
+};
+
+export const SEARCH_ENTITIES_KEY = ["search-entities"] as const;
+const clean = (rows: any[] | null | undefined, key = "name") => (rows ?? []).map((r) => r?.[key]).filter(Boolean) as string[];
+
+export async function loadSearchEntities(): Promise<SearchEntities> {
+  const [pts, wh, csh, emp, shp, cus] = await Promise.all([
+    supabase.from("parties").select("name").eq("is_deleted", false).limit(1000),
+    supabase.from("warehouse_ledger").select("party_name").eq("is_deleted", false).not("party_name", "is", null).order("txn_date", { ascending: false }).limit(500),
+    supabase.from("cashiers").select("name").eq("is_deleted", false).limit(500),
+    supabase.from("employees").select("name").eq("is_deleted", false).limit(1000),
+    supabase.from("shops").select("id,name").eq("is_deleted", false).limit(100),
+    supabase.from("pos_customers").select("name").eq("is_deleted", false).limit(1000),
+  ]);
+  return {
+    parties: Array.from(new Set([...clean(pts.data), ...clean(wh.data, "party_name"), ...clean(cus.data)])),
+    cashiers: clean(csh.data),
+    employees: clean(emp.data),
+    shops: (shp.data ?? []).filter((s: any) => s?.name).map((s: any) => ({ id: s.id, name: s.name })),
+  };
+}

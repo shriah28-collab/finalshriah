@@ -55,6 +55,8 @@ const TYPO_FIX: Record<string, string> = {
   almeray: "almarai", almerai: "almarai", almeraie: "almarai",
 };
 
+import { bnToEn } from "./bn-normalize";
+
 let _dict: Set<string> | null = null;
 let _dictArr: string[] = [];
 
@@ -169,7 +171,7 @@ function splitGlued(tok: string): string[] {
  */
 export function normalizeQuery(raw: string): string {
   if (!raw) return "";
-  let s = raw.toString();
+  let s = bnToEn(raw.toString());
 
   // 1. Insert spaces between digit↔letter boundaries: "20may" → "20 may"
   s = s.replace(/(\d)([a-zA-Z])/g, "$1 $2").replace(/([a-zA-Z])(\d)/g, "$1 $2");

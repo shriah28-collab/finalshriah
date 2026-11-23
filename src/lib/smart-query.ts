@@ -1,6 +1,8 @@
 // Lightweight natural-language query parser for Smart Global Search.
 // Pure functions — zero deps, runs on every keystroke without lag.
 
+import { bnToEn } from "./bn-normalize";
+
 export type EntryType =
   | "sale" | "purchase" | "withdraw" | "expense"
   | "employee" | "warehouse" | "closing" | "ocr";
@@ -137,7 +139,7 @@ function resolveRange(q: string): { range: DateRange; from: string | null; to: s
 }
 
 export function parseSmartQuery(input: string): SmartQuery {
-  const raw = (input || "").trim();
+  const raw = bnToEn((input || "").trim());
   if (!raw) {
     return { raw, text: "", amount: null, types: [], payments: [], range: null, dateFrom: null, dateTo: null };
   }
