@@ -694,3 +694,57 @@ html[data-ui="v2"] nav.fixed.bottom-0 a[class*="text-primary"] > span:first-chil
 /* Desktop sidebar + header polish */
 html[data-ui="v2"] aside a, html[data-ui="v2"] aside button { border-radius: 0.875rem; }
 html[data-ui="v2"] header { backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); }
+
+/* ---------- NEW UI · app shell (sidebar, header, search, mobile bar) ---------- */
+@media (min-width: 768px) {
+  /* Floating sidebar panel */
+  html[data-ui="v2"] aside.fixed {
+    inset-block: 0.75rem; inset-inline-start: 0.75rem; height: auto;
+    width: 15.5rem; border-radius: 1.5rem; border: 1px solid var(--border);
+    background: color-mix(in oklab, var(--sidebar) 92%, transparent);
+    box-shadow: var(--shadow-soft); padding: 1rem 0.75rem;
+  }
+  html[data-ui="v2"] aside.fixed[class*="w-[72px]"] { width: 4.75rem; }
+  html[data-ui="v2"] main { margin-inline-start: 16.75rem !important; padding-top: 4.5rem; }
+  html[data-ui="v2"] main[class*="md:ms-[72px]"] { margin-inline-start: 5.75rem !important; }
+  /* Sidebar items: soft pill + accent bar instead of solid fill */
+  html[data-ui="v2"] aside a { position: relative; padding-block: 0.55rem; font-size: 0.875rem; font-weight: 550; color: var(--muted-foreground); }
+  html[data-ui="v2"] aside a:hover { background: color-mix(in oklab, var(--primary) 8%, transparent); color: var(--foreground); }
+  html[data-ui="v2"] aside a[class*="bg-sidebar-primary"] {
+    background: linear-gradient(90deg, color-mix(in oklab, var(--primary) 18%, transparent), color-mix(in oklab, var(--primary) 4%, transparent));
+    color: var(--primary); box-shadow: none; font-weight: 700;
+  }
+  html[data-ui="v2"] aside a[class*="bg-sidebar-primary"]::before {
+    content: ""; position: absolute; inset-inline-start: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: var(--v2-grad);
+  }
+  html[data-ui="v2"] aside p[class*="uppercase"] { color: var(--muted-foreground); opacity: 0.8; padding-inline: 0.75rem; }
+  /* Floating header */
+  html[data-ui="v2"] header[class*="h-14"] {
+    top: 0.75rem; height: 3.25rem; inset-inline-end: 0.75rem; border: 1px solid var(--border); border-radius: 1.25rem;
+    background: color-mix(in oklab, var(--card) 80%, transparent); box-shadow: var(--shadow-soft);
+    padding-inline: 1rem;
+  }
+  html[data-ui="v2"] header[class*="start-64"] { inset-inline-start: 16.75rem; }
+  html[data-ui="v2"] header[class*="start-[72px]"] { inset-inline-start: 5.75rem; }
+}
+/* Search bar (desktop + mobile): bold pill with gradient hairline */
+html[data-ui="v2"] header button[aria-label="Search anything"], html[data-ui="v2"] header button[class*="rounded-full"][class*="text-muted-foreground"] {
+  border-radius: 999px; border: 1px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(120deg, color-mix(in oklab, var(--primary) 45%, var(--border)), color-mix(in oklab, var(--primary-glow) 45%, var(--border))) border-box;
+  box-shadow: var(--shadow-soft); color: var(--muted-foreground);
+}
+html[data-ui="v2"] header button[aria-label="Search anything"] { height: 2.25rem; max-width: 30rem; }
+html[data-ui="v2"] header kbd { background: var(--muted); border-radius: 0.4rem; }
+/* Mobile top bar */
+@media (max-width: 767px) {
+  html[data-ui="v2"] header.fixed.inset-x-0 {
+    border: 0; background: color-mix(in oklab, var(--background) 82%, transparent);
+    backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: none; border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  }
+  html[data-ui="v2"] header.fixed.inset-x-0 button[class*="h-10"][class*="w-10"] { background: var(--card); border: 1px solid var(--border); border-radius: 0.95rem; }
+}
+/* Header icon buttons & date pill */
+html[data-ui="v2"] header button[class*="rounded-full"]:not([aria-label="Search anything"]) { border-radius: 999px; }
