@@ -38,19 +38,17 @@ export const ADMIN_GUIDES: PageGuide[] = [
       { name: "Live updates", text: "New activity appears automatically." },
     ] },
   ]),
-  g("/my-expenses", "My Wallet", "Your own employee wallet: deposits and expenses with your running balance.", [
+  g("/my-expenses", "Wallet", "Employee wallet: staff see their own deposits and expenses; admins and managers also see every employee.", [
     { title: "Features", entries: [
       { name: "New Expense / New Deposit", text: "Add an entry with amount, category, note and attachment." },
       { name: "Wallet Balance", text: "Verified deposits − expenses. Pending deposits are not counted yet." },
       { name: "Filters", text: "Today, This Week, This Month, Custom, All." },
       { name: "Edit / Delete", text: "Only your own entries, within 24 hours. Deleting does not affect company accounting." },
     ] },
-  ]),
-  g("/employees/expenses", "Employee Wallet (all)", "Every employee's wallet deposits and expenses, with deposit verification.", [
-    { title: "Features", entries: [
+    { title: "Admins & managers", entries: [
       { name: "Verify deposit", text: "Marks a pending deposit as verified so it counts in the balance." },
-      { name: "Filters", text: "Date presets, search, employee, shop, category and type.", path: "Employee Wallet → ⋮ → Filters" },
-      { name: "Export & share", text: "Export PDF, Export Excel, Share Report and Print.", path: "Employee Wallet → ⋮" },
+      { name: "Filters", text: "Date presets, search, employee, shop, category and type.", path: "Wallet → ⋮ → Filters" },
+      { name: "Export & share", text: "Export PDF, Export Excel, Share Report and Print.", path: "Wallet → ⋮" },
       { name: "Balances", text: "Per-employee balance uses all entries; period totals use the filter." },
     ] },
     { title: "Permissions", entries: [{ name: "Access", text: "Admins and managers. Only employees with a linked login appear." }] },

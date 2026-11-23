@@ -65,7 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/store-admin",   label: "Wholesale",  icon: Globe,       pageKey: pageKeyFromPath("/store-admin") ?? undefined },
       { to: "/reports",       label: "Reports",    icon: FileBarChart, pageKey: "reports" },
       { to: "/sales-return",  label: "Sales Return",  icon: Undo2,    pageKey: "sales-return" },
-      { to: "/my-expenses",   label: "My Wallet",     icon: ArrowUpCircle, pageKey: "my-expenses" },
+      { to: "/my-expenses",   label: "Wallet",        icon: ArrowUpCircle, pageKey: "my-expenses" },
       { to: "/price-compare", label: "Price Compare", icon: TrendingUp,    pageKey: "price-compare" },
     ],
   },

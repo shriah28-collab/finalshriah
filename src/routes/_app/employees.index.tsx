@@ -98,7 +98,7 @@ function EmployeesIndex() {
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Directory actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><FeatureHint id="emp.menu" /><DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => setOverviewOpen(true)}><Users className="h-4 w-4" />Employee Overview<FeatureHint id="emp.menu.overview" className="ml-auto" /></DropdownMenuItem>
         <DropdownMenuItem onClick={() => setExportOpen(true)}><FileText className="h-4 w-4" />Export PDF<FeatureHint id="emp.menu.export" className="ml-auto" /></DropdownMenuItem>
-        <DropdownMenuItem asChild><Link to="/employees/expenses"><Wallet className="h-4 w-4" />Employee Wallet<FeatureHint id="emp.menu.wallet" className="ml-auto" /></Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link to="/my-expenses"><Wallet className="h-4 w-4" />Employee Wallet<FeatureHint id="emp.menu.wallet" className="ml-auto" /></Link></DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>
     </header>
     <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(280px,0.38fr)_minmax(0,0.62fr)]">

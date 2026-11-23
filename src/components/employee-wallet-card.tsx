@@ -43,7 +43,7 @@ export function EmployeeWalletCard({ employeeId }: { employeeId: string }) {
             {data.wallet ? `Ref ${data.wallet.id.slice(0, 8).toUpperCase()}` : "No wallet"} · Last: {last ? new Date(last.txn_date).toLocaleDateString() : "No transactions"}
           </p>
         </div>
-        <Button asChild size="sm" variant="outline"><Link to="/employees/expenses">View Wallet</Link></Button><FeatureHint id="empd.w.fullLedger" />
+        <Button asChild size="sm" variant="outline"><Link to="/my-expenses">View Wallet</Link></Button><FeatureHint id="empd.w.fullLedger" />
       </div>
     </div>
   );
