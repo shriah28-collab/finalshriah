@@ -826,3 +826,13 @@ html[data-ui="v2"] button[class*="rounded-full"]:not([class*="h-"]):not(.fixed):
 html[data-ui="v2"] button[aria-label^="Working date"] { min-height: 2rem; }
 html[data-ui="v2"] button.h-5:not(.fixed):not(.absolute):not([class*=" w-"]), html[data-ui="v2"] button.h-6:not(.fixed):not(.absolute):not([class*=" w-"]) { min-height: 1.75rem; }
 html[data-ui="v2"] button[class*="h-6"][class*="w-6"]:not(.fixed):not(.absolute), html[data-ui="v2"] button[class*="h-7"][class*="w-7"]:not(.fixed):not(.absolute) { min-height: 2rem; min-width: 2rem; }
+/* SARAmount currency labels: em-based, floor at 0.7rem */
+html[data-ui="v2"] [class*="text-[0.36em]"] { font-size: max(0.7rem, 0.36em); }
+html[data-ui="v2"] [class*="text-[0.42em]"] { font-size: max(0.7rem, 0.42em); }
+html[data-ui="v2"] [class*="text-[0.5em]"] { font-size: max(0.7rem, 0.5em); }
+html[data-ui="v2"] [class*="text-[0.55em]"] { font-size: max(0.7rem, 0.55em); }
+html[data-ui="v2"] [class*="text-[0.62em]"] { font-size: max(0.7rem, 0.62em); }
+@media (max-width: 767px) {
+  html[data-ui="v2"] button[class*="h-6"]:not([class*=" w-"]):not(.fixed):not(.absolute),
+  html[data-ui="v2"] button[class*="h-7"]:not([class*=" w-"]):not(.fixed):not(.absolute) { min-height: 2rem; }
+}
