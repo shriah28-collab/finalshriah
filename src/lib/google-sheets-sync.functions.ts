@@ -17,7 +17,7 @@ export const getSheetsOverview = createServerFn({ method: 'POST' }).middleware([
   const counts = { pending: 0, processing: 0, successful: 0, failed: 0 };
   if (!allowed) return { allowed: false, configured: false, connected: false, target: null, sources: [], jobs: [], counts };
   const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
-  const [connection, target, sources] = await Promise.all([admin.from('app_user_connections').select('id').eq('user_id',context.userId).eq('connector_id','google_sheets').maybeSingle(), context.supabase.from('gs_sync_targets').select('*').eq('user_id',context.userId).maybeSingle(), context.supabase.from('gs_sync_sources').select('*').order('table_name')]);
+  const [connection, target, sources] = await Promise.all([Promise.resolve({data:{id:'service-account'},error:null}), context.supabase.from('gs_sync_targets').select('*').eq('user_id',context.userId).maybeSingle(), context.supabase.from('gs_sync_sources').select('*').order('table_name')]);
   for (const result of [connection,target,sources]) if (result.error) throw result.error;
   let query = context.supabase.from('gs_sync_jobs').select('*').eq('user_id',context.userId);
   if (data.module) query = query.eq('source_table',data.module);
@@ -27,53 +27,24 @@ export const getSheetsOverview = createServerFn({ method: 'POST' }).middleware([
   const [history, totals] = await Promise.all([query.order('id',{ ascending:false }).range(data.page*50,data.page*50+49), Promise.all((Object.keys(counts) as SyncStatus[]).map(async status => { const result = await context.supabase.from('gs_sync_jobs').select('id',{count:'exact',head:true}).eq('user_id',context.userId).eq('status',status); if (result.error) throw result.error; return [status,result.count ?? 0] as const; }))]);
   if (history.error) throw history.error;
   for (const [status,count] of totals) counts[status]=count;
-  return { allowed:true, configured:!!process.env['GOOGLE_SHEETS_APP_USER_CONNECTOR_CLIENT_API_KEY'],connected:!!connection.data,target:target.data,sources:sources.data ?? [],jobs:(history.data ?? []) as SyncJob[],counts };
+  return { allowed:true, configured:!!process.env['GOOGLE_SERVICE_ACCOUNT_JSON'],connected:!!process.env['GOOGLE_SERVICE_ACCOUNT_JSON'],serviceAccountEmail:(await import('./google-auth.server')).serviceAccountEmail(),target:target.data,sources:sources.data ?? [],jobs:(history.data ?? []) as SyncJob[],counts };
 });
 
-export const startSheetsConnect = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
+export const connectSheetsServiceAccount = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
   await requireAdmin(context.supabase,context.userId);
-  const clientKey = process.env['GOOGLE_SHEETS_APP_USER_CONNECTOR_CLIENT_API_KEY'];
-  if (!clientKey) throw new Error('A workspace administrator must configure Google Sheets in App User Connectors.');
-  const { authorizeAppUserOAuth } = await import('@/integrations/lovable/appUserConnector');
-  const { GOOGLE_SCOPES,GATEWAY_BASE_URL } = await import('./google-sheets-sync.server');
-  const { createHash,randomBytes } = await import('node:crypto');
-  const nonce = randomBytes(24).toString('hex');
+  const { serviceAccountEmail } = await import('./google-auth.server');
+  const email = serviceAccountEmail();
+  if (!email) throw new Error('Google service account key is not added yet (secret GOOGLE_SERVICE_ACCOUNT_JSON).');
   const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
-  const suspended = await admin.rpc('gs_control',{_user:context.userId,_action:'reconnecting'});
-  if (suspended.error) throw suspended.error;
-  const pending = await admin.from('gs_oauth_pending').upsert({ user_id:context.userId,nonce_hash:createHash('sha256').update(nonce).digest('hex'),expires_at:new Date(Date.now()+600000).toISOString() });
-  if (pending.error) throw pending.error;
-  const request = getRequest(), url = new URL(request.url);
-  const sandboxHost = url.hostname === 'localhost' ? request.headers.get('x-forwarded-host') : null;
-  const returnUrl = new URL('/api/public/google-sheets/return',sandboxHost ? `https://${sandboxHost}` : url.origin);
-  returnUrl.searchParams.set('nonce',nonce);
-  return authorizeAppUserOAuth({gatewayBaseUrl:GATEWAY_BASE_URL,connectorId:'google_sheets',appUserId:context.userId,clientAPIKey:clientKey,returnUrl:returnUrl.toString(),credentialsConfiguration:{scopes:GOOGLE_SCOPES}});
-});
-
-export const completeSheetsConnect = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({code:z.string().min(1).max(2048),nonce:z.string().regex(/^[a-f0-9]{48}$/)}).parse(input)).handler(async ({context,data}) => {
-  await requireAdmin(context.supabase,context.userId);
-  const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
-  const { createHash } = await import('node:crypto');
-  // Consume the owner-bound challenge atomically, before redeeming the single-use OAuth code.
-  const pending = await admin.from('gs_oauth_pending').delete().eq('user_id',context.userId).eq('nonce_hash',createHash('sha256').update(data.nonce).digest('hex')).gt('expires_at',new Date().toISOString()).select('user_id');
-  if (pending.error || !pending.data?.length) throw new Error('Google connection expired. Start Connect again.');
-  const { exchangeAppUserOAuthCode } = await import('@/integrations/lovable/appUserConnector');
-  const result = await exchangeAppUserOAuthCode('https://connector-gateway.lovable.dev',data.code);
-  if (result.connectorId !== 'google_sheets') throw new Error('Google returned an unexpected connector.');
-  const { saveConnectionKeyForUser } = await import('./appUserConnections.server');
-  await saveConnectionKeyForUser(context.userId,'google_sheets',result.connectionAPIKey);
   const current = await admin.from('gs_sync_targets').select('user_id').eq('user_id',context.userId).maybeSingle();
   if (current.error) throw current.error;
-  // Replace the encrypted handle on every consent; preserve destination/account settings.
   // The worker stays suspended until the genuine Sheets write/readback test succeeds.
-  const connectionFields = {reconnect_required:true,next_attempt_at:new Date().toISOString()};
+  const fields = {account_email:email,reconnect_required:true,next_attempt_at:new Date().toISOString()};
   const saved = current.data
-    ? await admin.from('gs_sync_targets').update(connectionFields).eq('user_id',context.userId)
-    : await admin.from('gs_sync_targets').insert({user_id:context.userId,...connectionFields});
+    ? await admin.from('gs_sync_targets').update(fields).eq('user_id',context.userId)
+    : await admin.from('gs_sync_targets').insert({user_id:context.userId,...fields});
   if (saved.error) throw saved.error;
-  const retries = await admin.from('gs_sync_jobs').update({status:'pending',auto_retry:true,next_attempt_at:new Date().toISOString(),error:null}).eq('user_id',context.userId).eq('status','failed');
-  if (retries.error) throw retries.error;
-  return {ok:true};
+  return {ok:true,email};
 });
 
 export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({id:z.string().max(300).optional(),title:z.string().min(1).max(120).optional()}).refine(value => !!value.id !== !!value.title,'Choose an existing spreadsheet or create a new one.').parse(input)).handler(async ({context,data}) => {
@@ -83,11 +54,11 @@ export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   if (existing.error) throw existing.error;
   if (existing.data?.spreadsheet_id) throw new Error('Disconnect the current export before selecting another spreadsheet.');
   const {sheetsCall,spreadsheetMetadata,verifySheetsWrite} = await import('./google-sheets-sync.server');
-  const created = data.title ? await sheetsCall(context.userId,'/sheets/v4/spreadsheets',{properties:{title:data.title}}) : null;
-  const id = created ? String(created['spreadsheetId']) : spreadsheetId(data.id ?? '');
+  if (data.title) throw new Error('Create the spreadsheet in your own Google account, share it with the service account email (Editor), then paste its link.');
+  const id = spreadsheetId(data.id ?? '');
   const metadata = await spreadsheetMetadata(context.userId,id);
   await verifySheetsWrite(context.userId,id);
-  const saved = await admin.from('gs_sync_targets').upsert({user_id:context.userId,spreadsheet_id:id,spreadsheet_title:metadata.title,enabled:true,paused:false,reconnect_required:false,initial_requested:true,initial_completed:false,initial_source:0,initial_cursor:null,next_attempt_at:new Date().toISOString()});
+  const saved = await admin.from('gs_sync_targets').upsert({user_id:context.userId,spreadsheet_id:id,spreadsheet_title:metadata.title,enabled:false,paused:false,reconnect_required:false,initial_requested:false,initial_completed:false,initial_source:0,initial_cursor:null,next_attempt_at:new Date().toISOString()});
   if (saved.error) throw saved.error;
   return {id,title:metadata.title};
 });
@@ -99,11 +70,6 @@ export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requ
     // Stop new worker claims atomically before revoking the external credential.
     const stopped = await admin.rpc('gs_control',{_user:context.userId,_action:'stop'});
     if (stopped.error) throw stopped.error;
-    const {getConnectionKeyForUser} = await import('./appUserConnections.server');
-    const key = await getConnectionKeyForUser(context.userId,'google_sheets');
-    if (key) { const {disconnectAppUser} = await import('@/integrations/lovable/appUserConnector'); await disconnectAppUser({gatewayBaseUrl:'https://connector-gateway.lovable.dev',connectorId:'google_sheets',connectionAPIKey:key}); }
-    const deleted = await admin.from('app_user_connections').delete().eq('user_id',context.userId).eq('connector_id','google_sheets');
-    if (deleted.error) throw deleted.error;
     const cleared = await admin.from('gs_sync_targets').update({reconnect_required:false,account_email:null,spreadsheet_id:null,spreadsheet_title:null,initial_requested:false}).eq('user_id',context.userId);
     if (cleared.error) throw cleared.error;
   } else {
@@ -160,9 +126,15 @@ export const testSheetsConnection = createServerFn({method:'POST'}).middleware([
   if (target.error) throw target.error;
   const {sheetsCall,spreadsheetMetadata,verifySheetsWrite,SheetsError} = await import('./google-sheets-sync.server');
   try {
-    const created = target.data?.spreadsheet_id ? null : await sheetsCall(context.userId,'/v4/spreadsheets',{properties:{title:'ShRiAh ERP — Connection Test'}});
-    const id = target.data?.spreadsheet_id ?? created?.['spreadsheetId'];
-    if (typeof id !== 'string') throw new Error('Google did not return a spreadsheet ID.');
+    if (!target.data?.spreadsheet_id) {
+      const { getGoogleAccessToken } = await import('./google-auth.server');
+      await getGoogleAccessToken();
+      const ok = await admin.from('gs_sync_targets').update({reconnect_required:false}).eq('user_id',context.userId);
+      if (ok.error) throw ok.error;
+      return {ok:true as const,message:'Google sign-in works. Now paste the link of the spreadsheet you shared with the service account.',spreadsheetId:''};
+    }
+    const created = null as null | Record<string,unknown>;
+    const id = target.data.spreadsheet_id;
     const metadata = await spreadsheetMetadata(context.userId,id);
     await verifySheetsWrite(context.userId,id);
     const verified = await admin.from('gs_sync_targets').update({reconnect_required:false}).eq('user_id',context.userId);

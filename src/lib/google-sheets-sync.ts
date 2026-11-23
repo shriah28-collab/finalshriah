@@ -3,7 +3,7 @@ export type SyncStatus = 'pending' | 'processing' | 'successful' | 'failed';
 export type SyncJob = { id: number; source_table: string; record_id: string; transaction_number: string | null; operation: string; status: SyncStatus; attempts: number; error: string | null; created_at: string; completed_at: string | null; error_status?: number | null; error_code?: string | null; spreadsheet_id?: string | null; worksheet_name?: string | null; first_failed_at?: string | null; last_attempt_at?: string | null; next_attempt_at?: string | null; auto_retry?: boolean };
 export type SyncSource = { table_name: string; title: string; columns: string[]; key_column: string };
 export type SyncTarget = { user_id: string; spreadsheet_id: string | null; spreadsheet_title: string | null; account_email: string | null; enabled: boolean; paused: boolean; reconnect_required: boolean; last_success_at: string | null; initial_requested: boolean; initial_completed: boolean; initial_source: number; initial_cursor: string | null; sync_create?: boolean; sync_update?: boolean; sync_delete?: boolean; sync_immediate?: boolean; report_only?: boolean; report_revision?: number; wholesale_summary_enabled?: boolean; stock_inventory_enabled?: boolean };
-export type SyncOverview = { configured: boolean; connected: boolean; allowed: boolean; target: SyncTarget | null; sources: SyncSource[]; jobs: SyncJob[]; counts: Record<SyncStatus, number> };
+export type SyncOverview = { configured: boolean; connected: boolean; serviceAccountEmail?: string | null; allowed: boolean; target: SyncTarget | null; sources: SyncSource[]; jobs: SyncJob[]; counts: Record<SyncStatus, number> };
 
 export function spreadsheetId(input: string): string {
   const value = input.trim();

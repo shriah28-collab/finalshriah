@@ -1,10 +1,9 @@
-import { callAsAppUser, appUserReconnectRequired } from '@/integrations/lovable/appUserConnector';
-import { getConnectionKeyForUser } from './appUserConnections.server';
+import { getGoogleAccessToken } from './google-auth.server';
 import { encodeRecord, googleRowRequests, retryPlan, uniqueRecords, type SyncTarget, type SyncSource, type SyncJob } from './google-sheets-sync';
 import { SHEETS_SCOPES, sheetsApiPath, sheetsApiError } from './google-sheets-api';
 
 export const GOOGLE_SCOPES = SHEETS_SCOPES;
-export const GATEWAY_BASE_URL = 'https://connector-gateway.lovable.dev';
+export const GOOGLE_API_BASE = 'https://sheets.googleapis.com';
 
 export class SheetsError extends Error {
   constructor(message: string, public status: number, public retryAfter: string | null = null, public reconnect = false) { super(message); }
@@ -21,18 +20,20 @@ export function toSyncFailure(error: unknown): SheetsError & { code?: string } {
   if (code) failure.code = code;
   return failure;
 }
-export async function sheetsCall(userId: string, path: string, body?: Record<string, unknown>) {
-  const key = await getConnectionKeyForUser(userId, 'google_sheets');
-  if (!key) throw new SheetsError('Connect your Google account before synchronization.', 401, null, true);
+export async function sheetsCall(_userId: string, path: string, body?: Record<string, unknown>) {
+  let token: string;
+  try { token = await getGoogleAccessToken(); }
+  catch (error) { throw new SheetsError(error instanceof Error ? error.message : 'Google sign-in failed.', 401, null, true); }
   const apiPath = sheetsApiPath(path);
   const method = body ? 'POST' : 'GET';
-  const response = await callAsAppUser({ gatewayBaseUrl: GATEWAY_BASE_URL, connectorId: 'google_sheets', connectionAPIKey: key, path: apiPath, requiredScopes: GOOGLE_SCOPES, init: { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000) } });
-  const reconnect = await appUserReconnectRequired(response);
+  const response = await fetch(`${GOOGLE_API_BASE}${apiPath}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000) });
   const text = await response.text();
   if (!response.ok) {
-    // Provider diagnostics only; never log request credentials, callback codes or record payloads.
-    console.error('Google Sheets request failed', { method, url: `${GATEWAY_BASE_URL}/google_sheets${apiPath}`, status: response.status, contentType: response.headers.get('Content-Type'), body: text });
-    throw new SheetsError(sheetsApiError(response.status, text, reconnect), response.status, response.headers.get('Retry-After'), reconnect);
+    // Provider diagnostics only; never log credentials or record payloads.
+    console.error('Google Sheets request failed', { method, path: apiPath, status: response.status, body: text.slice(0, 500) });
+    const reconnect = response.status === 401;
+    const hint = response.status === 403 && /PERMISSION_DENIED|does not have permission|caller does not/i.test(text) ? ' Share the spreadsheet with the service account email as Editor.' : '';
+    throw new SheetsError(sheetsApiError(response.status, text, reconnect) + hint, response.status, response.headers.get('Retry-After'), reconnect);
   }
   try { return text ? JSON.parse(text) as Record<string, unknown> : {}; }
   catch { throw new SheetsError(sheetsApiError(response.status, text, false), 502); }
