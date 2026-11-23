@@ -1,7 +1,7 @@
 // "80mm by AM" — share / download / print orchestrator.
 
 import { toast } from "sonner";
-import { buildInvoiceAm80Pdf } from "./pdf";
+const buildInvoiceAm80Pdf = (...a: Parameters<typeof import("./pdf").buildInvoiceAm80Pdf>) => import("./pdf").then((m) => m.buildInvoiceAm80Pdf(...a));
 import { buildInvoiceAm80Png } from "./image";
 import { buildInvoiceAm80Node } from "./html";
 import type { InvoiceV2Data } from "@/lib/invoice-v2/types";

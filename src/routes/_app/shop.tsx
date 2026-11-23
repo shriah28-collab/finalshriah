@@ -1,7 +1,7 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,7 +30,6 @@ import {
   FileDown, ImageDown, Share2, BarChart3, RefreshCw, User as UserIcon,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { ShopImportDialog } from "@/components/shop-import-dialog";
 import { toast } from "sonner";
 import { useWorkingDate } from "@/hooks/use-working-date";
 import { cn } from "@/lib/utils";
@@ -55,7 +54,7 @@ import {
   downloadShopReportImage, shareShopReportWhatsApp, totalsOf,
   type ShopReportInput, type ShopReportRow,
 } from "@/components/shop-report-share";
-import { exportShopLedgerPDF } from "@/lib/shop-ledger-pdf";
+const ShopImportDialog = lazy(() => import("@/components/shop-import-dialog").then((m) => ({ default: m.ShopImportDialog })));
 import { InfoButton } from "@/components/info-button";
 import { sendAuditEmail } from "@/lib/audit-email";
 
@@ -1089,7 +1088,7 @@ function ShopPage() {
               <FileDown className="h-4 w-4 text-muted-foreground" /> Export Excel
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => exportShopLedgerPDF({
+              onClick={async () => (await import("@/lib/shop-ledger-pdf")).exportShopLedgerPDF({
                 shops: shopFilter === "all" ? shops : shops.filter((s) => s.id === shopFilter),
                 cashiers,
                 entries: filteredEntries,
@@ -1190,13 +1189,13 @@ function ShopPage() {
       </Dialog>
 
 
-      <ShopImportDialog
+      {importOpen && <Suspense fallback={null}><ShopImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
         shops={shops}
         cashiers={cashiers}
         existingEntries={entries}
-      />
+      /></Suspense>}
 
       {/* Date range pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

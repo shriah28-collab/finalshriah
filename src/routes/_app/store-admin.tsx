@@ -13,7 +13,7 @@ import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import { Globe } from "lucide-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo, lazy, Suspense } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 
@@ -38,8 +38,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { buildOrderMessage, whatsappLink } from "@/lib/whatsapp";
-import { VyaparImportDialog } from "@/components/vyapar-import-dialog";
-import { ProductExportDialog } from "@/components/product-export-dialog";
+const VyaparImportDialog = lazy(() => import("@/components/vyapar-import-dialog").then((m) => ({ default: m.VyaparImportDialog })));
+const ProductExportDialog = lazy(() => import("@/components/product-export-dialog").then((m) => ({ default: m.ProductExportDialog })));
 import { ProductImageUpload } from "@/components/product-image-upload";
 import { ProductGalleryUpload } from "@/components/product-gallery-upload";
 import { TransactionDialog } from "@/components/transaction-dialog";
@@ -75,7 +75,7 @@ import { restore } from "@/lib/soft-delete";
 import { WholesaleTabsCustomizer, useTabPrefs, applyTabPrefs, COLORS as TAB_COLORS } from "@/components/wholesale-tabs-customizer";
 import { Settings2, Printer, Download } from "lucide-react";
 import { PrintProductListDialog } from "@/components/print-product-list-dialog";
-import { WholesaleReportExportDialog } from "@/components/wholesale-report-export-dialog";
+const WholesaleReportExportDialog = lazy(() => import("@/components/wholesale-report-export-dialog").then((m) => ({ default: m.WholesaleReportExportDialog })));
 import { FileText as FileTextIcon } from "lucide-react";
 
 
@@ -384,11 +384,11 @@ function StoreAdmin() {
 
 
 
-      <VyaparImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      {importOpen && <Suspense fallback={null}><VyaparImportDialog open={importOpen} onOpenChange={setImportOpen} /></Suspense>}
       {isAdmin && <ModuleSettingsSheet open={moduleSetting !== null} onOpenChange={(open) => { if (!open) setModuleSetting(null); }} title={moduleSetting === "delivery" ? "Delivery & Sales permissions" : "Stock Validation"}>
         {moduleSetting === "delivery" ? <SalesDeliveryPermissionsPanel /> : <StockValidationSection />}
       </ModuleSettingsSheet>}
-      <WholesaleReportExportDialog open={reportExportOpen} onOpenChange={setReportExportOpen} />
+      {reportExportOpen && <Suspense fallback={null}><WholesaleReportExportDialog open={reportExportOpen} onOpenChange={setReportExportOpen} /></Suspense>}
       <TransactionDialog open={saleOpen} onOpenChange={setSaleOpen} kind="sale" initial={saleInitial} />
       <TransactionDialog open={purchaseOpen} onOpenChange={setPurchaseOpen} kind="purchase" />
       <PosPaymentInDialog open={payOpen} onOpenChange={setPayOpen} initialCustomer={null} />
@@ -1662,14 +1662,14 @@ function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?
         categoryMap={catMap as any}
       />
 
-      <ProductExportDialog
+      {exportOpen && <Suspense fallback={null}><ProductExportDialog
         open={exportOpen}
         onOpenChange={setExportOpen}
         allProducts={(products.data ?? []) as any}
         filteredProducts={filtered as any}
         selectedProducts={(products.data ?? []).filter((p) => selected.has(p.id)) as any}
         categoryName={(id: string | null | undefined) => (id ? catMap.get(id)?.name ?? "" : "")}
-      />
+      /></Suspense>}
     </div>
   );
 }

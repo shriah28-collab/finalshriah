@@ -1,6 +1,6 @@
 import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { SARAmount } from "@/components/sar-amount";
 import { useEmployeeBalances, sumEmployeeOutstanding } from "@/lib/employee-outstanding";
 import { EmployeeFormDialog, type EmployeeRow } from "@/components/employee-form-dialog";
-import { EmployeeBalanceExportDialog } from "@/components/employee-balance-export-dialog";
+const EmployeeBalanceExportDialog = lazy(() => import("@/components/employee-balance-export-dialog").then((m) => ({ default: m.EmployeeBalanceExportDialog })));
 import { EmployeeManageRoles, rolesOf, useRbaAdminData } from "@/components/rba/employee-role-access";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useEmployeeStatusToggle } from "@/components/employee-login-account";
@@ -143,6 +143,6 @@ function EmployeesIndex() {
     {editId && editEmployee && <EmployeeFormDialog open onOpenChange={v => { if (!v) setEditId(null); }} employee={editEmployee} />}
     {editId && editError && <Dialog open onOpenChange={() => setEditId(null)}><DialogContent><DialogHeader><DialogTitle>Employee unavailable</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">This employee could not be loaded.</p></DialogContent></Dialog>}
     {rolesFor && <EmployeeManageRoles userId={rolesFor} onClose={() => setRolesFor(null)} />}
-    <EmployeeBalanceExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+    {exportOpen && <Suspense fallback={null}><EmployeeBalanceExportDialog open={exportOpen} onOpenChange={setExportOpen} /></Suspense>}
   </div>;
 }

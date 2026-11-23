@@ -1,7 +1,7 @@
 // Sales Return Invoice — share/download/print helpers.
 import { toast } from "sonner";
 import { buildSalesReturnInvoicePng } from "./image";
-import { buildSalesReturnInvoicePdf } from "./pdf";
+const buildSalesReturnInvoicePdf = (...a: Parameters<typeof import("./pdf").buildSalesReturnInvoicePdf>) => import("./pdf").then((m) => m.buildSalesReturnInvoicePdf(...a));
 import { buildSalesReturnInvoiceThermalPng } from "./thermal";
 import { fetchSalesReturnInvoice } from "./from-db";
 import type { SalesReturnInvoiceData } from "./types";

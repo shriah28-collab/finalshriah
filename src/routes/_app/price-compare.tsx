@@ -34,7 +34,7 @@ import {
   searchProducts, listCategories, loadProductSummaries,
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
-import { exportPriceCompareExcel, exportPriceComparePDF, sharePriceCompareWhatsApp } from "@/lib/price-compare/export";
+const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FeatureHint } from "@/components/feature-hint";
@@ -203,18 +203,18 @@ function PriceCompareInner() {
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => exportPriceComparePDF(product!.name, summary, history, suppliers)}
+                onClick={() => pcExport().then((m) => m.exportPriceComparePDF(product!.name, summary, history, suppliers))}
               ><FileText className="h-4 w-4 mr-2" />Export PDF</DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => exportPriceCompareExcel(product!.name, history, suppliers)}
+                onClick={() => pcExport().then((m) => m.exportPriceCompareExcel(product!.name, history, suppliers))}
               ><FileSpreadsheet className="h-4 w-4 mr-2" />Export Excel</DropdownMenuItem>
               <DropdownMenuItem disabled={!product} onClick={() => window.print()}>
                 <Printer className="h-4 w-4 mr-2" />Print
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => sharePriceCompareWhatsApp(product!.name, summary, suppliers)}
+                onClick={() => pcExport().then((m) => m.sharePriceCompareWhatsApp(product!.name, summary, suppliers))}
               ><Share2 className="h-4 w-4 mr-2" />Share on WhatsApp</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => historyQuery.refetch()}>

@@ -25,7 +25,7 @@ import { EmployeeExpenseCategoriesManager } from "@/components/employee-expense-
 import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
 import { Tags } from "lucide-react";
 import {
-  computeWalletTotals, exportWalletExcel, exportWalletPDF, shareWalletWhatsApp,
+  computeWalletTotals,
   type WalletKind, type WalletRow,
 } from "@/lib/employee-wallet";
 
@@ -249,13 +249,13 @@ function AllEmployeeWalletPage() {
                 <SlidersHorizontal className="h-4 w-4" /> {showFilters ? "Hide filters" : "Filters"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => exportWalletPDF(filtered, nameLookup)}>
+              <DropdownMenuItem onClick={() => import("@/lib/employee-wallet-export").then((m) => m.exportWalletPDF(filtered, nameLookup))}>
                 <FileDown className="h-4 w-4" /> Export PDF
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => exportWalletExcel(filtered, nameLookup)}>
+              <DropdownMenuItem onClick={() => import("@/lib/employee-wallet-export").then((m) => m.exportWalletExcel(filtered, nameLookup))}>
                 <FileSpreadsheet className="h-4 w-4" /> Export Excel
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => shareWalletWhatsApp(filtered, nameLookup)}>
+              <DropdownMenuItem onClick={() => import("@/lib/employee-wallet-export").then((m) => m.shareWalletWhatsApp(filtered, nameLookup))}>
                 <Share2 className="h-4 w-4" /> Share Report
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => window.print()}>

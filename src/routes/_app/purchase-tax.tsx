@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { prepareUpload } from "@/lib/compress-upload";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Save, Search, CalendarDays, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -20,7 +20,7 @@ import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { CompaniesPanel } from "@/components/purchase-tax/suppliers-panel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
-import { SupplierImportDialog, exportSuppliers } from "@/components/purchase-tax/supplier-import";
+const SupplierImportDialog = lazy(() => import("@/components/purchase-tax/supplier-import").then((m) => ({ default: m.SupplierImportDialog })));
 import { PickSelect } from "@/components/purchase-tax/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchase-tax/quick-dates";
 import { ReasonDialog } from "@/components/purchase-tax/reason-dialog";
@@ -132,7 +132,7 @@ type PtBalance = { received: number; cash_purchases: number; bank_purchases: num
 
 function usePtBalance(shopId: string, date: string) {
   return useQuery<PtBalance>({
-    queryKey: ["pt", "balance", shopId, date], enabled: !!shopId && !!date, refetchInterval: 15_000,
+    queryKey: ["pt", "balance", shopId, date], enabled: !!shopId && !!date, refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await sb.rpc("pt_balance", { _shop: shopId, _date: date });
       if (error) throw error;
@@ -799,7 +799,7 @@ function usePtShare() {
 /** Shared shop+date Final Verification state (mirror of pm_day_verification). */
 function usePtDayVerification(shop?: string, date?: string) {
   return useQuery<any>({
-    queryKey: ["pt", "day-verify", shop, date], enabled: !!shop && !!date, refetchInterval: 15_000,
+    queryKey: ["pt", "day-verify", shop, date], enabled: !!shop && !!date, refetchInterval: 60_000,
     queryFn: async () => { const { data, error } = await sb.rpc("pt_day_verification", { _shop: shop, _date: date }); if (error) throw error; return data; },
   });
 }
@@ -1135,11 +1135,11 @@ function CompaniesTab() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" collisionPadding={8} className="w-48">
             <DropdownMenuItem onSelect={() => setImportOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import / Export</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => exportSuppliers(companies as any, "xlsx")}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => import("@/components/purchase-tax/supplier-import").then((m) => m.exportSuppliers(companies as any, "xlsx"))}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <Button onClick={() => setAddOpen(true)} aria-label="Add supplier" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>
-        <SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+        {importOpen && <Suspense fallback={null}><SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} /></Suspense>}
         {addOpen && <SupplierFormDialog value="new" onClose={() => setAddOpen(false)} />}
       </>}
       renderDialog={(v, close, open) => (

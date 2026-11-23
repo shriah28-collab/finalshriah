@@ -1,6 +1,6 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkingDate } from "@/hooks/use-working-date";
@@ -24,7 +24,7 @@ import { SAR } from "@/lib/format";
 import {
   Building2, Plus, TrendingDown, TrendingUp, Wallet, Trash2, Pencil, Paperclip, PiggyBank, FileText,
 } from "lucide-react";
-import { CompanyTransactionsExportDialog } from "@/components/company-transactions-export-dialog";
+const CompanyTransactionsExportDialog = lazy(() => import("@/components/company-transactions-export-dialog").then((m) => ({ default: m.CompanyTransactionsExportDialog })));
 import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { softDelete } from "@/lib/soft-delete";
@@ -425,7 +425,7 @@ function CompanyTransactionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <CompanyTransactionsExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+      {exportOpen && <Suspense fallback={null}><CompanyTransactionsExportDialog open={exportOpen} onOpenChange={setExportOpen} /></Suspense>}
     </div>
   );
 }
