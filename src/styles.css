@@ -668,7 +668,7 @@ html[data-ui="v2"] tbody tr { border-color: color-mix(in oklab, var(--border) 70
 @media (max-width: 639px) {
   html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side]) {
     left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important;
-    transform: none !important; translate: none !important;
+    transform: none !important; translate: 0 0 !important; --tw-translate-x: 0px !important; --tw-translate-y: 0px !important;
     width: 100% !important; max-width: 100% !important;
     max-height: 92dvh; overflow-y: auto;
     border-radius: 1.75rem 1.75rem 0 0 !important;
