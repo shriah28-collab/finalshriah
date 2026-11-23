@@ -804,3 +804,6 @@ html[data-ui="v2"] header .ms-auto button:hover { background: color-mix(in oklab
 /* Sheet/dialog inner bars follow the popup surface (no colour bands) */
 html[data-ui="v2"] [role="dialog"] [class*="bg-background"] { background-color: color-mix(in oklab, var(--popover) 96%, transparent); }
 html[data-ui="v2"] [role="dialog"].bg-background { background-color: var(--popover); }
+
+/* Popups: no heavy focus outline on the container itself */
+html[data-ui="v2"] [role="dialog"]:focus, html[data-ui="v2"] [role="dialog"]:focus-visible, html[data-ui="v2"] [role="alertdialog"]:focus-visible { outline: none; }
