@@ -22,6 +22,9 @@ type Props = {
  * Place it in the top-right of summary cards or next to field labels.
  */
 export function InfoButton({ metric, info, size = "sm", className, ariaLabel }: Props) {
+  // ⓘ info buttons are switched off app-wide (removed from the UI by request).
+  return null;
+  // eslint-disable-next-line no-unreachable
   const data: MetricInfo | undefined =
     info ?? (metric ? METRIC_INFO[metric as string] : undefined);
   if (!data) return null;

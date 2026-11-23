@@ -33,6 +33,9 @@ export function openFeatureHint(id: string) { const h = resolveHint(id); if (h) 
 type Props = { id: string; className?: string };
 
 export function FeatureHint({ id, className }: Props) {
+  // Hint "?" buttons are switched off app-wide (removed from the UI by request).
+  return null;
+  // eslint-disable-next-line no-unreachable
   const data = resolveHint(id);
   if (!data) return null;
   const stop = (e: React.SyntheticEvent) => { e.stopPropagation(); };

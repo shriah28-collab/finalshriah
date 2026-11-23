@@ -1398,7 +1398,7 @@ function ShopPage() {
                   <TooltipProvider delayDuration={100}>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button type="button" className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary">
+                        <button type="button" className="hidden">
                           <Info className="h-3.5 w-3.5" />
                         </button>
                       </TooltipTrigger>

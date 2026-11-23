@@ -269,7 +269,7 @@ function InfoChip({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className="flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="hidden"
       aria-label="More info"
     >
       <Info className="h-3 w-3" />

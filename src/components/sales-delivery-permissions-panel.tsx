@@ -86,7 +86,7 @@ export function SalesDeliveryPermissionsPanel() {
               <Popover>
                 <PopoverTrigger asChild>
                   <Button type="button" variant="ghost" size="icon" aria-label={`About ${title}`}
-                    className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground">
+                    className="hidden">
                     <Info className="h-4 w-4" />
                   </Button>
                 </PopoverTrigger>

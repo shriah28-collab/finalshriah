@@ -466,7 +466,7 @@ function KpiCard({
                 <button
                   type="button"
                   aria-label={`How ${label} is calculated`}
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+                  className="hidden"
                 >
                   <Info className="h-3.5 w-3.5" />
                 </button>
@@ -542,7 +542,7 @@ function ShopSummaryCard({
             <button
               type="button"
               aria-label="How this is calculated"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="hidden"
             >
               <Info className="h-4 w-4" />
             </button>

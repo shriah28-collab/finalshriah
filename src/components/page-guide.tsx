@@ -89,6 +89,9 @@ export function PageGuideButton({ className }: { className?: string }) {
       .filter(s => s.entries.length);
   }, [guide, q]);
 
+  // Header Feature Guide button is switched off app-wide (removed from the UI by request).
+  return null;
+  // eslint-disable-next-line no-unreachable
   if (!guide) return null;
   const searching = !!q.trim();
   return (
