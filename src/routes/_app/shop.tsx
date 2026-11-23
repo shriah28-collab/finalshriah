@@ -54,6 +54,8 @@ import {
   downloadShopReportImage, shareShopReportWhatsApp, totalsOf,
   type ShopReportInput, type ShopReportRow,
 } from "@/components/shop-report-share";
+const EntryDetail = lazy(() => import("@/components/shop/entry-detail").then((m) => ({ default: m.EntryDetail })));
+const ScanDetailDialog = lazy(() => import("@/components/shop/scan-detail-dialog").then((m) => ({ default: m.ScanDetailDialog })));
 const ShopImportDialog = lazy(() => import("@/components/shop-import-dialog").then((m) => ({ default: m.ShopImportDialog })));
 import { InfoButton } from "@/components/info-button";
 import { sendAuditEmail } from "@/lib/audit-email";
@@ -1411,7 +1413,7 @@ function ShopPage() {
         )}
       </Card>
 
-      {detail && (
+      {detail && (<Suspense fallback={null}>
         <EntryDetail
           entry={detail}
           shops={shops}
@@ -1424,14 +1426,14 @@ function ShopPage() {
           canDelete={canEntry(detail, "delete")}
           canShare={canEntry(detail, "share")}
         />
-      )}
+      </Suspense>)}
 
-      <ScanDetailDialog
+      {scanViewer && <Suspense fallback={null}><ScanDetailDialog
         open={!!scanViewer}
         scanId={scanViewer?.scanId}
         live={scanViewer?.live}
         onClose={() => setScanViewer(null)}
-      />
+      /></Suspense>}
 
       {/* Premium Floating Action Button + Quick Actions */}
       <ShopFab
@@ -1946,84 +1948,6 @@ function Mini({ label, value, signed = false }: { label: string; value: number; 
   );
 }
 
-const ENTRY_TYPE_META: Record<string, { label: string; color: string; badge: string }> = {
-  sale:     { label: "Sale Entry",     color: "#059669", badge: "Sale Entry" },
-  purchase: { label: "Purchase Entry", color: "#ea580c", badge: "Purchase Entry" },
-  expense:  { label: "Expense Entry",  color: "#dc2626", badge: "Expense Entry" },
-  withdraw: { label: "Withdraw Entry", color: "#2563eb", badge: "Withdraw Entry" },
-};
-
-function shareShopEntryAsImage(entry: any, shopName?: string, cashierName?: string) {
-  const type = String(entry?.entry_type ?? "entry").toLowerCase();
-  const meta = ENTRY_TYPE_META[type] ?? { label: "Entry", color: "#0f172a", badge: "Entry" };
-
-  const amountNum =
-    type === "sale"
-      ? Number(entry?.cash_sale ?? 0) + Number(entry?.bank_sale ?? 0) + Number(entry?.credit_sale ?? 0)
-      : type === "purchase" ? Number(entry?.purchase_amount ?? 0)
-      : type === "expense"  ? Number(entry?.expense_amount ?? 0)
-      : Number(entry?.withdraw_amount ?? 0);
-
-  const amountLabel =
-    type === "sale" ? "Total Sale"
-      : type === "purchase" ? "Purchase Amount"
-      : type === "expense" ? "Expense Amount"
-      : "Withdraw Amount";
-
-  const rows: { label: string; value: string }[] = [];
-  if (entry?.txn_date) rows.push({ label: "Date", value: String(entry.txn_date) });
-  const created = entry?.created_at ? new Date(entry.created_at) : null;
-  if (created && !isNaN(created.getTime())) {
-    rows.push({ label: "Time", value: created.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
-  }
-
-  // Sale-specific breakdown + Difference highlight (Total Sale − POS Sale)
-  let highlight: { label: string; amount: string; tone: "positive" | "negative" | "neutral" } | undefined;
-  if (type === "sale") {
-    const cash = Number(entry?.cash_sale ?? 0);
-    const bank = Number(entry?.bank_sale ?? 0);
-    const credit = Number(entry?.credit_sale ?? 0);
-    const dueReceivable = Number(entry?.due_receivable ?? 0);
-    const pos = Number(entry?.pos_sale ?? 0);
-    const totalSale = cash + bank + credit - dueReceivable;
-    rows.push({ label: "Cash Sale",   value: SAR(cash) });
-    rows.push({ label: "Bank Sale",   value: SAR(bank) });
-    rows.push({ label: "POS Sale",    value: SAR(pos) });
-    rows.push({ label: "Credit Sale", value: SAR(credit) });
-    const diff = totalSale - pos;
-    const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
-    highlight = {
-      label: "Plus / Minus (Total Sale − POS Sale)",
-      amount: `${sign}${SAR(Math.abs(diff))}`,
-      tone: diff > 0.001 ? "positive" : diff < -0.001 ? "negative" : "neutral",
-    };
-  }
-  if (entry?.attachment_url) rows.push({ label: "Attachment", value: "Yes" });
-
-  const dateStr = entry?.txn_date
-    ? new Date(entry.txn_date).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })
-    : new Date().toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
-
-  const accountantName = "AhsAN";
-  const subtitle = [shopName, `Accountant: ${accountantName}`].filter(Boolean).join(" • ");
-
-  void shareToWhatsApp({
-    title: "ShRiAh Group",
-    subtitle: subtitle || meta.label,
-    subtitleSecondary: meta.label,
-    amount: SAR(amountNum),
-    amountLabel,
-    date: dateStr,
-    badge: meta.badge,
-    accentColor: meta.color,
-    rows,
-    highlight,
-    notes: entry?.notes ?? null,
-    brand: `Accountant: ${accountantName}`,
-    footerNote: "Shop Entry By ShRiAh Group",
-    caption: "Shop Entry By ShRiAh Group",
-  });
-}
 
 const ShopSummaryCard = memo(function ShopSummaryCard({
   summary,
@@ -2235,196 +2159,6 @@ const ShopEntryRow = memo(function ShopEntryRow({
   );
 });
 
-function EntryDetail({
-  entry, shops, cashiers, onClose, onEdit, onDelete, onViewScan, canEdit = true, canDelete = true, canShare = true,
-}: {
-  entry: any | null;
-  shops: Shop[];
-  cashiers: Cashier[];
-  onClose: () => void;
-  onEdit: (e: any) => void;
-  onDelete: (id: string) => void;
-  canEdit?: boolean;
-  canDelete?: boolean;
-  canShare?: boolean;
-  onViewScan: (scanId: string) => void;
-}) {
-  const [fullscreen, setFullscreen] = useState(false);
-  const url: string | null = useSignedAttachmentUrl(entry?.attachment_url ?? null);
-  const entryId = typeof entry?.id === "string" && entry.id.length > 0 ? entry.id : null;
-  const entryType = typeof entry?.entry_type === "string" ? entry.entry_type : "entry";
-  const hasEntry = !!entry && !!entryId;
-
-  useEffect(() => {
-    setFullscreen(false);
-  }, [entryId]);
-
-  if (!entry) return null;
-  const shop = shops.find((s) => s.id === entry?.shop_id);
-  const cashier = cashiers.find((c) => c.id === entry?.cashier_id);
-  const isImg = url ? /\.(png|jpe?g|webp|gif|svg)($|\?)/i.test(url) : false;
-  const isPdf = url ? /\.pdf($|\?)/i.test(url) : false;
-  const totalSale = Number(entry?.cash_sale ?? 0) + Number(entry?.bank_sale ?? 0) + Number(entry?.credit_sale ?? 0) - Number(entry?.due_receivable ?? 0);
-
-  const syncedCash =
-    entryType === "sale" ? Number(entry?.cash_sale ?? 0) + Number(entry?.bank_sale ?? 0)
-      : entryType === "purchase" ? -Number(entry?.purchase_amount ?? 0)
-      : entryType === "expense" ? -Number(entry?.expense_amount ?? 0)
-      : Number(entry?.withdraw_amount ?? 0);
-
-  return (
-    <Dialog open={!!entry} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="capitalize">{entryType} entry</DialogTitle>
-        </DialogHeader>
-        {!hasEntry ? (
-          <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-            Entry details unavailable
-          </div>
-        ) : (
-        <div className="space-y-3 text-sm">
-          <Row k="Date" v={entry?.txn_date ?? "—"} />
-          <Row k="Shop" v={shop?.name ?? "—"} />
-          <Row k="Cashier" v={cashier?.name ?? "—"} />
-          {entryType === "sale" && (
-            <>
-              <Row k="POS Sale" v={<SARAmount value={entry?.pos_sale ?? 0} size="sm" />} />
-              <Row k="Total Sale" v={<SARAmount value={totalSale} size="sm" />} />
-              <Row k="Cash Sale" v={<SARAmount value={entry?.cash_sale ?? 0} size="sm" />} />
-              <Row k="Bank Sale" v={<SARAmount value={entry?.bank_sale ?? 0} size="sm" />} />
-              <Row k="Credit Sale" v={<SARAmount value={entry?.credit_sale ?? 0} size="sm" />} />
-              <Row k="Plus / Minus" v={<SARAmount value={entry?.difference ?? 0} size="sm" showSign />} />
-            </>
-          )}
-          {entryType === "purchase" && (
-            <>
-              <Row k="Purchase Amount" v={<SARAmount value={entry?.purchase_amount ?? 0} size="sm" />} />
-              {entry.ocr_scan_id && (() => {
-                const edited =
-                  entry.ocr_original_amount != null &&
-                  Math.abs(Number(entry.purchase_amount) - Number(entry.ocr_original_amount)) > 0.001;
-                const low = entry.ocr_confidence === "low";
-                return (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-muted/40 p-2">
-                    {edited ? (
-                      <Badge className="gap-1 bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" /> Modified from OCR
-                      </Badge>
-                    ) : low ? (
-                      <Badge className="gap-1 bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" /> Low Confidence
-                      </Badge>
-                    ) : (
-                      <Badge className="gap-1 bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" /> OCR Verified
-                      </Badge>
-                    )}
-                    {edited && entry.ocr_original_amount != null && (
-                      <span className="text-[11px] text-muted-foreground">
-                        OCR: <SARAmount value={Number(entry.ocr_original_amount)} size="sm" />
-                      </span>
-                    )}
-                    <Button
-                      type="button" variant="outline" size="sm" className="ml-auto h-7 px-2 text-xs"
-                      onClick={() => onViewScan(entry.ocr_scan_id)}
-                    >
-                      <Eye className="mr-1 h-3 w-3" /> View Scan
-                    </Button>
-                  </div>
-                );
-              })()}
-            </>
-          )}
-          {entryType === "expense" && (
-            <Row k="Expense Amount" v={<SARAmount value={entry?.expense_amount ?? 0} size="sm" />} />
-          )}
-          {entryType === "withdraw" && (
-            <Row k="Withdraw Amount" v={<SARAmount value={entry?.withdraw_amount ?? 0} size="sm" />} />
-          )}
-          {entry.notes && <Row k="Notes" v={entry.notes} />}
-
-          <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-xs">
-              <p className="font-semibold text-primary">Synced to Transactions</p>
-            <p className="mt-1 text-muted-foreground">
-              {entryType === "sale" && "Cash sale → Cash In · Bank sale → Bank balance · Credit → no cash effect"}
-              {entryType === "purchase" && "Recorded as Warehouse Purchase (Cash Out)"}
-              {entryType === "expense" && "Recorded as Shop Expense (Cash Out)"}
-              {entryType === "withdraw" && "Recorded as Bank Withdraw (adds to Cash in Hand)"}
-            </p>
-            {syncedCash !== 0 && (
-              <p className="mt-1">
-                Cash effect: <SARAmount value={syncedCash} size="sm" showSign />
-              </p>
-            )}
-          </div>
-
-          {url && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Attachment</span>
-                <button onClick={() => setFullscreen(true)} className="text-xs text-primary hover:underline">
-                  <Maximize2 className="mr-1 inline h-3 w-3" /> Fullscreen
-                </button>
-              </div>
-              {isImg ? (
-                <img loading="lazy" decoding="async" src={url} alt="" className="max-h-64 w-full rounded-md object-contain" />
-              ) : isPdf ? (
-                <iframe src={url} className="h-64 w-full rounded-md border border-border" />
-              ) : (
-                <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">
-                  Open attachment
-                </a>
-              )}
-            </div>
-          )}
-        </div>
-        )}
-        <DialogFooter className="gap-2 sm:!justify-between">
-          {entryId ? <EditHistoryButton entityType="shop_entries" entityId={entryId} variant="outline" label="History" /> : <span />}
-          <div className="flex flex-wrap gap-2">
-            {canShare !== false && <Button
-              variant="outline"
-              onClick={() => entry && shareShopEntryAsImage(entry, shop?.name, cashier?.name)}
-              disabled={!hasEntry}
-            >
-              <Share2 className="mr-1 h-4 w-4" /> Share as Image
-            </Button>}
-            {canEdit && <Button variant="outline" onClick={() => entry && onEdit(entry)} disabled={!hasEntry}>
-              <Pencil className="mr-1 h-4 w-4" /> Edit
-            </Button>}
-            {canDelete && <Button variant="destructive" onClick={() => entryId && onDelete(entryId)} disabled={!entryId}>
-              <Trash2 className="mr-1 h-4 w-4" /> Delete
-            </Button>}
-          </div>
-        </DialogFooter>
-
-        {fullscreen && url && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-            <button onClick={() => setFullscreen(false)} className="absolute right-4 top-4 text-white">
-              <X className="h-6 w-6" />
-            </button>
-            {isImg ? (
-              <img loading="lazy" decoding="async" src={url} className="max-h-full max-w-full object-contain" alt="" />
-            ) : (
-              <iframe src={url} className="h-full w-full bg-white" />
-            )}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0">
-      <span className="text-xs uppercase tracking-wider text-muted-foreground">{k}</span>
-      <span className="text-right">{v}</span>
-    </div>
-  );
-}
-
 function ScanBtn({
   icon: Icon, label, onClick,
 }: { icon: React.ElementType; label: string; onClick: () => void }) {
@@ -2439,125 +2173,6 @@ function ScanBtn({
     </button>
   );
 }
-
-function ScanDetailDialog({
-  open, scanId, live, onClose,
-}: {
-  open: boolean;
-  scanId?: string;
-  live?: (OcrResult & { file_url?: string | null });
-  onClose: () => void;
-}) {
-  const [loaded, setLoaded] = useState<any | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!open) { setLoaded(null); return; }
-    if (live) return;
-    if (!scanId) return;
-    setLoading(true);
-    (supabase as any)
-      .from("ai_scans")
-      .select("id, created_at, file_url, file_type, raw_text, extracted, status")
-      .eq("id", scanId)
-      .maybeSingle()
-      .then((r: any) => { setLoaded(r.data ?? null); setLoading(false); });
-  }, [open, scanId, live]);
-
-  const ex: OcrResult = (live ?? loaded?.extracted ?? {}) as OcrResult;
-  const fileUrl: string | null = live?.file_url ?? loaded?.file_url ?? null;
-  const fileType: string | null = loaded?.file_type ?? null;
-  const isImg = fileUrl ? /\.(png|jpe?g|webp|gif)($|\?)/i.test(fileUrl) || (fileType?.startsWith("image/") ?? false) : false;
-  const isPdf = fileUrl ? /\.pdf($|\?)/i.test(fileUrl) || fileType === "application/pdf" : false;
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ScanLine className="h-4 w-4 text-primary" /> OCR Scan Details
-          </DialogTitle>
-        </DialogHeader>
-        {loading ? (
-          <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {fileUrl && (
-              <div className="overflow-hidden rounded-xl border border-border bg-muted/40">
-                {isImg ? (
-                  <img loading="lazy" decoding="async" src={fileUrl} alt="" className="max-h-72 w-full object-contain" />
-                ) : isPdf ? (
-                  <iframe src={fileUrl} className="h-72 w-full" />
-                ) : (
-                  <a href={fileUrl} target="_blank" rel="noreferrer" className="block p-3 text-sm text-primary">
-                    Open file
-                  </a>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <ScanStat label="Cash Buy" value={ex.cash_buy_total ?? 0} />
-              <ScanStat label="Due Buy" value={ex.due_buy_total ?? 0} />
-              <ScanStat label="Cost" value={ex.cost ?? 0} />
-              <ScanStat label="Grand Total" value={ex.grand_total ?? 0} highlight />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {ex.date && <Badge variant="outline">Date: {ex.date}</Badge>}
-              <Badge variant="outline">Confidence: {ex.confidence ?? "—"}</Badge>
-              {loaded?.created_at && (
-                <Badge variant="outline">Scanned: {new Date(loaded.created_at).toLocaleString()}</Badge>
-              )}
-            </div>
-
-            {!!ex.rows?.length && (
-              <div className="rounded-xl border border-border p-2">
-                <p className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Line items
-                </p>
-                <div className="space-y-1.5">
-                  {ex.rows.map((r, i) => (
-                    <div key={i} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-sm">
-                      <span className="truncate pr-3">{r.description}</span>
-                      <SARAmount value={r.amount} size="sm" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {ex.raw_text && (
-              <details className="rounded-xl border border-border p-3">
-                <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-                  Raw OCR text
-                </summary>
-                <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                  {ex.raw_text}
-                </pre>
-              </details>
-            )}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ScanStat({ label, value, highlight = false }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <div className={cn(
-      "rounded-xl border p-3",
-      highlight ? "border-primary/30 bg-primary/5" : "border-border bg-muted/30",
-    )}>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-      <div className="mt-1"><SARAmount value={value} size="md" /></div>
-    </div>
-  );
-}
-
 
 // ============================================================
 // Premium Floating Action Button + Quick Action Speed Dial
