@@ -666,7 +666,7 @@ html[data-ui="v2"] tbody tr { border-color: color-mix(in oklab, var(--border) 70
 
 /* Dialogs on phones → bottom sheets */
 @media (max-width: 639px) {
-  html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side]) {
+  html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side]):not(.inset-y-0):not(.top-0) {
     left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important;
     transform: none !important; translate: 0 0 !important; --tw-translate-x: 0px !important; --tw-translate-y: 0px !important;
     width: 100% !important; max-width: 100% !important;
@@ -674,7 +674,7 @@ html[data-ui="v2"] tbody tr { border-color: color-mix(in oklab, var(--border) 70
     border-radius: 1.75rem 1.75rem 0 0 !important;
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
-  html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side]):not(.bottom-0)::before {
+  html[data-ui="v2"] [role="dialog"][data-state="open"]:not([data-side]):not(.inset-y-0):not(.top-0):not(.bottom-0)::before {
     content: ""; display: block; width: 2.5rem; height: 4px; border-radius: 999px;
     background: color-mix(in oklab, var(--foreground) 18%, transparent); margin: 0 auto 0.75rem;
   }
