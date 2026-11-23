@@ -27,16 +27,27 @@ export const getStorageUsage = createServerFn({ method: "POST" })
     };
   });
 
-/** Backup: history of runs + stored files. */
+/** Backup: history of runs + where the files are (Google Drive when connected, otherwise Supabase). */
 export const getBackupStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const admin = await assertAdmin(context.userId);
     const runs = await admin.from("backup_runs").select("id,run_at,status,file_name,bytes,tables_count,rows_count,error").order("run_at", { ascending: false }).limit(15);
     const files = await admin.storage.from(BUCKET).list("", { limit: 100, sortBy: { column: "created_at", order: "desc" } });
+    const { driveConfigured, ensureFolder, listFiles } = await import("./gdrive.server");
+    const env = { GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET, GDRIVE_REFRESH_TOKEN: process.env.GDRIVE_REFRESH_TOKEN };
+    const drive: { configured: boolean; folderUrl: string | null; error: string | null; files: { id: string; name: string; bytes: number; created_at: string; url: string | null }[] } = { configured: driveConfigured(env), folderUrl: null, error: null, files: [] };
+    if (drive.configured) {
+      try {
+        const folder = await ensureFolder(env);
+        drive.folderUrl = `https://drive.google.com/drive/folders/${folder}`;
+        drive.files = (await listFiles(env, folder)).slice(0, 60).map((f) => ({ id: f.id, name: f.name, bytes: f.size, created_at: f.createdTime, url: f.webViewLink ?? null }));
+      } catch (e: any) { drive.error = String(e?.message ?? e); }
+    }
     return {
       runs: (runs.data ?? []) as any[],
       files: ((files.data ?? []) as any[]).filter((f) => f.name?.endsWith(".json.gz")).map((f) => ({ name: f.name as string, bytes: Number(f.metadata?.size ?? 0), created_at: String(f.created_at ?? "") })),
+      drive,
     };
   });
 
@@ -47,7 +58,7 @@ export const createBackupNow = createServerFn({ method: "POST" })
     await assertAdmin(context.userId, true);
     const { runBackup } = await import("./backup.server");
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const res = await runBackup({ SUPABASE_URL: process.env.SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY! }, { fileName: `manual-${stamp}.json.gz` });
+    const res = await runBackup({ SUPABASE_URL: process.env.SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY!, GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET, GDRIVE_REFRESH_TOKEN: process.env.GDRIVE_REFRESH_TOKEN }, { fileName: `manual-${stamp}.json.gz` });
     return res;
   });
 

@@ -1,6 +1,8 @@
-// Daily database backup: dumps every public table (+ login accounts list) into one gzip JSON file
-// stored in the private Supabase Storage bucket "db-backups". Keeps the last 30 days.
-type BackupEnv = { SUPABASE_URL: string; SUPABASE_SERVICE_ROLE_KEY: string };
+// Database backup: dumps every public table (+ login accounts list) into one gzip JSON file.
+// Goes to Google Drive when connected (see gdrive.server.ts), otherwise to the private Supabase bucket "db-backups".
+import { driveConfigured, ensureFolder, uploadFile, listFiles, deleteFile, backupsToDelete, type DriveEnv } from "./gdrive.server";
+
+type BackupEnv = { SUPABASE_URL: string; SUPABASE_SERVICE_ROLE_KEY: string } & DriveEnv;
 
 const BUCKET = "db-backups";
 const KEEP_DAYS = 30;
@@ -19,49 +21,64 @@ export async function runBackup(env: BackupEnv, opts: { fileName?: string } = {}
   const logRun = (row: Record<string, unknown>) =>
     fetch(`${base}/rest/v1/backup_runs`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify(row) }).catch(() => {});
 
-  const stamp = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const stamp = now.toISOString().slice(0, 16).replace(":", "-"); // 2026-11-23T06-00
   const fileName = opts.fileName ?? `backup-${stamp}.json.gz`;
+  const useDrive = driveConfigured(env);
   try {
     if (!key) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY in scheduled environment");
-    const list = (await rpc("backup_table_list", {})) as { table_name: string; row_count: number }[];
-    const data: Record<string, unknown> = {};
-    let rows = 0;
-    for (const t of list) {
-      if (!t.row_count) continue;
-      const all: unknown[] = [];
-      for (let off = 0; off < t.row_count; off += PAGE) {
-        const page = (await rpc("backup_page", { _table: t.table_name, _offset: off, _limit: PAGE })) as unknown[];
-        all.push(...page);
+
+    // One request for every table; falls back to table-by-table paging if the data ever gets too big for one call.
+    let data: Record<string, unknown>;
+    try {
+      data = (await rpc("backup_snapshot", {})) as Record<string, unknown>;
+    } catch {
+      data = {};
+      const list = (await rpc("backup_table_list", {})) as { table_name: string; row_count: number }[];
+      for (const t of list) {
+        if (!t.row_count || t.table_name.startsWith("_")) continue;
+        const all: unknown[] = [];
+        for (let off = 0; off < t.row_count; off += PAGE) {
+          all.push(...((await rpc("backup_page", { _table: t.table_name, _offset: off, _limit: PAGE })) as unknown[]));
+        }
+        data[t.table_name] = all;
       }
-      data[t.table_name] = all;
-      rows += all.length;
     }
+    let rows = 0;
+    for (const v of Object.values(data)) rows += Array.isArray(v) ? v.length : 0;
     data["__auth_users"] = await rpc("backup_auth_users", {});
-    const json = JSON.stringify({ created_at: new Date().toISOString(), tables: data });
+    const json = JSON.stringify({ created_at: now.toISOString(), tables: data });
     const gz = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
 
-    const up = await fetch(`${base}/storage/v1/object/${BUCKET}/${fileName}`, {
-      method: "POST",
-      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/gzip", "x-upsert": "true" },
-      body: gz,
-    });
-    if (!up.ok) throw new Error(`upload failed: ${up.status} ${await up.text()}`);
-
-    // retention
-    const lr = await fetch(`${base}/storage/v1/object/list/${BUCKET}`, {
-      method: "POST", headers: h, body: JSON.stringify({ prefix: "", limit: 1000, sortBy: { column: "name", order: "asc" } }),
-    });
-    if (lr.ok) {
-      const cutoff = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString().slice(0, 10);
-      const old = ((await lr.json()) as { name: string }[])
-        .map((o) => o.name)
-        .filter((n) => /^backup-\d{4}-\d{2}-\d{2}\.json\.gz$/.test(n) && n.slice(7, 17) < cutoff);
-      if (old.length) {
-        await fetch(`${base}/storage/v1/object/${BUCKET}`, { method: "DELETE", headers: h, body: JSON.stringify({ prefixes: old }) });
+    if (useDrive) {
+      // Google Drive (preferred). Old files are removed by the retention rule.
+      const folder = await ensureFolder(env);
+      await uploadFile(env, folder, fileName, gz);
+      try {
+        const doomed = backupsToDelete(await listFiles(env, folder));
+        for (const f of doomed.slice(0, 20)) await deleteFile(env, f.id);
+      } catch (err) { console.warn("[backup] retention failed", err); }
+    } else {
+      // Fallback until Google Drive is connected: private Supabase Storage bucket, last 30 days.
+      const up = await fetch(`${base}/storage/v1/object/${BUCKET}/${fileName}`, {
+        method: "POST",
+        headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/gzip", "x-upsert": "true" },
+        body: gz,
+      });
+      if (!up.ok) throw new Error(`upload failed: ${up.status} ${await up.text()}`);
+      const lr = await fetch(`${base}/storage/v1/object/list/${BUCKET}`, {
+        method: "POST", headers: h, body: JSON.stringify({ prefix: "", limit: 1000, sortBy: { column: "name", order: "asc" } }),
+      });
+      if (lr.ok) {
+        const cutoff = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString().slice(0, 10);
+        const old = ((await lr.json()) as { name: string }[])
+          .map((o) => o.name)
+          .filter((n) => /^backup-\d{4}-\d{2}-\d{2}/.test(n) && n.slice(7, 17) < cutoff);
+        if (old.length) await fetch(`${base}/storage/v1/object/${BUCKET}`, { method: "DELETE", headers: h, body: JSON.stringify({ prefixes: old }) });
       }
     }
-    await logRun({ status: "ok", file_name: fileName, bytes: gz.byteLength, tables_count: Object.keys(data).length, rows_count: rows });
-    return { ok: true, fileName, bytes: gz.byteLength, tables: Object.keys(data).length, rows };
+    await logRun({ status: "ok", file_name: `${useDrive ? "[Drive] " : ""}${fileName}`, bytes: gz.byteLength, tables_count: Object.keys(data).length, rows_count: rows });
+    return { ok: true, fileName, bytes: gz.byteLength, tables: Object.keys(data).length, rows, destination: useDrive ? "drive" : "supabase" };
   } catch (e: any) {
     await logRun({ status: "failed", file_name: fileName, error: String(e?.message ?? e).slice(0, 500) });
     throw e;

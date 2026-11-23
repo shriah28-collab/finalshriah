@@ -6,7 +6,8 @@
   "main": "src/server.ts",
   // Public (non-secret) values. Kept here so every deploy restores them.
   // Secrets (SUPABASE_SERVICE_ROLE_KEY, GOOGLE_SERVICE_ACCOUNT_JSON, Gmail and Firebase keys) stay in the Cloudflare dashboard.
-  // Automatic backup is OFF for now. To turn on later: add "triggers": { "crons": ["0 21 * * *"] } (00:00 Riyadh).
+  // Automatic backup every 12 hours (03:00 and 15:00 Riyadh time).
+  "triggers": { "crons": ["0 0,12 * * *"] },
   // Free Cloudflare Workers AI (used for name translation when no ANTHROPIC_API_KEY secret is set).
   "ai": { "binding": "AI" },
   "vars": {

@@ -67,10 +67,13 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 }
 
 export default {
-  // Cloudflare cron trigger (see wrangler.jsonc): daily database backup.
+  // Cloudflare cron trigger (see wrangler.jsonc): database backup every 12 hours.
   async scheduled(_event: unknown, env: any, ctx: any) {
     const { runBackup, runCleanup } = await import("./lib/backup.server");
-    const e = { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY };
+    const e = {
+      SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+      GOOGLE_OAUTH_CLIENT_ID: env.GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET: env.GOOGLE_OAUTH_CLIENT_SECRET, GDRIVE_REFRESH_TOKEN: env.GDRIVE_REFRESH_TOKEN,
+    };
     // Backup first; housekeeping only runs after the backup succeeded.
     const job = runBackup(e)
       .then(() => runCleanup(e))

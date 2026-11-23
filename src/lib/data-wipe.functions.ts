@@ -68,7 +68,7 @@ export const wipeBusinessData = createServerFn({ method: "POST" })
       try {
         const { runBackup } = await import("./backup.server");
         const fileName = `before-delete-${new Date().toISOString().replace(/[:.]/g, "-")}.json.gz`;
-        await runBackup({ SUPABASE_URL: process.env.SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY! }, { fileName });
+        await runBackup({ SUPABASE_URL: process.env.SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY!, GOOGLE_OAUTH_CLIENT_ID: process.env.GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET, GDRIVE_REFRESH_TOKEN: process.env.GDRIVE_REFRESH_TOKEN }, { fileName });
         safetyCopy = fileName;
       } catch (e: any) {
         throw new Error(`Safety copy failed, nothing was deleted: ${e?.message ?? e}. You can tick "Skip safety copy" if you do not need one.`);
