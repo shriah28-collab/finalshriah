@@ -932,3 +932,14 @@ html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full 
 html[data-ui="v2"] .sc-full .sc-name > span.truncate { flex: 1 1 0; align-self: center !important; }
 html[data-ui="v2"] .shop-card.sc-full { align-items: center !important; }
 html[data-ui="v2"] .shop-summary { gap: 0 !important; row-gap: 0 !important; }
+
+/* Entry detail popups: centered card on phones (tap outside to close) */
+@media (max-width: 639px) {
+  html[data-ui="v2"] [role="dialog"][data-state="open"].entry-popup {
+    left: 50% !important; right: auto !important; top: 50% !important; bottom: auto !important;
+    translate: -50% -50% !important; transform: none !important; --tw-translate-x: 0px !important; --tw-translate-y: 0px !important;
+    width: calc(100% - 1.5rem) !important; max-width: 26rem !important;
+    max-height: 82dvh; border-radius: 1.5rem !important; padding-bottom: 1.25rem;
+  }
+  html[data-ui="v2"] [role="dialog"][data-state="open"].entry-popup::before { display: none; }
+}

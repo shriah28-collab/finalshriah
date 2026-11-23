@@ -227,7 +227,7 @@ export function EntryDetail({
 
   return (
     <Dialog open={!!entry} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="entry-popup max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="capitalize">{entryType} entry</DialogTitle>
         </DialogHeader>

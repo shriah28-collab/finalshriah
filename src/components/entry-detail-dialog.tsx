@@ -127,7 +127,7 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md gap-0 p-0">
+      <DialogContent className="entry-popup max-w-md gap-0 p-0">
         <ModalHeader
           icon={isSale ? Receipt : Wallet}
           tone={isSale ? "success" : "danger"}
