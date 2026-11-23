@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Integrates an overlay (dialog / sheet / drawer / fullscreen viewer) with the
@@ -23,6 +23,9 @@ type Entry = { id: number; close: () => void; fromPop: boolean };
 const stack: Entry[] = [];
 let initialized = false;
 let suppressNextPop = false;
+// Sentinel entries whose overlay was closed programmatically while newer history
+// entries sat above them. They cannot be removed, so Back auto-skips over them.
+const dead = new Set<number>();
 
 function ensureInit() {
   if (initialized || typeof window === "undefined") return;
@@ -39,6 +42,17 @@ function ensureInit() {
         top.close();
       } catch {
         /* ignore */
+      }
+    }
+    // Landed on a leftover sentinel of an already-closed overlay: skip it so a
+    // single Back press always does exactly one visible step.
+    const st = window.history.state as { __overlayId?: number } | null;
+    if (st && typeof st.__overlayId === "number" && dead.has(st.__overlayId)) {
+      suppressNextPop = true;
+      try {
+        window.history.back();
+      } catch {
+        suppressNextPop = false;
       }
     }
   });
@@ -90,9 +104,36 @@ export function useBackClose(open?: boolean, onOpenChange?: (o: boolean) => void
               suppressNextPop = false;
               /* ignore */
             }
+          } else {
+            dead.add(id);
           }
         }, 0);
       }
     };
   }, [open]);
+}
+
+/**
+ * Like useBackClose, but also works for uncontrolled Radix roots
+ * (open / defaultOpen / onOpenChange): returns controlled props to spread.
+ */
+export function useBackCloseControl(props: {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const { open: openProp, defaultOpen, onOpenChange: onChangeProp } = props;
+  const [inner, setInner] = useState(!!defaultOpen);
+  const controlled = openProp !== undefined;
+  const open = controlled ? !!openProp : inner;
+  const onOpenChange = useCallback(
+    (o: boolean) => {
+      if (!controlled) setInner(o);
+      onChangeProp?.(o);
+    },
+    [controlled, onChangeProp],
+  );
+  // A controlled root without a change handler cannot be closed by us.
+  useBackClose(open, controlled && !onChangeProp ? undefined : onOpenChange);
+  return { open, onOpenChange };
 }

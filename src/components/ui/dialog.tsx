@@ -5,15 +5,16 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { useBackClose } from "@/hooks/use-back-close";
+import { useBackCloseControl } from "@/hooks/use-back-close";
 
 const Dialog = ({
   open,
+  defaultOpen,
   onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) => {
-  useBackClose(open, onOpenChange);
-  return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+  const bc = useBackCloseControl({ open, defaultOpen, onOpenChange });
+  return <DialogPrimitive.Root open={bc.open} onOpenChange={bc.onOpenChange} {...props} />;
 };
 
 const DialogTrigger = DialogPrimitive.Trigger;

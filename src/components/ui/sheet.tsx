@@ -6,15 +6,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { useBackClose } from "@/hooks/use-back-close";
+import { useBackCloseControl } from "@/hooks/use-back-close";
 
 const Sheet = ({
   open,
+  defaultOpen,
   onOpenChange,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Root>) => {
-  useBackClose(open, onOpenChange);
-  return <SheetPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+  const bc = useBackCloseControl({ open, defaultOpen, onOpenChange });
+  return <SheetPrimitive.Root open={bc.open} onOpenChange={bc.onOpenChange} {...props} />;
 };
 
 const SheetTrigger = SheetPrimitive.Trigger;

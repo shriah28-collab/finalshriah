@@ -2,8 +2,17 @@ import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 
 import { cn } from "@/lib/utils";
+import { useBackCloseControl } from "@/hooks/use-back-close";
 
-const Popover = PopoverPrimitive.Root;
+const Popover = ({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Root>) => {
+  const bc = useBackCloseControl({ open, defaultOpen, onOpenChange });
+  return <PopoverPrimitive.Root open={bc.open} onOpenChange={bc.onOpenChange} {...props} />;
+};
 
 const PopoverTrigger = PopoverPrimitive.Trigger;
 

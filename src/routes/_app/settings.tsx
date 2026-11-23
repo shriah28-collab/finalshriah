@@ -1,3 +1,4 @@
+import { useBackClose } from '@/hooks/use-back-close';
 import { createFileRoute, Link, useNavigate, useBlocker } from '@tanstack/react-router';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -88,6 +89,8 @@ function SettingsPage() {
     if (dirty && !await confirm({ title: 'Discard unsaved changes?', description: 'Your unsaved preference changes will be lost.', confirmText: 'Discard changes', tone: 'warning', icon: 'warning' })) return;
     setDirty(false); setMobileDetail(false);
   };
+  const isMobileView = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+  useBackClose(mobileDetail && isMobileView, o => { if (!o) void goBack(); });
   const signOut = async () => {
     if (dirty && !await confirm({ title: 'Discard unsaved changes?', description: 'Signing out discards your unsaved preferences.', confirmText: 'Sign out', tone: 'warning', icon: 'warning' })) return;
     await account.signOut(); nav({ to: '/login' });

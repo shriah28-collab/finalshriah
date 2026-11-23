@@ -2,20 +2,21 @@ import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
-import { useBackClose } from "@/hooks/use-back-close";
+import { useBackCloseControl } from "@/hooks/use-back-close";
 
 const Drawer = ({
   shouldScaleBackground = true,
   open,
+  defaultOpen,
   onOpenChange,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) => {
-  useBackClose(open, onOpenChange);
+  const bc = useBackCloseControl({ open, defaultOpen, onOpenChange });
   return (
     <DrawerPrimitive.Root
       shouldScaleBackground={shouldScaleBackground}
-      open={open}
-      onOpenChange={onOpenChange}
+      open={bc.open}
+      onOpenChange={bc.onOpenChange}
       {...props}
     />
   );

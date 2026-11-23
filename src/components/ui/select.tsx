@@ -5,8 +5,17 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useBackCloseControl } from "@/hooks/use-back-close";
 
-const Select = SelectPrimitive.Root;
+const Select = ({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root>) => {
+  const bc = useBackCloseControl({ open, defaultOpen, onOpenChange });
+  return <SelectPrimitive.Root open={bc.open} onOpenChange={bc.onOpenChange} {...props} />;
+};
 
 const SelectGroup = SelectPrimitive.Group;
 

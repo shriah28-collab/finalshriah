@@ -3,15 +3,16 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { useBackClose } from "@/hooks/use-back-close";
+import { useBackCloseControl } from "@/hooks/use-back-close";
 
 const AlertDialog = ({
   open,
+  defaultOpen,
   onOpenChange,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) => {
-  useBackClose(open, onOpenChange);
-  return <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+  const bc = useBackCloseControl({ open, defaultOpen, onOpenChange });
+  return <AlertDialogPrimitive.Root open={bc.open} onOpenChange={bc.onOpenChange} {...props} />;
 };
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
