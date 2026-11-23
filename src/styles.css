@@ -813,3 +813,16 @@ html[data-ui="v2"] [role="dialog"].inset-y-0.left-0 > button.absolute { display:
 
 /* Popovers (notifications, pickers): rounded, clipped, breathing room */
 html[data-ui="v2"] [data-radix-popper-content-wrapper] > [role="dialog"] { border-radius: 1.25rem !important; overflow: hidden; }
+
+/* ---------- NEW UI · mobile readability & touch targets ---------- */
+/* No text below ~10.5px */
+html[data-ui="v2"] [class*="text-[8px]"], html[data-ui="v2"] [class*="text-[8.5px]"], html[data-ui="v2"] [class*="text-[9px]"],
+html[data-ui="v2"] [class*="text-[0.5rem]"], html[data-ui="v2"] [class*="text-[0.55rem]"], html[data-ui="v2"] [class*="text-[0.6rem]"],
+html[data-ui="v2"] .currency-suffix { font-size: 0.7rem; }
+html[data-ui="v2"] [class*="text-[10px]"] { font-size: 0.72rem; }
+html[data-ui="v2"] [class*="text-[11px]"] { font-size: 0.76rem; }
+/* Finger-friendly small controls (fixed/absolute ones keep their own geometry) */
+html[data-ui="v2"] button[class*="rounded-full"]:not([class*="h-"]):not(.fixed):not(.absolute),
+html[data-ui="v2"] button[aria-label^="Working date"] { min-height: 2rem; }
+html[data-ui="v2"] button.h-5:not(.fixed):not(.absolute):not([class*=" w-"]), html[data-ui="v2"] button.h-6:not(.fixed):not(.absolute):not([class*=" w-"]) { min-height: 1.75rem; }
+html[data-ui="v2"] button[class*="h-6"][class*="w-6"]:not(.fixed):not(.absolute), html[data-ui="v2"] button[class*="h-7"][class*="w-7"]:not(.fixed):not(.absolute) { min-height: 2rem; min-width: 2rem; }
