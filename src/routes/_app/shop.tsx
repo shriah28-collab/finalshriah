@@ -1900,7 +1900,7 @@ function ShopFab({
         aria-label={open ? "Hide more actions" : "More entry actions"}
         aria-expanded={open}
         className={cn(
-          "fixed end-7 z-50 flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-foreground shadow-md ring-1 ring-border/60 backdrop-blur transition-all duration-200 active:scale-90 md:end-[2.65rem]",
+          "hidden fixed end-7 z-50 flex h-7 w-7 items-center justify-center rounded-full bg-background/95 text-foreground shadow-md ring-1 ring-border/60 backdrop-blur transition-all duration-200 active:scale-90 md:end-[2.65rem]",
           open && "rotate-45",
         )}
         style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 10rem)" }}

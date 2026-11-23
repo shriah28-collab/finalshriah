@@ -870,3 +870,8 @@ html[data-ui="v2"] .sr-head > div span.text-sm { font-size: 0.95rem; font-weight
 html[data-ui="v2"] .sr-types { background: transparent; border-bottom: 0; padding: 0.5rem 0.75rem 0.25rem; }
 html[data-ui="v2"] .sr-types > button { min-height: 2.1rem; border-radius: 0.8rem; padding-inline: 0.85rem; font-size: 0.78rem; }
 html[data-ui="v2"] .sr-net { margin: 0.5rem 0.75rem; border: 0; border-radius: 1rem; background-image: none; background-color: color-mix(in oklab, var(--primary) 9%, transparent); }
+/* Shop: actions (⋮) menu sits inline with the period tabs */
+html[data-ui="v2"] .shop-toprow { position: relative; height: 0; margin: 0 !important; }
+html[data-ui="v2"] .shop-toprow > button, html[data-ui="v2"] .shop-toprow > [data-state] { position: absolute; right: 0; top: 0.35rem; z-index: 2; }
+html[data-ui="v2"] .shop-toprow button[aria-label="Shop actions"] { position: absolute; right: 0; top: 0.35rem; height: 2.5rem; width: 2.5rem; border-radius: 0.9rem; }
+html[data-ui="v2"] .shop-ranges { margin-right: 3.1rem; }
