@@ -30,20 +30,7 @@ const dead = new Set<number>();
 function ensureInit() {
   if (initialized || typeof window === "undefined") return;
   initialized = true;
-  window.addEventListener("popstate", () => {
-    if (suppressNextPop) {
-      suppressNextPop = false;
-      return;
-    }
-    const top = stack.pop();
-    if (top) {
-      top.fromPop = true;
-      try {
-        top.close();
-      } catch {
-        /* ignore */
-      }
-    }
+  const skipDead = () => {
     // Landed on a leftover sentinel of an already-closed overlay: skip it so a
     // single Back press always does exactly one visible step.
     const st = window.history.state as { __overlayId?: number } | null;
@@ -55,6 +42,23 @@ function ensureInit() {
         suppressNextPop = false;
       }
     }
+  };
+  window.addEventListener("popstate", () => {
+    if (suppressNextPop) {
+      suppressNextPop = false;
+      skipDead();
+      return;
+    }
+    const top = stack.pop();
+    if (top) {
+      top.fromPop = true;
+      try {
+        top.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    skipDead();
   });
 }
 
