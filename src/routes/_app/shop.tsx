@@ -172,12 +172,29 @@ function ShopPage() {
     queryKey: ["shop_entries"],
     queryFn: async () =>
       (((await (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }).order("created_at", { ascending: false })).data) ?? []) as any[],
-    staleTime: Infinity,
+    staleTime: 30_000,
     gcTime: 30 * 60_000,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
+  // Live updates: entries added/edited/deleted by anyone show up without a manual refresh.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const channel = supabase
+      .channel("shop-entries-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "shop_entries" }, () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          qc.invalidateQueries({ queryKey: ["shop_entries"] });
+        }, 1500);
+      })
+      .subscribe();
+    return () => {
+      clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [qc]);
   const { data: creatorRoleMap = {} } = useQuery<Record<string, string[]>>({
     queryKey: ["user_roles", "map-all"],
     queryFn: async () => {
@@ -511,6 +528,8 @@ function ShopPage() {
       qc.setQueryData<any[]>(["shop_entries"], apply);
       qc.setQueryData<any[]>(["shop_entries", "all"], apply);
     }
+    // Always re-sync from the server too, in case the saved row was not returned.
+    qc.invalidateQueries({ queryKey: ["shop_entries"] });
     resetForm(true);
     setFormOpen(false);
 
