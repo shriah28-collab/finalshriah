@@ -1,4 +1,5 @@
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -96,6 +97,7 @@ function AppLayout() {
   const router = useRouter();
   const qc = useQueryClient();
   useAutoRefresh(!!user);
+  useLocationTracking(user?.id);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);

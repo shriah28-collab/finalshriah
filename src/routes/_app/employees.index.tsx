@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Search, ChevronRight, Users, FileText, MoreVertical, ShieldCheck, Power, Pencil, Wallet, SlidersHorizontal } from "lucide-react";
+import { Plus, Search, ChevronRight, Users, FileText, MoreVertical, ShieldCheck, Power, Pencil, Wallet, SlidersHorizontal, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SARAmount } from "@/components/sar-amount";
 import { useEmployeeBalances, sumEmployeeOutstanding } from "@/lib/employee-outstanding";
@@ -103,6 +103,7 @@ function EmployeesIndex() {
         <DropdownMenuItem onClick={() => setOverviewOpen(true)}><Users className="h-4 w-4" />Employee Overview<FeatureHint id="emp.menu.overview" className="ml-auto" /></DropdownMenuItem>
         <DropdownMenuItem onClick={() => setExportOpen(true)}><FileText className="h-4 w-4" />Export PDF<FeatureHint id="emp.menu.export" className="ml-auto" /></DropdownMenuItem>
         <DropdownMenuItem asChild><Link to="/my-expenses"><Wallet className="h-4 w-4" />Employee Wallet<FeatureHint id="emp.menu.wallet" className="ml-auto" /></Link></DropdownMenuItem>
+        {rba.isAdmin && <DropdownMenuItem asChild><Link to={"/live-tracking" as any}><MapPin className="h-4 w-4" />Live Tracking</Link></DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
         </div>
         <p className="text-xs text-muted-foreground">{filtered.length} employees{countFilters > 0 && <Button variant="link" size="sm" className="h-auto px-2 py-0 text-xs" onClick={() => { setStatusFilter("active"); setRoleFilter("all"); setShopFilter("all"); }}>Clear filters</Button>}</p>
