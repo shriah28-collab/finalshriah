@@ -214,7 +214,7 @@ export function EmployeeExpenseDialog({
                 <SelectContent>
                   {categories.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-muted-foreground">
-                      No active categories. Ask admin to add some in Settings.
+                      No active categories. Ask admin to add some in Wallet → ⋮ → Expense Categories.
                     </div>
                   ) : categories.map((c) => (
                     <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>

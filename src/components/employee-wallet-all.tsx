@@ -213,6 +213,12 @@ export function AllEmployeeWalletPage() {
   return (
     <div className="mobile-page-stack animate-fade-in">
       {canManageCategories && <ModuleSettingsSheet open={categoriesOpen} onOpenChange={setCategoriesOpen} title="Expense Categories"><EmployeeExpenseCategoriesManager /></ModuleSettingsSheet>}
+      {canManageCategories && categories.length === 0 && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-warning/40 bg-warning/10 p-3">
+          <p className="text-xs">No expense categories yet. Employees cannot add an expense until you create at least one.</p>
+          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setCategoriesOpen(true)}><Tags className="h-4 w-4" />Add categories</Button>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-lg font-bold">Employee Wallet</h1>
