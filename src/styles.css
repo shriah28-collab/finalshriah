@@ -889,3 +889,18 @@ html[data-ui="v2"] .sc-full .sc-bank > div { margin: 0; }
 
 /* Shop FAB: hide the small "more" chip (long-press on the FAB still opens quick actions) */
 button[aria-label="More entry actions"], button[aria-label="Hide more actions"] { display: none !important; }
+
+/* Shop page: tighter, no per-shop heading/refresh, smaller cards */
+html[data-ui="v2"] .shop-sumhead { display: none; }
+html[data-ui="v2"] .shop-page > * { margin-block: 0 !important; }
+html[data-ui="v2"] .shop-page > * + * { margin-top: 0.6rem !important; }
+html[data-ui="v2"] .shop-ranges { padding: 3px; margin-right: 2.9rem; padding-bottom: 3px; }
+html[data-ui="v2"] .shop-ranges > button { min-height: 2.1rem; padding: 0.35rem 0 !important; }
+html[data-ui="v2"] .shop-toprow button[aria-label="Shop actions"] { top: 0.15rem; height: 2.3rem; width: 2.3rem; border-radius: 0.85rem; }
+html[data-ui="v2"] .shop-card.sc-full { padding: 0.45rem 0.85rem; column-gap: 0.6rem; row-gap: 0; }
+html[data-ui="v2"] .sc-full .sc-name > span:first-child { height: 2.1rem; width: 2.1rem; border-radius: 0.7rem; }
+html[data-ui="v2"] .sc-full .sc-name > span.truncate { font-size: 0.88rem; }
+html[data-ui="v2"] .sc-full .sc-last { font-size: 0.68rem; }
+html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full .sc-cash [class*="text-2xl"] { font-size: 1rem; }
+html[data-ui="v2"] .sc-full .sc-bank [class*="text-base"] { font-size: 0.74rem; }
+html[data-ui="v2"] .sc-full .sc-bank::before { font-size: 0.68rem; }

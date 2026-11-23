@@ -857,7 +857,7 @@ function ShopPage() {
 
 
   return (
-    <div className="space-y-5 pb-32">
+    <div className="shop-page space-y-5 pb-32">
       <div className="shop-toprow flex items-center justify-between gap-3">
         <div className="shop-pill inline-flex items-center gap-2 rounded-full border border-border/50 bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
           <Store className="h-3.5 w-3.5 text-primary" />
@@ -1063,7 +1063,7 @@ function ShopPage() {
       )}
 
       {/* Per-shop summary cards */}
-      <div className="flex items-center justify-between">
+      <div className="shop-sumhead flex items-center justify-between">
         <h2 className="shop-h2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
           Per-shop summary
         </h2>
