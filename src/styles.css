@@ -807,3 +807,6 @@ html[data-ui="v2"] [role="dialog"].bg-background { background-color: var(--popov
 
 /* Popups: no heavy focus outline on the container itself */
 html[data-ui="v2"] [role="dialog"]:focus, html[data-ui="v2"] [role="dialog"]:focus-visible, html[data-ui="v2"] [role="alertdialog"]:focus-visible { outline: none; }
+
+/* Side drawer already has its own close button in the header */
+html[data-ui="v2"] [role="dialog"].inset-y-0.left-0 > button.absolute { display: none; }
