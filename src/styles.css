@@ -810,3 +810,6 @@ html[data-ui="v2"] [role="dialog"]:focus, html[data-ui="v2"] [role="dialog"]:foc
 
 /* Side drawer already has its own close button in the header */
 html[data-ui="v2"] [role="dialog"].inset-y-0.left-0 > button.absolute { display: none; }
+
+/* Popovers (notifications, pickers): rounded, clipped, breathing room */
+html[data-ui="v2"] [data-radix-popper-content-wrapper] > [role="dialog"] { border-radius: 1.25rem !important; overflow: hidden; }
