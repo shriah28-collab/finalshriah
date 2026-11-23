@@ -589,10 +589,10 @@ function DailyClosingPage() {
       <SectionLabel index="02" title="Today Cash Received" />
       <Card
         onClick={() => setCardDetail("received")}
-        className="cursor-pointer rounded-2xl border-emerald-200/60 bg-gradient-to-br from-emerald-50 via-white to-white p-4 transition-all hover:border-emerald-300"
+        className="cursor-pointer rounded-2xl border-emerald-200/60 bg-gradient-to-br from-emerald-50 via-white to-white dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-card dark:to-card p-4 transition-all hover:border-emerald-300"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
             Total Received
           </span>
           <InfoPop content={
@@ -602,7 +602,7 @@ function DailyClosingPage() {
           } />
         </div>
         <div className="mt-1.5">
-          <SARAmount value={totalReceived} size="2xl" className="text-emerald-900" />
+          <SARAmount value={totalReceived} size="2xl" className="text-emerald-900 dark:text-emerald-100" />
         </div>
       </Card>
       <div className="grid grid-cols-3 gap-2">
@@ -615,10 +615,10 @@ function DailyClosingPage() {
       <SectionLabel index="03" title="Today Cash Given" />
       <Card
         onClick={() => setCardDetail("given")}
-        className="cursor-pointer rounded-2xl border-rose-200/60 bg-gradient-to-br from-rose-50 via-white to-white p-4 transition-all hover:border-rose-300"
+        className="cursor-pointer rounded-2xl border-rose-200/60 bg-gradient-to-br from-rose-50 via-white to-white dark:border-rose-500/30 dark:from-rose-500/15 dark:via-card dark:to-card p-4 transition-all hover:border-rose-300"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-700">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-300">
             Total Given
           </span>
           <InfoPop content={
@@ -628,7 +628,7 @@ function DailyClosingPage() {
           } />
         </div>
         <div className="mt-1.5">
-          <SARAmount value={totalGiven} size="2xl" className="text-rose-900" />
+          <SARAmount value={totalGiven} size="2xl" className="text-rose-900 dark:text-rose-100" />
         </div>
       </Card>
       <div className="grid grid-cols-3 gap-2">
@@ -639,11 +639,11 @@ function DailyClosingPage() {
 
       {/* 04 — TOMORROW PURCHASE DISTRIBUTION */}
       <SectionLabel index="04" title="Tomorrow Purchase Distribution" />
-      <Card className="rounded-2xl border-amber-200/60 bg-gradient-to-br from-amber-50 via-white to-white p-4">
+      <Card className="rounded-2xl border-amber-200/60 bg-gradient-to-br from-amber-50 via-white to-white dark:border-amber-500/30 dark:from-amber-500/15 dark:via-card dark:to-card p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <PackageOpen className="h-4 w-4 text-amber-700" />
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">
+            <PackageOpen className="h-4 w-4 text-amber-700 dark:text-amber-300" />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-200">
               Cash given out tonight for tomorrow's purchases
             </span>
           </div>
@@ -652,7 +652,7 @@ function DailyClosingPage() {
               <button
                 type="button"
                 onClick={() => setDistEditWarn(true)}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-300 bg-white px-2 text-[10px] text-amber-800 hover:bg-amber-50"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-300 bg-white px-2 text-[10px] text-amber-800 hover:bg-amber-50 dark:border-amber-500/40 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-500/10"
               >
                 <Pencil className="h-3 w-3" /> Edit
               </button>
@@ -664,7 +664,7 @@ function DailyClosingPage() {
                   setDistLocked(true);
                   toast.success("Distribution reset to auto values");
                 }}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-300 bg-white px-2 text-[10px] text-amber-800 hover:bg-amber-50"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-300 bg-white px-2 text-[10px] text-amber-800 hover:bg-amber-50 dark:border-amber-500/40 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-500/10"
               >
                 <RotateCcw className="h-3 w-3" /> Reset
               </button>
@@ -678,7 +678,7 @@ function DailyClosingPage() {
           </div>
         </div>
         {tomorrowPurchases.length === 0 && distributionTotal === 0 && (
-          <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-200/60 bg-amber-100/40 px-2.5 py-1.5 text-[10.5px] text-amber-800">
+          <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-200/60 bg-amber-100/40 px-2.5 py-1.5 text-[10.5px] text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-3 w-3" />
             No tomorrow purchase entries found for {nextDate}
           </div>
@@ -775,7 +775,7 @@ function DailyClosingPage() {
         className={cn(
           "cursor-pointer rounded-2xl p-5 transition-all",
           expectedNegative
-            ? "border-rose-300 bg-gradient-to-br from-rose-50 via-card to-card hover:border-rose-400"
+            ? "border-rose-300 bg-gradient-to-br from-rose-50 via-card to-card dark:from-rose-500/15 hover:border-rose-400"
             : "border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card hover:border-primary/50",
         )}
       >

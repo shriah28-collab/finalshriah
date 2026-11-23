@@ -498,6 +498,22 @@ export function GlobalSearch({
         }));
       })());
 
+      // Employees themselves (by name) — so searching a person finds them even before any entry exists.
+      const wantEmpDir = allowed.employee && !shopOnly && hasText && typeSet.size === 0 && (source === "all" || source === "employee");
+      if (wantEmpDir) tasks.push((async () => {
+        const { data } = await supabase.from("employees")
+          .select("id, name, shop_name")
+          .eq("is_deleted", false)
+          .ilike("name", like)
+          .order("name").limit(LIMIT);
+        return (data ?? []).map((r: any): Hit => ({
+          key: `emp-dir-${r.id}`, source: "employee", sourceTable: "employee_entries", sourceRecordId: r.id, recordId: r.id,
+          title: r.name, subtitle: ["Employee", r.shop_name].filter(Boolean).join(" · "),
+          amount: 0, date: null,
+          matchedField: "Employee", raw: { employee_id: r.id },
+        }));
+      })());
+
       // Products — name, Bengali/Arabic name, item code, barcode, keywords. Cost price is never read here.
       if (wantProd) tasks.push((async () => {
         const { data } = await supabase.from("shop_products")
@@ -876,11 +892,11 @@ export function GlobalSearch({
     <>
       {open && (
         <div
-          className="fixed inset-x-0 top-[calc(var(--mobile-topbar-height)+0.35rem)] z-50 mx-2 md:left-1/2 md:top-5 md:mx-0 md:w-[calc(100vw-1rem)] md:max-w-xl md:-translate-x-1/2"
+          className="fixed inset-x-0 top-[calc(var(--mobile-topbar-height)+0.35rem)] z-50 mx-2 md:left-1/2 md:top-5 md:mx-0 md:w-[calc(100vw-1rem)] md:max-w-2xl md:-translate-x-1/2"
           role="dialog"
           aria-label="Search"
         >
-          <div className="rounded-2xl border border-border/50 bg-background shadow-md">
+          <div className="overflow-hidden rounded-2xl border border-border/60 bg-background shadow-2xl ring-1 ring-black/5">
             {/* Search bar */}
             <form
               onSubmit={(e) => { e.preventDefault(); }}
@@ -905,18 +921,18 @@ export function GlobalSearch({
                 spellCheck={false}
                 placeholder="Search records, customers, products…"
                 style={{
-                  color: "#111827",
-                  caretColor: "#111827",
-                  WebkitTextFillColor: "#111827",
+                  color: "var(--foreground)",
+                  caretColor: "var(--foreground)",
+                  WebkitTextFillColor: "var(--foreground)",
                   opacity: 1,
-                  backgroundColor: "#ffffff",
+                  backgroundColor: "transparent",
                   fontSize: "15px",
                   lineHeight: "20px",
                   textIndent: 0,
                   position: "relative",
                   zIndex: 1,
                 }}
-                className="magic-search-input block min-w-0 flex-1 outline-none placeholder:text-[#9CA3AF]"
+                className="magic-search-input block min-w-0 flex-1 rounded-md outline-none placeholder:text-muted-foreground/60"
               />
               {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground/60" />}
               <button
@@ -930,7 +946,7 @@ export function GlobalSearch({
             </form>
 
             {/* Filters */}
-            <div className="flex items-center gap-1.5 overflow-x-auto border-t border-border/30 px-3 py-2" role="tablist" aria-label="Search in">
+            <div className="flex items-center gap-1.5 overflow-x-auto border-t border-border/30 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Search in">
               {chips.map((c) => (
                 <button
                   key={c.v}

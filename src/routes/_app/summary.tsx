@@ -267,15 +267,15 @@ function SummaryPage() {
     <div className="mobile-page-stack animate-fade-in">
       {/* TOTAL CASH IN APP */}
       <div className="-mx-1 px-1 md:-mx-8 md:px-8 md:pt-1 md:pb-2">
-        <Card className="rounded-2xl border-teal-200/70 bg-gradient-to-r from-teal-50 via-white to-white px-4 py-3 shadow-sm">
+        <Card className="rounded-2xl border-teal-200/70 bg-gradient-to-r from-teal-50 via-white to-white px-4 py-3 shadow-sm dark:border-teal-500/30 dark:from-teal-500/15 dark:via-card dark:to-card">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
                 <Wallet className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-700/80">Total Cash In App</p>
-                <SARAmount value={totalCashInApp} size="2xl" className="text-teal-900 transition-all" />
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-700/80 dark:text-teal-300/80">Total Cash In App</p>
+                <SARAmount value={totalCashInApp} size="2xl" className="text-teal-900 transition-all dark:text-teal-100" />
               </div>
             </div>
             <InfoPop
@@ -691,7 +691,7 @@ function StatCard({
       onClick={onClick}
       className={cn(
         "relative rounded-2xl p-4 transition-all",
-        accent && "border-teal-200/70 bg-gradient-to-br from-teal-50/60 to-white",
+        accent && "border-teal-200/70 bg-gradient-to-br from-teal-50/60 to-white dark:border-teal-500/30 dark:from-teal-500/15 dark:to-card",
         clickable && "cursor-pointer hover:border-teal-300 hover:shadow-md active:scale-[0.99]",
         fullWidth && "p-5",
       )}
