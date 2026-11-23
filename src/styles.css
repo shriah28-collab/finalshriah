@@ -580,7 +580,7 @@ html[data-ui="v2"] tbody tr { transition: background-color 120ms; }
 html[data-ui="v2"] tbody tr:hover { background: color-mix(in oklab, var(--primary) 6%, transparent); }
 
 /* Scrollbars */
-html[data-ui="v2"] * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent; }
+html[data-ui="v2"] { scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent; }
 html[data-ui="v2"] ::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
 
 /* Bring the native dark-mode scrollbars/strips in line (fixes the bright strip under scrollable tabs) */
