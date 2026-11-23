@@ -579,17 +579,6 @@ html[data-ui="v2"] thead th { color: var(--muted-foreground); font-size: 0.6875r
 html[data-ui="v2"] tbody tr { transition: background-color 120ms; }
 html[data-ui="v2"] tbody tr:hover { background: color-mix(in oklab, var(--primary) 6%, transparent); }
 
-/* Floating bottom navigation (mobile) */
-@media (max-width: 767px) {
-  html[data-ui="v2"] nav.fixed.bottom-0, html[data-ui="v2"] nav[class*="bottom-"][class*="fixed"] {
-    background: color-mix(in oklab, var(--card) 80%, transparent);
-    backdrop-filter: blur(18px) saturate(160%);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    border: 1px solid color-mix(in oklab, var(--primary) 16%, var(--border));
-    box-shadow: var(--shadow-elegant);
-  }
-}
-
 /* Scrollbars */
 html[data-ui="v2"] * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent; }
 html[data-ui="v2"] ::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
