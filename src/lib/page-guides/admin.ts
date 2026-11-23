@@ -29,17 +29,6 @@ export const ADMIN_GUIDES: PageGuide[] = [
       { name: "Security / Logout", text: "Sign out." },
     ] },
   ]),
-  g("/backup-center", "Backup Center", "Export supported records and validate recovery files; full recovery stays in Lovable Cloud.", [
-    { title: "Features", entries: [
-      { name: "Convenience Record Export", text: "Listed record sources only; ZIP with Excel, CSV, configuration and attachment references. Not a complete backup." },
-      { name: "Format & module exports", text: "Excel, CSV or JSON, for everything or for Finance, Warehouse, Shops, Users & Permissions, Reports or AI." },
-      { name: "Attachment manifest", text: "A list of attachments only, not the files." },
-      { name: "Restore", text: "Files can be inspected, but in-app restoration is locked pending isolated recovery verification. Use Lovable Cloud for full database recovery." },
-      { name: "Auto-backup reminder", text: "Daily/Weekly/Monthly; a banner shows when a backup is overdue." },
-      { name: "Clear history", text: "Clears the backup history list after confirming." },
-    ] },
-    { title: "Permissions", entries: [{ name: "Access", text: "Admins only." }] },
-  ]),
   g("/activity", "Activity Log", "History of create, edit, delete and restore actions across the app.", [
     { title: "Features", entries: [
       { name: "Filters", text: "Period, search, user and action type (All/Created/Edited/Deleted) with counts." },
@@ -48,16 +37,6 @@ export const ADMIN_GUIDES: PageGuide[] = [
       { name: "Retention", text: "Keep 7, 15, 30 days or forever (set per device). Old logs are cleaned once a day." },
       { name: "Live updates", text: "New activity appears automatically." },
     ] },
-  ]),
-  simple("/push-test", "Push Test", "Admin tool to check push notifications on this device.", [
-    ["Status checks", "Firebase, key format, notification permission, service worker and last push."],
-    ["Request permission / Copy token", "Gets or copies this device's push token."],
-    ["Send test", "Sends a test push to this device."],
-    ["Hard reset", "Removes the token and clears push data on this device."],
-  ]),
-  simple("/help", "How To Use", "Written guide to each page and its calculations.", [
-    ["Page guides", "Purpose, affecting entries, workflow and best practice for each page."],
-    ["Calculation Logic", "Formulas with examples."],
   ]),
   g("/my-expenses", "My Wallet", "Your own employee wallet: deposits and expenses with your running balance.", [
     { title: "Features", entries: [

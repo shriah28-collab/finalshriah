@@ -30,14 +30,6 @@ export const FINANCE_GUIDES: PageGuide[] = [
       { name: "Caching", text: "Figures are cached for about 5 minutes; use Refresh in the top bar for the latest." },
     ] },
   ]),
-  g("/overview", "Overview", "Company-wide view of assets and liabilities, answering how much cash you should have now.", [
-    { title: "Features", entries: [
-      { name: "New entry", text: "Add manual income or cost entries, with category management." },
-      { name: "Metric cards", text: "Tap a card to see the entries behind it.", path: "Overview → Metric card" },
-      { name: "Negative shop positions", text: "Shops with negative cash position are shown as recoverable amounts." },
-      { name: "Date range & Refresh", text: "Choose the period; Refresh reloads all figures." },
-    ] },
-  ]),
   g("/summary", "Summary", "Compares the cash the app expects with the cash actually in hand.", [
     { title: "Features", entries: [
       { name: "Cash holders", text: "Add who is holding cash and how much. These rows are kept on this device." },
@@ -101,20 +93,6 @@ export const FINANCE_GUIDES: PageGuide[] = [
       { name: "Export", text: "CSV and PDF; WhatsApp share for entries." },
       { name: "Delete", text: "Admin only, from detail sheets." },
     ] },
-  ]),
-  g("/exports", "Exports", "Export center for shop, wholesale, company and employee reports.", [
-    { title: "Features", entries: [
-      { name: "Choose reports & formats", text: "PDF, Excel, CSV or ZIP; at least one of each must be selected." },
-      { name: "Period", text: "All, Day, Month or Range." },
-      { name: "Run Export", text: "Shows progress, then Open, Download or Share." },
-    ] },
-    { title: "Permissions", entries: [{ name: "Access", text: "Admins only; others are sent to their home page." }] },
-  ]),
-  g("/business-export", "Business Export", "One-tap business backups.", [
-    { title: "Features", entries: [
-      { name: "PDF summary / Excel data / Full ZIP backup", text: "Each asks to confirm, then downloads the file." },
-    ] },
-    { title: "Permissions", entries: [{ name: "Access", text: "Admins only." }] },
   ]),
   g("/ai-insights", "Ask AI", "Ask questions about the business in plain words, by typing or voice.", [
     { title: "Features", entries: [

@@ -12,7 +12,7 @@ export const WIPE_GROUPS: WipeGroup[] = [
     description: "Daily sale / purchase / expense / withdraw entries, cash flow, handovers, closings, snapshots, scanned slips.",
     tables: [
       "transactions", "shop_entries", "entry_warning_log", "cash_flow_cash_in", "cash_flow_day_locks", "cash_flow_purchases",
-      "cash_handovers", "cash_in_hand_snapshots", "cash_returns", "cf_activity_log", "cf_closing_proofs", "cf_purchase_attachments",
+      "cash_handovers", "cash_in_hand_snapshots", "cash_returns", "cf_activity_log", 
       "daily_closings", "monthly_closings", "monthly_snapshots", "profit_snapshots", "owner_report_snapshots", "overview_entries", "overview_categories",
     ],
   },
@@ -63,7 +63,7 @@ export const WIPE_GROUPS: WipeGroup[] = [
     key: "logs",
     label: "Activity logs & history",
     description: "Edit history, operation audit, notification logs.",
-    tables: ["entity_history", "app_operation_audit", "app_admin_operation_attempts", "notification_email_log", "shop_notifications", "backup_runs", "gs_report_delivery_tickets", "gs_sync_jobs"],
+    tables: ["entity_history", "app_operation_audit", "notification_email_log", "shop_notifications", "backup_runs", "gs_report_delivery_tickets", "gs_sync_jobs"],
   },
 ];
 

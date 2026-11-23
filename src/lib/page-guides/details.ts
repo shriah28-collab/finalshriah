@@ -74,11 +74,6 @@ export const GUIDE_DETAILS: Record<string, GuideDetails> = {
     special: "Deleting sends an audit email that includes the old values.",
   },
   // ---------- Admin ----------
-  "/backup-center|Restore": {
-    steps: ["Choose a backup file (.xlsx, .zip or .json).", "Review the validation result.", "Confirm the restore."],
-    warnings: "May overwrite current data and cannot be undone. Make a fresh backup first.",
-    result: "The app reloads with the restored data.",
-  },
   "/rules-by-ahsan|Create Role": {
     steps: ["Open Roles → New Role.", "Name it and tick the permissions per page (or use View Only / Full / Copy from role).", "Save, then assign it to users from the Users tab."],
     special: "Role names have no special meaning — only the ticked permissions matter.",
