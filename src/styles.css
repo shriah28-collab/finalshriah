@@ -931,3 +931,4 @@ html[data-ui="v2"] .sc-full .sc-cash, html[data-ui="v2"] .sc-full .sc-bank { fle
 html[data-ui="v2"] .sc-full .sc-cash .tabular-nums, html[data-ui="v2"] .sc-full .sc-cash [class*="text-2xl"], html[data-ui="v2"] .sc-full .sc-bank [class*="text-base"] { font-size: 0.9rem; }
 html[data-ui="v2"] .sc-full .sc-name > span.truncate { flex: 1 1 0; align-self: center !important; }
 html[data-ui="v2"] .shop-card.sc-full { align-items: center !important; }
+html[data-ui="v2"] .shop-summary { gap: 0 !important; row-gap: 0 !important; }
