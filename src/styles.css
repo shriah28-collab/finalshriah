@@ -922,5 +922,5 @@ html[data-ui="v2"] .sc-full .sc-bank[data-v="pos"] { background: color-mix(in ok
 html[data-ui="v2"] .sc-full .sc-cash[data-v="neg"], html[data-ui="v2"] .sc-full .sc-bank[data-v="neg"] { background: color-mix(in oklab, #f43f5e 14%, transparent) !important; color: #e11d48; }
 html[data-ui="v2"] .sc-full [data-v="zero"] { background: var(--muted) !important; color: var(--muted-foreground); }
 html[data-ui="v2"] .sc-full [data-v="zero"] * { color: var(--muted-foreground) !important; }
-html[data-ui="v2"][data-theme="dark"] .sc-full .sc-cash[data-v="pos"] { color: #34d399; }
-html[data-ui="v2"][data-theme="dark"] .sc-full .sc-bank[data-v="pos"] { color: #22d3ee; }
+html.dark[data-ui="v2"] .sc-full .sc-cash[data-v="pos"] { color: #34d399; }
+html.dark[data-ui="v2"] .sc-full .sc-bank[data-v="pos"] { color: #22d3ee; }
