@@ -886,3 +886,6 @@ html[data-ui="v2"] .sc-full .sc-cash { align-self: end; line-height: 1.2; }
 html[data-ui="v2"] .sc-full .sc-bank { align-self: start; line-height: 1.2; }
 html[data-ui="v2"] .sc-full .sc-cash *, html[data-ui="v2"] .sc-full .sc-bank * { line-height: 1.2; }
 html[data-ui="v2"] .sc-full .sc-bank > div { margin: 0; }
+
+/* Shop FAB: hide the small "more" chip (long-press on the FAB still opens quick actions) */
+button[aria-label="More entry actions"], button[aria-label="Hide more actions"] { display: none !important; }
