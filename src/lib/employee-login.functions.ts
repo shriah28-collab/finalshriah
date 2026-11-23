@@ -140,11 +140,13 @@ export const createEmployeeLogin = createServerFn({ method: "POST" })
         prev.shop_ids = [...new Set([...prev.shop_ids, ...r.shop_ids])];
       }
       for (const r of merged.values()) {
-        const { data: ur, error: re } = await db.from("rba_user_roles").insert({
+        // A DB trigger already gives every new profile the "Basic" role, so upsert instead of insert.
+        const { data: ur, error: re } = await db.from("rba_user_roles").upsert({
           user_id: uid, role_id: r.role_id, status: "active", all_shops: r.scope === "all_view", shop_scope: r.scope, assigned_by: context.userId,
-        }).select("id").single();
+        }, { onConflict: "user_id,role_id" }).select("id").single();
         if (re) throw new Error(`Role assignment failed: ${re.message}`);
         const ids = r.scope === "specific" ? [...new Set(r.shop_ids)] : [];
+        await db.from("rba_role_shop_scope").delete().eq("user_role_id", ur.id);
         if (ids.length) {
           const { error: se } = await db.from("rba_role_shop_scope").insert(ids.map((shop_id) => ({ user_role_id: ur.id, shop_id })));
           if (se) throw new Error(`Shop scope failed: ${se.message}`);
