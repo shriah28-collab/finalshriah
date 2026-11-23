@@ -190,17 +190,14 @@ function WebsiteSettingsPage() {
 
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3 pb-36">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-        <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full" aria-label="Back" onClick={goBack}>
+    <div className="mx-auto w-full max-w-3xl space-y-3.5 pb-36 [&_input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])]:h-11 [&_input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])]:rounded-xl [&_textarea]:rounded-xl">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+        <Button size="icon" variant="outline" className="h-10 w-10 rounded-xl bg-card" aria-label="Back" onClick={goBack}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="min-w-0 leading-tight">
-          <h1 className="truncate text-[17px] font-semibold tracking-tight">Website Settings</h1>
-          <p className="truncate text-xs text-muted-foreground">Manage customer website</p>
-        </div>
+        <h1 className="truncate text-xl font-semibold leading-none tracking-tight">Website</h1>
         <a href="/store" target="_blank" rel="noreferrer">
-          <Button size="sm" variant="ghost" className="h-9 gap-1 rounded-full px-3 text-xs"><Eye className="h-4 w-4" /><span className="hidden sm:inline">Preview</span><FeatureHint id="g:/website-settings|Preview" /></Button>
+          <Button size="sm" variant="outline" className="h-10 gap-1.5 rounded-xl bg-card px-3.5 text-[13px] font-semibold text-primary"><Eye className="h-4 w-4" />Preview<FeatureHint id="g:/website-settings|Preview" /></Button>
         </a>
       </header>
 
@@ -209,7 +206,7 @@ function WebsiteSettingsPage() {
           <TabsList className="flex h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x">
             {tabs.map((t) => (
               <TabsTrigger key={t.value} value={t.value}
-                className="h-8 shrink-0 snap-start gap-1.5 whitespace-nowrap rounded-full border border-border/60 bg-card px-3 text-xs font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
+                className="h-9 shrink-0 snap-start gap-1.5 whitespace-nowrap rounded-full border border-border/60 bg-card px-3.5 text-[12.5px] font-semibold text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
                 <t.icon className="h-3.5 w-3.5" /> {t.label}
               </TabsTrigger>
             ))}
@@ -401,6 +398,11 @@ function WebsiteSettingsPage() {
 
         {/* Maintenance */}
         <TabsContent value="maintenance" className="mt-4 space-y-4">
+          {draft.maintenanceMode && (
+            <div role="alert" className="flex items-start gap-2 rounded-2xl border border-amber-300/60 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />Maintenance mode is ON — customers cannot open the website until you turn it off and save.
+            </div>
+          )}
           <SectionCard title="Maintenance">
             <ToggleRow label="Maintenance Mode (site offline)" checked={draft.maintenanceMode} onChange={(v) => set("maintenanceMode", v)} />
             <FieldRow label="Maintenance Message">
@@ -503,37 +505,60 @@ function WebsiteSettingsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Compact floating save bar — sits above the bottom menu, only while needed */}
-      {(dirty || saving || justSaved) && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-30 px-3 md:bottom-5">
-          <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-2 rounded-full border border-border/60 bg-card/95 py-1.5 ps-4 pe-1.5 shadow-lg backdrop-blur animate-in fade-in-0 slide-in-from-bottom-2">
-            {dirty || saving ? (
-              <>
-                <span className="flex min-w-0 items-center gap-1.5 truncate text-xs font-medium"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />Unsaved changes</span>
-                <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="sm" onClick={resetToSaved} disabled={saving} className="h-8 rounded-full px-3 text-xs">
-                    <RotateCcw className="me-1 h-3.5 w-3.5" />Reset
-                  </Button>
-                  <Button size="sm" onClick={save} disabled={saving} className="h-8 rounded-full px-4 text-xs">
-                    <Save className="me-1 h-3.5 w-3.5" />{saving ? "Saving…" : "Save Changes"}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <span className="flex items-center gap-1.5 py-1.5 text-xs font-medium text-primary"><Check className="h-4 w-4" />All changes saved</span>
-            )}
-          </div>
+      {/* Save bar — always visible above the bottom menu */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-30 px-3 md:bottom-5">
+        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2">
+          {(dirty || saving) && (
+            <Button variant="outline" onClick={resetToSaved} disabled={saving} className="h-12 shrink-0 rounded-2xl bg-card px-4 text-sm">
+              <RotateCcw className="me-1.5 h-4 w-4" />Reset
+            </Button>
+          )}
+          <Button onClick={save} disabled={saving || !dirty} className="h-12 min-w-0 flex-1 rounded-2xl text-[15px] font-bold shadow-lg">
+            {saving ? "Saving…" : dirty ? <><Save className="me-1.5 h-4 w-4" />Save changes</> : justSaved ? <><Check className="me-1.5 h-4 w-4" />Saved</> : <><Check className="me-1.5 h-4 w-4" />All changes saved</>}
+          </Button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
+const SECTION_META: Record<string, { icon: any; tone: string; desc: string }> = {
+  "Header": { icon: Type, tone: "violet", desc: "Name and tagline shown at the top of the website" },
+  "Homepage": { icon: Home, tone: "sky", desc: "Main banner text" },
+  "Contact & Footer": { icon: Phone, tone: "emerald", desc: "Footer text and contact info" },
+  "Product Visibility": { icon: Package, tone: "violet", desc: "Which products customers can see" },
+  "Out of Stock Ordering": { icon: ShoppingCart, tone: "amber", desc: "What happens when stock runs out" },
+  "Order WhatsApp": { icon: MessageCircle, tone: "emerald", desc: "Number that receives website orders" },
+  "Order Settings": { icon: ShoppingCart, tone: "sky", desc: "How customers place orders" },
+  "Homepage Settings": { icon: Home, tone: "sky", desc: "Sections shown on the homepage" },
+  "Pricing Settings": { icon: BarChart3, tone: "emerald", desc: "How prices are shown" },
+  "Contact Section": { icon: Phone, tone: "emerald", desc: "Contact card near the bottom of the store" },
+  "Contact Details": { icon: Phone, tone: "sky", desc: "Phone, email and address" },
+  "Delivery Settings": { icon: Truck, tone: "amber", desc: "Delivery options and fees" },
+  "Maintenance": { icon: AlertTriangle, tone: "amber", desc: "Temporarily close the website" },
+  "Theme": { icon: Palette, tone: "violet", desc: "Colors and look of the website" },
+  "Footer Settings": { icon: LayoutIcon, tone: "sky", desc: "Footer links and text" },
+  "Advanced": { icon: Wrench, tone: "rose", desc: "Import, export and reset" },
+};
+const SECTION_TONES: Record<string, string> = {
+  violet: "bg-violet-500/15 text-violet-600 dark:text-violet-300", sky: "bg-sky-500/15 text-sky-600 dark:text-sky-300",
+  amber: "bg-amber-500/15 text-amber-600 dark:text-amber-300", emerald: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
+  rose: "bg-rose-500/15 text-rose-600 dark:text-rose-300",
+};
+
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  const meta = SECTION_META[title];
+  const Icon = meta?.icon;
   return (
-    <section className="space-y-1.5">
-      <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      <Card className="divide-y divide-border/50 overflow-hidden rounded-2xl border-border/60 bg-card shadow-none [&>p]:px-4 [&>p]:py-3 [&>.grid]:p-4 [&>.space-y-2]:p-3">{children}</Card>
+    <section className="space-y-2">
+      <div className="flex items-center gap-2.5 px-1">
+        {Icon && <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${SECTION_TONES[meta.tone]}`}><Icon className="h-4 w-4" /></span>}
+        <div className="min-w-0 leading-tight">
+          <h2 className="text-[13.5px] font-semibold">{title}</h2>
+          {meta && <p className="truncate text-[11px] text-muted-foreground">{meta.desc}</p>}
+        </div>
+      </div>
+      <Card className="divide-y divide-border/50 overflow-hidden rounded-[20px] border-border/60 bg-card shadow-sm [&>p]:px-4 [&>p]:py-3 [&>.grid]:p-4 [&>.space-y-2]:p-3">{children}</Card>
     </section>
   );
 }
@@ -550,7 +575,7 @@ function ToggleRow({ label, hint, checked, onChange }: { label: string; hint?: s
 function FieldRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5 px-4 py-3">
-      <Label className="text-[13px] font-medium text-foreground/80">{label}</Label>
+      <Label className="text-xs font-semibold text-muted-foreground">{label}</Label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
