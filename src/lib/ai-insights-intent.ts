@@ -30,7 +30,7 @@ export function detectNavigationIntent(input: string): NavigationIntent | null {
 
 export type EntryDraft = {
   kind: "entry";
-  type: "purchase" | "expense" | "withdraw" | "employee_given" | "employee_received";
+  type: "purchase" | "expense" | "withdraw" | "sale" | "employee_given" | "employee_received";
   amount: number;
   date: string | null;
   shop: string | null;
@@ -76,11 +76,13 @@ export function detectEntryIntent(
 
 export const INSIGHT_SUGGESTIONS = [
   "Summarise this week's performance",
+  "Total Stock",
+  "Today Azzouz Delivery",
+  "Documents expiring",
+  "Wholesale expense this month",
   "Which shop has highest expense?",
-  "Flag cash differences over SAR 100",
   "Top suppliers by spend",
-  "Show employee payout summary",
-  "Which employee received most money?",
+  "Settings Backup",
 ];
 
 export type DateQuickRange = "today" | "yesterday" | "this_week" | "this_month" | "last_month" | "custom";

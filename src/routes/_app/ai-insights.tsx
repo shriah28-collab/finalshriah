@@ -36,6 +36,7 @@ import { parseCashierEntry, findCashier, type CashierRef } from "@/lib/ai-cashie
 import { AI_PAGES, exactPage, suggestPages } from "@/lib/ai-pages";
 import { aiInterpretCommand } from "@/lib/ai.functions";
 import { routeKeyword, routeEntity, didYouMean, type AnswerCard } from "@/lib/ai-answers";
+import { AiEntryCard } from "@/components/ai-entry-card";
 import { AiUsagePanel } from "@/components/ai-usage-panel";
 import { AiAnalysisCard } from "@/components/ai-analysis-card";
 import { VoiceMicButton, VoiceStatusPill } from "@/components/voice-mic-button";
@@ -58,6 +59,7 @@ type Bubble =
   | { id: string; kind: "magic"; query: string; result: MagicSearchResult; target: number | null }
   | { id: string; kind: "delivery"; query: string; title: string; total: number; count: number; amount: number; byShop: Array<{ name: string; count: number; amount: number }>; byMan: Array<{ name: string; count: number }> }
   | { id: string; kind: "answer"; query: string; card: AnswerCard }
+  | { id: string; kind: "choose"; query: string; amount: number; date: string | null; name: string; shopId: string | null; shop: string | null; cashierId: string | null; cashier: string | null; employee: string | null }
   | { id: string; kind: "dym"; query: string; options: string[] }
   | { id: string; kind: "empty"; query: string; reason: string };
 
@@ -170,6 +172,19 @@ function AiInsightsPage() {
   );
 
   // Debounced suggestions — rank against the NORMALIZED input so typos still surface results
+  const [shopRefs, setShopRefs] = useState<Array<{ id: string; name: string }>>([]);
+  const [aiNotes, setAiNotes] = useState<Array<{ id: string; note: string }>>([]);
+  const [byMap, setByMap] = useState<Record<string, "free" | "claude">>({});
+  useEffect(() => {
+    (async () => {
+      const [sh, nt] = await Promise.all([
+        supabase.from("shops").select("id,name"),
+        (supabase as any).from("ai_memory").select("id,note").order("created_at"),
+      ]);
+      setShopRefs((sh.data ?? []) as any);
+      setAiNotes((nt.data ?? []) as any);
+    })();
+  }, []);
   const [cashierRefs, setCashierRefs] = useState<CashierRef[]>([]);
   useEffect(() => {
     (async () => {
@@ -220,6 +235,47 @@ function AiInsightsPage() {
     setBubbles((b) => [...b, { id: uid(), kind: "user", text: original }]);
     if (corrected && corrected.toLowerCase() !== original.toLowerCase()) {
       toast.message("Auto-corrected", { description: `Interpreted as: ${corrected}` });
+    }
+
+    // --- AI memory: "remember: ...", "what do you remember", "forget 2" ---
+    const memAdd = original.match(/^\s*(?:remember|মনে রাখ\S*)\s*[:\-]?\s+(.{2,300})$/i);
+    if (memAdd) {
+      const note = memAdd[1].trim();
+      const { data, error } = await (supabase as any).from("ai_memory").insert({ note }).select("id,note").single();
+      if (error) { setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: "Could not save to memory: " + error.message }]); return; }
+      setAiNotes((n) => [...n, data]);
+      setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card: { title: "Remembered", sub: "AI memory", rows: [{ a: note }] } }]);
+      return;
+    }
+    if (/^\s*(what do you remember|ai memory|memory|ai notes|মনে আছে.*)\s*\??$/i.test(original)) {
+      setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card: { title: "What I remember", sub: aiNotes.length ? "Say: forget 1  (or: forget all)" : "Nothing yet — say: remember: <something>", rows: aiNotes.map((n, i) => ({ a: `${i + 1}. ${n.note}` })) } }]);
+      return;
+    }
+    const memDel = original.match(/^\s*(?:forget|ভুলে যা\S*)\s+(\d+|all)\s*$/i);
+    if (memDel) {
+      const targets = memDel[1].toLowerCase() === "all" ? aiNotes : aiNotes.slice(Number(memDel[1]) - 1, Number(memDel[1]));
+      for (const t of targets) await (supabase as any).from("ai_memory").delete().eq("id", t.id);
+      setAiNotes((n) => n.filter((x) => !targets.some((t) => t.id === x.id)));
+      setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card: { title: targets.length ? `Forgot ${targets.length} note(s)` : "Nothing to forget", sub: "AI memory" } }]);
+      return;
+    }
+
+    // --- "Azzouz 1000" / "Imran 500" → ask what kind of entry ---
+    {
+      const m = original.match(/^\s*(?:(?:today|yesterday)\s+)?(.+?)\s+(\d+(?:\.\d+)?)\s*(?:sar|riyal|ريال)?\s*$/i) || original.match(/^\s*(\d+(?:\.\d+)?)\s*(?:sar|riyal|ريال)?\s+(.+?)\s*$/i);
+      if (m) {
+        const nameRaw = (/^\d/.test(m[1]) ? m[2] : m[1]).trim();
+        const amount = Number(/^\d/.test(m[1]) ? m[1] : m[2]);
+        const dt = parseSmartQuery(original).dateFrom ?? null;
+        const shop = shopRefs.find((x) => x.name.toLowerCase() === nameRaw.toLowerCase());
+        const csh = !shop ? findCashier(nameRaw, cashierRefs) : null;
+        const emp = !shop && !csh ? employees.find((x) => x.toLowerCase() === nameRaw.toLowerCase()) : null;
+        if (amount > 0 && (shop || (csh && !Array.isArray(csh)) || emp)) {
+          const c = csh && !Array.isArray(csh) ? csh : null;
+          setBubbles((b) => [...b, { id: uid(), kind: "choose", query: text, amount, date: dt, name: c?.name ?? shop?.name ?? emp ?? nameRaw, shopId: shop?.id ?? c?.shop_id ?? null, shop: shop?.name ?? c?.shop_name ?? null, cashierId: c?.id ?? null, cashier: c?.name ?? null, employee: emp ?? null }]);
+          return;
+        }
+      }
     }
 
     const allowedPage = (to: string) => { const k = pageKeyFromPath(to); return !k || access.hasPage(k); };
@@ -384,7 +440,7 @@ function AiInsightsPage() {
         const ai = await aiInterpretCommand({ data: {
           text: original,
           pages: AI_PAGES.filter((p) => allowedPage(p.to)).map((p) => ({ id: p.id, label: p.label })),
-          cashiers: cashierRefs.map((c) => c.name), shops,
+          cashiers: cashierRefs.map((c) => c.name), shops, notes: aiNotes.map((n) => n.note),
         } });
         const r: any = ai.result;
         if (r?.action === "navigate") {
@@ -394,7 +450,9 @@ function AiInsightsPage() {
           const c = findCashier(String(r.cashier ?? ""), cashierRefs);
           if (c && !Array.isArray(c)) {
             const draft: EntryDraft = { kind: "entry", type: r.type, amount: Number(r.amount), date: /^\d{4}-\d{2}-\d{2}$/.test(r.date ?? "") ? r.date : null, shop: c.shop_name, party: null, employee: null, note: r.note ? String(r.note) : null, cashier: c.name, cashierId: c.id, shopId: c.shop_id };
-            setBubbles((b) => [...b, { id: uid(), kind: "entry", query: text, draft }]);
+            const nid = uid();
+            setByMap((m) => ({ ...m, [nid]: ai.by }));
+            setBubbles((b) => [...b, { id: nid, kind: "entry", query: text, draft }]);
             return;
           }
         }
@@ -424,8 +482,21 @@ function AiInsightsPage() {
       if (!userId) throw new Error("Not signed in");
       const date = draft.date ?? new Date().toISOString().slice(0, 10);
 
-      if ((draft.type === "expense" || draft.type === "withdraw" || draft.type === "purchase") && draft.cashierId && !draft.note?.trim()) {
-        toast.error("Note is required — write: ... Note Fuel");
+      if ((draft.type === "expense" || draft.type === "withdraw" || draft.type === "purchase") && (draft.shopId || draft.shop) && !draft.note?.trim()) {
+        toast.error("Note is required — tap Edit and write a note");
+        return;
+      }
+      if (draft.type === "sale") {
+        if (!draft.shopId) { toast.error("Select a shop (tap Edit)"); return; }
+        const { error } = await supabase.from("shop_entries").insert({
+          txn_date: date, shop_id: draft.shopId, cashier_id: draft.cashierId ?? null, entry_type: "sale", created_by: userId,
+          cash_sale: draft.amount, pos_sale: 0, bank_sale: 0, credit_sale: 0, due_receivable: 0, difference: 0,
+          purchase_amount: 0, expense_amount: 0, withdraw_amount: 0, notes: draft.note,
+        } as any);
+        if (error) throw error;
+        queryClient.invalidateQueries({ queryKey: ["shop_entries"] });
+        toast.success("Sale saved");
+        navigate({ to: "/shop" });
         return;
       }
       if (draft.type === "expense" || draft.type === "withdraw" || draft.type === "purchase") {
@@ -503,6 +574,133 @@ function AiInsightsPage() {
   }, [search?.q]);
 
   const currentPlaceholder = ROTATING_PLACEHOLDERS[placeholderIdx];
+
+  const renderBubble = (b: Bubble): JSX.Element => {
+          if (b.kind === "user") {
+            return (
+              <div key={b.id} className="flex justify-end animate-fade-in">
+                <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-gradient-to-br from-primary to-primary/85 px-3.5 py-2 text-sm text-primary-foreground shadow-md">
+                  {b.text}
+                </div>
+              </div>
+            );
+          }
+          if (b.kind === "metric") return <div key={b.id} className="animate-fade-in"><ErpMetricCard r={b.result} query={b.query} /></div>;
+          if (b.kind === "report") return <div key={b.id} className="animate-fade-in"><ErpReportCard r={b.result} query={b.query} /></div>;
+          if (b.kind === "navigate") {
+            return (
+              <Card key={b.id} className="m-2 flex items-center gap-3 border-primary/20 bg-gradient-to-br from-primary/10 via-background to-background p-3 animate-fade-in">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                  <Compass className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">Navigating</p>
+                  <p className="truncate text-sm font-medium">Opening {b.label}…</p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              </Card>
+            );
+          }
+          if (b.kind === "entry") {
+            return (
+              <AiEntryCard key={b.id} draft={b.draft} cashiers={cashierRefs} shops={shopRefs}
+                onChange={(nd) => setBubbles((bs) => bs.map((x) => (x.id === b.id && x.kind === "entry" ? { ...x, draft: nd } : x)))}
+                onSave={(d) => saveDraft(d)}
+                onCancel={() => setBubbles((bs) => bs.filter((x) => x.id !== b.id))} />
+            );
+          }
+          if (b.kind === "choose") {
+            const mk = (type: EntryDraft["type"]) => {
+              const draft: EntryDraft = { kind: "entry", type, amount: b.amount, date: b.date, shop: b.shop, party: null, employee: b.employee, note: null, cashier: b.cashier, cashierId: b.cashierId, shopId: b.shopId };
+              setBubbles((bs) => bs.map((x) => (x.id === b.id ? { id: b.id, kind: "entry", query: b.query, draft } : x)));
+            };
+            const opts: Array<[EntryDraft["type"], string]> = b.employee ? [["employee_given", "Given to employee"], ["employee_received", "Received from employee"]] : [["expense", "Expense"], ["withdraw", "Withdraw"], ["purchase", "Purchase"], ["sale", "Cash Sale"]];
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-sm font-semibold">{b.name} · {SAR(b.amount)}</p>
+                <p className="text-[12px] text-muted-foreground">What is this amount?</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {opts.map(([k, l]) => <button key={k} type="button" onClick={() => mk(k)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{l}</button>)}
+                  <button type="button" onClick={() => run(String(b.amount))} className="rounded-full border border-border px-3 py-1 text-[12px] font-medium">Search {b.amount}</button>
+                </div>
+              </Card>
+            );
+          }
+          if (b.kind === "answer") {
+            const c = b.card;
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">{c.sub ?? "Answer"}</p>
+                <p className="mt-0.5 text-base font-semibold">{c.title}</p>
+                {c.stats && c.stats.length > 0 && (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {c.stats.map((x) => <div key={x.label} className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="text-sm font-bold tabular-nums">{x.value}</p></div>)}
+                  </div>
+                )}
+                {c.rows && c.rows.length > 0 && (
+                  <ul className="mt-2.5 divide-y divide-border/50 text-[12px]">
+                    {c.rows.map((r, i) => <li key={i} className="flex items-start justify-between gap-3 py-1.5"><span className="font-medium">{r.a}</span><span className="text-right text-muted-foreground">{r.b}{r.c ? <><br />{r.c}</> : null}</span></li>)}
+                  </ul>
+                )}
+                {c.link && <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => navigate({ to: c.link!.to as any, search: c.link!.search as any })}>{c.link.label}</Button></div>}
+              </Card>
+            );
+          }
+          if (b.kind === "dym") {
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-sm font-semibold">Do you mean…?</p>
+                <p className="text-[12px] text-muted-foreground">I could not be sure what you meant. Tap one:</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {b.options.map((o) => <button key={o} type="button" onClick={() => run(o)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{o}</button>)}
+                </div>
+              </Card>
+            );
+          }
+          if (b.kind === "delivery") {
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">{b.title}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">Deliveries</p><p className="text-xl font-bold tabular-nums">{b.count}</p></div>
+                  <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">Amount</p><p className="text-xl font-bold tabular-nums">{SAR(b.amount)}</p></div>
+                </div>
+                {b.byShop.length > 0 && <ul className="mt-2.5 space-y-1 text-[12px]">{b.byShop.map((x) => <li key={x.name} className="flex justify-between"><span>{x.name}</span><span className="tabular-nums">{x.count} · {SAR(x.amount)}</span></li>)}</ul>}
+                {b.byMan.length > 0 && <div className="mt-2.5 border-t border-border/50 pt-2"><p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">By delivery man</p><ul className="space-y-1 text-[12px]">{b.byMan.map((x) => <li key={x.name} className="flex justify-between"><span>{x.name}</span><span className="tabular-nums">{x.count}</span></li>)}</ul></div>}
+                {b.total === 0 && <p className="mt-2 text-[12px] text-muted-foreground">No delivery entries in this period.</p>}
+              </Card>
+            );
+          }
+          if (b.kind === "compare") {
+            return (
+              <div key={b.id} className="animate-fade-in">
+                <Suspense fallback={<Card className="m-2 p-4 text-xs text-muted-foreground">Loading comparison…</Card>}>
+                  <AiCompareCard
+                    r={b.result}
+                    onShare={() => {
+                      setShareUrl(renderCompareImage(b.result, b.query));
+                      setShareCaption(`*AI Compare*\n${b.result.aLabel} vs ${b.result.bLabel}\n${b.result.dateLabel}\n— ShRiAh Group`);
+                      setShareOpen(true);
+                    }}
+                  />
+                </Suspense>
+              </div>
+            );
+          }
+          if (b.kind === "magic") {
+            return (
+              <div key={b.id} className="animate-fade-in">
+                <MagicSearchCard result={b.result} query={b.query} target={b.target} />
+              </div>
+            );
+          }
+          return (
+            <Card key={b.id} className="m-2 flex items-center gap-3 p-3 animate-fade-in">
+              <FileText className="h-4 w-4 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">{b.reason}</p>
+            </Card>
+          );
+  };
 
   if (!access.loading && !access.isAdmin) {
     return <div className="p-6 text-center text-sm text-muted-foreground">Ask AI is for admins only.</div>;
@@ -723,135 +921,13 @@ function AiInsightsPage() {
       {/* === BUBBLES === */}
       <div className="space-y-3">
         {bubbles.map((b) => {
-          if (b.kind === "user") {
-            return (
-              <div key={b.id} className="flex justify-end animate-fade-in">
-                <div className="max-w-[85%] rounded-2xl rounded-tr-md bg-gradient-to-br from-primary to-primary/85 px-3.5 py-2 text-sm text-primary-foreground shadow-md">
-                  {b.text}
-                </div>
-              </div>
-            );
-          }
-          if (b.kind === "metric") return <div key={b.id} className="animate-fade-in"><ErpMetricCard r={b.result} query={b.query} /></div>;
-          if (b.kind === "report") return <div key={b.id} className="animate-fade-in"><ErpReportCard r={b.result} query={b.query} /></div>;
-          if (b.kind === "navigate") {
-            return (
-              <Card key={b.id} className="m-2 flex items-center gap-3 border-primary/20 bg-gradient-to-br from-primary/10 via-background to-background p-3 animate-fade-in">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                  <Compass className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">Navigating</p>
-                  <p className="truncate text-sm font-medium">Opening {b.label}…</p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              </Card>
-            );
-          }
-          if (b.kind === "entry") {
-            const d = b.draft;
-            const typeLabel = d.type.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-            return (
-              <Card key={b.id} className="m-2 overflow-hidden border-primary/30 bg-gradient-to-br from-primary/8 via-background to-background p-3.5 shadow-md animate-fade-in">
-                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary/80">
-                  <Sparkles className="h-3 w-3" /> Confirm Entry
-                </div>
-                <p className="mt-1 text-base font-semibold">{typeLabel}</p>
-                <ul className="mt-2 space-y-1 text-[12px]">
-                  <li className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold tabular-nums">{SAR(d.amount)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{d.date ?? "Today"}</span></li>
-                  {d.cashier && <li className="flex justify-between"><span className="text-muted-foreground">Cashier</span><span>{d.cashier}</span></li>}
-                  {d.shop && <li className="flex justify-between"><span className="text-muted-foreground">Shop</span><span>{d.shop}</span></li>}
-                  {d.party && <li className="flex justify-between"><span className="text-muted-foreground">Supplier</span><span>{d.party}</span></li>}
-                  {d.employee && <li className="flex justify-between"><span className="text-muted-foreground">Employee</span><span>{d.employee}</span></li>}
-                  {d.note ? <li className="flex justify-between"><span className="text-muted-foreground">Note</span><span>{d.note}</span></li> : d.cashierId ? <li className="text-[11px] font-medium text-destructive">Note missing — retype with: Note ...</li> : null}
-                </ul>
-                <div className="mt-3 flex justify-end gap-2">
-                  <Button size="sm" variant="ghost" onClick={() => setBubbles((bs) => bs.filter((x) => x.id !== b.id))}>
-                    Cancel
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => {
-                    const path = d.type.startsWith("employee") ? "/employees" : d.shop ? "/shop" : "/summary";
-                    navigate({ to: path as any });
-                  }}>Edit</Button>
-                  <Button size="sm" onClick={() => saveDraft(d)}>Save</Button>
-                </div>
-              </Card>
-            );
-          }
-          if (b.kind === "answer") {
-            const c = b.card;
-            return (
-              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">{c.sub ?? "Answer"}</p>
-                <p className="mt-0.5 text-base font-semibold">{c.title}</p>
-                {c.stats && c.stats.length > 0 && (
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    {c.stats.map((x) => <div key={x.label} className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="text-sm font-bold tabular-nums">{x.value}</p></div>)}
-                  </div>
-                )}
-                {c.rows && c.rows.length > 0 && (
-                  <ul className="mt-2.5 divide-y divide-border/50 text-[12px]">
-                    {c.rows.map((r, i) => <li key={i} className="flex items-start justify-between gap-3 py-1.5"><span className="font-medium">{r.a}</span><span className="text-right text-muted-foreground">{r.b}{r.c ? <><br />{r.c}</> : null}</span></li>)}
-                  </ul>
-                )}
-                {c.link && <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => navigate({ to: c.link!.to as any, search: c.link!.search as any })}>{c.link.label}</Button></div>}
-              </Card>
-            );
-          }
-          if (b.kind === "dym") {
-            return (
-              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
-                <p className="text-sm font-semibold">Do you mean…?</p>
-                <p className="text-[12px] text-muted-foreground">I could not be sure what you meant. Tap one:</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {b.options.map((o) => <button key={o} type="button" onClick={() => run(o)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{o}</button>)}
-                </div>
-              </Card>
-            );
-          }
-          if (b.kind === "delivery") {
-            return (
-              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">{b.title}</p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">Deliveries</p><p className="text-xl font-bold tabular-nums">{b.count}</p></div>
-                  <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">Amount</p><p className="text-xl font-bold tabular-nums">{SAR(b.amount)}</p></div>
-                </div>
-                {b.byShop.length > 0 && <ul className="mt-2.5 space-y-1 text-[12px]">{b.byShop.map((x) => <li key={x.name} className="flex justify-between"><span>{x.name}</span><span className="tabular-nums">{x.count} · {SAR(x.amount)}</span></li>)}</ul>}
-                {b.byMan.length > 0 && <div className="mt-2.5 border-t border-border/50 pt-2"><p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">By delivery man</p><ul className="space-y-1 text-[12px]">{b.byMan.map((x) => <li key={x.name} className="flex justify-between"><span>{x.name}</span><span className="tabular-nums">{x.count}</span></li>)}</ul></div>}
-                {b.total === 0 && <p className="mt-2 text-[12px] text-muted-foreground">No delivery entries in this period.</p>}
-              </Card>
-            );
-          }
-          if (b.kind === "compare") {
-            return (
-              <div key={b.id} className="animate-fade-in">
-                <Suspense fallback={<Card className="m-2 p-4 text-xs text-muted-foreground">Loading comparison…</Card>}>
-                  <AiCompareCard
-                    r={b.result}
-                    onShare={() => {
-                      setShareUrl(renderCompareImage(b.result, b.query));
-                      setShareCaption(`*AI Compare*\n${b.result.aLabel} vs ${b.result.bLabel}\n${b.result.dateLabel}\n— ShRiAh Group`);
-                      setShareOpen(true);
-                    }}
-                  />
-                </Suspense>
-              </div>
-            );
-          }
-          if (b.kind === "magic") {
-            return (
-              <div key={b.id} className="animate-fade-in">
-                <MagicSearchCard result={b.result} query={b.query} target={b.target} />
-              </div>
-            );
-          }
+          if (b.kind === "user") return renderBubble(b);
+          const by = byMap[b.id] ?? "free";
           return (
-            <Card key={b.id} className="m-2 flex items-center gap-3 p-3 animate-fade-in">
-              <FileText className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">{b.reason}</p>
-            </Card>
+            <div key={b.id}>
+              <span className={cn("ml-2 inline-block rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider", by === "claude" ? "bg-amber-500/15 text-amber-700" : "bg-primary/10 text-primary")}>{by === "claude" ? "Claude" : "ShRiAh AI"}</span>
+              {renderBubble(b)}
+            </div>
           );
         })}
 

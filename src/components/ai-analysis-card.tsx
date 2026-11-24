@@ -9,6 +9,7 @@ export function AiAnalysisCard() {
   const access = useUserAccess();
   const [busy, setBusy] = useState<"monthly" | "anomaly" | null>(null);
   const [text, setText] = useState("");
+  const [by, setBy] = useState<"free" | "claude">("claude");
   if (!access.isAdmin) return null;
 
   async function run(kind: "monthly" | "anomaly") {
@@ -19,7 +20,7 @@ export function AiAnalysisCard() {
       const snap = await computeSnapshot(now.getFullYear(), now.getMonth());
       const label = now.toLocaleString("en-US", { month: "long", year: "numeric" });
       const r = await aiAnalyze({ data: { kind, title: `ShRiAh Group - ${label} (month to date)`, dataJson: JSON.stringify(snap).slice(0, 38000) } });
-      setText(r.text);
+      setText(r.text); setBy(r.by);
     } catch (e: any) {
       toast.error(e?.message || "AI analysis failed");
     } finally { setBusy(null); }
@@ -36,7 +37,7 @@ export function AiAnalysisCard() {
           {busy === "anomaly" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}Find unusual
         </button>
       </div>
-      {text && <div className="mt-3 whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-[13px] leading-relaxed">{text}</div>}
+      {text && <div className="mt-3 whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-[13px] leading-relaxed"><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-primary/80">{by === "claude" ? "Claude" : "ShRiAh AI"}</span>{text}</div>}
     </Card>
   );
 }

@@ -34,7 +34,7 @@ export const aiAnalyze = createServerFn({ method: "POST" })
       system, user: `${data.title}\n\nDATA:\n${data.dataJson}`, maxTokens: 900, tier: "smart",
       feature: data.kind === "anomaly" ? "Anomaly check" : "AI analysis", userId: (context as any).userId,
     });
-    return { text };
+    return { text, by: (process.env.ANTHROPIC_API_KEY ? "claude" : "free") as "claude" | "free" };
   }));
 
 /** Short polite messages (customer due reminder, supplier note, etc.). */
@@ -73,6 +73,7 @@ export const aiInterpretCommand = createServerFn({ method: "POST" })
     pages: z.array(z.object({ id: z.string(), label: z.string() })).max(80),
     cashiers: z.array(z.string()).max(300),
     shops: z.array(z.string()).max(30),
+    notes: z.array(z.string().max(300)).max(40).optional(),
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
     const system =
@@ -83,7 +84,8 @@ export const aiInterpretCommand = createServerFn({ method: "POST" })
       '3) Anything else (a question about data): {"action":"none"}\n' +
       "Never invent a pageId or a cashier. If unsure use none.\n" +
       "PAGES: " + data.pages.map((p) => `${p.id}=${p.label}`).join("; ") + "\n" +
-      "CASHIERS: " + data.cashiers.join(", ") + "\nSHOPS: " + data.shops.join(", ");
+      "CASHIERS: " + data.cashiers.join(", ") + "\nSHOPS: " + data.shops.join(", ") +
+      (data.notes?.length ? "\nOWNER NOTES (facts the owner asked you to remember): " + data.notes.join(" | ") : "");
     const r = await aiFreeThenClaude(
       { system, user: data.text, maxTokens: 200, tier: "fast", feature: "Ask AI command", userId: (context as any).userId },
       (t) => { try { const j = parseJsonLoose(t) as any; return ["navigate", "entry", "none"].includes(j?.action); } catch { return false; } },
