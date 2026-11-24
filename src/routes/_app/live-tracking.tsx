@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,12 +6,10 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, BarChart3, ChevronDown, Locate, Map as MapIcon, Maximize2, Pause, Play, Radio, X } from "lucide-react";
+import { BarChart3, ChevronDown, Locate, Map as MapIcon, Maximize2, Pause, Play, Radio, X } from "lucide-react";
 import { useBackClose } from "@/hooks/use-back-close";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { analyze, fmtDur, fmtTime, pointKmh, type Pt } from "@/lib/track-utils";
 
 export const Route = createFileRoute("/_app/live-tracking")({
@@ -55,7 +53,6 @@ function dotEl(color: string, size = 14) {
 function LiveTrackingPage() {
   const { isAdmin } = useUserAccess();
   const { user: me } = useAuth();
-  const nav = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("live");
   const [sel, setSel] = useState<string | null>(null);
@@ -121,13 +118,6 @@ function LiveTrackingPage() {
     return () => clearInterval(t);
   }, [playing, factor, route.length]);
   const cur = route[Math.min(Math.floor(idx), route.length - 1)];
-
-  async function toggle(r: Row, on: boolean) {
-    const { error } = await (supabase as any).from("emp_tracking").upsert({ user_id: r.user_id, tracking_enabled: on, updated_at: new Date().toISOString() });
-    if (error) return toast.error(error.message);
-    toast.success(on ? `Tracking on: ${r.name}` : `Tracking off: ${r.name}`);
-    qc.invalidateQueries({ queryKey: ["emp_tracking_all"] });
-  }
 
   // ---- map ----
   const box = useRef<HTMLDivElement>(null);
@@ -270,36 +260,29 @@ function LiveTrackingPage() {
 
   return (
     <div className="space-y-3 pb-2">
-      <div className="flex items-center gap-2.5">
-        <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="Back" onClick={() => nav({ to: "/employees" })}><ArrowLeft className="h-4 w-4" /></Button>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold leading-none">Live Tracking</h1>
-          <p className="mt-1 text-[11px] font-semibold text-green-600">● {online} online · {tracked} tracked</p>
+      <div className="flex items-stretch gap-2">
+        <div role="tablist" className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-2xl border bg-card p-1">
+          {TABS.map(({ k, label, Icon }) => (
+            <button key={k} role="tab" aria-selected={tab === k} aria-label={label} onClick={() => setTab(k)} className={cn("flex flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[10px] font-bold leading-tight", tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground")}>
+              <Icon className="h-4 w-4" />{({ live: "Live", play: "Play", report: "Report", maps: "Maps" } as Record<Tab, string>)[k]}
+            </button>
+          ))}
         </div>
-      </div>
-
-      <Select value={sel ?? undefined} onValueChange={setSel}>
-        <SelectTrigger className="h-auto w-full rounded-2xl bg-card px-3 py-2 [&>svg]:hidden" aria-label="Select person">
-          <span className="flex w-full items-center gap-3 text-left">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-violet-600 text-sm font-extrabold text-white">{(selEmp?.name ?? "?").slice(0, 1).toUpperCase()}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold">{selEmp ? `${selEmp.name}${selEmp.user_id === me?.id ? " (You)" : ""}` : "Select person"}</span>
-              <span className="block truncate text-[11px] font-normal text-muted-foreground">{selEmp ? selStatus : "Choose who to track"}</span>
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-          </span>
-        </SelectTrigger>
-        <SelectContent>
-          {emps.map((e) => <SelectItem key={e.user_id} value={e.user_id}>{e.name}{e.user_id === me?.id ? " (You)" : ""}{tmap.get(e.user_id)?.tracking_enabled ? "" : " (off)"}</SelectItem>)}
-        </SelectContent>
-      </Select>
-
-      <div role="tablist" className="grid grid-cols-4 gap-0.5 rounded-2xl border bg-card p-1">
-        {TABS.map(({ k, label, Icon }) => (
-          <button key={k} role="tab" aria-selected={tab === k} aria-label={label} onClick={() => setTab(k)} className={cn("flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10.5px] font-bold leading-tight", tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground")}>
-            <Icon className="h-4 w-4" />{({ live: "Live", play: "Play", report: "Report", maps: "Maps" } as Record<Tab, string>)[k]}
-          </button>
-        ))}
+        <Select value={sel ?? undefined} onValueChange={setSel}>
+          <SelectTrigger className="h-auto w-[116px] shrink-0 rounded-2xl bg-card px-2 py-1 [&>svg]:hidden" aria-label="Select person">
+            <div className="flex w-full min-w-0 items-center gap-1.5 text-left">
+              <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-violet-600 text-xs font-extrabold text-white">{(selEmp?.name ?? "?").slice(0, 1).toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[11.5px] font-bold leading-tight">{selEmp ? selEmp.name : "Select"}</div>
+                <div className={cn("truncate text-[9px] font-bold leading-tight", selOnline ? "text-green-600" : "text-muted-foreground")}>{!selEmp ? "Choose" : !selTrack?.tracking_enabled ? "Off" : selOnline ? "● Online" : "Offline"}</div>
+              </div>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            </div>
+          </SelectTrigger>
+          <SelectContent align="end">
+            {emps.map((e) => <SelectItem key={e.user_id} value={e.user_id}>{e.name}{e.user_id === me?.id ? " (You)" : ""}{tmap.get(e.user_id)?.tracking_enabled ? "" : " (off)"}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* One map shared by every tab. Same size on all tabs; the fullscreen option only changes this wrapper. */}
@@ -326,6 +309,7 @@ function LiveTrackingPage() {
               <button className={iconBtn} aria-label="Full screen" onClick={() => setFull(true)}><Maximize2 className="h-4 w-4" /></button>
               <button className={iconBtn} aria-label="Recenter" onClick={recenter}><Locate className="h-4 w-4" /></button>
             </div>
+            {tab === "live" && selEmp && <div className="pointer-events-none absolute bottom-2.5 left-2.5 max-w-[80%] truncate rounded-xl bg-white/95 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 shadow">{selStatus}</div>}
             {tab !== "live" && <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-xl bg-white/95 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 shadow"><span className="text-green-600">●</span> Start <span className="text-amber-500">●</span> Stop <span className="text-blue-600">●</span> Now</div>}
           </>
         )}
@@ -343,24 +327,16 @@ function LiveTrackingPage() {
       {tab === "live" && (
         <div className="space-y-2">
           {emps.length === 0 && <p className="text-sm text-muted-foreground">No employee with a login yet.</p>}
-          {emps.map((r) => {
-            const t = tmap.get(r.user_id); const on = !!t?.tracking_enabled;
-            const isOn = on && !!t?.last_at && nowMs - new Date(t.last_at).getTime() < ONLINE_MS;
-            const kmh = t?.last_speed != null ? t.last_speed * 3.6 : null;
-            return (
-              <div key={r.id} className="flex items-center gap-3 rounded-xl border bg-card p-3">
-                <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => { setSel(r.user_id); setTab("maps"); }} aria-label={`Show map of ${r.name}`}>
-                  <span className={cn("h-3 w-3 shrink-0 rounded-full", isOn ? "bg-blue-500" : "bg-gray-400")} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{r.name}{r.user_id === me?.id ? " (You)" : ""}</span>
-                    <span className="block text-xs text-muted-foreground">{!on ? "Tracking off" : isOn ? (kmh != null && kmh > 3 ? "Moving" : "Stopped") : `Offline · last seen ${ago(t?.last_at ?? null)}`}</span>
-                  </span>
-                  {on && t?.last_at && <span className="text-right text-xs"><b className="block">{fmtTime(t.last_at)}</b><span className="text-muted-foreground">{kmh != null ? `${Math.round(kmh)} km/h` : "—"}</span></span>}
-                </button>
-                <Switch checked={on} onCheckedChange={(v) => toggle(r, v)} aria-label={`Track ${r.name}`} />
+          {selEmp && (
+            <div className="flex items-center gap-3 rounded-2xl border bg-card p-3">
+              <span className={cn("h-3 w-3 shrink-0 rounded-full", selOnline ? "bg-blue-500" : "bg-gray-400")} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold">{selEmp.name}{selEmp.user_id === me?.id ? " (You)" : ""}</p>
+                <p className="text-xs text-muted-foreground">{selStatus}</p>
               </div>
-            );
-          })}
+            </div>
+          )}
+          <p className="px-1 text-[11px] text-muted-foreground">Who is tracked is managed in <Link to={"/rules-by-ahsan" as any} className="font-semibold text-primary underline">Rules By Ahsan → Tracking</Link>.</p>
         </div>
       )}
 
