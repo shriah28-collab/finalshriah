@@ -233,6 +233,10 @@ function AiInsightsPage() {
 
     const ce = parseCashierEntry(original, cashierRefs);
     if (ce) {
+      if (!ce.ok && "unknownCashier" in ce) {
+        setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: `No cashier with that name. Cashiers: ${ce.unknownCashier.join(", ")}.` }]);
+        return;
+      }
       if (!ce.ok) {
         setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: `Multiple cashiers match: ${ce.ambiguous.join(", ")}. Please write the full name.` }]);
         return;

@@ -7,7 +7,8 @@ export type CashierRef = { id: string; name: string; shop_id: string; shop_name:
 
 export type CashierEntryResult =
   | { ok: true; draft: EntryDraft }
-  | { ok: false; ambiguous: string[] };
+  | { ok: false; ambiguous: string[] }
+  | { ok: false; unknownCashier: string[] };
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9ঀ-৿؀-ۿ ]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -33,7 +34,13 @@ export function parseCashierEntry(raw: string, list: CashierRef[]): CashierEntry
   const before = m ? raw.slice(0, m.index) : raw;
   const note = m ? m[1].trim() : null;
   const found = findCashier(before, list);
-  if (!found) return null;
+  if (!found) {
+    // Looks like "<name> expense 100 note ..." but the name is not a cashier -> tell the user instead of guessing.
+    if (note && /\b(expenses?|purchase|withdraw(al)?)\b/i.test(before) && /\d/.test(before) && /^\s*(today|yesterday)?\s*[a-z\u0980-\u09ff]+\s+(expenses?|purchase|withdraw(al)?)\b/i.test(before.replace(/^\s*(today|yesterday)\s+/i, "today "))) {
+      return { ok: false, unknownCashier: list.map((c) => `${c.name} (${c.shop_name})`) };
+    }
+    return null;
+  }
   if (Array.isArray(found)) return { ok: false, ambiguous: found.map((c) => `${c.name} (${c.shop_name})`) };
   const sq: SmartQuery = parseSmartQuery(before);
   if (sq.amount == null || sq.amount <= 0) return null;
