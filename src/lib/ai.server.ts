@@ -18,7 +18,41 @@ export type AiRequest = {
   maxTokens?: number;
   /** "fast" = cheap model for short text, "smart" = better reading of photos */
   tier?: "fast" | "smart";
+  /** Which part of the app is asking (shown in the usage panel). */
+  feature?: string;
+  userId?: string;
 };
+
+// Estimated price in USD per 1 million tokens (input / output). Used only for the usage panel.
+const PRICE_PER_MTOK: Record<string, { in: number; out: number }> = {
+  "claude-haiku-5-5": { in: 1, out: 5 },
+  "claude-sonnet-5-5": { in: 3, out: 15 },
+};
+
+async function logUsage(r: AiRequest, model: string, inTok: number, outTok: number, ok: boolean, error?: string) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const price = PRICE_PER_MTOK[model] ?? { in: 3, out: 15 };
+    const cost = (inTok * price.in + outTok * price.out) / 1_000_000;
+    await (supabaseAdmin as any).from("ai_usage_log").insert({
+      user_id: r.userId ?? null, feature: r.feature ?? "other", model,
+      input_tokens: inTok, output_tokens: outTok, cost_usd: cost, ok, error: error?.slice(0, 200) ?? null,
+    });
+  } catch { /* logging must never break the feature */ }
+}
+
+async function checkBudget() {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as any;
+    const { data: cfg } = await db.from("ai_config").select("*").eq("id", 1).maybeSingle();
+    if (!cfg?.hard_stop || !(Number(cfg.monthly_limit_usd) > 0)) return;
+    const start = new Date(); start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0);
+    const { data } = await db.from("ai_usage_log").select("cost_usd").gte("created_at", start.toISOString());
+    const spent = (data ?? []).reduce((a: number, x: any) => a + Number(x.cost_usd), 0);
+    if (spent >= Number(cfg.monthly_limit_usd)) throw new AiError("Monthly AI limit reached. Super Admin can raise it in the AI page.", "CREDITS");
+  } catch (e) { if (e instanceof AiError) throw e; }
+}
 
 const ANTHROPIC_MODEL = { fast: "claude-haiku-5-5", smart: "claude-sonnet-5-5" } as const;
 const WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -43,15 +77,19 @@ async function viaAnthropic(key: string, r: AiRequest): Promise<string> {
     content.push({ type: "image", source: { type: "base64", media_type: media, data } });
   }
   content.push({ type: "text", text: r.user });
+  await checkBudget();
+  const model = ANTHROPIC_MODEL[r.tier ?? "fast"];
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: ANTHROPIC_MODEL[r.tier ?? "fast"], max_tokens: r.maxTokens ?? 1500, system: r.system, messages: [{ role: "user", content }] }),
+    body: JSON.stringify({ model, max_tokens: r.maxTokens ?? 1500, system: r.system, messages: [{ role: "user", content }] }),
   });
+  if (!res.ok) await logUsage(r, model, 0, 0, false, `HTTP ${res.status}`);
   if (res.status === 429) throw new AiError("AI is busy right now. Try again shortly.", "RATE_LIMITED");
   if (res.status === 402 || res.status === 401 || res.status === 403) throw new AiError("AI service key or credits problem. Check the Anthropic account.", "CREDITS");
   if (!res.ok) throw new AiError(`AI service is unavailable (${res.status}).`);
   const j: any = await res.json();
+  await logUsage(r, model, Number(j?.usage?.input_tokens ?? 0), Number(j?.usage?.output_tokens ?? 0), true);
   return (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
 }
 

@@ -32,6 +32,8 @@ import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AiUsagePanel } from "@/components/ai-usage-panel";
+import { AiAnalysisCard } from "@/components/ai-analysis-card";
 import { VoiceMicButton, VoiceStatusPill } from "@/components/voice-mic-button";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { pageKeyFromPath } from "@/lib/page-access";
@@ -382,6 +384,8 @@ function AiInsightsPage() {
 
   return (
     <div className="mobile-page-stack mx-auto max-w-3xl">
+      <AiUsagePanel />
+      <AiAnalysisCard />
       {/* === AI SEARCH BAR (normal document flow) === */}
       <div className="-mx-3 mb-4 px-3 pb-3 pt-2 md:-mx-6 md:px-6">
 

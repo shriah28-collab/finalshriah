@@ -18,7 +18,7 @@ export const translateSupplierName = createServerFn({ method: "POST" })
       target: z.enum(["ar", "en"]),
     }).parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const targetLang = data.target === "ar" ? "Arabic" : "English";
     const system =
       "You translate company and supplier legal names between English and Arabic for Saudi business records. " +
@@ -29,7 +29,7 @@ export const translateSupplierName = createServerFn({ method: "POST" })
               "Return only the translated name." +
       "\nAnswer ONLY with JSON like {\"translation\":\"...\"} and nothing else.";
     try {
-      const out = await aiComplete({ system, user: `Translate this company legal name to ${targetLang}: ${data.text}`, maxTokens: 200, tier: "fast" });
+      const out = await aiComplete({ system, user: `Translate this company legal name to ${targetLang}: ${data.text}`, maxTokens: 200, tier: "fast", feature: "Translate", userId: (context as any).userId });
       let translation = "";
       try { translation = String(parseJsonLoose(out)?.translation ?? "").trim(); } catch { translation = out.replace(/^["'`\s]+|["'`\s]+$/g, ""); }
       if (!translation || translation.startsWith("{") || translation.includes("[object")) throw new Error("Translation service returned no result.");

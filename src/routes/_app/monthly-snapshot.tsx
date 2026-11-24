@@ -102,7 +102,7 @@ function parseMonthISO(iso: string): { year: number; month0: number } {
 // Snapshot computation (called once when admin creates a snapshot)
 // ============================================================
 
-async function computeSnapshot(year: number, month0: number): Promise<SnapshotPayload> {
+export async function computeSnapshot(year: number, month0: number): Promise<SnapshotPayload> {
   const COMPANY_OPENING = await fetchCompanyOpening();
   const from = monthFirstISO(year, month0);
   const to = monthLastISO(year, month0);
