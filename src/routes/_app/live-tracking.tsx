@@ -211,6 +211,7 @@ function LiveTrackingPage() {
     const key = `${tab}|${sel}|${date}|${week}`;
     if (any && tab !== "report" && fitKey.current !== key) {
       fitKey.current = key;
+      map.resize(); // container size changes with the tab; refresh map size before fitting
       map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 0 });
     }
   }, [ready, tab, route, days, report, emps, tmap, week, sel, date]);
