@@ -7,6 +7,7 @@ import {
   RADIUS_MAP,
   V2_VARS,
   getTheme,
+  getPalette,
   type ThemeDef,
   type ThemeOptions,
 } from "@/lib/themes";
@@ -41,7 +42,7 @@ const STORAGE_THEME = "theme-id-v1";
 const STORAGE_OPTIONS = "theme-options-v1";
 const STORAGE_LEGACY = "theme"; // legacy light/dark key
 
-function applyTheme(themeId: string, options: ThemeOptions, ui: 'classic' | 'new' = 'classic') {
+function applyTheme(themeId: string, options: ThemeOptions, ui: 'classic' | 'new' = 'classic', paletteId = 'default') {
   if (typeof document === "undefined") return;
   const def = getTheme(themeId);
   const root = document.documentElement;
@@ -63,6 +64,13 @@ function applyTheme(themeId: string, options: ThemeOptions, ui: 'classic' | 'new
     root.setAttribute("data-ui", "v2");
   } else {
     root.removeAttribute("data-ui");
+  }
+  // Colour palette (light mode only). Applied last so it wins over the base and New UI colours.
+  if (def.mode === "light" && paletteId !== "default") {
+    for (const [k, v] of Object.entries(getPalette(paletteId).vars)) root.style.setProperty(k, v);
+    root.setAttribute("data-palette", paletteId);
+  } else {
+    root.removeAttribute("data-palette");
   }
   try { localStorage.setItem("ui-version", ui); } catch { /* ignore */ }
 
@@ -92,7 +100,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     media.addEventListener('change', changed);
     return () => media.removeEventListener('change', changed);
   }, []);
-  useEffect(() => { applyTheme(themeId, options, appearance.ui ?? 'classic'); }, [themeId, options.compact, options.motion, appearance.ui]);
+  useEffect(() => { applyTheme(themeId, options, appearance.ui ?? 'classic', appearance.palette ?? 'default'); }, [themeId, options.compact, options.motion, appearance.ui, appearance.palette]);
   const value = useMemo<Ctx>(() => ({
     theme: dark ? 'dark' : 'light',
     toggle: () => setPreview({ mode: dark ? 'light' : 'dark' }),

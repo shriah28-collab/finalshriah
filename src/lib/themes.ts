@@ -503,6 +503,47 @@ export const THEMES: ThemeDef[] = [
   ),
 ];
 
+
+// Colour palettes for the light theme. Picked per user in Settings > Display.
+// "default" leaves the original look untouched. Palettes only apply in light mode.
+export type PaletteId = "default" | "plum" | "sage" | "ocean" | "terracotta" | "slate" | "rose";
+export type PaletteDef = { id: PaletteId; name: string; swatch: [string, string, string]; vars: Record<string, string> };
+
+function palette(
+  id: PaletteId, name: string,
+  c: { bg: string; card: string; fg: string; primary: string; glow: string; accent: string; accentFg: string; soft: string; mutedFg: string; border: string },
+): PaletteDef {
+  return {
+    id, name, swatch: [c.bg, c.primary, c.glow],
+    vars: {
+      "--background": c.bg, "--foreground": c.fg,
+      "--card": c.card, "--card-foreground": c.fg,
+      "--popover": c.card, "--popover-foreground": c.fg,
+      "--primary": c.primary, "--primary-foreground": "#ffffff", "--primary-glow": c.glow,
+      "--secondary": c.soft, "--secondary-foreground": c.fg,
+      "--muted": c.soft, "--muted-foreground": c.mutedFg,
+      "--accent": c.accent, "--accent-foreground": c.accentFg,
+      "--border": c.border, "--input": c.border, "--ring": c.primary,
+      "--sidebar": c.card, "--sidebar-foreground": c.fg,
+      "--sidebar-primary": c.primary, "--sidebar-accent": c.accent, "--sidebar-border": c.border,
+    },
+  };
+}
+
+export const PALETTES: PaletteDef[] = [
+  { id: "default", name: "Default", swatch: ["#FAFBFC", "#14B8A6", "#10B981"], vars: {} },
+  palette("plum", "Plum & Cream", { bg: "#f5f0ea", card: "#fffdfa", fg: "#2b2433", primary: "#4a3f5c", glow: "#e8913a", accent: "#f6e7d3", accentFg: "#7a4a12", soft: "#eee6dd", mutedFg: "#675e72", border: "#e3dacf" }),
+  palette("sage", "Sage", { bg: "#f1f4ee", card: "#fcfdfb", fg: "#1f2a22", primary: "#3f6b4f", glow: "#8fb49a", accent: "#dfeadb", accentFg: "#254634", soft: "#e8eee4", mutedFg: "#566559", border: "#dde4d8" }),
+  palette("ocean", "Ocean Teal", { bg: "#eef4f4", card: "#fbfefe", fg: "#14292c", primary: "#1f6f78", glow: "#4fb3bf", accent: "#d9ecec", accentFg: "#12474d", soft: "#e4eeee", mutedFg: "#50656a", border: "#d6e4e5" }),
+  palette("terracotta", "Terracotta", { bg: "#f6efe9", card: "#fffcf9", fg: "#2e211b", primary: "#b0522e", glow: "#e08a5f", accent: "#f5ddd0", accentFg: "#7a3519", soft: "#efe5dc", mutedFg: "#6f5f56", border: "#e8dacd" }),
+  palette("slate", "Slate Blue", { bg: "#f1f3f7", card: "#fbfcfe", fg: "#1c2333", primary: "#3d5a99", glow: "#7f9bd6", accent: "#dde5f4", accentFg: "#243a6b", soft: "#e8ecf3", mutedFg: "#566075", border: "#dce1ea" }),
+  palette("rose", "Rose Wine", { bg: "#f7f0f1", card: "#fffcfc", fg: "#2c1d22", primary: "#8a2f4d", glow: "#d9758f", accent: "#f3dde3", accentFg: "#6b1f38", soft: "#f0e5e8", mutedFg: "#6e5a63", border: "#eadadd" }),
+];
+
+export function getPalette(id: string): PaletteDef {
+  return PALETTES.find((p) => p.id === id) ?? PALETTES[0];
+}
+
 export const DEFAULT_THEME_ID = "soft-white";
 
 export function getTheme(id: string): ThemeDef {

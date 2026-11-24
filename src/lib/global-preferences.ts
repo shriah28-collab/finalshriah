@@ -19,6 +19,7 @@ export const appearanceSchema = z.object({
   fontSize: z.enum(['small', 'standard', 'large']).default('standard'),
   motion: z.enum(['off', 'subtle', 'full']).default('full'),
   ui: z.enum(['classic', 'new']).default('classic'),
+  palette: z.enum(['default', 'plum', 'sage', 'ocean', 'terracotta', 'slate', 'rose']).default('default'),
 });
 export const notificationSchema = z.object({
   enabled: z.boolean().default(true), push: z.boolean().default(true),

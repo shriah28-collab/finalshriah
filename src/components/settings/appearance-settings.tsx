@@ -6,6 +6,7 @@ import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { useTheme } from '@/components/theme-provider';
 import { appearanceSchema, defaultUserPreferences } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
+import { PALETTES } from '@/lib/themes';
 import { PreferenceSelect, PreferenceSwitch } from './preference-controls';
 
 export function AppearanceSettings({ onDirty }: { onDirty: (value: boolean) => void }) {
@@ -22,6 +23,10 @@ export function AppearanceSettings({ onDirty }: { onDirty: (value: boolean) => v
     <section className="space-y-3"><h3 className="text-sm font-semibold">Interface style</h3>
     <div className="grid grid-cols-2 gap-2">{([{ ui: 'classic', Icon: LayoutTemplate, label: 'Classic', hint: 'Current look' }, { ui: 'new', Icon: Sparkles, label: 'New UI', hint: 'Aurora · modern' }] as const).map(({ ui, Icon, label, hint }) => <Button key={ui} type="button" variant={draft.ui === ui ? 'default' : 'outline'} className="h-16 flex-col gap-0.5 rounded-md" onClick={async () => { change({ ui }); try { await preferences.updateUser({ ...preferences.user, appearance: appearanceSchema.parse({ ...preferences.user.appearance, ui }) }); } catch (error) { showActionError(error); } }}><span className="flex items-center gap-1.5"><Icon className="h-4 w-4" />{label}</span><span className="text-[10px] font-normal opacity-70">{hint}</span></Button>)}</div>
     <p className="text-xs text-muted-foreground">Switches the whole app instantly. Works in Light and Dark.</p>
+    </section>
+    <section className="space-y-3 border-t border-border pt-6"><h3 className="text-sm font-semibold">Colour palette</h3>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{PALETTES.map(p => <button key={p.id} type="button" aria-pressed={draft.palette === p.id} className={`flex min-h-[56px] items-center gap-2 rounded-md border p-2 text-left text-xs font-medium ${draft.palette === p.id ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`} onClick={async () => { change({ palette: p.id }); try { await preferences.updateUser({ ...preferences.user, appearance: appearanceSchema.parse({ ...preferences.user.appearance, palette: p.id }) }); } catch (error) { showActionError(error); } }}><span className="flex shrink-0 overflow-hidden rounded-full border border-border">{p.swatch.map((c, i) => <span key={i} className="h-6 w-4" style={{ background: c }} />)}</span><span className="min-w-0 break-words">{p.name}</span></button>)}</div>
+    <p className="text-xs text-muted-foreground">Soft white backgrounds, saved for your login only. Applies in Light mode.</p>
     </section>
     <section className="space-y-3 border-t border-border pt-6"><h3 className="text-sm font-semibold">Theme</h3>
     <div className="grid grid-cols-3 gap-2">{([{ mode: 'light', Icon: Sun, label: 'Light' }, { mode: 'dark', Icon: Moon, label: 'Dark' }, { mode: 'system', Icon: Monitor, label: 'System' }] as const).map(({ mode, Icon, label }) => <Button key={mode} type="button" variant={draft.mode === mode ? 'default' : 'outline'} className="h-16 flex-col rounded-md" onClick={() => { change({ mode }); if (mode === 'system') theme.setThemeId(matchMedia('(prefers-color-scheme: dark)').matches ? 'emerald-dark' : 'soft-white'); else theme.setThemeId(mode === 'dark' ? 'emerald-dark' : 'soft-white'); }}><Icon className="h-4 w-4" />{label}</Button>)}</div>
