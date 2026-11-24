@@ -21,6 +21,7 @@ type Pt = { lat: number; lng: number; recorded_at: string };
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 const ONLINE_MS = 3 * 60_000;
+const DAY_COLORS = ["#2563eb", "#9333ea", "#ea580c", "#0891b2", "#db2777", "#65a30d", "#ca8a04"];
 
 function km(pts: Pt[]) {
   const R = 6371, r = Math.PI / 180; let d = 0;
@@ -46,6 +47,7 @@ function LiveTrackingPage() {
   const qc = useQueryClient();
   const [sel, setSel] = useState<string | null>(null);
   const [date, setDate] = useState(today());
+  const [week, setWeek] = useState(false);
 
   const { data: emps = [] } = useQuery({
     queryKey: ["track_emps"],
@@ -70,16 +72,29 @@ function LiveTrackingPage() {
   }, [isAdmin, qc]);
 
   const { data: route = [] } = useQuery({
-    queryKey: ["emp_route", sel, date],
+    queryKey: ["emp_route", sel, date, week],
     enabled: isAdmin && !!sel,
-    refetchInterval: date === today() ? 20_000 : false,
+    refetchInterval: week || date === today() ? 20_000 : false,
     queryFn: async () => {
-      const from = new Date(`${date}T00:00:00+03:00`).toISOString();
-      const to = new Date(new Date(`${date}T00:00:00+03:00`).getTime() + 86400000).toISOString();
-      const { data } = await (supabase as any).from("emp_locations").select("lat,lng,recorded_at").eq("user_id", sel).gte("recorded_at", from).lt("recorded_at", to).order("recorded_at").limit(5000);
-      return (data ?? []) as Pt[];
+      const day0 = new Date(`${date}T00:00:00+03:00`).getTime();
+      const from = new Date(week ? day0 - 6 * 86400000 : day0).toISOString();
+      const to = new Date(day0 + 86400000).toISOString();
+      const all: Pt[] = [];
+      for (let page = 0; page < 40; page++) {
+        const { data } = await (supabase as any).from("emp_locations").select("lat,lng,recorded_at").eq("user_id", sel).gte("recorded_at", from).lt("recorded_at", to).order("recorded_at").range(page * 1000, page * 1000 + 999);
+        all.push(...((data ?? []) as Pt[]));
+        if (!data || data.length < 1000) break;
+      }
+      return all;
     },
   });
+
+  const dayOf = (t: string) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const days = useMemo(() => {
+    const m = new Map<string, Pt[]>();
+    for (const p of route) { const k = dayOf(p.recorded_at); (m.get(k) ?? m.set(k, []).get(k)!).push(p); }
+    return [...m.entries()].map(([d, pts], i) => ({ d, pts, color: DAY_COLORS[i % DAY_COLORS.length] }));
+  }, [route]);
 
   async function toggle(r: Row, on: boolean) {
     const { error } = await (supabase as any).from("emp_tracking").upsert({ user_id: r.user_id, tracking_enabled: on, updated_at: new Date().toISOString() });
@@ -112,7 +127,7 @@ function LiveTrackingPage() {
       map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
       map.on("load", () => {
         map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#2563eb", "line-width": 4 }, layout: { "line-cap": "round", "line-join": "round" } });
+        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": ["get", "color"], "line-width": 4 }, layout: { "line-cap": "round", "line-join": "round" } });
         mapRef.current = map; setReady(true);
       });
     })();
@@ -126,8 +141,8 @@ function LiveTrackingPage() {
     const dot = (color: string, size = 14) => { const e = document.createElement("div"); e.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)`; return e; };
     const bounds = new lib.LngLatBounds(); let any = false;
     const add = (lng: number, lat: number, el: HTMLElement, label: string) => { markers.current.push(new lib.Marker({ element: el }).setLngLat([lng, lat]).setPopup(new lib.Popup({ offset: 10 }).setText(label)).addTo(map)); bounds.extend([lng, lat]); any = true; };
-    const line = sel && route.length > 1 ? [route.map((p) => [p.lng, p.lat])] : [];
-    (map.getSource("route") as any)?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: line } });
+    const feats = sel ? days.filter((x) => x.pts.length > 1).map((x) => ({ type: "Feature", properties: { color: x.color }, geometry: { type: "LineString", coordinates: x.pts.map((p) => [p.lng, p.lat]) } })) : [];
+    (map.getSource("route") as any)?.setData({ type: "FeatureCollection", features: feats });
     if (sel && route.length) {
       const a = route[0], b = route[route.length - 1];
       add(a.lng, a.lat, dot("#16a34a"), `Start ${new Date(a.recorded_at).toLocaleTimeString()}`);
@@ -142,7 +157,7 @@ function LiveTrackingPage() {
       add(t.last_lng, t.last_lat, dot(online ? "#2563eb" : "#6b7280", 18), `${r.name} · ${ago(t.last_at)}`);
     }
     if (any) map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 500 });
-  }, [ready, route, emps, tmap, sel]);
+  }, [ready, route, days, emps, tmap, sel]);
 
   if (!isAdmin) return <div className="p-6 text-sm text-muted-foreground">Admin only.</div>;
   const selEmp = emps.find((e) => e.user_id === sel);
@@ -159,9 +174,18 @@ function LiveTrackingPage() {
       {sel && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
           <b className="mr-auto">{selEmp?.name}</b>
-          <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} className="h-9 w-auto" />
+          <Button size="sm" variant={week ? "outline" : "default"} onClick={() => setWeek(false)}>Day</Button>
+          <Button size="sm" variant={week ? "default" : "outline"} onClick={() => setWeek(true)}>7 days</Button>
+          <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} className="h-9 w-auto" aria-label={week ? "Last day of the 7-day range" : "Day"} />
           <span className="text-muted-foreground">{route.length} points · {km(route).toFixed(1)} km</span>
           <Button size="sm" variant="ghost" onClick={() => setSel(null)}>Show all</Button>
+          {week && days.length > 0 && (
+            <div className="flex w-full flex-wrap gap-2 pt-1 text-xs">
+              {days.map((x) => (
+                <span key={x.d} className="inline-flex items-center gap-1 rounded-full border px-2 py-1"><i className="h-2 w-2 rounded-full" style={{ background: x.color }} />{x.d.slice(5)} · {km(x.pts).toFixed(1)} km</span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
