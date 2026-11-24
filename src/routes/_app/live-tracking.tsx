@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -51,6 +52,7 @@ function dotEl(color: string, size = 14) {
 
 function LiveTrackingPage() {
   const { isAdmin } = useUserAccess();
+  const { user: me } = useAuth();
   const nav = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("live");
@@ -60,7 +62,11 @@ function LiveTrackingPage() {
 
   const { data: emps = [] } = useQuery({
     queryKey: ["track_emps"], enabled: isAdmin,
-    queryFn: async () => ((await (supabase as any).from("employees").select("id,name,user_id").not("user_id", "is", null).eq("is_deleted", false).order("name")).data ?? []) as Row[],
+    queryFn: async () => {
+      // Everyone with a login (employees, managers, admins — including the viewer), not only employee records.
+      const { data } = await (supabase as any).rpc("emp_track_people");
+      return ((data ?? []) as { user_id: string; name: string }[]).map((x) => ({ id: x.user_id, user_id: x.user_id, name: x.name })) as Row[];
+    },
   });
   const { data: tracks = [] } = useQuery({
     queryKey: ["emp_tracking_all"], enabled: isAdmin, refetchInterval: 15_000,
@@ -69,8 +75,8 @@ function LiveTrackingPage() {
   const tmap = useMemo(() => new Map(tracks.map((t) => [t.user_id, t])), [tracks]);
 
   useEffect(() => {
-    if (!sel && emps.length) setSel((emps.find((e) => tmap.get(e.user_id)?.tracking_enabled) ?? emps[0]).user_id);
-  }, [emps, tmap, sel]);
+    if (!sel && emps.length) setSel((emps.find((e) => tmap.get(e.user_id)?.tracking_enabled) ?? emps.find((e) => e.user_id === me?.id) ?? emps[0]).user_id);
+  }, [emps, tmap, sel, me?.id]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -128,6 +134,8 @@ function LiveTrackingPage() {
   const markers = useRef<any[]>([]);
   const playMarker = useRef<any>(null);
   const fitKey = useRef("");
+  const fitBox = useRef<any>(null);
+  const userMoved = useRef(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -144,6 +152,15 @@ function LiveTrackingPage() {
         style: { version: 8, sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap" } }, layers: [{ id: "osm", type: "raster", source: "osm" }] },
       });
       map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
+      const mark = (e: any) => { if (e?.originalEvent) userMoved.current = true; };
+      map.on("dragstart", mark); map.on("zoomstart", mark);
+      // Whenever the frame changes size (tab switch, address bar, rotation) keep the route inside it.
+      const ro = new ResizeObserver(() => {
+        map.resize();
+        if (!userMoved.current && fitBox.current && box.current && box.current.clientHeight > 0) map.fitBounds(fitBox.current, { padding: 50, maxZoom: 16, duration: 0 });
+      });
+      ro.observe(box.current);
+      (map as any).__ro = ro;
       map.on("load", () => {
         const empty = { type: "FeatureCollection", features: [] };
         map.addSource("route", { type: "geojson", data: empty });
@@ -154,7 +171,7 @@ function LiveTrackingPage() {
         mapRef.current = map; setReady(true);
       });
     })();
-    return () => { dead = true; mapRef.current?.remove(); mapRef.current = null; setReady(false); };
+    return () => { dead = true; (mapRef.current as any)?.__ro?.disconnect(); mapRef.current?.remove(); mapRef.current = null; setReady(false); };
   }, [isAdmin]);
 
   useEffect(() => { if (ready) setTimeout(() => mapRef.current?.resize(), 50); }, [tab, ready]);
@@ -211,6 +228,8 @@ function LiveTrackingPage() {
     const key = `${tab}|${sel}|${date}|${week}`;
     if (any && tab !== "report" && fitKey.current !== key) {
       fitKey.current = key;
+      fitBox.current = bounds;
+      userMoved.current = false;
       map.resize(); // container size changes with the tab; refresh map size before fitting
       map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 0 });
     }
@@ -249,7 +268,7 @@ function LiveTrackingPage() {
       <Select value={sel ?? undefined} onValueChange={setSel}>
         <SelectTrigger className="h-11 rounded-xl" aria-label="Select person"><SelectValue placeholder="Select person" /></SelectTrigger>
         <SelectContent>
-          {emps.map((e) => <SelectItem key={e.user_id} value={e.user_id}>{e.name}{tmap.get(e.user_id)?.tracking_enabled ? "" : " (off)"}</SelectItem>)}
+          {emps.map((e) => <SelectItem key={e.user_id} value={e.user_id}>{e.name}{e.user_id === me?.id ? " (You)" : ""}{tmap.get(e.user_id)?.tracking_enabled ? "" : " (off)"}</SelectItem>)}
         </SelectContent>
       </Select>
 
@@ -281,7 +300,7 @@ function LiveTrackingPage() {
                 <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => { setSel(r.user_id); setTab("maps"); }} aria-label={`Show map of ${r.name}`}>
                   <span className={cn("h-3 w-3 shrink-0 rounded-full", isOn ? "bg-blue-500" : "bg-gray-400")} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{r.name}</span>
+                    <span className="block truncate text-sm font-semibold">{r.name}{r.user_id === me?.id ? " (You)" : ""}</span>
                     <span className="block text-xs text-muted-foreground">{!on ? "Tracking off" : isOn ? (kmh != null && kmh > 3 ? "Moving" : "Stopped") : `Offline · last seen ${ago(t?.last_at ?? null)}`}</span>
                   </span>
                   {on && t?.last_at && <span className="text-right text-xs"><b className="block">{fmtTime(t.last_at)}</b><span className="text-muted-foreground">{kmh != null ? `${Math.round(kmh)} km/h` : "—"}</span></span>}
