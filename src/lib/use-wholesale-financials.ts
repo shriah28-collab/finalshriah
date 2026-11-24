@@ -1,6 +1,7 @@
 import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchCompanyOpening } from "@/hooks/use-company-opening";
 
 /**
  * SINGLE SOURCE OF TRUTH for "Wholesale Value".
@@ -14,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
  * regardless of which page the user is on. Do not re-implement this
  * calculation elsewhere.
  */
-export const OPENING_BALANCE = 175_000;
+export const OPENING_BALANCE = 175_000; // fallback only; live value comes from get_company_opening()
 
 export type WholesaleFinancials = {
   currentStock: number;
@@ -38,6 +39,7 @@ export function useWholesaleFinancials() {
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
+      const OPENING = await fetchCompanyOpening();
       const [products, customers, sales, payments, expenses] = await Promise.all([
         supabase.from("shop_products_safe").select("id,stock,purchase_price,price").eq("is_deleted", false),
         supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
@@ -67,7 +69,7 @@ export function useWholesaleFinancials() {
       const receivable = Math.max(0, openingDue + dueSum - paidIn);
 
       const warehouseValue = currentStock + receivable;
-      const convertedToCash = OPENING_BALANCE - warehouseValue;
+      const convertedToCash = OPENING - warehouseValue;
       const wholesaleExpenses = ((expenses.data ?? []) as any[]).reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
 
       return {
@@ -75,7 +77,7 @@ export function useWholesaleFinancials() {
         receivable,
         warehouseValue,
         convertedToCash,
-        openingBalance: OPENING_BALANCE,
+        openingBalance: OPENING,
         openingDue,
         salesDue: dueSum,
         paidIn,

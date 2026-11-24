@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchCompanyOpening } from "@/hooks/use-company-opening";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { Card } from "@/components/ui/card";
@@ -71,7 +72,6 @@ type SnapshotPayload = {
   };
 };
 
-const COMPANY_OPENING = 175_000;
 
 // ============================================================
 // Date helpers
@@ -103,6 +103,7 @@ function parseMonthISO(iso: string): { year: number; month0: number } {
 // ============================================================
 
 async function computeSnapshot(year: number, month0: number): Promise<SnapshotPayload> {
+  const COMPANY_OPENING = await fetchCompanyOpening();
   const from = monthFirstISO(year, month0);
   const to = monthLastISO(year, month0);
 

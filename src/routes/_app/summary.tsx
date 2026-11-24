@@ -23,6 +23,9 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkingDate } from "@/hooks/use-working-date";
+import { useCompanyOpening } from "@/hooks/use-company-opening";
+import { useUserAccess } from "@/hooks/use-user-access";
+import { CompanyOpeningEdit } from "@/components/company-opening-edit";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
 
 
@@ -30,7 +33,6 @@ export const Route = createFileRoute("/_app/summary")({
   component: SummaryPage,
 });
 
-const COMPANY_OPENING = 175000;
 const LS_KEY = "summary_cash_holders_v1";
 
 type Holder = { id: string; name: string; amount: number };
@@ -55,6 +57,8 @@ function SummaryPage() {
   const [holders, setHolders] = useState<Holder[]>([]);
   const [drill, setDrill] = useState<null | "shops" | "warehouse">(null);
   const { user } = useAuth();
+  const COMPANY_OPENING = useCompanyOpening();
+  const { isSuperAdmin } = useUserAccess();
   const { workingDate } = useWorkingDate();
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -320,10 +324,11 @@ function SummaryPage() {
           <FinanceRow
             label="Company Opening Balance"
             value={COMPANY_OPENING}
+            action={isSuperAdmin ? <CompanyOpeningEdit current={COMPANY_OPENING} /> : undefined}
             info={
               <InfoBlock
                 title="Company Opening Balance"
-                lines={["Fixed company-level opening capital.", "Not editable."]}
+                lines={["Company-level opening capital.", "Only Super Admin can change it (edit password required)."]}
                 formula={`= ${fmt(COMPANY_OPENING)} SAR`}
               />
             }
@@ -638,13 +643,14 @@ function SectionLabel({ index, title }: { index: string; title: string }) {
 }
 
 function FinanceRow({
-  label, value, info, emphasis, onClick,
+  label, value, info, emphasis, onClick, action,
 }: {
   label: string;
   value: number;
   info?: React.ReactNode;
   emphasis?: boolean;
   onClick?: () => void;
+  action?: React.ReactNode;
 }) {
   const clickable = !!onClick;
   return (
@@ -665,6 +671,7 @@ function FinanceRow({
         {info && <InfoPop content={info} />}
       </div>
       <div className="flex items-center gap-1">
+        {action}
         <SARAmount value={value} size={emphasis ? "lg" : "md"} className={emphasis ? "text-teal-900" : undefined} />
         {clickable && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />}
       </div>
