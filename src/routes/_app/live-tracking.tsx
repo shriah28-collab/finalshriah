@@ -200,7 +200,7 @@ function LiveTrackingPage() {
         wrap.firstElementChild!.setAttribute("style", (wrap.firstElementChild as HTMLElement).style.cssText + ";transform:none;margin-bottom:3px");
         add(t.last_lng, t.last_lat, wrap, `${r.name} · ${ago(t.last_at)}`);
       }
-    } else if (tab === "play" || tab === "maps") {
+    } else {
       const style = tab === "maps" ? "dots" : "solid";
       for (const x of days) if (x.pts.length > 1) feats.push({ type: "Feature", properties: { color: tab === "play" && !week ? "#2563eb" : x.color, style }, geometry: { type: "LineString", coordinates: x.pts.map((p) => [p.lng, p.lat]) } });
       for (const p of route) bounds.extend([p.lng, p.lat]);
@@ -215,7 +215,7 @@ function LiveTrackingPage() {
       if (route.length) {
         const a = route[0], b = route[route.length - 1];
         add(a.lng, a.lat, dotEl("#16a34a", 16), `Start ${fmtTime(a.recorded_at)}`);
-        if (tab === "maps" && route.length > 1) add(b.lng, b.lat, dotEl("#2563eb", 18), `Now/End ${fmtTime(b.recorded_at)}`);
+        if (tab !== "play" && route.length > 1) add(b.lng, b.lat, dotEl("#2563eb", 18), `Now/End ${fmtTime(b.recorded_at)}`);
         if (tab === "play") {
           const m = new lib.Marker({ element: dotEl("#2563eb", 20) }).setLngLat([a.lng, a.lat]).addTo(map);
           markers.current.push(m); playMarker.current = m;
@@ -226,7 +226,7 @@ function LiveTrackingPage() {
     (map.getSource("prog") as any)?.setData({ type: "FeatureCollection", features: [] });
     // Fit the view once per selection (tab/person/period). Background refreshes must never move the map.
     const key = `${tab}|${sel}|${date}|${week}`;
-    if (any && tab !== "report" && fitKey.current !== key) {
+    if (any && fitKey.current !== key) {
       fitKey.current = key;
       fitBox.current = bounds;
       userMoved.current = false;
@@ -252,7 +252,6 @@ function LiveTrackingPage() {
   const tracked = emps.filter((e) => tmap.get(e.user_id)?.tracking_enabled).length;
   const selEmp = emps.find((e) => e.user_id === sel);
   const curKmh = cur ? pointKmh(route, Math.min(Math.floor(idx), route.length - 1)) : null;
-  const showMap = tab !== "report";
 
   return (
     <div className="space-y-3">
@@ -278,6 +277,9 @@ function LiveTrackingPage() {
         ))}
       </div>
 
+      {/* One fixed-size map shared by every tab, so switching tabs can never resize or shift it. */}
+      <div ref={box} className="h-[320px] w-full shrink-0 overflow-hidden rounded-2xl border" />
+
       {tab !== "live" && (
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" className="h-8 rounded-full" variant={week ? "outline" : "default"} onClick={() => setWeek(false)}>Day</Button>
@@ -286,7 +288,6 @@ function LiveTrackingPage() {
         </div>
       )}
 
-      <div ref={box} className={cn("w-full overflow-hidden rounded-2xl border", showMap ? (tab === "play" ? "h-[38vh] min-h-[240px]" : "h-[44vh] min-h-[260px]") : "hidden")} />
 
       {tab === "live" && (
         <div className="space-y-2">
