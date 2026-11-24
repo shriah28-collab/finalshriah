@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, Plus, X, Pencil, Trash2, Share2, Maximize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -148,35 +149,45 @@ export function DeliveryPanel({
   );
 }
 
-/** Delivery rows shown inside Recent Entries (tagged, never counted in totals). */
+/** Deliveries matching the shop + date filters of Recent Entries. */
+export function useFilteredDeliveries(shopFilter: string, from: string, to: string): DeliveryRow[] {
+  const { data = [] } = useDeliveries();
+  return data.filter((r) =>
+    (shopFilter === "all" || r.shop_id === shopFilter) && (!from || r.entry_date >= from) && (!to || r.entry_date <= to));
+}
+
+/** One Delivery row (same look as other entry rows, tagged DELIVERY, never counted in totals). */
+export function DeliveryListItem({ row: r, shopName, onOpen }: { row: DeliveryRow; shopName: string; onOpen: (row: DeliveryRow) => void }) {
+  return (
+    <li onClick={() => onOpen(r)} className="flex cursor-pointer items-center gap-3 border-l-2 border-dashed border-primary/60 bg-primary/[0.03] px-4 py-3 hover:bg-muted/40">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Bike className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-semibold">{shopName}</span>
+          <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary">Delivery</span>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">{r.entry_date}</p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="font-display text-base font-bold tabular-nums"><span className="mr-1 text-[10px] font-medium text-muted-foreground">SAR</span>{r.total_amount.toFixed(2)}</p>
+        <p className="text-[11px] font-semibold text-primary">{r.total_count} deliveries</p>
+      </div>
+    </li>
+  );
+}
+
+/** Delivery-only list (Delivery filter). */
 export function DeliveryRows({
   shopFilter, from, to, shopNames, onOpen,
 }: {
   shopFilter: string; from: string; to: string; shopNames: Map<string, string>;
   onOpen: (row: DeliveryRow) => void;
 }) {
-  const { data = [] } = useDeliveries();
-  const rows = data.filter((r) =>
-    (shopFilter === "all" || r.shop_id === shopFilter) && (!from || r.entry_date >= from) && (!to || r.entry_date <= to));
+  const rows = useFilteredDeliveries(shopFilter, from, to);
   if (rows.length === 0) return null;
   return (
     <ul className="divide-y divide-border border-b border-border">
-      {rows.map((r) => (
-        <li key={r.id} onClick={() => onOpen(r)} className="flex cursor-pointer items-center gap-3 border-l-2 border-dashed border-primary/60 bg-primary/[0.03] px-4 py-3 hover:bg-muted/40">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Bike className="h-4 w-4" /></span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-semibold">{shopNames.get(r.shop_id) ?? "—"}</span>
-              <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary">Delivery</span>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">{r.entry_date}</p>
-          </div>
-          <div className="shrink-0 text-right">
-            <p className="font-display text-base font-bold tabular-nums"><span className="mr-1 text-[10px] font-medium text-muted-foreground">SAR</span>{r.total_amount.toFixed(2)}</p>
-            <p className="text-[11px] font-semibold text-primary">{r.total_count} deliveries</p>
-          </div>
-        </li>
-      ))}
+      {rows.map((r) => <DeliveryListItem key={r.id} row={r} shopName={shopNames.get(r.shop_id) ?? "—"} onOpen={onOpen} />)}
     </ul>
   );
 }
@@ -245,6 +256,7 @@ export function DeliveryDetail({
   canEdit: boolean; canDelete: boolean;
 }) {
   const [full, setFull] = useState(false);
+  const enteredBy = useEnteredBy(row?.created_by);
   const url = useSignedAttachmentUrl(row?.attachment_url ?? null);
   if (!row) return null;
   const isImg = url ? /\.(png|jpe?g|webp|gif|svg)($|\?)/i.test(url) : false;
@@ -279,6 +291,7 @@ export function DeliveryDetail({
         <div className="space-y-1.5 text-sm">
           <DRow k="Date" v={row.entry_date} />
           <DRow k="Shop" v={shopName} />
+          <DRow k="Entered by" v={enteredBy ?? "—"} />
           {(row.lines ?? []).map((l) => <DRow key={l.man_id} k={l.name} v={<b className="tabular-nums">{l.count}</b>} />)}
           <DRow k="Total Delivery" v={<b className="tabular-nums">{row.total_count}</b>} />
           <DRow k="Total Amount" v={<SARAmount value={row.total_amount} size="sm" />} />

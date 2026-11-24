@@ -1,5 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
-import { DeliveryPanel, DeliveryRows, DeliveryDetail, DeliverySummary, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
+import { DeliveryPanel, DeliveryRows, DeliveryDetail, DeliverySummary, DeliveryListItem, useFilteredDeliveries, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
 import { Bike } from "lucide-react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
@@ -893,6 +893,24 @@ function ShopPage() {
   const [visibleCount, setVisibleCount] = useState(20);
   useEffect(() => { setVisibleCount(20); }, [shopFilter, dateRangeBounds.from, dateRangeBounds.to, activeFilters]);
   const visibleEntries = useMemo(() => filteredEntries.slice(0, visibleCount), [filteredEntries, visibleCount]);
+  // "All" view: deliveries are interleaved with other entries, newest first (date, then time added).
+  const dlvForList = useFilteredDeliveries(shopFilter, dateRangeBounds.from, dateRangeBounds.to);
+  const showMerged = activeFilters.length === 0;
+  const listItems = useMemo(() => {
+    const ek = (e: any) => `${e.txn_date ?? ""}|${e.created_at ?? ""}`;
+    const items: ({ t: "e"; e: any; k: string } | { t: "d"; d: DeliveryRow; k: string })[] =
+      visibleEntries.map((e) => ({ t: "e" as const, e, k: ek(e) }));
+    if (showMerged) {
+      const truncated = filteredEntries.length > visibleEntries.length;
+      const floor = truncated && visibleEntries.length ? ek(visibleEntries[visibleEntries.length - 1]) : "";
+      for (const d of dlvForList) {
+        const k = `${d.entry_date}|${d.created_at}`;
+        if (!floor || k >= floor) items.push({ t: "d" as const, d, k });
+      }
+      items.sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0));
+    }
+    return items;
+  }, [visibleEntries, filteredEntries.length, dlvForList, showMerged]);
   const shopNamesById = useMemo(() => new Map(shops.map((s) => [s.id, s.name])), [shops]);
   const openDetail = useCallback((entry: any) => {
     setFormOpen(false);
@@ -1298,15 +1316,16 @@ function ShopPage() {
             </div>
           </div>
         </div>
-        {activeFilters.length === 0 && (
-          <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} onOpen={setDlvDetail} />
-        )}
-        {filteredEntries.length === 0 ? (
+        {filteredEntries.length === 0 && !(showMerged && dlvForList.length > 0) ? (
           <p className="p-8 text-center text-sm text-muted-foreground">No entries for this filter.</p>
         ) : (
           <>
             <ul className="divide-y divide-border">
-              {visibleEntries.map((entry) => {
+              {listItems.map((it) => {
+                if (it.t === "d") {
+                  return <DeliveryListItem key={"d" + it.d.id} row={it.d} shopName={shopNamesById.get(it.d.shop_id) ?? "—"} onOpen={setDlvDetail} />;
+                }
+                const entry = it.e;
                 let cashierName: string | null = null;
                 if (entry.entry_type === "sale") {
                   if (entry.cashier_id) {

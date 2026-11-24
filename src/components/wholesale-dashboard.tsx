@@ -1,4 +1,5 @@
 import { FeatureHint } from "@/components/feature-hint";
+import { useEnteredBy } from "@/hooks/use-entered-by";
 import { memo, useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -614,6 +615,7 @@ export function PurchaseDetailDialog({
       return data;
     },
   });
+  const enteredBy = useEnteredBy((data as any)?.created_by);
 
   const handleDelete = async () => {
     if (!data) return;
@@ -678,6 +680,7 @@ export function PurchaseDetailDialog({
                 Invoice #{(data as any).invoice_number} · {new Date((data as any).created_at).toLocaleString()}
               </p>
               <p className="text-[11px] text-muted-foreground">Supplier: {(data as any).supplier_name}</p>
+              <p className="text-[11px] text-muted-foreground">Entered by: <b className="text-foreground">{enteredBy ?? "—"}</b></p>
             </div>
 
             <div className="mt-4 rounded-xl border border-border bg-card">
@@ -768,6 +771,7 @@ function PaymentDetailDialog({
       return data as any;
     },
   });
+  const enteredBy = useEnteredBy(data?.created_by);
 
   const handleDelete = async () => {
     if (!data) return;
@@ -842,6 +846,7 @@ function PaymentDetailDialog({
             </div>
             <dl className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
               <DetailRow label="Party">{data.pos_customers?.name || "—"}</DetailRow>
+              <DetailRow label="Entered by">{enteredBy ?? "—"}</DetailRow>
               <DetailRow label="Method">{data.method || "cash"}</DetailRow>
               <DetailRow label="Date">{new Date(data.txn_date).toLocaleDateString()}</DetailRow>
               {data.notes && <DetailRow label="Notes">{data.notes}</DetailRow>}

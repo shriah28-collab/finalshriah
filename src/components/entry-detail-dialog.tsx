@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,6 +48,8 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
       return data;
     },
   });
+
+  const enteredBy = useEnteredBy(entry?.created_by);
 
   const totalSale = useMemo(() => {
     if (!entry) return 0;
@@ -157,6 +160,7 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
             <DetailSection>
               {entry.shops?.name && <DetailRow icon={Store} label="Shop">{entry.shops.name}</DetailRow>}
               {entry.cashiers?.name && <DetailRow icon={User2} label="Cashier">{entry.cashiers.name}</DetailRow>}
+              <DetailRow icon={User2} label="Entered by">{enteredBy ?? "—"}</DetailRow>
               <DetailRow icon={CalendarDays} label="Date">{entry.txn_date}</DetailRow>
               {isSale && (
                 <>

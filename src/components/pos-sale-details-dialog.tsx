@@ -1,4 +1,5 @@
 import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
+import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -70,6 +71,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
       return data as any;
     },
   });
+
+  const enteredBy = useEnteredBy((sale.data as any)?.created_by);
 
   const audit = useQuery({
     queryKey: ["pos-sale-audit", saleId],
@@ -383,6 +386,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               <p className="mt-1 text-xs text-muted-foreground">
                 {new Date(sale.data!.created_at).toLocaleString()}
               </p>
+              <p className="text-xs text-muted-foreground">Entered by: <b className="text-foreground">{enteredBy ?? "—"}</b></p>
             </div>
 
             {/* customer */}

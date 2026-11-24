@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,6 +65,7 @@ export function RecordDetailDialog({ open, onOpenChange, recordId, kind }: Props
     },
   });
 
+  const enteredBy = useEnteredBy(rec?.created_by);
   const totalSale = useMemo(() => {
     if (!rec || kind !== "shop_entry") return 0;
     return Number(rec.cash_sale ?? 0) + Number(rec.bank_sale ?? 0) + Number(rec.credit_sale ?? 0);
@@ -359,6 +361,7 @@ export function RecordDetailDialog({ open, onOpenChange, recordId, kind }: Props
                   </Row>
                 </>
               )}
+              <Row label="Entered by">{enteredBy ?? "—"}</Row>
             </dl>
 
             {rec.notes && (

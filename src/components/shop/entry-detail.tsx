@@ -1,4 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
+import { useEnteredBy } from "@/hooks/use-entered-by";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
@@ -203,6 +204,7 @@ export function EntryDetail({
   canShare?: boolean;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
+  const enteredBy = useEnteredBy(entry?.created_by);
   const url: string | null = useSignedAttachmentUrl(entry?.attachment_url ?? null);
   const entryId = typeof entry?.id === "string" && entry.id.length > 0 ? entry.id : null;
   const entryType = typeof entry?.entry_type === "string" ? entry.entry_type : "entry";
@@ -240,6 +242,7 @@ export function EntryDetail({
           <Row k="Date" v={entry?.txn_date ?? "—"} />
           <Row k="Shop" v={shop?.name ?? "—"} />
           <Row k="Cashier" v={cashier?.name ?? "—"} />
+          <Row k="Entered by" v={enteredBy ?? "—"} />
           {entryType === "sale" && (
             <>
               <Row k="POS Sale" v={<SARAmount value={entry?.pos_sale ?? 0} size="sm" />} />
