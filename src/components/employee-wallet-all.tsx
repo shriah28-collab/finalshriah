@@ -28,26 +28,22 @@ import {
   computeWalletTotals,
   type WalletKind, type WalletRow,
 } from "@/lib/employee-wallet";
+import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 
 type EmpRow = { id: string; name: string; shop_id: string | null; shop_name: string | null; user_id: string | null };
 
 type DatePreset = "today" | "yesterday" | "week" | "month" | "custom";
 
 function presetRange(p: DatePreset): { from: string; to: string } {
-  const today = new Date();
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  if (p === "today") return { from: iso(today), to: iso(today) };
+  const today = riyadhToday();
+  if (p === "today") return { from: today, to: today };
   if (p === "yesterday") {
-    const y = new Date(today); y.setDate(y.getDate() - 1);
-    return { from: iso(y), to: iso(y) };
+    const y = addDaysYmd(today, -1);
+    return { from: y, to: y };
   }
-  if (p === "week") {
-    const s = new Date(today); s.setDate(s.getDate() - 6);
-    return { from: iso(s), to: iso(today) };
-  }
+  if (p === "week") return { from: addDaysYmd(today, -6), to: today };
   // month
-  const s = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { from: iso(s), to: iso(today) };
+  return { from: monthStartYmd(today), to: today };
 }
 
 export function AllEmployeeWalletPage() {

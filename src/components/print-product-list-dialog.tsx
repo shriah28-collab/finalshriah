@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useStoreProfile } from "@/hooks/use-store-profile";
+import { riyadhToday, riyadhTimeOf } from "@/lib/riyadh-time";
 
 // Field definitions (id, label, minimum column width in px)
 type FieldId =
@@ -239,13 +240,8 @@ function buildHtml(
     })
     .join("");
 
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, "0");
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const yyyy = now.getFullYear();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mi = String(now.getMinutes()).padStart(2, "0");
-  const dateStr = `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+  const [yyyy, mm, dd] = riyadhToday().split("-"); // Saudi date and time
+  const dateStr = `${dd}/${mm}/${yyyy} ${riyadhTimeOf()}`;
 
   const header = `
     <div class="report-header">
@@ -481,7 +477,7 @@ export function PrintProductListDialog({ open, onOpenChange, products, categoryM
     setIsPreviewingPdf(true);
     try {
       const pdf = await createCataloguePdf(previewHtml, previewPrefs);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = riyadhToday();
       pdf.save(`Wholesale_Product_List_${today}.pdf`);
     } finally {
       setIsPreviewingPdf(false);

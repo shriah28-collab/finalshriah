@@ -6,8 +6,9 @@ import { Card } from "@/components/ui/card";
 import { SAR } from "@/lib/format";
 import type { EntryDraft } from "@/lib/ai-insights-intent";
 import type { CashierRef } from "@/lib/ai-cashier-entry";
+import { riyadhToday } from "@/lib/riyadh-time";
 
-function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function localToday() { return riyadhToday(); }
 
 const TYPES: Array<[EntryDraft["type"], string]> = [
   ["expense", "Expense"], ["withdraw", "Withdraw"], ["purchase", "Purchase"], ["sale", "Cash Sale"],

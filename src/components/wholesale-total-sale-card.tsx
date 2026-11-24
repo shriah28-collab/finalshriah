@@ -4,15 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 type RangeMode = "daily" | "weekly" | "monthly" | "custom";
-
-function toISODate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 function computeRange(
   mode: RangeMode,
@@ -49,7 +43,7 @@ const fmtSAR = (n: number) =>
   `SAR ${Math.round(n).toLocaleString("en-US")}`;
 
 export function WholesaleTotalSaleCard() {
-  const today = toISODate(new Date());
+  const today = riyadhToday();
   const [mode, setMode] = useState<RangeMode>("daily");
   const [anchor, setAnchor] = useState<string>(today);
   const [from, setFrom] = useState<string>(today);

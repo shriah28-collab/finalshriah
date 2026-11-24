@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createSession } from "@/lib/stock-count/api";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export function NewSessionDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = riyadhToday();
   const [name, setName] = useState("");
   const [date, setDate] = useState(today);
   const [blind, setBlind] = useState(false);

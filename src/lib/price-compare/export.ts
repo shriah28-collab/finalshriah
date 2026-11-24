@@ -2,6 +2,7 @@
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import type { PCHistoryRow, PCSummary, PCSupplierRow } from "./queries";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export function exportPriceCompareExcel(
   productName: string,
@@ -37,7 +38,7 @@ export function exportPriceCompareExcel(
   XLSX.utils.book_append_sheet(wb, historySheet, "History");
   XLSX.utils.book_append_sheet(wb, supplierSheet, "Suppliers");
   const safe = productName.replace(/[^\w\-]+/g, "_").slice(0, 40);
-  XLSX.writeFile(wb, `price-compare-${safe}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `price-compare-${safe}-${riyadhToday()}.xlsx`);
 }
 
 export function exportPriceComparePDF(
@@ -109,7 +110,7 @@ export function exportPriceComparePDF(
   }
 
   const safe = productName.replace(/[^\w\-]+/g, "_").slice(0, 40);
-  doc.save(`price-compare-${safe}-${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`price-compare-${safe}-${riyadhToday()}.pdf`);
 }
 
 export function sharePriceCompareWhatsApp(productName: string, summary: PCSummary, suppliers: PCSupplierRow[]) {

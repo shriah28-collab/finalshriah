@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ShopDrilldownSheet, type DrillKind } from "@/components/shop-drilldown-sheet";
 import { useShopPositions } from "@/hooks/use-shop-positions";
+import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 
 export const Route = createFileRoute("/_app/dashboard")({
   component: Dashboard,
@@ -31,17 +32,14 @@ type Txn = {
 type RangeKey = "today" | "week" | "month" | "all" | "custom";
 
 function getRange(key: RangeKey, custom: { from: string; to: string }): { from: string | null; to: string | null; label: string } {
-  const today = new Date();
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  if (key === "today") return { from: iso(today), to: iso(today), label: "Today" };
+  const today = riyadhToday(); // Saudi date, whatever the phone's timezone is
+  if (key === "today") return { from: today, to: today, label: "Today" };
   if (key === "week") {
-    const day = today.getDay() || 7; // Mon=1..Sun=7
-    const start = new Date(today); start.setDate(today.getDate() - (day - 1));
-    return { from: iso(start), to: iso(today), label: "This Week" };
+    const day = new Date(today + "T00:00:00Z").getUTCDay() || 7; // Mon=1..Sun=7
+    return { from: addDaysYmd(today, -(day - 1)), to: today, label: "This Week" };
   }
   if (key === "month") {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1);
-    return { from: iso(start), to: iso(today), label: "This Month" };
+    return { from: monthStartYmd(today), to: today, label: "This Month" };
   }
   if (key === "custom") return { from: custom.from || null, to: custom.to || null, label: "Custom" };
   return { from: null, to: null, label: "All Time" };

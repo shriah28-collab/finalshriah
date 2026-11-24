@@ -4,6 +4,7 @@
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 type ShopLite = { id: string; name: string; branch?: string | null };
 type CashierLite = { id: string; name: string; shop_id?: string | null };
@@ -230,7 +231,7 @@ export function buildShopLedgerPdfDoc(input: ShopLedgerInput): jsPDF {
 
 export function exportShopLedgerPDF(input: ShopLedgerInput) {
   const doc = buildShopLedgerPdfDoc(input);
-  doc.save(`shop-ledger-${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`shop-ledger-${riyadhToday()}.pdf`);
 }
 
 export function buildShopLedgerPdfBlob(input: ShopLedgerInput): Blob {

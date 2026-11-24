@@ -27,6 +27,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PopupAdsManager } from "@/components/popup-ads-manager";
 import { WebsiteBannersManager } from "@/components/website-banners-manager";
 import { Type, Megaphone, MessageCircle } from "lucide-react";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export const Route = createFileRoute("/_app/website-settings")({
   component: WebsiteSettingsPage,
@@ -104,7 +105,7 @@ function WebsiteSettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `website-settings-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `website-settings-${riyadhToday()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

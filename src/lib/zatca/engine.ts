@@ -1,6 +1,7 @@
 // ZATCA e-invoice engine (new system). Fully separate from "80mm by AM".
 // All money math is done in integer halalas so lines, VAT, totals, XML and print always reconcile.
 import { supabase } from "@/integrations/supabase/client";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export type ZatcaSeller = {
   legal_name: string; legal_name_ar: string; vat_number: string; cr_number?: string | null;
@@ -201,7 +202,7 @@ export async function issueNote(orig: ZatcaInvoiceRecord, kind: "credit" | "debi
   const { data, error } = await (supabase as any).from("zatca_invoices").insert({
     doc_type: kind, original_invoice_id: orig.id, invoice_type: orig.invoice_type, issued_at: issuedAt,
     display: { ...displaySnapshot(st, seller, issuedAt, false), seller_extra: (orig as any).display?.seller_extra ?? displaySnapshot(st, seller, issuedAt, false).seller_extra },
-    supply_date: new Date().toISOString().slice(0, 10), currency: "SAR", payment_means: orig.payment_means,
+    supply_date: riyadhToday(), currency: "SAR", payment_means: orig.payment_means,
     seller: orig.seller, buyer: orig.buyer, lines, totals, note_reason: reason, note_reason_code: reasonCode, created_by: await uid(),
   }).select("*").single();
   if (error) throw error;

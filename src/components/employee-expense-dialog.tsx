@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { compressImage } from "@/lib/image-upload";
 import { cn } from "@/lib/utils";
 import type { WalletKind, WalletRow } from "@/lib/employee-wallet";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 // Keep the old exported name so existing imports keep working.
 export type EmployeeExpenseRow = WalletRow;
@@ -42,7 +43,7 @@ export function EmployeeExpenseDialog({
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState<string>("");
   const [note, setNote] = useState("");
-  const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState<string>(() => riyadhToday());
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [keepUrl, setKeepUrl] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export function EmployeeExpenseDialog({
       setAmount(expense ? String(expense.amount) : "");
       setCategory(expense?.category ?? "");
       setNote(expense?.note ?? "");
-      setDate(expense?.txn_date ?? new Date().toISOString().slice(0, 10));
+      setDate(expense?.txn_date ?? riyadhToday());
       setFile(null);
       setPreviewUrl(null);
       setKeepUrl(expense?.attachment_url ?? null);

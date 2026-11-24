@@ -34,6 +34,7 @@ import {
   searchProducts, listCategories, loadProductSummaries,
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
+import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -56,11 +57,10 @@ export const Route = createFileRoute("/_app/price-compare")({
 type DatePreset = "today" | "week" | "month" | "all" | "custom";
 
 function presetBounds(p: DatePreset): { from: string | null; to: string | null } {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  if (p === "today") return { from: iso(today), to: iso(today) };
-  if (p === "week") { const s = new Date(today); s.setDate(s.getDate() - 6); return { from: iso(s), to: iso(today) }; }
-  if (p === "month") { const s = new Date(today.getFullYear(), today.getMonth(), 1); return { from: iso(s), to: iso(today) }; }
+  const today = riyadhToday();
+  if (p === "today") return { from: today, to: today };
+  if (p === "week") return { from: addDaysYmd(today, -6), to: today };
+  if (p === "month") return { from: monthStartYmd(today), to: today };
   return { from: null, to: null };
 }
 

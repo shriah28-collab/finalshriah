@@ -20,6 +20,7 @@ import {
   EmployeeExpenseDialog, type EmployeeExpenseRow,
 } from "@/components/employee-expense-dialog";
 import { computeWalletTotals, type WalletKind, type WalletRow } from "@/lib/employee-wallet";
+import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 
 type FilterKey = "today" | "week" | "month" | "custom" | "all";
 
@@ -27,8 +28,8 @@ export function MyWalletPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [filter, setFilter] = useState<FilterKey>("month");
-  const [customFrom, setCustomFrom] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [customTo, setCustomTo] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [customFrom, setCustomFrom] = useState<string>(() => riyadhToday());
+  const [customTo, setCustomTo] = useState<string>(() => riyadhToday());
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogKind, setDialogKind] = useState<WalletKind>("expense");
   const [editing, setEditing] = useState<EmployeeExpenseRow | null>(null);
@@ -69,12 +70,10 @@ export function MyWalletPage() {
   const filtered = useMemo(() => {
     if (filter === "all") return rows;
     if (filter === "custom") return rows.filter((r) => r.txn_date >= customFrom && r.txn_date <= customTo);
-    const now = new Date();
-    const start = new Date(now);
-    if (filter === "today") start.setHours(0, 0, 0, 0);
-    else if (filter === "week") { start.setDate(now.getDate() - 7); start.setHours(0, 0, 0, 0); }
-    else if (filter === "month") start.setDate(1);
-    const startISO = start.toISOString().slice(0, 10);
+    const todayYmd = riyadhToday();
+    let startISO = todayYmd;
+    if (filter === "week") startISO = addDaysYmd(todayYmd, -7);
+    else if (filter === "month") startISO = monthStartYmd(todayYmd);
     return rows.filter((r) => r.txn_date >= startISO);
   }, [rows, filter, customFrom, customTo]);
 

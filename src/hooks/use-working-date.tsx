@@ -1,13 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 const STORAGE_KEY = "working_date_v1";
 
 export function todayISO(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return riyadhToday(); // Saudi date, even if the phone is set to another timezone
 }
 
 type Ctx = {

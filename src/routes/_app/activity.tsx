@@ -19,6 +19,7 @@ import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/hooks/use-confirm";
 import { toast } from "sonner";
+import { addDaysYmd } from "@/lib/riyadh-time";
 
 export const Route = createFileRoute("/_app/activity")({
   head: () => ({ meta: [
@@ -185,8 +186,7 @@ const DATE_FIELDS = new Set(["txn_date","sale_date","purchase_date","month","day
 // ---------- Date helpers ----------
 type Period = "today" | "yesterday" | "week" | "month" | "custom";
 function shiftDays(iso: string, n: number) {
-  const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return addDaysYmd(iso, n);
 }
 function periodFrom(period: Period, workingDate: string, customFrom: string): string | null {
   if (period === "custom") return customFrom || null;

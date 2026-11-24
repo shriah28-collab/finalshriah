@@ -11,6 +11,7 @@ import { uploadProductImage } from "@/lib/image-upload";
 import {
   createRecord, updateRecord, type PCRecord, type PCRecordInput,
 } from "@/lib/price-compare/queries";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 type Props = {
   open: boolean;
@@ -20,7 +21,7 @@ type Props = {
   onSaved: (r: PCRecord) => void;
 };
 
-function todayIso() { return new Date().toISOString().slice(0, 10); }
+function todayIso() { return riyadhToday(); }
 
 const emptyFor = (productId: string): PCRecordInput => ({
   product_id: productId,

@@ -11,6 +11,7 @@ import { parseSmartQuery } from "@/lib/smart-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { SEARCH_ENTITIES_KEY, loadSearchEntities } from "@/lib/search-entities";
 import { parseErpIntent, hasErpIntent } from "@/lib/erp-query";
+import { riyadhToday } from "@/lib/riyadh-time";
 import { runMetric, runReport, type MetricResult, type ReportResult } from "@/lib/erp-runner";
 import { ErpMetricCard, ErpReportCard } from "@/components/erp-result-card";
 import {
@@ -84,7 +85,7 @@ const ROTATING_PLACEHOLDERS = [
   "Business stability score",
 ];
 
-function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function localToday() { return riyadhToday(); }
 /** Owner notes like "Jashim means Imran" / "Jashim = Imran" rename a word in what is typed. */
 function applyAliases(text: string, notes: Array<{ note: string }>): string {
   if (/^\s*(remember|forget|what do you remember|ai memory|memory|ai notes|মনে রাখ|ভুলে যা|মনে আছে)/i.test(text)) return text;

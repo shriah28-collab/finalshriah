@@ -3,6 +3,7 @@
 
 import type { SmartQuery } from "./smart-query";
 import type { ErpIntent } from "./erp-query";
+import { riyadhMidnight } from "@/lib/riyadh-time";
 
 export type NavigationTarget =
   | "/shop" | "/reports"
@@ -93,7 +94,7 @@ function pad(n: number) { return String(n).padStart(2, "0"); }
 function ymd(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
 export function resolveQuickRange(r: DateQuickRange): { from: string; to: string } | null {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = riyadhMidnight();
   let from = new Date(today), to = new Date(today);
   switch (r) {
     case "today": break;

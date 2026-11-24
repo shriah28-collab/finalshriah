@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FeatureHint } from "@/components/feature-hint";
 import { cn } from "@/lib/utils";
 import { saudiCrFormat, saudiVatFormat, SUPPLIER_TYPES, VAT_STATUSES, type SupplierRow } from "./supplier-form";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 /** Importable supplier fields and their accepted spreadsheet headers. */
 const FIELDS: { key: string; label: string; headers: string[] }[] = [
@@ -218,6 +219,6 @@ export function exportSuppliers(rows: SupplierRow[], format: "csv" | "xlsx") {
   const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Suppliers");
-  XLSX.writeFile(wb, `Suppliers_${new Date().toISOString().slice(0, 10)}.${format}`, { bookType: format });
+  XLSX.writeFile(wb, `Suppliers_${riyadhToday()}.${format}`, { bookType: format });
   toast.success(`Exported ${rows.length} supplier${rows.length === 1 ? "" : "s"} as ${format.toUpperCase()}`);
 }

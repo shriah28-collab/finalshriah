@@ -4,6 +4,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 const APP_NAME = "ShRiAh Group";
 const BRANCH_NAME = "Head Office";
@@ -186,7 +187,7 @@ export async function buildEmployeeBalancePdf(
   const blob = doc.output("blob");
   return {
     blob,
-    fileName: `employee-balance-${new Date().toISOString().slice(0, 10)}.pdf`,
+    fileName: `employee-balance-${riyadhToday()}.pdf`,
     empty: rows.length === 0,
     count: rows.length,
   };

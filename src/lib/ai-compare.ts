@@ -3,6 +3,7 @@
 // Pure parsing + thin Supabase calls. No heavy realtime work.
 
 import { supabase } from "@/integrations/supabase/client";
+import { riyadhMidnight } from "@/lib/riyadh-time";
 
 export type ComparePair = "shop" | "cashier" | "employee" | "party" | "period";
 
@@ -82,7 +83,7 @@ function pad(n: number) { return String(n).padStart(2, "0"); }
 function ymd(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
 export function periodToBounds(p: string): Bounds {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = riyadhMidnight();
   let f = new Date(today), t = new Date(today);
   if (p === "today") { /* same day */ }
   else if (p === "yesterday") { f.setDate(f.getDate() - 1); t = new Date(f); }

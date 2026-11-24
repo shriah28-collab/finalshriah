@@ -2,6 +2,7 @@
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import { walletRowsToSheet, type WalletRow } from "./employee-wallet";
+import { riyadhToday } from "@/lib/riyadh-time";
 export { shareWalletWhatsApp } from "./employee-wallet";
 
 export function exportWalletExcel(rows: WalletRow[], nameLookup: (id: string) => string, filename = "employee-wallet") {
@@ -9,7 +10,7 @@ export function exportWalletExcel(rows: WalletRow[], nameLookup: (id: string) =>
   const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Wallet");
-  XLSX.writeFile(wb, `${filename}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `${filename}-${riyadhToday()}.xlsx`);
 }
 
 export function exportWalletPDF(
@@ -52,6 +53,6 @@ export function exportWalletPDF(
   doc.text(`Total Expense: SAR ${totalExp.toFixed(2)}`, 50, y); y += 14;
   doc.text(`Wallet Balance: SAR ${(totalDep - totalExp).toFixed(2)}`, 50, y);
 
-  doc.save(`employee-wallet-${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(`employee-wallet-${riyadhToday()}.pdf`);
 }
 

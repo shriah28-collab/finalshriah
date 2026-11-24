@@ -21,6 +21,7 @@ import {
 } from "@/lib/price-compare/queries";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 type Props = {
   open: boolean;
@@ -41,7 +42,7 @@ type PurchaseBlock = {
   _deleted?: boolean;
 };
 
-function todayIso() { return new Date().toISOString().slice(0, 10); }
+function todayIso() { return riyadhToday(); }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
 const EMPTY_PRODUCT: PCProductInput = {

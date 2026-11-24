@@ -3,6 +3,7 @@
 // Price Compare, Employees. Exact numbers come from the database, never from an AI guess.
 import { supabase } from "@/integrations/supabase/client";
 import { fuzzyScore, rankFuzzy } from "./ai-fuzzy";
+import { riyadhToday, riyadhDateOf } from "@/lib/riyadh-time";
 
 export type AnswerCard = {
   title: string;
@@ -81,9 +82,9 @@ export async function answerPrice(text: string): Promise<AnswerCard | null> {
 export async function answerVault(text: string, strict = false): Promise<AnswerCard | null> {
   const docs = await loadAll("vault_documents", "id,name,doc_number,issued_by,expiry_date,tags,notes,shop_id", (q) => q.eq("is_deleted", false));
   const sub = subject(text);
-  const nd = new Date(); const today = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, "0")}-${String(nd.getDate()).padStart(2, "0")}`;
+  const today = riyadhToday();
   if (has(text, /\b(expir(y|ed|ing|es)|renew|মেয়াদ)\b/)) {
-    const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    const soon = riyadhDateOf(Date.now() + 60 * 86400000);
     const list = docs.filter((d) => d.expiry_date && d.expiry_date <= soon).sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
     return {
       title: "Documents expiring / expired", sub: "Within the next 60 days",

@@ -1,3 +1,4 @@
+import { riyadhMonth } from "@/lib/riyadh-time";
 // Shared AI helper (server only). The old "Lovable AI gateway" no longer exists on Cloudflare, so:
 //  1. If the secret ANTHROPIC_API_KEY is set, Claude is used (text and images).
 //  2. Otherwise the free Cloudflare Workers AI binding "AI" is used (text only, e.g. name translation).
@@ -49,7 +50,7 @@ async function checkBudget() {
     const db = supabaseAdmin as any;
     const { data: cfg } = await db.from("ai_config").select("*").eq("id", 1).maybeSingle();
     if (!cfg?.hard_stop || !(Number(cfg.monthly_limit_usd) > 0)) return;
-    const start = new Date(); start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0);
+    const start = new Date(`${riyadhMonth()}-01T00:00:00+03:00`); // month starts at midnight Saudi time
     const { data } = await db.from("ai_usage_log").select("cost_usd").gte("created_at", start.toISOString());
     const spent = (data ?? []).reduce((a: number, x: any) => a + Number(x.cost_usd), 0);
     if (spent >= Number(cfg.monthly_limit_usd)) throw new AiError("Monthly AI limit reached. Super Admin can raise it in the AI page.", "CREDITS");

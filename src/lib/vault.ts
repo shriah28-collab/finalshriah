@@ -4,6 +4,7 @@ import { prepareUpload } from "@/lib/compress-upload";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export const VAULT_BUCKET = "company-vault";
 const sb = supabase as any;
@@ -68,8 +69,7 @@ export type VaultFolder = { id: string; name: string; sort_order: number };
 
 // ---------- dates & status ----------
 export function todayISO() {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString().slice(0, 10);
+  return riyadhToday();
 }
 export function daysUntil(date: string | null | undefined): number | null {
   if (!date) return null;

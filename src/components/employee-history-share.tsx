@@ -1,3 +1,4 @@
+import { riyadhToday } from "@/lib/riyadh-time";
 // Premium LIGHT employee statement: high-res fintech-style image + printable PDF + silent WhatsApp share.
 // Pure white background, teal accent, modern banking aesthetic (Apple Wallet / Stripe / Notion).
 
@@ -58,7 +59,7 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
 }
 function shortId(input: StatementInput) {
-  const s = `${input.employeeName}-${new Date().toISOString().slice(0, 10)}`;
+  const s = `${input.employeeName}-${riyadhToday()}`;
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return (Math.abs(h).toString(16).toUpperCase() + "000000").slice(0, 6);

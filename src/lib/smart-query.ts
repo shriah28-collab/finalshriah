@@ -2,6 +2,7 @@
 // Pure functions — zero deps, runs on every keystroke without lag.
 
 import { bnToEn } from "./bn-normalize";
+import { riyadhMidnight } from "@/lib/riyadh-time";
 
 export type EntryType =
   | "sale" | "purchase" | "withdraw" | "expense"
@@ -58,7 +59,7 @@ const MONTHS: Record<string, number> = {
 const MONTH_RE = Object.keys(MONTHS).join("|");
 
 function resolveRange(q: string): { range: DateRange; from: string | null; to: string | null; matched: string[] } {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = riyadhMidnight();
   const matched: string[] = [];
   let range: DateRange = null;
 

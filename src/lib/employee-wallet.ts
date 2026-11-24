@@ -1,3 +1,4 @@
+import { riyadhMonth } from "@/lib/riyadh-time";
 // Employee Wallet — shared types and export helpers.
 // IMPORTANT: Wallet is purely a tracking module. It must NEVER affect
 // company accounting (cash, shop position, invest, P&L, reports, etc.).
@@ -28,7 +29,7 @@ export type WalletTotals = {
 };
 
 export function computeWalletTotals(rows: WalletRow[]): WalletTotals {
-  const monthPrefix = new Date().toISOString().slice(0, 7);
+  const monthPrefix = riyadhMonth();
   let d = 0, e = 0, dm = 0, em = 0;
   for (const r of rows) {
     // Pending deposits don't count towards the balance until verified.

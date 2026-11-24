@@ -14,6 +14,7 @@ import {
   Upload, FileSpreadsheet, Download, CheckCircle2, AlertTriangle,
   X, Loader2, ArrowRight,
 } from "lucide-react";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 type Shop = { id: string; name: string };
 type Cashier = { id: string; name: string; shop_id: string };
@@ -122,7 +123,7 @@ export function ShopImportDialog({
   const downloadTemplate = () => {
     const ws = XLSX.utils.aoa_to_sheet([
       ["Date", "Shop Name", "Cashier Name", "POS Sale", "Cash Sale", "Bank Sale", "Credit Sale"],
-      [new Date().toISOString().slice(0, 10), shops[0]?.name ?? "Shop A", "", 0, 0, 0, 0],
+      [riyadhToday(), shops[0]?.name ?? "Shop A", "", 0, 0, 0, 0],
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Shop Sales");

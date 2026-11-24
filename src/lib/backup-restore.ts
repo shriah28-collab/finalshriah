@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { normalizeBackupPayload, recoveryBlockReason } from './backup-validation';
+import { riyadhToday } from "@/lib/riyadh-time";
 
 // Tables included in the backup. Order matters for restore (parents first).
 export const BACKUP_TABLES = [
@@ -207,7 +208,7 @@ export function buildConfigJson(): Blob {
 }
 
 export async function exportEverything(onProgress?: (msg: string, pct: number) => void) {
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = riyadhToday();
   onProgress?.("Collecting data…", 5);
   const data = await gatherAllData((t, i, total) =>
     onProgress?.(`Fetched ${SHEET_LABELS[t] ?? t}`, 5 + Math.round((i / total) * 60)),
@@ -254,7 +255,7 @@ export async function exportEverything(onProgress?: (msg: string, pct: number) =
 
 // ---------- INDIVIDUAL EXPORTS ----------
 
-function stamp() { return new Date().toISOString().slice(0, 10); }
+function stamp() { return riyadhToday(); }
 
 export async function exportExcelOnly(onProgress?: (msg: string, pct: number) => void) {
   onProgress?.("Collecting data…", 5);

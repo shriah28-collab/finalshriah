@@ -5,6 +5,7 @@ import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 const APP_NAME = "ShRiAh Group";
 const BRANCH_NAME = "Wholesale";
@@ -227,7 +228,7 @@ export async function buildWholesaleReportPdf(
   const totalStockValue = products.reduce((s, p) => s + p.purchase * p.stock, 0);
   return {
     blob,
-    fileName: `wholesale-report-${new Date().toISOString().slice(0, 10)}.pdf`,
+    fileName: `wholesale-report-${riyadhToday()}.pdf`,
     empty: customers.length === 0 && products.length === 0,
     customerCount: customers.length,
     productCount: products.length,

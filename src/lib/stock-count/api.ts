@@ -8,6 +8,7 @@ import type {
   StockCountStatus,
   ScanMode,
 } from "./types";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export async function listSessions(): Promise<StockCountSession[]> {
   const { data, error } = await supabase
@@ -147,7 +148,7 @@ export async function startNewStockCountSession(): Promise<StockCountSession> {
     .from("stock_count_sessions")
     .select("id", { count: "exact", head: true });
   const n = (count ?? 0) + 1;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = riyadhToday();
   return createSession({
     name: `Stock Count #${n}`,
     count_date: today,

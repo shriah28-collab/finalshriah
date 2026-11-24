@@ -40,6 +40,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { employeeReference, employeeScope, EmployeeStatusPill, EmployeeMoneyStrip, ProfileField, EmployeeDocumentRow, EmployeeActivity } from "@/components/employee-presentation";
 import { computeWalletTotals } from "@/lib/employee-wallet";
+import { riyadhMonth } from "@/lib/riyadh-time";
 
 export function EmployeeProfile({ employeeId, embedded = false, initialTab = "transactions" }: { employeeId: string; embedded?: boolean; initialTab?: string }) {
   useHighlightRecord();
@@ -166,7 +167,7 @@ export function EmployeeProfile({ employeeId, embedded = false, initialTab = "tr
     if (txnFilter !== "all" && e.entry_type !== txnFilter) return false;
     const date = e.txn_date.slice(0,10);
     if (dateFilter === "custom" && (dateFrom && date < dateFrom || dateTo && date > dateTo)) return false;
-    if (dateFilter === "month" && !date.startsWith(new Date().toISOString().slice(0,7))) return false;
+    if (dateFilter === "month" && !date.startsWith(riyadhMonth())) return false;
     if (dateFilter === "prev_month") { const d = new Date(); const pm = new Date(d.getFullYear(), d.getMonth() - 1, 1); if (!date.startsWith(`${pm.getFullYear()}-${String(pm.getMonth()+1).padStart(2,"0")}`)) return false; }
     const q = txnSearch.trim().toLowerCase();
     return !q || [e.notes, e.id, e.entry_type, e.txn_date].some(v => v?.toLowerCase().includes(q));
@@ -404,7 +405,7 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
   });
 
   const totals = (() => {
-    const monthPrefix = new Date().toISOString().slice(0, 7);
+    const monthPrefix = riyadhMonth();
     let d = 0, e = 0, dm = 0, em = 0;
     for (const r of rows) {
       const amt = Number(r.amount);

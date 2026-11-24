@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { riyadhToday, riyadhMonth } from "@/lib/riyadh-time";
 
 const db = supabase as any;
 
@@ -38,9 +39,9 @@ export function AiUsagePanel() {
   const stats = useMemo(() => {
     const rows = usage.data ?? [];
     const rate = Number(cfg.data?.usd_to_sar ?? 3.75);
-    const now = new Date();
-    const mStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-    const dStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    // Saudi calendar: the day and the month start at midnight Riyadh time (UTC+3).
+    const mStart = new Date(`${riyadhMonth()}-01T00:00:00+03:00`).getTime();
+    const dStart = new Date(`${riyadhToday()}T00:00:00+03:00`).getTime();
     const since = cfg.data?.credit_since ? new Date(cfg.data.credit_since).getTime() : 0;
     let today = 0, month = 0, sinceLoad = 0, calls = 0;
     const byFeature: Record<string, { cost: number; n: number }> = {};

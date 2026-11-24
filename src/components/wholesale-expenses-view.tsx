@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { riyadhToday, addDaysYmd } from "@/lib/riyadh-time";
 
 type Row = {
   id: string; expense_date: string; category: string; amount: number; payment_method: string;
@@ -31,9 +32,9 @@ const SELECT = "id,expense_date,category,category_id,amount,payment_method,paid_
 type Range = "today" | "week" | "month" | "custom" | "all";
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const today = () => iso(new Date());
+const today = () => riyadhToday();
 const monthStart = () => today().slice(0, 8) + "01";
-const weekStart = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+const weekStart = () => { const t = today(); const dow = (new Date(t + "T00:00:00Z").getUTCDay() + 6) % 7; return addDaysYmd(t, -dow); };
 const RANGE_LABEL: Record<Range, string> = { today: "Today", week: "This week", month: "This month", custom: "Date range", all: "All" };
 
 export function WholesaleExpensesView({ embedded = false }: { embedded?: boolean }) {

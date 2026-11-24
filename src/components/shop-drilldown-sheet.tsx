@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Search, FileDown, FileSpreadsheet, Share2, Paperclip, Sparkles, CalendarDays, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { EntryDetailDialog } from "@/components/entry-detail-dialog";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export type DrillKind = "cash_sale" | "bank_sale" | "pos_sale" | "credit_sale" | "bank_withdraw" | "purchase" | "cash_in" | "expense";
 
@@ -105,7 +106,7 @@ export function ShopDrilldownSheet({ open, onOpenChange, shop, kind, initialFrom
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${shop.name}-${meta.title}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${shop.name}-${meta.title}-${riyadhToday()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
