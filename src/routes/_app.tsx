@@ -235,13 +235,16 @@ function AppLayout() {
             <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{t("app.tagline")}</p>
           </div>
         </div>
-        <button
-          onClick={() => setDrawerOpen(false)}
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
-          aria-label={t("common.close")}
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <span className="md:hidden"><GlobalRefreshButton /></span>
+          <button
+            onClick={() => setDrawerOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+            aria-label={t("common.close")}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [-webkit-overflow-scrolling:touch]">
@@ -384,51 +387,48 @@ function AppLayout() {
 
       {/* Mobile top bar — sticky; hamburger + compact Magic Search */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-background shadow-[0_1px_8px_-2px_rgba(0,0,0,0.06)] md:hidden">
-        <div className="flex min-h-[var(--mobile-topbar-height)] items-center justify-between px-4 py-2.5">
-          <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-            <SheetTrigger asChild>
-              <button
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted active:scale-95"
-                aria-label={t("app.menu")}
+        <div className="grid min-h-[var(--mobile-topbar-height)] grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
+          <div className="flex items-center gap-1.5">
+            <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+              <SheetTrigger asChild>
+                <button
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 text-foreground transition-colors hover:bg-muted active:scale-95"
+                  aria-label={t("app.menu")}
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                className="w-[82vw] max-w-[340px] border-e border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
               >
-                <Menu className="h-5 w-5" />
-              </button>
-            </SheetTrigger>
-            <SheetContent
-              side="left"
-              className="w-[82vw] max-w-[340px] border-e border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
-            >
-              {SideDrawerContent}
-            </SheetContent>
-          </Sheet>
+                {SideDrawerContent}
+              </SheetContent>
+            </Sheet>
+            <WorkingDatePill compact />
+          </div>
 
-          <Link to={access.primaryRoute as any} className="flex items-center gap-2 active:scale-[0.98] transition-transform" aria-label={t("app.name")}>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-[var(--shadow-glow)]">
+          <Link to={access.primaryRoute as any} className="flex items-center justify-center active:scale-[0.98] transition-transform" aria-label={t("app.name")}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-[var(--shadow-glow)]">
               <Wallet className="h-4 w-4" />
             </div>
           </Link>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-end gap-0.5">
             <PageGuideButton />
-            <WorkingDatePill />
-            <GlobalRefreshButton />
+            {canAi && (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors hover:bg-primary/15 active:scale-95"
+                aria-label="Search anything"
+              >
+                <Sparkles className="h-[18px] w-[18px]" />
+              </button>
+            )}
             <NotificationBell />
           </div>
         </div>
-
-        {canAi && (
-          <div className="px-3 pb-2">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="flex w-full items-center gap-2 rounded-full border border-border/60 bg-muted/40 px-3.5 py-2 text-left text-[12.5px] text-muted-foreground transition-colors hover:bg-muted/60 active:scale-[0.99]"
-              aria-label="Search anything"
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span className="flex-1 truncate">Search anything…</span>
-            </button>
-          </div>
-        )}
       </header>
 
       <Suspense fallback={null}>
@@ -440,7 +440,7 @@ function AppLayout() {
       <main
         className={cn(
           "mobile-scroll-page pb-bottom-nav md:pt-14",
-          "pt-[112px]",
+          "pt-[calc(var(--mobile-topbar-height)+0.5rem)]",
           sidebarCollapsed ? "md:ms-[72px]" : "md:ms-64"
         )}
       >

@@ -60,7 +60,7 @@
 
 :root {
   --radius: 1.5rem; /* 24px premium */
-  --mobile-topbar-height: 4.0625rem;
+  --mobile-topbar-height: 3.8125rem;
   --mobile-bottom-nav-height: 5.875rem;
   --mobile-fab-gap: 0.875rem;
 

@@ -36,7 +36,7 @@ function lastMonthEndISO(): string {
   return toISO(d);
 }
 
-export function WorkingDatePill({ className }: { className?: string }) {
+export function WorkingDatePill({ className, compact }: { className?: string; compact?: boolean }) {
   const { workingDate, setWorkingDate, resetToToday, isToday } = useWorkingDate();
   const [open, setOpen] = useState(false);
 
@@ -53,14 +53,17 @@ export function WorkingDatePill({ className }: { className?: string }) {
           aria-label={`Working date: ${fullLabel(workingDate)}${isToday ? "" : " (historical)"}`}
           className={cn(
             "inline-flex items-center gap-1 rounded-full border px-2.5 h-7 text-[12px] font-medium leading-none tabular-nums transition-all active:scale-[0.97]",
+            compact && "h-9 gap-1.5 px-3 text-[14px] font-extrabold",
             isToday
               ? "border-border/60 bg-muted/40 text-foreground hover:bg-muted"
               : "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100",
             className,
           )}
         >
-          {!isToday && <AlertTriangle className="h-3 w-3" />}
-          <span>{chipLabel(workingDate)}</span>
+          {compact
+            ? <i aria-hidden className={cn("h-[7px] w-[7px] rounded-full", isToday ? "bg-green-600" : "bg-amber-500")} />
+            : !isToday && <AlertTriangle className="h-3 w-3" />}
+          <span>{compact ? String(parseISO(workingDate).getDate()) : chipLabel(workingDate)}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-auto p-0">
