@@ -114,6 +114,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <head><HeadContent /></head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         {children}
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `try{var q=new URLSearchParams(location.search).get("logo");if(q==="1")localStorage.setItem("erp:logo-preview","1");if(q==="0")localStorage.removeItem("erp:logo-preview")}catch(e){}` }} />
         <Scripts />
       </body>
     </html>
