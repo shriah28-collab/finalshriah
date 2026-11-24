@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Navigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { supabase } from "@/integrations/supabase/client";
 import { erpPasswordLogin } from "@/lib/login.functions";
 import { useAuth } from "@/hooks/use-auth";
@@ -82,13 +83,14 @@ function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-accent/30 px-4 py-8">
       <Card className="w-full max-w-md bg-card p-8 shadow-[var(--shadow-elegant)]">
         <div className="mb-6 flex flex-col items-center gap-3">
+          <BrandLogo variant="full" className="h-36 w-auto" fallback={<>
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-[var(--shadow-glow)]">
             <Wallet className="h-6 w-6" />
           </div>
           <div className="text-center">
             <h1 className="font-display text-2xl font-bold tracking-tight">ShRiAh Group</h1>
             <p className="text-sm text-muted-foreground">Finance & Warehouse</p>
-          </div>
+          </div></>} />
         </div>
 
         <form onSubmit={submit} className="space-y-4">

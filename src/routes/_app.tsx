@@ -1,6 +1,7 @@
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { LocationPermissionGate } from "@/components/location-permission-gate";
+import { BrandLogo } from "@/components/brand-logo";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
@@ -228,13 +229,14 @@ function AppLayout() {
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between px-5 pt-5 pb-4">
         <div className="flex items-center gap-3">
+          <BrandLogo variant="full" className="h-20 w-auto" fallback={<>
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-[var(--shadow-glow)]">
             <Wallet className="h-5 w-5" />
           </div>
           <div>
             <p className="max-w-48 break-words font-display text-base font-semibold leading-tight">{preferences.general.displayName}</p>
             <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{t("app.tagline")}</p>
-          </div>
+          </div></>} />
         </div>
         <div className="flex items-center gap-1">
           <span className="md:hidden"><GlobalRefreshButton /></span>
@@ -298,9 +300,10 @@ function AppLayout() {
             sidebarCollapsed ? "justify-center px-0" : "px-2"
           )}
         >
+          <BrandLogo variant="emblem" className="h-11 w-auto shrink-0" fallback={
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-[var(--shadow-glow)]">
             <Wallet className="h-5 w-5" />
-          </div>
+          </div>} />
           {!sidebarCollapsed && (
             <div className="min-w-0">
               <p className="break-words font-display text-base font-bold leading-tight">{preferences.general.displayName}</p>
@@ -411,9 +414,10 @@ function AppLayout() {
           </div>
 
           <Link to={access.primaryRoute as any} className="flex items-center justify-center active:scale-[0.98] transition-transform" aria-label={t("app.name")}>
+            <BrandLogo variant="emblem" className="h-10 w-auto" fallback={
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-[var(--shadow-glow)]">
               <Wallet className="h-4 w-4" />
-            </div>
+            </div>} />
           </Link>
 
           <div className="flex items-center justify-end gap-0.5">
