@@ -61,7 +61,13 @@ export async function answerPrice(text: string): Promise<AnswerCard | null> {
   ]);
   const sub = subject(text);
   const hit = sub ? rankFuzzy(sub, prods, (p) => `${p.name} ${p.brand ?? ""} ${p.barcode ?? ""} ${p.category ?? ""}`, 5) : [];
-  if (!hit.length) return null;
+  if (!hit.length) {
+    // Nothing in Price Compare yet: fall back to the product list's own prices.
+    const items = await loadAll("shop_products", "name,name_ar,name_bn,item_code,barcode,search_keywords,price,purchase_price", (q) => q.eq("is_deleted", false));
+    const ph = sub ? rankFuzzy(sub, items, (x) => `${x.name} ${x.name_ar ?? ""} ${x.name_bn ?? ""} ${x.item_code ?? ""} ${x.barcode ?? ""} ${x.search_keywords ?? ""}`, 6) : [];
+    if (!ph.length) return null;
+    return { title: `Price · ${sub}`, sub: "From product list (no Price Compare records)", rows: ph.map((x) => ({ a: x.name, b: `Sell ${sar(num(x.price))}`, c: x.purchase_price ? `Buy ${sar(num(x.purchase_price))}` : "" })), link: { label: "Open Price Compare", to: "/price-compare" } };
+  }
   const rows = hit.map((p) => {
     const rs = recs.filter((r) => r.product_id === p.id && num(r.purchase_price) > 0);
     if (!rs.length) return { a: p.name, b: "No price recorded" };

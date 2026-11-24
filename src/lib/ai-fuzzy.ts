@@ -42,9 +42,9 @@ export function fuzzyScore(query: string, candidate: string): number {
     ct.forEach((c, i) => {
       if (c === q) best = Math.max(best, 4);
       else if (c.startsWith(q) || (q.length >= 4 && c.includes(q))) best = Math.max(best, 3);
-      else if (qk && ck[i] === qk) best = Math.max(best, 3);
-      else if (q.length >= 4 && lev(q, c) <= (q.length >= 7 ? 2 : 1)) best = Math.max(best, 2);
-      else if (qk.length >= 3 && lev(qk, ck[i]) <= 1) best = Math.max(best, 2);
+      else if (q.length >= 4 && c.length >= 4 && qk.length >= 3 && ck[i] === qk) best = Math.max(best, 3);
+      else if (q.length >= 4 && lev(q, c) <= (q.length >= 7 || (c.length >= 5 && q[0] === c[0]) ? 2 : 1)) best = Math.max(best, 2);
+      else if (q.length >= 5 && c.length >= 5 && qk.length >= 4 && lev(qk, ck[i]) <= 1) best = Math.max(best, 2);
     });
     if (best === 0) return 0; // every typed word must find something
     total += best;
