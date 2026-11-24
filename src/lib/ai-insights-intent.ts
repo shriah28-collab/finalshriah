@@ -40,6 +40,8 @@ export type EntryDraft = {
   cashier?: string | null;
   cashierId?: string | null;
   shopId?: string | null;
+  /** Pre-filled note start (e.g. "azzouz expense "). The note box opens right away so only the rest is typed. */
+  noteAuto?: string | null;
 };
 
 export function detectEntryIntent(

@@ -222,6 +222,7 @@ function AiInsightsPage() {
     return Array.from(new Set([...primary, ...fallback])).slice(0, 7);
   }, [debouncedInput, pool]);
 
+  const quickEntry = useMemo(() => (focused ? parseNameAmount(input) : null), [focused, input, shopRefs, cashierRefs, employees]);
   const pageSuggestions = useMemo(
     () => suggestPages(debouncedInput, 6).filter((p) => { const k = pageKeyFromPath(p.to); return !k || access.hasPage(k); }),
     [debouncedInput, access],
@@ -233,6 +234,38 @@ function AiInsightsPage() {
     if (r === "custom") return;
     const range = resolveQuickRange(r);
     if (range) { setFrom(range.from); setTo(range.to); }
+  }
+
+  /** "Azzouz 1000", "Imran 500", "1000 Azzouz", "azz 1000" → who + how much (no Enter needed to preview). */
+  function parseNameAmount(txt: string) {
+    const m = txt.match(/^\s*(?:(?:today|yesterday)\s+)?(.+?)\s+(\d+(?:\.\d+)?)\s*(?:sar|riyal|ريال)?\s*$/i) || txt.match(/^\s*(\d+(?:\.\d+)?)\s*(?:sar|riyal|ريال)?\s+(.+?)\s*$/i);
+    if (!m) return null;
+    const nameRaw = (/^\d/.test(m[1]) ? m[2] : m[1]).trim();
+    const amount = Number(/^\d/.test(m[1]) ? m[1] : m[2]);
+    if (!(amount > 0) || nameRaw.length < 2) return null;
+    const low = nameRaw.toLowerCase();
+    const shop = shopRefs.find((x) => x.name.toLowerCase() === low) ?? (low.length >= 3 ? shopRefs.find((x) => x.name.toLowerCase().startsWith(low)) : undefined);
+    const csh = !shop ? findCashier(nameRaw, cashierRefs) : null;
+    const c = csh && !Array.isArray(csh) ? csh : null;
+    const emp = !shop && !c ? employees.find((x) => x.toLowerCase() === low) : null;
+    if (!shop && !c && !emp) return null;
+    return {
+      amount, date: parseSmartQuery(txt).dateFrom ?? null,
+      name: c?.name ?? shop?.name ?? emp ?? nameRaw,
+      shopId: shop?.id ?? c?.shop_id ?? null, shop: shop?.name ?? c?.shop_name ?? null,
+      cashierId: c?.id ?? null, cashier: c?.name ?? null, employee: emp ?? null,
+    };
+  }
+
+  /** Start an entry from a suggestion: note box opens with a ready-made start. */
+  function startEntry(info: NonNullable<ReturnType<typeof parseNameAmount>>, type: EntryDraft["type"]) {
+    const who = (info.cashier ?? info.shop ?? info.employee ?? "").toLowerCase();
+    const needs = type === "expense" || type === "withdraw" || type === "purchase";
+    const label = type === "employee_given" ? "given" : type === "employee_received" ? "received" : type === "sale" ? "sale" : type;
+    const noteAuto = needs ? `${who} ${label} ` : null;
+    const draft: EntryDraft = { kind: "entry", type, amount: info.amount, date: info.date, shop: info.shop, party: null, employee: info.employee, note: noteAuto, noteAuto, cashier: info.cashier, cashierId: info.cashierId, shopId: info.shopId };
+    setInput("");
+    setBubbles((b) => [...b, { id: uid(), kind: "user", text: `${info.name} ${info.amount} · ${label}` }, { id: uid(), kind: "entry", query: info.name, draft }]);
   }
 
   async function run(rawQ: string) {
@@ -277,19 +310,10 @@ function AiInsightsPage() {
 
     // --- "Azzouz 1000" / "Imran 500" → ask what kind of entry ---
     {
-      const m = original.match(/^\s*(?:(?:today|yesterday)\s+)?(.+?)\s+(\d+(?:\.\d+)?)\s*(?:sar|riyal|ريال)?\s*$/i) || original.match(/^\s*(\d+(?:\.\d+)?)\s*(?:sar|riyal|ريال)?\s+(.+?)\s*$/i);
-      if (m) {
-        const nameRaw = (/^\d/.test(m[1]) ? m[2] : m[1]).trim();
-        const amount = Number(/^\d/.test(m[1]) ? m[1] : m[2]);
-        const dt = parseSmartQuery(original).dateFrom ?? null;
-        const shop = shopRefs.find((x) => x.name.toLowerCase() === nameRaw.toLowerCase());
-        const csh = !shop ? findCashier(nameRaw, cashierRefs) : null;
-        const emp = !shop && !csh ? employees.find((x) => x.toLowerCase() === nameRaw.toLowerCase()) : null;
-        if (amount > 0 && (shop || (csh && !Array.isArray(csh)) || emp)) {
-          const c = csh && !Array.isArray(csh) ? csh : null;
-          setBubbles((b) => [...b, { id: uid(), kind: "choose", query: text, amount, date: dt, name: c?.name ?? shop?.name ?? emp ?? nameRaw, shopId: shop?.id ?? c?.shop_id ?? null, shop: shop?.name ?? c?.shop_name ?? null, cashierId: c?.id ?? null, cashier: c?.name ?? null, employee: emp ?? null }]);
-          return;
-        }
+      const info = parseNameAmount(original);
+      if (info) {
+        setBubbles((b) => [...b, { id: uid(), kind: "choose", query: text, amount: info.amount, date: info.date, name: info.name, shopId: info.shopId, shop: info.shop, cashierId: info.cashierId, cashier: info.cashier, employee: info.employee }]);
+        return;
       }
     }
 
@@ -506,6 +530,10 @@ function AiInsightsPage() {
         toast.error("Note is required — tap Edit and write a note");
         return;
       }
+      if (draft.noteAuto && draft.note?.trim() === draft.noteAuto.trim() && draft.type !== "sale") {
+        toast.error("Write what it was for in the note");
+        return;
+      }
       if (draft.type === "sale") {
         if (!draft.shopId) { toast.error("Select a shop (tap Edit)"); return; }
         const { error } = await supabase.from("shop_entries").insert({
@@ -631,7 +659,10 @@ function AiInsightsPage() {
           }
           if (b.kind === "choose") {
             const mk = (type: EntryDraft["type"]) => {
-              const draft: EntryDraft = { kind: "entry", type, amount: b.amount, date: b.date, shop: b.shop, party: null, employee: b.employee, note: null, cashier: b.cashier, cashierId: b.cashierId, shopId: b.shopId };
+              const who = (b.cashier ?? b.shop ?? b.employee ?? "").toLowerCase();
+              const needs = type === "expense" || type === "withdraw" || type === "purchase";
+              const noteAuto = needs ? `${who} ${type} ` : null;
+              const draft: EntryDraft = { kind: "entry", type, amount: b.amount, date: b.date, shop: b.shop, party: null, employee: b.employee, note: noteAuto, noteAuto, cashier: b.cashier, cashierId: b.cashierId, shopId: b.shopId };
               setBubbles((bs) => bs.map((x) => (x.id === b.id ? { id: b.id, kind: "entry", query: b.query, draft } : x)));
             };
             const opts: Array<[EntryDraft["type"], string]> = b.employee ? [["employee_given", "Given to employee"], ["employee_received", "Received from employee"]] : [["expense", "Expense"], ["withdraw", "Withdraw"], ["purchase", "Purchase"], ["sale", "Cash Sale"]];
@@ -641,6 +672,7 @@ function AiInsightsPage() {
                 <p className="text-[12px] text-muted-foreground">What is this amount?</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {opts.map(([k, l]) => <button key={k} type="button" onClick={() => mk(k)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{l}</button>)}
+                  {b.shop && !b.employee && <button type="button" onClick={() => run(`Today ${b.shop} Delivery`)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">Delivery</button>}
                   <button type="button" onClick={() => run(String(b.amount))} className="rounded-full border border-border px-3 py-1 text-[12px] font-medium">Search {b.amount}</button>
                 </div>
               </Card>
@@ -813,8 +845,30 @@ function AiInsightsPage() {
           </Button>
 
           {/* Live suggestion dropdown */}
-          {focused && (autocompletes.length > 0 || pageSuggestions.length > 0) && (
+          {focused && (quickEntry || autocompletes.length > 0 || pageSuggestions.length > 0) && (
             <div className="absolute left-0 right-0 top-full z-40 mt-2 rounded-2xl border border-border/60 bg-background shadow-md animate-fade-in">
+              {quickEntry && (
+                <div className="border-b border-border/50 px-3 pb-2.5 pt-2">
+                  <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Add entry · {quickEntry.name} · {SAR(quickEntry.amount)}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {(quickEntry.employee
+                      ? ([["employee_given", "Given"], ["employee_received", "Received"]] as Array<[EntryDraft["type"], string]>)
+                      : ([["expense", "Expense"], ["withdraw", "Withdraw"], ["purchase", "Purchase"], ["sale", "Sale"]] as Array<[EntryDraft["type"], string]>)
+                    ).map(([k, l]) => (
+                      <button key={k} type="button" onMouseDown={(e) => { e.preventDefault(); startEntry(quickEntry, k); }}
+                        className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[12px] font-semibold text-primary active:scale-95">{l}</button>
+                    ))}
+                    {quickEntry.shop && !quickEntry.employee && (
+                      <button type="button" onMouseDown={(e) => { e.preventDefault(); run(`Today ${quickEntry.shop} Delivery`); }}
+                        className="rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-semibold">Delivery</button>
+                    )}
+                    <button type="button" onMouseDown={(e) => { e.preventDefault(); run(String(quickEntry.amount)); }}
+                      className="rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-medium text-muted-foreground">Search {quickEntry.amount}</button>
+                  </div>
+                </div>
+              )}
               <div className="px-3 pt-2 pb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Smart Suggestions
               </div>

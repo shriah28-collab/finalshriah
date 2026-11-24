@@ -26,7 +26,10 @@ export function AiEntryCard({ draft, cashiers, shops, onChange, onSave, onCancel
   const d = draft;
   const isShopType = ["expense", "withdraw", "purchase", "sale"].includes(d.type);
   const label = d.type === "sale" ? "Cash Sale" : d.type.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  const needsNote = isShopType && d.type !== "sale" && !d.note?.trim();
+  const prefix = (d.noteAuto ?? "").trim();
+  const noteEmpty = !d.note?.trim() || (!!prefix && d.note.trim() === prefix);
+  const needsNote = isShopType && d.type !== "sale" && noteEmpty;
+  const quickNotes = d.type === "expense" ? ["Fuel", "Salary", "Rent", "Food", "Transport", "Maintenance", "Electricity"] : d.type === "withdraw" ? ["Owner withdraw", "Bank deposit", "Personal"] : d.type === "purchase" ? ["Goods", "Stock", "Packaging"] : [];
   const set = (patch: Partial<EntryDraft>) => onChange({ ...d, ...patch });
   const shopCashiers = cashiers.filter((c) => !d.shopId || c.shop_id === d.shopId);
 
@@ -45,8 +48,23 @@ export function AiEntryCard({ draft, cashiers, shops, onChange, onSave, onCancel
             {d.shop && <li className="flex justify-between"><span className="text-muted-foreground">Shop</span><span>{d.shop}</span></li>}
             {d.party && <li className="flex justify-between"><span className="text-muted-foreground">Supplier</span><span>{d.party}</span></li>}
             {d.employee && <li className="flex justify-between"><span className="text-muted-foreground">Employee</span><span>{d.employee}</span></li>}
-            {d.note ? <li className="flex justify-between"><span className="text-muted-foreground">Note</span><span>{d.note}</span></li> : needsNote ? <li className="text-[11px] font-medium text-destructive">Note is required — tap Edit and write a note</li> : null}
+            {!d.noteAuto && d.note ? <li className="flex justify-between"><span className="text-muted-foreground">Note</span><span>{d.note}</span></li> : null}
           </ul>
+          {isShopType && d.type !== "sale" && (d.noteAuto || needsNote) && (
+            <div className="mt-2.5">
+              <label className="block text-[11px] font-medium text-muted-foreground">Note (required)
+                <Input autoFocus value={d.note ?? ""} onChange={(e) => set({ note: e.target.value })}
+                  onFocus={(e) => { const v = e.target.value; requestAnimationFrame(() => e.target.setSelectionRange(v.length, v.length)); }}
+                  placeholder="write the reason…" className="mt-0.5 h-10" />
+              </label>
+              {quickNotes.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {quickNotes.map((n) => <button key={n} type="button" onClick={() => set({ note: `${prefix ? prefix + " " : ""}${n.toLowerCase()}` })} className="rounded-full border border-border bg-background px-2.5 py-1 text-[11.5px] font-medium">{n}</button>)}
+                </div>
+              )}
+              {needsNote && <p className="mt-1 text-[11px] font-medium text-destructive">Write what it was for, then Save.</p>}
+            </div>
+          )}
         </>
       ) : (
         <div className="mt-2 space-y-2">
@@ -90,7 +108,7 @@ export function AiEntryCard({ draft, cashiers, shops, onChange, onSave, onCancel
       <div className="mt-3 flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button size="sm" variant="outline" onClick={() => setEditing((v) => !v)}>{editing ? "Done" : "Edit"}</Button>
-        <Button size="sm" disabled={d.amount <= 0} onClick={() => onSave(d)}>Save</Button>
+        <Button size="sm" disabled={d.amount <= 0 || needsNote} onClick={() => onSave(d)}>Save</Button>
       </div>
     </Card>
   );
