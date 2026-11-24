@@ -110,23 +110,27 @@ function relevant(query: string, text: string): boolean {
   return hits >= Math.ceil(tokens.length / 2);
 }
 
-async function bingSearch(query: string, limit: number): Promise<Suggestion[]> {
-  const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&form=HDRSC2&first=1&setlang=en-US&cc=US`, {
+async function bingSearch(query: string, limit: number, clean = true): Promise<Suggestion[]> {
+  // "large" + "photo" filters give clean, big product pictures instead of tiny thumbnails.
+  const qft = clean ? "&qft=" + encodeURIComponent("+filterui:imagesize-large+filterui:photo-photo") : "";
+  const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&form=IRFLTR&first=1&count=35&setlang=en-US&cc=US&adlt=off${qft}`, {
     headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", Accept: "text/html" },
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`http ${res.status}`);
   const html = await res.text();
   const out: Suggestion[] = [];
-  const re = /class="iusc"[^>]*?\sm="([^"]+)"/g;
+  let raw = 0;
+  const re = /\sm="(\{[^"]*murl[^"]*\})"/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) && out.length < limit) {
     try {
       const j = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
+      raw++;
       if (j?.murl && /^https?:\/\//.test(j.murl) && relevant(query, `${j.t ?? ""} ${j.desc ?? ""} ${j.purl ?? ""} ${j.murl}`)) out.push({ thumbnail: String(j.turl || j.murl), image: String(j.murl), title: String(j.t ?? ""), source: "Bing" });
     } catch { /* skip bad entry */ }
   }
-  if (!out.length) throw new Error("no relevant results");
+  if (!out.length) throw new Error(`raw ${raw}, html ${html.length}, kept 0`);
   return out;
 }
 
@@ -179,7 +183,10 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
     if (offQuery) {
       const variants = simplerQueries(offQuery);
       // Web image search first (best coverage), then the food database, then open-licence photos.
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product`, input.limit))));
+      variants.slice(0, 2).forEach((q, i) => {
+        jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product white background`, input.limit)));
+        jobs.push(track(`bingb${i + 1}`, bingSearch(`${q} product`, input.limit, false)));
+      });
       variants.slice(0, 4).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, input.limit))));
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, input.limit))));
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.image}`)).slice(0, input.limit)))));
