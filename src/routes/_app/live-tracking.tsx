@@ -28,6 +28,7 @@ const dayOf = (t: string) => new Date(t).toLocaleDateString("en-CA", { timeZone:
 const ONLINE_MS = 3 * 60_000;
 const DAY_COLORS = ["#2563eb", "#9333ea", "#ea580c", "#0891b2", "#db2777", "#65a30d", "#ca8a04"];
 const SPEEDS = [1, 2, 4, 8];
+const EMPTY: any[] = [];
 
 function ago(t: string | null) {
   if (!t) return "never";
@@ -60,7 +61,7 @@ function LiveTrackingPage() {
   const [date, setDate] = useState(today());
   const [week, setWeek] = useState(false);
 
-  const { data: emps = [] } = useQuery({
+  const { data: emps = EMPTY as Row[] } = useQuery({
     queryKey: ["track_emps"], enabled: isAdmin,
     queryFn: async () => {
       // Everyone with a login (employees, managers, admins — including the viewer), not only employee records.
@@ -68,7 +69,7 @@ function LiveTrackingPage() {
       return ((data ?? []) as { user_id: string; name: string }[]).map((x) => ({ id: x.user_id, user_id: x.user_id, name: x.name })) as Row[];
     },
   });
-  const { data: tracks = [] } = useQuery({
+  const { data: tracks = EMPTY as Track[] } = useQuery({
     queryKey: ["emp_tracking_all"], enabled: isAdmin, refetchInterval: 15_000,
     queryFn: async () => ((await (supabase as any).from("emp_tracking").select("*")).data ?? []) as Track[],
   });
@@ -84,7 +85,7 @@ function LiveTrackingPage() {
     return () => { void supabase.removeChannel(ch); };
   }, [isAdmin, qc]);
 
-  const { data: route = [] } = useQuery({
+  const { data: route = EMPTY as Pt[] } = useQuery({
     queryKey: ["emp_route", sel, date, week], enabled: isAdmin && !!sel && tab !== "live",
     refetchInterval: tab !== "play" && (week || date === today()) ? 20_000 : false,
     queryFn: async () => {
@@ -133,6 +134,7 @@ function LiveTrackingPage() {
   const libRef = useRef<any>(null);
   const markers = useRef<any[]>([]);
   const playMarker = useRef<any>(null);
+  const [mver, setMver] = useState(0);
   const fitKey = useRef("");
   const fitBox = useRef<any>(null);
   const userMoved = useRef(false);
@@ -165,9 +167,9 @@ function LiveTrackingPage() {
         const empty = { type: "FeatureCollection", features: [] };
         map.addSource("route", { type: "geojson", data: empty });
         map.addSource("prog", { type: "geojson", data: empty });
-        map.addLayer({ id: "route-solid", type: "line", source: "route", filter: ["==", ["get", "style"], "solid"], paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.45 }, layout: { "line-cap": "round", "line-join": "round" } });
+        map.addLayer({ id: "route-solid", type: "line", source: "route", filter: ["==", ["get", "style"], "solid"], paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.8 }, layout: { "line-cap": "round", "line-join": "round" } });
         map.addLayer({ id: "route-dots", type: "line", source: "route", filter: ["==", ["get", "style"], "dots"], paint: { "line-color": ["get", "color"], "line-width": 4, "line-dasharray": [0.1, 2] }, layout: { "line-cap": "round", "line-join": "round" } });
-        map.addLayer({ id: "prog", type: "line", source: "prog", paint: { "line-color": "#2563eb", "line-width": 5 }, layout: { "line-cap": "round", "line-join": "round" } });
+        map.addLayer({ id: "prog", type: "line", source: "prog", paint: { "line-color": "#2563eb", "line-width": 7 }, layout: { "line-cap": "round", "line-join": "round" } });
         mapRef.current = map; setReady(true);
       });
     })();
@@ -202,7 +204,7 @@ function LiveTrackingPage() {
       }
     } else {
       const style = tab === "maps" ? "dots" : "solid";
-      for (const x of days) if (x.pts.length > 1) feats.push({ type: "Feature", properties: { color: tab === "play" && !week ? "#2563eb" : x.color, style }, geometry: { type: "LineString", coordinates: x.pts.map((p) => [p.lng, p.lat]) } });
+      for (const x of days) if (x.pts.length > 1) feats.push({ type: "Feature", properties: { color: tab === "play" ? "#94a3b8" : x.color, style }, geometry: { type: "LineString", coordinates: x.pts.map((p) => [p.lng, p.lat]) } });
       for (const p of route) bounds.extend([p.lng, p.lat]);
       if (route.length) any = true;
       for (const s of report.stops) {
@@ -217,7 +219,7 @@ function LiveTrackingPage() {
         add(a.lng, a.lat, dotEl("#16a34a", 16), `Start ${fmtTime(a.recorded_at)}`);
         if (tab !== "play" && route.length > 1) add(b.lng, b.lat, dotEl("#2563eb", 18), `Now/End ${fmtTime(b.recorded_at)}`);
         if (tab === "play") {
-          const m = new lib.Marker({ element: dotEl("#2563eb", 20) }).setLngLat([a.lng, a.lat]).addTo(map);
+          const m = new lib.Marker({ element: dotEl("#f97316", 24) }).setLngLat([a.lng, a.lat]).addTo(map);
           markers.current.push(m); playMarker.current = m;
         }
       }
@@ -225,6 +227,7 @@ function LiveTrackingPage() {
     (map.getSource("route") as any)?.setData({ type: "FeatureCollection", features: feats });
     (map.getSource("prog") as any)?.setData({ type: "FeatureCollection", features: [] });
     // Fit the view once per selection (tab/person/period). Background refreshes must never move the map.
+    if (tab === "play") setMver((v) => v + 1); // markers were rebuilt: re-sync the playback marker/line
     const key = `${tab}|${sel}|${date}|${week}`;
     if (any && fitKey.current !== key) {
       fitKey.current = key;
@@ -244,7 +247,7 @@ function LiveTrackingPage() {
     playMarker.current.setLngLat([p.lng, p.lat]);
     (map.getSource("prog") as any)?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route.slice(0, i + 1).map((q) => [q.lng, q.lat]) } });
     if (playing && !map.getBounds().contains([p.lng, p.lat])) map.panTo([p.lng, p.lat]);
-  }, [idx, ready, tab, route, playing]);
+  }, [idx, ready, tab, route, playing, mver]);
 
   if (!isAdmin) return <div className="p-6 text-sm text-muted-foreground">Admin only.</div>;
   const nowMs = Date.now();
