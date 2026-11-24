@@ -304,7 +304,7 @@ function LiveTrackingPage() {
 
       {/* One map shared by every tab. Same size on all tabs; the fullscreen option only changes this wrapper. */}
       <div className={cn(full ? "fixed inset-0 z-[60] bg-background" : "relative h-[320px] w-full shrink-0 overflow-hidden rounded-3xl border shadow-md")}>
-        <div ref={box} className="absolute inset-0" />
+        <div ref={box} className="absolute inset-0" style={{ position: "absolute", inset: 0 }} />
         {full ? (
           <>
             <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center gap-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
