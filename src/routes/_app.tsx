@@ -32,6 +32,25 @@ import { NotificationBell } from "@/components/notification-bell";
 import { GlobalRefreshButton } from "@/components/global-refresh-button";
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 
+const ICON_TONES = [
+  "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+  "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  "bg-amber-500/20 text-amber-600 dark:text-amber-400",
+  "bg-rose-500/15 text-rose-600 dark:text-rose-400",
+  "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  "bg-teal-500/15 text-teal-600 dark:text-teal-400",
+  "bg-orange-500/15 text-orange-600 dark:text-orange-400",
+  "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+  "bg-pink-500/15 text-pink-600 dark:text-pink-400",
+  "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
+];
+/** Stable colour per menu item (same item always gets the same colour). */
+function iconTone(key: string): string {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return ICON_TONES[h % ICON_TONES.length];
+}
+
 // Lazy-load heavy chrome — neither blocks first paint, both ship their own chunk.
 const GlobalSearch = lazy(() => import("@/components/global-search").then(m => ({ default: m.GlobalSearch })));
 const GlobalAiButton = lazy(() => import("@/components/global-ai-button").then(m => ({ default: m.GlobalAiButton })));
@@ -186,18 +205,19 @@ function AppLayout() {
         search={item.search as any}
         onClick={() => setDrawerOpen(false)}
         className={cn(
-          "group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+          "group flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors",
           active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted/60"
         )}
       >
         <span className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-          active ? "bg-primary/15 text-primary" : "bg-muted/50 text-muted-foreground group-hover:text-foreground"
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+          iconTone(item.to + item.label),
+          active && "ring-2 ring-primary/30"
         )}>
-          <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <Icon className="h-4 w-4" strokeWidth={2} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-tight">{item.label}</span>
-        <ChevronRight className="h-4 w-4 text-muted-foreground/40 rtl:rotate-180" />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-tight">{item.label}</span>
+        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 rtl:rotate-180" />
       </Link>
     );
   };
@@ -227,9 +247,9 @@ function AppLayout() {
 
   const SideDrawerContent = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between px-5 pt-5 pb-4">
+      <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <div className="flex items-center gap-3">
-          <BrandLogo variant="full" className="h-20 w-auto" fallback={<>
+          <BrandLogo variant="full" className="h-16 w-auto" fallback={<>
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-[var(--shadow-glow)]">
             <Wallet className="h-5 w-5" />
           </div>
@@ -237,16 +257,6 @@ function AppLayout() {
             <p className="max-w-48 break-words font-display text-base font-semibold leading-tight">{preferences.general.displayName}</p>
             <p className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">{t("app.tagline")}</p>
           </div></>} />
-        </div>
-        <div className="flex items-center gap-1">
-          <span className="md:hidden"><GlobalRefreshButton /></span>
-          <button
-            onClick={() => setDrawerOpen(false)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
-            aria-label={t("common.close")}
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       </div>
 
@@ -405,7 +415,7 @@ function AppLayout() {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="w-[82vw] max-w-[340px] border-e border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
+                className="w-[68vw] max-w-[270px] border-e [&>button.absolute]:hidden border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
               >
                 {SideDrawerContent}
               </SheetContent>
