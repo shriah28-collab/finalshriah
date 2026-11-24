@@ -1,5 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
-import { DeliveryPanel, DeliveryRows, DeliveryDetail, DeliverySummary, DeliveryListItem, useFilteredDeliveries, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
+import { DeliveryPanel, DeliveryRows, DeliveryDetail, DeliverySummary, DeliveryListItem, useFilteredDeliveries, buildShopTones, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
 import { Bike } from "lucide-react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
@@ -240,6 +240,7 @@ function ShopPage() {
   const [dlvAmount, setDlvAmount] = useState("");
   const [editingDlv, setEditingDlv] = useState<DeliveryRow | null>(null);
   const [dlvOnly, setDlvOnly] = useState(false);
+  const shopTones = useMemo(() => buildShopTones(shops), [shops]);
   const [dlvDetail, setDlvDetail] = useState<DeliveryRow | null>(null);
   const [date, setDate] = useState(today);
   const [shopId, setShopId] = useState<string>("");
@@ -1287,7 +1288,7 @@ function ShopPage() {
         {dlvOnly && (
           <>
             <DeliverySummary shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} periodLabel={dateRangeLabel} />
-            <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} onOpen={setDlvDetail} />
+            <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} shopTones={shopTones} onOpen={setDlvDetail} />
           </>
         )}
         {/* Filter total — premium compact summary */}
@@ -1323,7 +1324,7 @@ function ShopPage() {
             <ul className="divide-y divide-border">
               {listItems.map((it) => {
                 if (it.t === "d") {
-                  return <DeliveryListItem key={"d" + it.d.id} row={it.d} shopName={shopNamesById.get(it.d.shop_id) ?? "—"} onOpen={setDlvDetail} />;
+                  return <DeliveryListItem key={"d" + it.d.id} row={it.d} shopName={shopNamesById.get(it.d.shop_id) ?? "—"} shopTone={shopTones.get(it.d.shop_id)} onOpen={setDlvDetail} />;
                 }
                 const entry = it.e;
                 let cashierName: string | null = null;
@@ -1348,6 +1349,7 @@ function ShopPage() {
                     key={entry.id}
                     entry={entry}
                     shopName={shopNamesById.get(entry.shop_id) ?? "—"}
+                    shopTone={shopTones.get(entry.shop_id)}
                     activeFilters={activeFilters}
                     cashierName={cashierName}
                     onOpen={openDetail}
@@ -1846,12 +1848,14 @@ const FILTER_FIELD: Record<ShopFilterKey, { field: string; label: string }> = {
 const ShopEntryRow = memo(function ShopEntryRow({
   entry,
   shopName,
+  shopTone,
   activeFilters,
   cashierName,
   onOpen,
 }: {
   entry: any;
   shopName: string;
+  shopTone?: string;
   activeFilters: ShopFilterKey[];
   cashierName?: string | null;
   onOpen: (entry: any) => void;
@@ -1901,12 +1905,12 @@ const ShopEntryRow = memo(function ShopEntryRow({
           : <Banknote className="h-4 w-4" />}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className="h-5 text-[10px]">{shopName}</Badge>
+        <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
+          <Badge variant="outline" className={cn("h-[18px] max-w-[90px] shrink justify-start truncate rounded-md px-1.5 text-[10px] font-semibold", shopTone)}>{shopName}</Badge>
           <Badge
             variant="outline"
             className={cn(
-              "h-5 text-[10px] uppercase",
+              "h-[18px] shrink-0 rounded-md px-1.5 text-[9.5px] uppercase",
               entry.entry_type === "sale" && "border-[#86EFAC] bg-[#DCFCE7] text-[#15803D] dark:border-[#86EFAC]/40 dark:bg-[#15803D]/25 dark:text-[#86EFAC]",
               entry.entry_type === "purchase" && "border-[#FDBA74] bg-[#FFEDD5] text-[#C2410C] dark:border-[#FDBA74]/40 dark:bg-[#C2410C]/25 dark:text-[#FDBA74]",
               entry.entry_type === "expense" && "border-[#FCA5A5] bg-[#FEE2E2] text-[#B91C1C] dark:border-[#FCA5A5]/40 dark:bg-[#B91C1C]/25 dark:text-[#FCA5A5]",
@@ -1918,16 +1922,16 @@ const ShopEntryRow = memo(function ShopEntryRow({
           {entry.entry_type === "sale" && cashierName && (
             <Badge
               variant="outline"
-              className="h-[18px] gap-0.5 rounded-full border-indigo-300/60 bg-indigo-100 px-1.5 text-[9px] font-medium normal-case text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/20 dark:text-indigo-200"
+              className="h-[18px] min-w-0 shrink gap-0.5 rounded-full border-indigo-300/60 bg-indigo-100 px-1.5 text-[9px] font-medium normal-case text-indigo-700 dark:border-indigo-400/30 dark:bg-indigo-500/20 dark:text-indigo-200"
             >
-              <UserIcon className="h-2.5 w-2.5" />
-              {cashierName}
+              <UserIcon className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">{cashierName}</span>
             </Badge>
           )}
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{entry.txn_date}{entry.notes ? ` · ${entry.notes}` : ""}</p>
       </div>
-      <div className="flex flex-col items-end">
+      <div className="flex shrink-0 flex-col items-end">
         <SARAmount value={displayed} size="md" />
         {filterLabel && (
           <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">

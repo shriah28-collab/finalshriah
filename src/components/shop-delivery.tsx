@@ -149,6 +149,22 @@ export function DeliveryPanel({
   );
 }
 
+/** Solid colour per shop (stable: by sorted shop id) so every shop is easy to tell apart in lists. */
+export const SHOP_TONES = [
+  "border-transparent bg-fuchsia-600 text-white",
+  "border-transparent bg-cyan-600 text-white",
+  "border-transparent bg-lime-600 text-white",
+  "border-transparent bg-violet-600 text-white",
+  "border-transparent bg-yellow-500 text-black",
+  "border-transparent bg-teal-700 text-white",
+  "border-transparent bg-pink-600 text-white",
+  "border-transparent bg-slate-600 text-white",
+];
+export function buildShopTones(shops: { id: string }[]): Map<string, string> {
+  const ids = [...new Set(shops.map((s) => s.id))].sort();
+  return new Map(ids.map((id, i) => [id, SHOP_TONES[i % SHOP_TONES.length]]));
+}
+
 /** Deliveries matching the shop + date filters of Recent Entries. */
 export function useFilteredDeliveries(shopFilter: string, from: string, to: string): DeliveryRow[] {
   const { data = [] } = useDeliveries();
@@ -157,16 +173,16 @@ export function useFilteredDeliveries(shopFilter: string, from: string, to: stri
 }
 
 /** One Delivery row (same look as other entry rows, tagged DELIVERY, never counted in totals). */
-export function DeliveryListItem({ row: r, shopName, onOpen }: { row: DeliveryRow; shopName: string; onOpen: (row: DeliveryRow) => void }) {
+export function DeliveryListItem({ row: r, shopName, shopTone, onOpen }: { row: DeliveryRow; shopName: string; shopTone?: string; onOpen: (row: DeliveryRow) => void }) {
   return (
     <li onClick={() => onOpen(r)} className="flex cursor-pointer items-center gap-3 border-l-2 border-dashed border-primary/60 bg-primary/[0.03] px-4 py-3 hover:bg-muted/40">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Bike className="h-4 w-4" /></span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-semibold">{shopName}</span>
-          <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary">Delivery</span>
+        <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
+          <span className={cn("inline-flex h-[18px] max-w-[90px] shrink items-center truncate rounded-md border px-1.5 text-[10px] font-semibold", shopTone ?? "border-border bg-background")}>{shopName}</span>
+          <span className="inline-flex h-[18px] shrink-0 items-center rounded-md border border-primary/30 bg-primary/15 px-1.5 text-[9.5px] font-bold uppercase text-primary">Delivery</span>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">{r.entry_date}</p>
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">{r.entry_date}</p>
       </div>
       <div className="shrink-0 text-right">
         <p className="font-display text-base font-bold tabular-nums"><span className="mr-1 text-[10px] font-medium text-muted-foreground">SAR</span>{r.total_amount.toFixed(2)}</p>
@@ -178,16 +194,16 @@ export function DeliveryListItem({ row: r, shopName, onOpen }: { row: DeliveryRo
 
 /** Delivery-only list (Delivery filter). */
 export function DeliveryRows({
-  shopFilter, from, to, shopNames, onOpen,
+  shopFilter, from, to, shopNames, shopTones, onOpen,
 }: {
-  shopFilter: string; from: string; to: string; shopNames: Map<string, string>;
+  shopFilter: string; from: string; to: string; shopNames: Map<string, string>; shopTones?: Map<string, string>;
   onOpen: (row: DeliveryRow) => void;
 }) {
   const rows = useFilteredDeliveries(shopFilter, from, to);
   if (rows.length === 0) return null;
   return (
     <ul className="divide-y divide-border border-b border-border">
-      {rows.map((r) => <DeliveryListItem key={r.id} row={r} shopName={shopNames.get(r.shop_id) ?? "—"} onOpen={onOpen} />)}
+      {rows.map((r) => <DeliveryListItem key={r.id} row={r} shopName={shopNames.get(r.shop_id) ?? "—"} shopTone={shopTones?.get(r.shop_id)} onOpen={onOpen} />)}
     </ul>
   );
 }
