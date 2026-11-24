@@ -1,5 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
-import { DeliveryPanel, DeliveryRows, DeliveryDetail, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
+import { DeliveryPanel, DeliveryRows, DeliveryDetail, DeliverySummary, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
 import { Bike } from "lucide-react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
@@ -239,6 +239,7 @@ function ShopPage() {
   const [dlvCounts, setDlvCounts] = useState<Record<string, string>>({});
   const [dlvAmount, setDlvAmount] = useState("");
   const [editingDlv, setEditingDlv] = useState<DeliveryRow | null>(null);
+  const [dlvOnly, setDlvOnly] = useState(false);
   const [dlvDetail, setDlvDetail] = useState<DeliveryRow | null>(null);
   const [date, setDate] = useState(today);
   const [shopId, setShopId] = useState<string>("");
@@ -1225,12 +1226,13 @@ function ShopPage() {
             { k: "withdraw", l: "Withdraw" },
             { k: "difference", l: "Plus/Minus" },
           ] as { k: EntryTypeFilter; l: string }[]).map((opt) => {
-            const on = opt.k === "all" ? activeFilters.length === 0 : activeFilters.includes(opt.k as any);
+            const on = opt.k === "all" ? activeFilters.length === 0 && !dlvOnly : !dlvOnly && activeFilters.includes(opt.k as any);
             return (
               <button
                 key={opt.k}
                 type="button"
                 onClick={() => {
+                  setDlvOnly(false);
                   if (opt.k === "all") setActiveFilters([]);
                   else {
                     setActiveFilters((prev) =>
@@ -1251,8 +1253,27 @@ function ShopPage() {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => { setActiveFilters([]); setDlvOnly((v) => !v); }}
+            className={cn(
+              "shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide transition-all active:scale-95",
+              dlvOnly
+                ? "bg-primary text-primary-foreground shadow-[0_0_16px_-4px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
+                : "border border-border/70 bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            )}
+          >
+            Delivery
+          </button>
         </div>
+        {dlvOnly && (
+          <>
+            <DeliverySummary shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} periodLabel={dateRangeLabel} />
+            <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} onOpen={setDlvDetail} />
+          </>
+        )}
         {/* Filter total — premium compact summary */}
+        {!dlvOnly && (<>
         <div className="sr-net border-b border-border/60 bg-gradient-to-r from-primary/8 via-primary/5 to-transparent px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -1328,6 +1349,7 @@ function ShopPage() {
             )}
           </>
         )}
+        </>)}
       </Card>
 
       {dlvDetail && (

@@ -312,3 +312,62 @@ export function DeliveryDetail({
     </Dialog>
   );
 }
+
+/** Delivery filter view: who delivered how many (per delivery man) for the selected shop + period. */
+export function DeliverySummary({
+  shopFilter, from, to, periodLabel,
+}: { shopFilter: string; from: string; to: string; periodLabel: string }) {
+  const { data = [] } = useDeliveries();
+  const rows = data.filter((r) =>
+    (shopFilter === "all" || r.shop_id === shopFilter) && (!from || r.entry_date >= from) && (!to || r.entry_date <= to));
+  const total = rows.reduce((s, r) => s + r.total_count, 0);
+  const amount = rows.reduce((s, r) => s + r.total_amount, 0);
+  const byMan = new Map<string, { name: string; count: number; days: Set<string> }>();
+  for (const r of rows) for (const l of r.lines ?? []) {
+    const k = l.name.trim().toLowerCase();
+    const cur = byMan.get(k) ?? { name: l.name, count: 0, days: new Set<string>() };
+    cur.count += l.count; cur.days.add(r.entry_date);
+    byMan.set(k, cur);
+  }
+  const list = [...byMan.values()].sort((a, b) => b.count - a.count);
+  const max = list[0]?.count || 1;
+  return (
+    <div className="border-b border-border/60 bg-gradient-to-r from-primary/8 via-primary/5 to-transparent px-4 py-3">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/80">Total Delivery</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">{periodLabel} · {rows.length} {rows.length === 1 ? "entry" : "entries"}</p>
+        </div>
+        <div className="text-right">
+          <p className="font-display text-3xl font-extrabold leading-none tabular-nums text-primary">{total}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Amount <b className="tabular-nums text-foreground">SAR {amount.toFixed(2)}</b></p>
+        </div>
+      </div>
+
+      {list.length > 0 && (
+        <div className="mt-3 space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Delivery man wise</p>
+          {list.map((m, i) => {
+            const pct = total ? Math.round((m.count / total) * 100) : 0;
+            return (
+              <div key={m.name} className="rounded-2xl border border-border bg-background px-3 py-2.5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-extrabold text-primary">{m.name.trim().charAt(0).toUpperCase()}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{m.name}{i === 0 && list.length > 1 && <span className="ml-1.5 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-amber-600">Top</span>}</p>
+                    <p className="text-[11px] text-muted-foreground">{m.days.size} {m.days.size === 1 ? "day" : "days"} · {pct}%</p>
+                  </div>
+                  <p className="font-display text-2xl font-extrabold tabular-nums">{m.count}</p>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(4, (m.count / max) * 100)}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {rows.length === 0 && <p className="mt-3 text-center text-sm text-muted-foreground">No deliveries for this period.</p>}
+    </div>
+  );
+}
