@@ -250,7 +250,7 @@ export function WebsiteBannersManager() {
       )}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing?.id ? "Edit Banner" : "Add Banner"}</DialogTitle>
           </DialogHeader>

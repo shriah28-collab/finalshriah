@@ -401,7 +401,7 @@ function ExpenseDialog({ open, onOpenChange, initial }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader><DialogTitle>{editId ? "Edit Wholesale Expense" : "Add Wholesale Expense"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
@@ -531,7 +531,7 @@ function CategoriesDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-sm overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto">
         <DialogHeader><DialogTitle>Expense categories</DialogTitle></DialogHeader>
         <div className="flex gap-2">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New category" />

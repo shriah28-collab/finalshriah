@@ -1378,7 +1378,7 @@ function LowStockWarningDialog({
             </div>
           </div>
         </DialogHeader>
-        <div className="max-h-[40vh] overflow-y-auto px-5 py-3">
+        <div className="max-h-[40dvh] overflow-y-auto px-5 py-3">
           <ul className="divide-y divide-border/60 rounded-xl border border-border bg-card">
             {(state?.items ?? []).map((it, i) => (
               <li key={`${it.name}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2">

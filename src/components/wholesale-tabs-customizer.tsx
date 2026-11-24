@@ -219,7 +219,7 @@ export function WholesaleTabsCustomizer({
         </div>
 
         {/* Tab list */}
-        <div className="max-h-[55vh] overflow-y-auto px-3 py-3">
+        <div className="max-h-[55dvh] overflow-y-auto px-3 py-3">
           <div className="space-y-1.5">
             {rows.map((r, idx) => {
               const Icon = (r.iconKey && ICON_LIBRARY[r.iconKey]) || r.def.icon;

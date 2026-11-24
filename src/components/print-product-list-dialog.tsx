@@ -496,7 +496,7 @@ export function PrintProductListDialog({ open, onOpenChange, products, categoryM
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-hidden flex flex-col p-0 sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-hidden flex flex-col p-0 sm:max-w-3xl">
         <DialogHeader className="px-6 pt-6">
           <DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5"/> Print Product List</DialogTitle>
           <DialogDescription>
@@ -617,13 +617,13 @@ export function PrintProductListDialog({ open, onOpenChange, products, categoryM
     </Dialog>
 
     <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-      <DialogContent className="max-h-[95vh] w-[95vw] sm:max-w-5xl overflow-hidden flex flex-col p-0">
+      <DialogContent className="max-h-[95dvh] w-[95vw] sm:max-w-5xl overflow-hidden flex flex-col p-0">
         <DialogHeader className="px-6 pt-5 pb-2">
           <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5"/> Wholesale Product List — Preview</DialogTitle>
           <DialogDescription>Preview the final A4 catalog before printing or downloading.</DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-hidden bg-muted/40 p-3">
-          <iframe title="pdf-preview" srcDoc={previewHtml} className="h-[70vh] w-full rounded border bg-white" />
+          <iframe title="pdf-preview" srcDoc={previewHtml} className="h-[70dvh] w-full rounded border bg-white" />
         </div>
         <DialogFooter className="border-t bg-muted/30 px-6 py-4 gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => setPreviewOpen(false)}>

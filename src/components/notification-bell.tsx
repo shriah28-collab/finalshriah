@@ -91,7 +91,7 @@ export function NotificationBell({ className }: { className?: string }) {
           </div>
         )}
 
-        <div className="max-h-[60vh] overflow-y-auto overscroll-contain">
+        <div className="max-h-[60dvh] overflow-y-auto overscroll-contain">
           {notifications.length === 0 ? (
             <div className="px-4 py-10 text-center">
               <Bell className="mx-auto h-8 w-8 text-muted-foreground/40" />

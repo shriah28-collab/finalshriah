@@ -71,7 +71,7 @@ export function AiShareModal({
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary/80">Share Preview</p>
           <h3 className="font-display text-base font-bold">AI Insight</h3>
         </div>
-        <div className="max-h-[55vh] overflow-y-auto bg-muted/30 p-3">
+        <div className="max-h-[55dvh] overflow-y-auto bg-muted/30 p-3">
           {dataUrl ? (
             <img loading="lazy" decoding="async" src={dataUrl} alt="Share preview" className="w-full rounded-xl border border-border/40 shadow-sm" />
           ) : (

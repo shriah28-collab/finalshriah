@@ -264,7 +264,7 @@ export function ShopImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) close(); else onOpenChange(true); }}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-3xl max-h-[90dvh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-primary" />
@@ -328,7 +328,7 @@ export function ShopImportDialog({
                 <Stat label="Duplicates" value={dupRows.length} tone="warn" />
               </div>
 
-              <div className="rounded-xl border overflow-auto max-h-[40vh]">
+              <div className="rounded-xl border overflow-auto max-h-[40dvh]">
                 <table className="w-full text-xs">
                   <thead className="bg-muted/60 sticky top-0">
                     <tr className="text-left">

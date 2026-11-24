@@ -670,7 +670,7 @@ export function PurchaseDetailDialog({
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+          <div className="max-h-[70dvh] overflow-y-auto px-5 py-4">
             <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 p-4">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">Total Purchase</p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{SAR((data as any).total)}</p>
@@ -830,7 +830,7 @@ function PaymentDetailDialog({
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+          <div className="max-h-[70dvh] overflow-y-auto px-5 py-4">
             <div className={`rounded-2xl p-4 ${isIn ? "bg-gradient-to-br from-emerald-500/15 to-emerald-500/5" : "bg-gradient-to-br from-rose-500/15 to-rose-500/5"}`}>
               <p className={`text-[10px] font-semibold uppercase tracking-wider ${isIn ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
                 Amount
@@ -1116,7 +1116,7 @@ function ReceivableBreakdownDialog({
             />
           </div>
         </div>
-        <div className="max-h-[55vh] overflow-y-auto px-3 pb-4">
+        <div className="max-h-[55dvh] overflow-y-auto px-3 pb-4">
           {isLoading ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
           ) : !rows.length ? (

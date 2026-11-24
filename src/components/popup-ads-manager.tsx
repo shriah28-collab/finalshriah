@@ -173,7 +173,7 @@ export function PopupAdsManager() {
       )}
 
       <Dialog open={!!editing} onOpenChange={(o) => { if (!o) void closeEditor(); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>{editing?.id ? "Edit Popup Ad" : "Add Popup Ad"}</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">
@@ -248,7 +248,7 @@ export function PopupAdsManager() {
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input autoFocus value={productQ} onChange={(e) => setProductQ(e.target.value)} placeholder="Search products…" className="ps-9" />
           </div>
-          <div className="max-h-[50vh] space-y-1 overflow-y-auto">
+          <div className="max-h-[50dvh] space-y-1 overflow-y-auto">
             {(products.data ?? []).filter((p) => p.name.toLowerCase().includes(productQ.trim().toLowerCase())).slice(0, 200).map((p) => (
               <button key={p.id} type="button" onClick={() => { if (editing) setEditing({ ...editing, link_value: p.id }); setPickProduct(false); }}
                 className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-muted">

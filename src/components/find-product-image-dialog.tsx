@@ -80,7 +80,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[92vh] max-w-md overflow-y-auto p-4"
+        className="max-h-[92dvh] max-w-md overflow-y-auto p-4"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>

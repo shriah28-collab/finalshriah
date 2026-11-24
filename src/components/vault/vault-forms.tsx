@@ -494,7 +494,7 @@ export function ManageDialog({ open, onOpenChange, data, canCats, canFolders, on
             )}
             <Button onClick={add} size="icon" className="shrink-0"><Plus className="h-4 w-4" /></Button>
           </div>
-          <div className="max-h-[45vh] divide-y divide-border/60 overflow-y-auto rounded-[20px] border border-border/60">
+          <div className="max-h-[45dvh] divide-y divide-border/60 overflow-y-auto rounded-[20px] border border-border/60">
             {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">Nothing yet</p>}
             {list.filter((x) => !x.parent).flatMap((x) => [x, ...list.filter((s) => s.parent === x.id)]).map((x) => (
               <div key={x.id} className={cn("flex items-center gap-2 px-4 py-2.5", !x.active && "opacity-50")}>

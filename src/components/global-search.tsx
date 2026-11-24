@@ -979,7 +979,7 @@ export function GlobalSearch({
                 {results.length === 0 && !isFetching ? (
                   <p className="px-4 py-6 text-center text-xs text-muted-foreground/70">No matching records found</p>
                 ) : (
-                  <ul className="max-h-[70vh] divide-y divide-border/30 overflow-y-auto">
+                  <ul className="max-h-[70dvh] divide-y divide-border/30 overflow-y-auto">
                     {results.map((h) => (
                       <li key={h.key}>
                         <button

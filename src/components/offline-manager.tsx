@@ -108,7 +108,7 @@ export function OfflineManager() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader><DialogTitle>Offline entries</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             {online ? "Entries saved while offline are sent automatically. You can also send them now." : "You are offline. Entries you save are kept on this phone and sent when the internet returns."}

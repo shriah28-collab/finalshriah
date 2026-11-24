@@ -824,7 +824,7 @@ function ActivityDetailModal({
 
   return (
     <Dialog open={!!active} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg max-h-[88vh] overflow-y-auto p-0">
+      <DialogContent className="max-w-lg max-h-[88dvh] overflow-y-auto p-0">
         <DialogHeader className="sr-only">
           <DialogTitle>{badge.label} {entityLabel}</DialogTitle>
         </DialogHeader>

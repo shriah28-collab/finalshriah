@@ -531,7 +531,7 @@ function InvoiceSettingsPage() {
           {body[sec]}
           {preview && (
             <div className="space-y-1">
-              <iframe title="A4 preview" srcDoc={preview} className="h-[70vh] w-full rounded-xl border bg-background" />
+              <iframe title="A4 preview" srcDoc={preview} className="h-[70dvh] w-full rounded-xl border bg-background" />
               <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => printHtml(preview)}><Printer className="me-1 h-4 w-4" />Print</Button><Button size="sm" variant="ghost" onClick={() => setPreview("")}>Close preview</Button></div>
             </div>
           )}

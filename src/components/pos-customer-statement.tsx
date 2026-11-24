@@ -154,7 +154,7 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
         {!customer ? null : balance.isLoading ? (
           <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin" /></div>
         ) : (
-          <div className="max-h-[70vh] overflow-y-auto px-4 py-3">
+          <div className="max-h-[70dvh] overflow-y-auto px-4 py-3">
             <div className="grid grid-cols-3 gap-2">
               <Stat label="Opening" value={customer.opening_due} />
               <Stat label="Total paid" value={balance.data?.total_paid ?? 0} tone="success" />

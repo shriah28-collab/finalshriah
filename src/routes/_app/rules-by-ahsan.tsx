@@ -197,7 +197,7 @@ function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   };
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader><DialogTitle>Create User</DialogTitle></DialogHeader>
         <div className="space-y-2">
           <Input placeholder="Full name *" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
@@ -347,7 +347,7 @@ function RoleEmployeesDialog({ role, data, refresh, onClose }: { role: Role; dat
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-border/50 px-4 py-3"><DialogTitle>{role.name} · Assigned Employees: {count}</DialogTitle></DialogHeader>
         <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search employees" />

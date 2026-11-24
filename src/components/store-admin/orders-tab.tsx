@@ -244,7 +244,7 @@ export function OrdersTab({ onConvert }: { onConvert: (o: Order) => void }) {
 
 
       <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
-        <DialogContent className="max-w-lg p-0 gap-0 flex flex-col max-h-[90vh] overflow-hidden">
+        <DialogContent className="max-w-lg p-0 gap-0 flex flex-col max-h-[90dvh] overflow-hidden">
           {selected && (
             <>
               <DialogHeader className="shrink-0 border-b border-border px-5 py-3">

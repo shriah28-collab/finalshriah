@@ -1032,7 +1032,7 @@ function ShopPage() {
 
       {/* Generate Report dialog */}
       <Dialog open={reportOpen} onOpenChange={(o) => { setReportOpen(o); if (!o) setReportImageUrl(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border-border/60 bg-gradient-to-b from-card to-background p-0 sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl border-border/60 bg-gradient-to-b from-card to-background p-0 sm:max-w-2xl">
           <DialogHeader className="border-b border-border/60 px-6 py-4">
             <DialogTitle className="flex items-center gap-2 text-base">
               <BarChart3 className="h-4 w-4 text-primary" />

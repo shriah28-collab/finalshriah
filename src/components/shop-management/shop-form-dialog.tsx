@@ -567,7 +567,7 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) void requestClose(); }}>
-      <DialogContent className="flex max-h-[94vh] w-[min(760px,96vw)] flex-col gap-0 overflow-hidden p-0 max-sm:h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none">
+      <DialogContent className="flex max-h-[94dvh] w-[min(760px,96vw)] flex-col gap-0 overflow-hidden p-0 max-sm:h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none">
         <DialogHeader className="shrink-0 border-b border-border/50 px-5 py-4">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Building2 className="h-4 w-4 text-primary" />

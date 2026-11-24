@@ -133,7 +133,7 @@ export function ZatcaInvoiceDialog({ saleId, open, onOpenChange }: { saleId: str
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> ZATCA Invoice</DialogTitle></DialogHeader>
         {q.isLoading || !ctx || !seller ? (
           <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin" /></div>

@@ -274,7 +274,7 @@ export function DeliveryDetail({
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="entry-popup max-h-[90vh] gap-2 overflow-y-auto p-4 pt-5 sm:max-w-md">
+      <DialogContent className="entry-popup max-h-[90dvh] gap-2 overflow-y-auto p-4 pt-5 sm:max-w-md">
         <DialogHeader><DialogTitle>Delivery entry</DialogTitle></DialogHeader>
         <div className="space-y-1.5 text-sm">
           <DRow k="Date" v={row.entry_date} />

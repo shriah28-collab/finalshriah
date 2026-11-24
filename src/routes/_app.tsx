@@ -2,6 +2,7 @@ import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { LocationPermissionGate } from "@/components/location-permission-gate";
 import { BrandLogo } from "@/components/brand-logo";
+import { KeyboardAssist } from "@/components/keyboard-assist";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
@@ -296,6 +297,7 @@ function AppLayout() {
     <div className="min-h-screen bg-background text-foreground">
       <LocationPermissionGate />
       <PullToRefresh />
+      <KeyboardAssist />
       {/* Desktop sidebar */}
       <aside
         className={cn(

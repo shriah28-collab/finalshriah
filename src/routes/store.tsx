@@ -1477,7 +1477,7 @@ function OrderDetailsDialog({
         </DialogHeader>
 
         {order && (
-          <div className="max-h-[70vh] overflow-y-auto">
+          <div className="max-h-[70dvh] overflow-y-auto">
             <div className="grid grid-cols-2 gap-2 px-5 py-3 text-[11px]">
               <div className="rounded-xl bg-muted/40 px-3 py-2">
                 <p className="text-muted-foreground">{t("store.status")}</p>
@@ -1780,9 +1780,9 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
 
   return (
     <Sheet open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setSuccess(null); } }}>
-      <SheetContent side="bottom" className={`${success ? "h-[92vh]" : "max-h-[92vh]"} rounded-t-3xl p-0`}>
+      <SheetContent side="bottom" className={`${success ? "h-[92dvh]" : "max-h-[92dvh]"} rounded-t-3xl p-0`}>
         {!success ? (
-          <div className="flex max-h-[92vh] flex-col">
+          <div className="flex max-h-[92dvh] flex-col">
             <SheetHeader className="border-b border-border px-5 py-4">
               <SheetTitle>{t("store.confirmOrder")}</SheetTitle>
             </SheetHeader>

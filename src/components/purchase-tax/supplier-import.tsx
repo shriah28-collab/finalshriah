@@ -143,7 +143,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto rounded-2xl">
+      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto rounded-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-emerald-600" />Import Suppliers<FeatureHint id="pt.s.import" /></DialogTitle>
           <DialogDescription>CSV or XLSX, up to 500 rows. Records are previewed and validated before anything is saved; duplicates are never overwritten.</DialogDescription>

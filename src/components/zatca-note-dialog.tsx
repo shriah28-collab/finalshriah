@@ -56,7 +56,7 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader><DialogTitle>{title} for {original.invoice_number}</DialogTitle></DialogHeader>
         <div className="rounded-xl border bg-muted/40 p-3 text-xs">
           <div><b>{original.buyer.name}</b> · Original total SAR {fmt(original.totals.total)}</div>

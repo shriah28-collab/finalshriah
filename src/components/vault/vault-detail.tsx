@@ -71,7 +71,7 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, fav, onFa
         <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-muted/70" aria-label="Close"><X className="h-4 w-4" /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3">
-        <FilePreview version={sel} className="h-full min-h-[60vh]" />
+        <FilePreview version={sel} className="h-full min-h-[60dvh]" />
       </div>
       {showVers && (
         <div className="max-h-48 overflow-y-auto border-t border-border/60 px-3 py-2">

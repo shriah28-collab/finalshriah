@@ -283,7 +283,7 @@ export function RecordDetailDialog({ open, onOpenChange, recordId, kind }: Props
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+          <div className="max-h-[70dvh] overflow-y-auto px-5 py-4">
             <div className="rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 p-4">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">
                 {heroLabel()}

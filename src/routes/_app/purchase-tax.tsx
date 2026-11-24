@@ -410,7 +410,7 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
       {extra}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[92vh] max-w-md flex-col gap-0 overflow-hidden p-0">
+        <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b border-border/60 p-4 text-left">
             <DialogTitle className="flex items-center gap-2 text-base"><span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", M.tone)}><M.icon className="h-4 w-4" /></span><span className="min-w-0 truncate">{M.label}</span></DialogTitle>
             <p className="pt-1 text-2xl font-bold tabular-nums">{formatSAR(e.gross_halalas)}</p>
@@ -469,7 +469,7 @@ function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolea
   const sel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <L label="Transaction type" hint="pt.f.type"><div className="grid grid-cols-3 gap-1.5">{([["all", "All"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
@@ -974,7 +974,7 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
 
       {share.dialogs}
       <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
-        <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+        <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Business date (Asia/Riyadh)<FeatureHint id="pt.date" /></span><Input type="date" value={date} max={riyadhToday()} onChange={(e) => { onDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-11 rounded-xl" /></label>

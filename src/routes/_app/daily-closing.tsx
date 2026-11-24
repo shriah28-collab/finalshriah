@@ -1019,7 +1019,7 @@ function DailyClosingPage() {
 
       {/* HISTORY DETAIL SHEET */}
       <Sheet open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
-        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-3xl">
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl">
           <SheetHeader>
             <SheetTitle>Closing — {detail?.closing_date}</SheetTitle>
           </SheetHeader>
@@ -1330,7 +1330,7 @@ function CardDetailSheet(props: {
 
   return (
     <Sheet open={!!k} onOpenChange={(o) => !o && props.onClose()}>
-      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-3xl">
+      <SheetContent side="bottom" className="max-h-[88dvh] overflow-y-auto rounded-t-3xl">
         <SheetHeader className="text-left">
           <SheetTitle>{meta?.title} — {props.date}</SheetTitle>
           {meta?.subtitle && <p className="text-xs text-muted-foreground">{meta.subtitle}</p>}

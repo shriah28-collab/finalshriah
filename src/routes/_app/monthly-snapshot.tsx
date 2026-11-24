@@ -382,7 +382,7 @@ function MonthlySnapshotPage() {
 
       {/* Detail sheet */}
       <Sheet open={!!openId} onOpenChange={(o) => !o && setOpenId(null)}>
-        <SheetContent side="bottom" className="h-[92vh] overflow-y-auto p-0">
+        <SheetContent side="bottom" className="h-[92dvh] overflow-y-auto p-0">
           {openSnapshot && (
             <SnapshotDetail
               snapshot={openSnapshot}

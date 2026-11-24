@@ -268,7 +268,7 @@ export function CategoriesTab() {
       </div>
 
       <Dialog open={!!editing} onOpenChange={(v) => !v && setEditing(null)}>
-        <DialogContent className="max-h-[92vh] max-w-md overflow-y-auto">
+        <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle>{editing?.id ? "Edit category" : "New category"}</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">
@@ -548,7 +548,7 @@ function ProductPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="flex max-h-[92vh] max-w-md flex-col p-0">
+      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col p-0">
         <DialogHeader className="border-b border-border p-4">
           <DialogTitle>Add products to {categoryName}</DialogTitle>
         </DialogHeader>

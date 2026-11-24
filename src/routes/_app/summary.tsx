@@ -564,7 +564,7 @@ function SummaryPage() {
 
       {/* Drill sheets */}
       <Sheet open={!!drill} onOpenChange={(o) => !o && setDrill(null)}>
-        <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto rounded-t-3xl">
+        <SheetContent side="bottom" className="max-h-[80dvh] overflow-y-auto rounded-t-3xl">
           <SheetHeader>
             <SheetTitle>
               {drill === "shops" ? "Shop Cash Position Breakdown" : "Warehouse Current Value"}

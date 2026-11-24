@@ -672,7 +672,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       </AlertDialog>
 
       <Dialog open={!!editing} onOpenChange={(v) => !v && setEditing(null)}>
-        <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
           <DialogHeader><DialogTitle>{editing?.id ? "Edit product" : "New product"}</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">

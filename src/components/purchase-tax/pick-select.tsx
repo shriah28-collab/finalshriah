@@ -35,7 +35,7 @@ export function PickSelect({ value, onChange, children, className, disabled, tit
         <span className="min-w-0 truncate">{cur?.label ?? "—"}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
       </button>
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="max-h-[80vh] pb-[env(safe-area-inset-bottom)]">
+        <DrawerContent className="max-h-[80dvh] pb-[env(safe-area-inset-bottom)]">
           <DrawerHeader className="pb-2 pt-3"><DrawerTitle className="text-base">{heading.replace(/^(All|Any)\s/i, "Select ")}</DrawerTitle></DrawerHeader>
           {opts.length > 6 && (
             <div className="relative px-4 pb-2">
