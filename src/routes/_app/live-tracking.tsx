@@ -303,17 +303,17 @@ function LiveTrackingPage() {
       </div>
 
       {/* One map shared by every tab. Same size on all tabs; the fullscreen option only changes this wrapper. */}
-      <div className={cn(full ? "fixed inset-0 z-[60] bg-background" : "relative h-[320px] w-full shrink-0 overflow-hidden rounded-3xl border shadow-md")}>
+      <div className={cn(full ? "fixed inset-0 z-[60] bg-background [&_.maplibregl-ctrl-top-right]:!top-[calc(env(safe-area-inset-top)+4.25rem)]" : "relative h-[320px] w-full shrink-0 overflow-hidden rounded-3xl border shadow-md")}>
         <div ref={box} className="absolute inset-0" style={{ position: "absolute", inset: 0 }} />
         {full ? (
           <>
-            <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center gap-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+            <div className="pointer-events-none absolute left-3 right-3 top-3 z-10 flex items-center gap-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
               <div className="pointer-events-auto min-w-0 flex-1 rounded-2xl bg-white px-3 py-2 text-slate-800 shadow-md">
                 <b className="text-[13px]">{selEmp?.name ?? "Live"}</b> <span className="text-[11px] text-slate-500">· {TABS.find((t) => t.k === tab)?.label}{tab !== "live" ? ` · ${periodLabel}` : ""}</span>
               </div>
-              <button className={cn(iconBtn, "pointer-events-auto")} aria-label="Exit full screen" onClick={() => setFull(false)}><X className="h-4 w-4" /></button>
+              <button className="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-lg active:scale-95" aria-label="Exit full screen" onClick={() => setFull(false)}><X className="h-5 w-5" /></button>
             </div>
-            <div className="pointer-events-none absolute bottom-4 left-3 right-3 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-xs text-slate-800 shadow-lg" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+            <div className="pointer-events-none absolute bottom-4 left-3 right-3 z-10 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-xs text-slate-800 shadow-lg" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
               {tab === "live" ? (<><Stat l="Online" v={String(online)} /><Stat l="Tracked" v={String(tracked)} /></>) : (<>
                 <Stat l="Distance" v={`${report.distanceKm.toFixed(1)} km`} /><Stat l="Stops" v={String(report.stops.length)} />
                 <Stat l="Start" v={route[0] ? fmtTime(route[0].recorded_at) : "—"} /><Stat l={tab === "play" && cur ? "Now" : "End"} v={tab === "play" && cur ? fmtTime(cur.recorded_at) : route.length ? fmtTime(route[route.length - 1].recorded_at) : "—"} />
@@ -329,7 +329,7 @@ function LiveTrackingPage() {
             {tab !== "live" && <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-xl bg-white/95 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 shadow"><span className="text-green-600">●</span> Start <span className="text-amber-500">●</span> Stop <span className="text-blue-600">●</span> Now</div>}
           </>
         )}
-        {full && <button className={cn(iconBtn, "absolute bottom-24 left-3")} aria-label="Recenter" onClick={recenter}><Locate className="h-4 w-4" /></button>}
+        {full && <button className={cn(iconBtn, "absolute bottom-24 left-3 z-10")} aria-label="Recenter" onClick={recenter}><Locate className="h-4 w-4" /></button>}
       </div>
 
       {tab !== "live" && (
