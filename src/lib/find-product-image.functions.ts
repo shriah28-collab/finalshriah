@@ -110,10 +110,10 @@ function relevant(query: string, text: string): boolean {
   return hits >= Math.ceil(tokens.length / 2);
 }
 
-async function bingSearch(query: string, limit: number, clean = true): Promise<Suggestion[]> {
+async function bingSearch(query: string, limit: number, clean = true, extra = ""): Promise<Suggestion[]> {
   // "large" + "photo" filters give clean, big product pictures instead of tiny thumbnails.
   const qft = clean ? "&qft=" + encodeURIComponent("+filterui:imagesize-large+filterui:photo-photo") : "";
-  const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&form=IRFLTR&first=1&count=35&setlang=en-US&cc=US&adlt=off${qft}`, {
+  const res = await fetch(`https://www.bing.com/images/search?q=${encodeURIComponent(extra ? `${query} ${extra}` : query)}&form=IRFLTR&first=1&count=35&setlang=en-US&cc=US&adlt=off${qft}`, {
     headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9", Accept: "text/html" },
     signal: AbortSignal.timeout(8000),
   });
@@ -121,16 +121,18 @@ async function bingSearch(query: string, limit: number, clean = true): Promise<S
   const html = await res.text();
   const out: Suggestion[] = [];
   let raw = 0;
+  let sample = "";
   const re = /\sm="(\{[^"]*murl[^"]*\})"/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) && out.length < limit) {
     try {
       const j = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&"));
       raw++;
+      if (!sample) sample = `${String(j.t ?? "").slice(0, 40)} | ${String(j.murl ?? "").slice(0, 60)}`;
       if (j?.murl && /^https?:\/\//.test(j.murl) && relevant(query, `${j.t ?? ""} ${j.desc ?? ""} ${j.purl ?? ""} ${j.murl}`)) out.push({ thumbnail: String(j.turl || j.murl), image: String(j.murl), title: String(j.t ?? ""), source: "Bing" });
     } catch { /* skip bad entry */ }
   }
-  if (!out.length) throw new Error(`raw ${raw}, html ${html.length}, kept 0`);
+  if (!out.length) throw new Error(`raw ${raw}, kept 0, ex: ${sample}`);
   return out;
 }
 
@@ -175,7 +177,7 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
     // Run every source at the same time; a source that is blocked or slow just returns nothing.
     const report: string[] = [];
     const track = (name: string, job: Promise<Suggestion[]>) =>
-      job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 24)}`); return [] as Suggestion[]; });
+      job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 160)}`); return [] as Suggestion[]; });
     const jobs: Promise<Suggestion[]>[] = [];
     const barcode = input.barcode?.trim();
     if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(track("off-barcode", offByBarcode(barcode)));
@@ -184,8 +186,8 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
       const variants = simplerQueries(offQuery);
       // Web image search first (best coverage), then the food database, then open-licence photos.
       variants.slice(0, 2).forEach((q, i) => {
-        jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product white background`, input.limit)));
-        jobs.push(track(`bingb${i + 1}`, bingSearch(`${q} product`, input.limit, false)));
+        jobs.push(track(`bing${i + 1}`, bingSearch(q, input.limit, true, "product white background")));
+        jobs.push(track(`bingb${i + 1}`, bingSearch(q, input.limit, false, "product")));
       });
       variants.slice(0, 4).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, input.limit))));
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, input.limit))));
