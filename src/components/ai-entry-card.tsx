@@ -7,6 +7,8 @@ import { SAR } from "@/lib/format";
 import type { EntryDraft } from "@/lib/ai-insights-intent";
 import type { CashierRef } from "@/lib/ai-cashier-entry";
 
+function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+
 const TYPES: Array<[EntryDraft["type"], string]> = [
   ["expense", "Expense"], ["withdraw", "Withdraw"], ["purchase", "Purchase"], ["sale", "Cash Sale"],
 ];
@@ -60,7 +62,7 @@ export function AiEntryCard({ draft, cashiers, shops, onChange, onSave, onCancel
             <Input type="number" inputMode="decimal" value={d.amount || ""} onChange={(e) => set({ amount: Number(e.target.value) || 0 })} className="mt-0.5 h-9" />
           </label>
           <label className="block text-[11px] text-muted-foreground">Date
-            <Input type="date" value={d.date ?? new Date().toISOString().slice(0, 10)} onChange={(e) => set({ date: e.target.value || null })} className="mt-0.5 h-9" />
+            <Input type="date" value={d.date ?? localToday()} onChange={(e) => set({ date: e.target.value || null })} className="mt-0.5 h-9" />
           </label>
           {isShopType && shops.length > 0 && (
             <label className="block text-[11px] text-muted-foreground">Shop

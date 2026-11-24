@@ -83,6 +83,7 @@ const ROTATING_PLACEHOLDERS = [
   "Business stability score",
 ];
 
+function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 function uid() { return Math.random().toString(36).slice(2, 9); }
 
 function AiInsightsPage() {
@@ -485,7 +486,7 @@ function AiInsightsPage() {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData?.user?.id;
       if (!userId) throw new Error("Not signed in");
-      const date = draft.date ?? new Date().toISOString().slice(0, 10);
+      const date = draft.date ?? localToday();
 
       if ((draft.type === "expense" || draft.type === "withdraw" || draft.type === "purchase") && (draft.shopId || draft.shop) && !draft.note?.trim()) {
         toast.error("Note is required — tap Edit and write a note");

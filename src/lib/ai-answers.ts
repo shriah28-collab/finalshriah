@@ -81,7 +81,7 @@ export async function answerPrice(text: string): Promise<AnswerCard | null> {
 export async function answerVault(text: string, strict = false): Promise<AnswerCard | null> {
   const docs = await loadAll("vault_documents", "id,name,doc_number,issued_by,expiry_date,tags,notes,shop_id", (q) => q.eq("is_deleted", false));
   const sub = subject(text);
-  const today = new Date().toISOString().slice(0, 10);
+  const nd = new Date(); const today = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, "0")}-${String(nd.getDate()).padStart(2, "0")}`;
   if (has(text, /\b(expir(y|ed|ing|es)|renew|মেয়াদ)\b/)) {
     const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
     const list = docs.filter((d) => d.expiry_date && d.expiry_date <= soon).sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
