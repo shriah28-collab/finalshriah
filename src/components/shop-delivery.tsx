@@ -1,10 +1,16 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bike, Plus, X } from "lucide-react";
+import { Bike, Plus, X, Pencil, Trash2, Share2, Maximize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useSignedAttachmentUrl } from "@/lib/attachment-url";
+import { shareToWhatsApp } from "@/lib/whatsapp-share";
+import { SAR } from "@/lib/format";
+import { SARAmount } from "@/components/sar-amount";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -17,6 +23,7 @@ export type DeliveryLine = { man_id: string; name: string; count: number };
 export type DeliveryRow = {
   id: string; shop_id: string; entry_date: string; lines: DeliveryLine[];
   total_count: number; total_amount: number; created_by: string; created_at: string;
+  notes?: string | null; attachment_url?: string | null;
 };
 
 export function useDeliveryMen(shopId: string | null | undefined) {
@@ -49,6 +56,7 @@ const digits = (s: string) => s.replace(/[^0-9]/g, "");
 /** Form body shown when the "Delivery" tab is selected in New Entry. */
 export function DeliveryPanel({
   shopId, counts, setCounts, amount, setAmount, legacyLines, isAdmin, onDelete,
+  notes, setNotes, file, setFile, attachmentUrl,
 }: {
   shopId: string;
   counts: Record<string, string>;
@@ -58,6 +66,9 @@ export function DeliveryPanel({
   legacyLines: DeliveryLine[];
   isAdmin: boolean;
   onDelete?: () => void;
+  notes: string; setNotes: (v: string) => void;
+  file: File | null; setFile: (f: File | null) => void;
+  attachmentUrl: string | null;
 }) {
   const { data: men = [], isLoading } = useDeliveryMen(shopId);
   const known = new Set(men.map((m) => m.id));
@@ -78,11 +89,11 @@ export function DeliveryPanel({
         ) : (
           <div className="mt-2 space-y-2">
             {rows.map((r) => (
-              <div key={r.id} className="flex items-center gap-3 rounded-2xl border border-border bg-background px-3 py-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-extrabold text-primary">
+              <div key={r.id} className="flex items-center gap-3 rounded-2xl border border-border bg-background px-3 py-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-base font-extrabold text-primary">
                   {r.name.trim().charAt(0).toUpperCase()}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{r.name}</span>
+                <span className="min-w-0 flex-1 truncate text-base font-semibold">{r.name}</span>
                 <Input
                   type="text"
                   inputMode="numeric"
@@ -90,7 +101,7 @@ export function DeliveryPanel({
                   placeholder="0"
                   value={counts[r.id] ?? ""}
                   onChange={(e) => setCounts({ ...counts, [r.id]: digits(e.target.value) })}
-                  className="h-11 w-24 text-center font-display text-lg font-bold tabular-nums"
+                  className="h-14 w-32 text-center font-display text-3xl font-extrabold tabular-nums"
                 />
               </div>
             ))}
@@ -115,9 +126,18 @@ export function DeliveryPanel({
         </div>
       </div>
 
-      <p className="rounded-xl bg-muted/50 px-3 py-2 text-center text-[11px] text-muted-foreground">
-        Delivery is a separate record — it is not added to or subtracted from sales, cash, reports or any other total.
-      </p>
+      <div>
+        <Label className="text-xs">Notes</Label>
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="mt-1" />
+      </div>
+
+      <div>
+        <Label className="text-xs">Attachment (image / PDF)</Label>
+        <Input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-1" />
+        {attachmentUrl && !file && (
+          <p className="mt-1 truncate text-xs text-muted-foreground">Current: {attachmentUrl.split("/").pop()}</p>
+        )}
+      </div>
 
       {onDelete && isAdmin && (
         <button type="button" onClick={onDelete} className="w-full rounded-xl border border-destructive/40 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10">
@@ -143,18 +163,18 @@ export function DeliveryRows({
     <ul className="divide-y divide-border border-b border-border">
       {rows.map((r) => (
         <li key={r.id} onClick={() => onOpen(r)} className="flex cursor-pointer items-center gap-3 border-l-2 border-dashed border-primary/60 bg-primary/[0.03] px-4 py-3 hover:bg-muted/40">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Bike className="h-4 w-4" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Bike className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-sm font-semibold">
-              Delivery
-              <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-primary">Delivery</span>
-              <span className="truncate text-xs font-normal text-muted-foreground">· {shopNames.get(r.shop_id) ?? "—"}</span>
-            </p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {r.entry_date} · {(r.lines ?? []).map((l) => `${l.name} ${l.count}`).join(" · ")} = <b className="text-foreground">{r.total_count} deliveries</b>
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-semibold">{shopNames.get(r.shop_id) ?? "—"}</span>
+              <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-primary">Delivery</span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">{r.entry_date}</p>
           </div>
-          <span className="shrink-0 font-display text-sm font-bold tabular-nums text-primary">{r.total_amount.toFixed(2)}</span>
+          <div className="shrink-0 text-right">
+            <p className="font-display text-base font-bold tabular-nums"><span className="mr-1 text-[10px] font-medium text-muted-foreground">SAR</span>{r.total_amount.toFixed(2)}</p>
+            <p className="text-[11px] font-semibold text-primary">{r.total_count} deliveries</p>
+          </div>
         </li>
       ))}
     </ul>
@@ -204,5 +224,91 @@ export function DeliveryMenManager({ shopId }: { shopId: string }) {
         <Button type="button" onClick={add} disabled={busy || !name.trim()} className={cn("h-10 gap-1")}><Plus className="h-4 w-4" /> Add</Button>
       </div>
     </div>
+  );
+}
+
+function DRow({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-1.5 last:border-0 last:pb-0">
+      <span className="text-xs uppercase tracking-wider text-muted-foreground">{k}</span>
+      <span className="text-right">{v}</span>
+    </div>
+  );
+}
+
+/** Same look/buttons as other shop entries: Edit, Delete, Share as Image. */
+export function DeliveryDetail({
+  row, shopName, onClose, onEdit, onDelete, canEdit, canDelete,
+}: {
+  row: DeliveryRow | null; shopName: string; onClose: () => void;
+  onEdit: (r: DeliveryRow) => void; onDelete: (r: DeliveryRow) => void;
+  canEdit: boolean; canDelete: boolean;
+}) {
+  const [full, setFull] = useState(false);
+  const url = useSignedAttachmentUrl(row?.attachment_url ?? null);
+  if (!row) return null;
+  const isImg = url ? /\.(png|jpe?g|webp|gif|svg)($|\?)/i.test(url) : false;
+  const isPdf = url ? /\.pdf($|\?)/i.test(url) : false;
+  const share = () => {
+    const dateStr = new Date(row.entry_date).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+    void shareToWhatsApp({
+      title: "ShRiAh Group",
+      subtitle: `${shopName} • Accountant: AhsAN`,
+      subtitleSecondary: "Delivery Entry",
+      amount: SAR(row.total_amount),
+      amountLabel: "Delivery Amount",
+      date: dateStr,
+      badge: "Delivery Entry",
+      accentColor: "#6366f1",
+      rows: [
+        { label: "Date", value: row.entry_date },
+        ...(row.lines ?? []).map((l) => ({ label: l.name, value: `${l.count} deliveries` })),
+        { label: "Total Delivery", value: String(row.total_count) },
+        ...(row.attachment_url ? [{ label: "Attachment", value: "Yes" }] : []),
+      ],
+      notes: row.notes ?? null,
+      brand: "Accountant: AhsAN",
+      footerNote: "Delivery Entry By ShRiAh Group",
+      caption: "Delivery Entry By ShRiAh Group",
+    });
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="entry-popup max-h-[90vh] gap-2 overflow-y-auto p-4 pt-5 sm:max-w-md">
+        <DialogHeader><DialogTitle>Delivery entry</DialogTitle></DialogHeader>
+        <div className="space-y-1.5 text-sm">
+          <DRow k="Date" v={row.entry_date} />
+          <DRow k="Shop" v={shopName} />
+          {(row.lines ?? []).map((l) => <DRow key={l.man_id} k={l.name} v={<b className="tabular-nums">{l.count}</b>} />)}
+          <DRow k="Total Delivery" v={<b className="tabular-nums">{row.total_count}</b>} />
+          <DRow k="Total Amount" v={<SARAmount value={row.total_amount} size="sm" />} />
+          {row.notes && <DRow k="Notes" v={row.notes} />}
+          {url && (
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Attachment</span>
+                <button onClick={() => setFull(true)} className="text-xs text-primary hover:underline"><Maximize2 className="mr-1 inline h-3 w-3" /> Fullscreen</button>
+              </div>
+              {isImg ? <img loading="lazy" src={url} alt="" className="max-h-64 w-full rounded-md object-contain" />
+                : isPdf ? <iframe src={url} className="h-64 w-full rounded-md border border-border" />
+                : <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">Open attachment</a>}
+            </div>
+          )}
+        </div>
+        <DialogFooter className="flex-col gap-2 sm:flex-col sm:!justify-start sm:space-x-0">
+          <div className="flex w-full items-stretch gap-2 [&>*]:min-w-0 [&>*]:flex-1 [&_button]:w-full">
+            {canEdit && <Button variant="outline" size="sm" onClick={() => onEdit(row)}><Pencil className="mr-1 h-3.5 w-3.5" /> Edit</Button>}
+            {canDelete && <Button variant="destructive" size="sm" onClick={() => onDelete(row)}><Trash2 className="mr-1 h-3.5 w-3.5" /> Delete</Button>}
+          </div>
+          <Button className="h-12 w-full text-base font-semibold" onClick={share}><Share2 className="mr-2 h-5 w-5" /> Share as Image</Button>
+        </DialogFooter>
+        {full && url && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+            <button onClick={() => setFull(false)} className="absolute right-4 top-4 text-white"><X className="h-6 w-6" /></button>
+            {isImg ? <img src={url} className="max-h-full max-w-full object-contain" alt="" /> : <iframe src={url} className="h-full w-full bg-white" />}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

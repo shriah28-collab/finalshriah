@@ -1,5 +1,5 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
-import { DeliveryPanel, DeliveryRows, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
+import { DeliveryPanel, DeliveryRows, DeliveryDetail, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
 import { Bike } from "lucide-react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
@@ -239,6 +239,7 @@ function ShopPage() {
   const [dlvCounts, setDlvCounts] = useState<Record<string, string>>({});
   const [dlvAmount, setDlvAmount] = useState("");
   const [editingDlv, setEditingDlv] = useState<DeliveryRow | null>(null);
+  const [dlvDetail, setDlvDetail] = useState<DeliveryRow | null>(null);
   const [date, setDate] = useState(today);
   const [shopId, setShopId] = useState<string>("");
   const [cashierId, setCashierId] = useState<string>("");
@@ -356,6 +357,7 @@ function ShopPage() {
 
   const resetForm = (keepShop = true) => {
     setEditing(null);
+    setDlvDetail(null);
     setDelivery(false); setDlvCounts({}); setDlvAmount(""); setEditingDlv(null);
     setKind("sale");
     setDate(today);
@@ -549,6 +551,7 @@ function ShopPage() {
   };
 
   const dlvLegacy: DeliveryLine[] = editingDlv?.lines ?? [];
+  const editingDlv0 = editingDlv;
   const saveDelivery = async () => {
     const men = (qc.getQueryData<any[]>(["shop_delivery_men", shopId]) ?? []) as { id: string; name: string }[];
     const names = new Map<string, string>([...men.map((m) => [m.id, m.name] as [string, string]), ...dlvLegacy.map((l) => [l.man_id, l.name] as [string, string])]);
@@ -558,7 +561,16 @@ function ShopPage() {
     const total_count = lines.reduce((s, l) => s + l.count, 0);
     if (total_count <= 0) return toast.error("Enter delivery count for at least one delivery man");
     setBusy(true);
-    const payload = { shop_id: shopId, entry_date: date, lines, total_count, total_amount: Number(dlvAmount) || 0, updated_at: new Date().toISOString() };
+    let url: string | null = editingDlv?.attachment_url ?? null;
+    if (file) {
+      const upFile = await prepareUpload(file);
+      const ext = upFile.name.split(".").pop();
+      const path = `${user!.id}/delivery/${Date.now()}.${ext}`;
+      const up = await supabase.storage.from("attachments").upload(path, upFile);
+      if (up.error) { setBusy(false); return toast.error(up.error.message); }
+      url = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
+    }
+    const payload = { shop_id: shopId, entry_date: date, lines, total_count, total_amount: Number(dlvAmount) || 0, notes: notes.trim() || null, attachment_url: url, updated_at: new Date().toISOString() };
     const { error } = editingDlv
       ? await (supabase as any).from("shop_deliveries").update(payload).eq("id", editingDlv.id)
       : await (supabase as any).from("shop_deliveries").insert({ ...payload, created_by: user!.id });
@@ -569,17 +581,20 @@ function ShopPage() {
     resetForm(true);
     setFormOpen(false);
   };
-  const deleteDelivery = async () => {
+  const deleteDelivery = async (target?: DeliveryRow) => {
+    const editingDlv = target ?? editingDlv0;
     if (!editingDlv) return;
     if (!(await confirm({ title: "Delete this delivery entry?", description: "This cannot be undone. No other totals are affected.", confirmText: "Delete", icon: "recycle", tone: "warning" }))) return;
     const { error } = await (supabase as any).from("shop_deliveries").delete().eq("id", editingDlv.id);
     if (error) return toast.error(error.message);
     toast.success("Delivery deleted");
     qc.invalidateQueries({ queryKey: ["shop_deliveries"] });
+    setDlvDetail(null);
     resetForm(true);
     setFormOpen(false);
   };
   const openDelivery = (r: DeliveryRow) => {
+    setDlvDetail(null);
     setEditing(null);
     setEditingDlv(r);
     setDelivery(true);
@@ -587,6 +602,9 @@ function ShopPage() {
     setDate(r.entry_date);
     setDlvCounts(Object.fromEntries((r.lines ?? []).map((l) => [l.man_id, String(l.count)])));
     setDlvAmount(r.total_amount ? String(r.total_amount) : "");
+    setNotes(r.notes ?? "");
+    setFile(null);
+    setAttachmentUrl(r.attachment_url ?? null);
     setFormOpen(true);
   };
 
@@ -1260,7 +1278,7 @@ function ShopPage() {
           </div>
         </div>
         {activeFilters.length === 0 && (
-          <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} onOpen={openDelivery} />
+          <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} onOpen={setDlvDetail} />
         )}
         {filteredEntries.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">No entries for this filter.</p>
@@ -1311,6 +1329,18 @@ function ShopPage() {
           </>
         )}
       </Card>
+
+      {dlvDetail && (
+        <DeliveryDetail
+          row={dlvDetail}
+          shopName={shopNamesById.get(dlvDetail.shop_id) ?? "—"}
+          onClose={() => setDlvDetail(null)}
+          onEdit={openDelivery}
+          onDelete={(r) => void deleteDelivery(r)}
+          canEdit={isAdmin || dlvDetail.created_by === user?.id}
+          canDelete={isAdmin}
+        />
+      )}
 
       {detail && (<Suspense fallback={null}>
         <EntryDetail
@@ -1559,7 +1589,8 @@ function ShopPage() {
               amount={dlvAmount} setAmount={setDlvAmount}
               legacyLines={dlvLegacy}
               isAdmin={isAdmin}
-              onDelete={editingDlv ? deleteDelivery : undefined}
+              onDelete={editingDlv ? () => deleteDelivery() : undefined}
+              notes={notes} setNotes={setNotes} file={file} setFile={setFile} attachmentUrl={attachmentUrl}
             />
           )}
 
