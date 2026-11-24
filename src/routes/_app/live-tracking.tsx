@@ -127,6 +127,7 @@ function LiveTrackingPage() {
   const libRef = useRef<any>(null);
   const markers = useRef<any[]>([]);
   const playMarker = useRef<any>(null);
+  const fitKey = useRef("");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -206,8 +207,13 @@ function LiveTrackingPage() {
     }
     (map.getSource("route") as any)?.setData({ type: "FeatureCollection", features: feats });
     (map.getSource("prog") as any)?.setData({ type: "FeatureCollection", features: [] });
-    if (any && tab !== "report") map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 400 });
-  }, [ready, tab, route, days, report, emps, tmap, week]);
+    // Fit the view once per selection (tab/person/period). Background refreshes must never move the map.
+    const key = `${tab}|${sel}|${date}|${week}`;
+    if (any && tab !== "report" && fitKey.current !== key) {
+      fitKey.current = key;
+      map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 0 });
+    }
+  }, [ready, tab, route, days, report, emps, tmap, week, sel, date]);
 
   // playback layer
   useEffect(() => {
