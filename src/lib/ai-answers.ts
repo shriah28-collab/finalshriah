@@ -2,7 +2,8 @@
 // wholesale stock/expense/sale, party statement, suppliers (Purchase Tax), Company Vault,
 // Price Compare, Employees. Exact numbers come from the database, never from an AI guess.
 import { supabase } from "@/integrations/supabase/client";
-import { fuzzyScore, rankFuzzy } from "./ai-fuzzy";
+import { fuzzyScore, rankFuzzy, lev, soundKey } from "./ai-fuzzy";
+import { AI_PAGES } from "./ai-pages";
 import { riyadhToday, riyadhDateOf } from "@/lib/riyadh-time";
 
 export type AnswerCard = {
@@ -314,13 +315,34 @@ export async function routeEntity(text: string, b: Bounds): Promise<AnswerCard |
   return null;
 }
 
-/** For "Do you mean …?": nearest known names. */
+/** For "Do you mean …?": only things that really resemble the typed words. Empty list = nothing close. */
 export async function didYouMean(text: string, shops: string[], cashiers: string[], employees: string[], parties: string[]): Promise<string[]> {
-  const out: string[] = [];
-  const sub = subject(text) || text;
-  const pool = [...shops.map((n) => `${n} Report`), ...shops.map((n) => `Today ${n} Sale`), ...cashiers, ...employees, ...parties];
-  for (const x of rankFuzzy(sub, pool, (s) => s, 4)) out.push(x);
-  if (!out.length) out.push("Today Azzouz Sale", "Total Stock", "Settings Backup");
-  return [...new Set(out)].slice(0, 4);
+  const words = subject(text).split(" ").filter((w) => w.length >= 3);
+  if (!words.length) return [];
+  const cands: Array<{ label: string; match: string }> = [
+    ...shops.map((n) => ({ label: `Today ${n} Sale`, match: n })),
+    ...cashiers.map((n) => ({ label: n, match: n })),
+    ...employees.map((n) => ({ label: n, match: n })),
+    ...parties.map((n) => ({ label: n, match: n })),
+    ...AI_PAGES.map((p) => ({ label: p.label, match: p.label })),
+  ];
+  // Strict per-word closeness: same word, a prefix, or at most one typo per 4 letters.
+  const close = (w: string, c: string): number => {
+    const lw = w.toLowerCase(), lc = c.toLowerCase();
+    if (lw === lc) return 4;
+    if (lw.length >= 4 && (lc.startsWith(lw) || (lc.length >= 4 && lw.startsWith(lc)))) return 3;
+    if (lw[0] === lc[0] && lw.length >= 5 && soundKey(lw) === soundKey(lc)) return 3;
+    return lev(lw, lc) <= Math.max(1, Math.floor(Math.min(lw.length, lc.length) / 4)) && lw[0] === lc[0] ? 2 : 0;
+  };
+  const scored: Array<[number, string]> = [];
+  for (const c of cands) {
+    const toks = c.match.toLowerCase().split(/[^a-z0-9ঀ-৿؀-ۿ]+/).filter(Boolean);
+    let total = 0;
+    for (const w of words) total += Math.max(0, ...toks.map((t) => close(w, t)));
+    if (total > 0) scored.push([total - c.label.length / 1000, c.label]);
+  }
+  scored.sort((a, b) => b[0] - a[0]);
+  const top = scored[0]?.[0] ?? 0;
+  return [...new Set(scored.filter((x) => x[0] >= top * 0.6).map((x) => x[1]))].slice(0, 4);
 }
 export { fuzzyScore };

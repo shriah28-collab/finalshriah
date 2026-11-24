@@ -703,11 +703,17 @@ function AiInsightsPage() {
           if (b.kind === "dym") {
             return (
               <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
-                <p className="text-sm font-semibold">Do you mean…?</p>
-                <p className="text-[12px] text-muted-foreground">I could not be sure what you meant. Tap one:</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {b.options.map((o) => <button key={o} type="button" onClick={() => run(o)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{o}</button>)}
-                </div>
+                {b.options.length ? (<>
+                  <p className="text-sm font-semibold">Do you mean…?</p>
+                  <p className="text-[12px] text-muted-foreground">These look close to what you typed. Tap one:</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {b.options.map((o) => <button key={o} type="button" onClick={() => run(o)} className="min-h-9 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{o}</button>)}
+                  </div>
+                </>) : (<>
+                  <p className="text-sm font-semibold">I could not understand that</p>
+                  <p className="text-[12px] text-muted-foreground">Nothing in the app looks close to “{b.query}”. Try a shop name with Sale or Expense (for example “Azzouz sale today”), or see examples of what you can ask.</p>
+                </>)}
+                <div className="mt-2.5 flex justify-end"><Button size="sm" variant="outline" onClick={() => navigate({ to: "/ai-center" as any })}>What to ask</Button></div>
               </Card>
             );
           }
