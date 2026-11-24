@@ -35,6 +35,12 @@ const COMMANDS = [
   "value","worth","money","amount","how","much","many","did","does","do","collect","collected","sell","sells","sold","items","item","which","most","count","number","name","details","hand","in","on","at","with","revenue","turnover","earn","earned","owe","rpt","seller","sellers","selling","bought","buy","took","out","add","pay","paid","give","gave","cashier","cashiers","entry","entries",
 ];
 
+// Common supplier / brand / product words that must never be spell-corrected into another word.
+const PROTECTED_NAMES = [
+  "bin","nadec","savola","sadafco","jarir","indomie","lipton","basmati","tide","pepsi","cola","coca","almarai","nadec","danone","nestle","maggi","dettol","persil","ariel","fairy","rice","sugar","flour","oil","milk","tea","juice","water","tuna","tissue","noodles",
+  "expensive","offer","deal","deals","tax","vat","zatca","ledger","company","companies","gross","net","paid","unpaid","verify","verified","reject","rejected","entries","entry","audit","history","tex","brand","category","barcode","offer","offers","market","record","records","export","excel","pdf","share","whatsapp","cheap","cheapest","before","after","settings",
+];
+
 const TIME_GLUE = ["today","yesterday","week","month","year","weekend"];
 
 // Frequent typo / shorthand → canonical.
@@ -57,6 +63,7 @@ const TYPO_FIX: Record<string, string> = {
   comapre: "compare", comp: "compare",
   delivry: "delivery", delivary: "delivery", deliveri: "delivery", delevery: "delivery", delivry: "delivery", deliverys: "deliveries",
   wholsale: "wholesale", wholesal: "wholesale", holesale: "wholesale", hoslesale: "wholesale", wholesle: "wholesale", whlesale: "wholesale", wholeseal: "wholesale",
+  tex: "tax", cheepest: "cheapest", cheapes: "cheapest", chepest: "cheapest", cheapst: "cheapest", prise: "price", pirce: "price", prce: "price", pric: "price", invioces: "invoices", invoces: "invoices", invoise: "invoice", invoce: "invoice", suplier: "supplier", suplyer: "supplier", suppler: "supplier", supplyer: "supplier", sumary: "summary", summry: "summary", repot: "report", vatt: "vat",
   rpt: "report", dam: "price", dom: "price", stok: "stock", stck: "stock", stcok: "stock",
   recievable: "receivable", receiveable: "receivable", custmer: "customer", cutomer: "customer", costumer: "customer",
   // Bengali / Arabic-ish phonetic short forms
@@ -68,7 +75,7 @@ import { bnToEn } from "./bn-normalize";
 let _dict: Set<string> | null = null;
 let _dictArr: string[] = [];
 
-export function buildDictionary(extra: { shops?: string[]; cashiers?: string[]; employees?: string[]; parties?: string[] } = {}) {
+export function buildDictionary(extra: { shops?: string[]; cashiers?: string[]; employees?: string[]; parties?: string[]; words?: string[] } = {}) {
   const all = new Set<string>();
   const add = (w: string) => {
     const t = (w || "").trim().toLowerCase();
@@ -83,6 +90,8 @@ export function buildDictionary(extra: { shops?: string[]; cashiers?: string[]; 
   (extra.cashiers ?? []).forEach(add);
   (extra.employees ?? []).forEach(add);
   (extra.parties ?? []).forEach(add);
+  (extra.words ?? []).forEach(add);
+  PROTECTED_NAMES.forEach(add);
   _dict = all;
   _dictArr = Array.from(all);
 }

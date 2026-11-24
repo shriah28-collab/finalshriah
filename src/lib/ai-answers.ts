@@ -61,6 +61,25 @@ export async function answerPrice(text: string): Promise<AnswerCard | null> {
     loadAll("price_compare_records", "product_id,record_date,market_name,supplier_name,purchase_price,selling_price,offer_price", undefined, 20000),
   ]);
   const sub = subject(text);
+  if (!sub && prods.length) {
+    // No product named: show who is cheapest overall, from the latest records.
+    const bestBy = new Map<string, any>();
+    for (const r of recs) {
+      if (num(r.purchase_price) <= 0) continue;
+      const cur = bestBy.get(r.product_id);
+      if (!cur || num(r.purchase_price) < num(cur.purchase_price)) bestBy.set(r.product_id, r);
+    }
+    const wins = new Map<string, number>();
+    for (const r of bestBy.values()) { const k = r.supplier_name || r.market_name || "—"; wins.set(k, (wins.get(k) ?? 0) + 1); }
+    const top = [...wins.entries()].sort((a, c) => c[1] - a[1]).slice(0, 8);
+    const suppliers = new Set(recs.map((r) => r.supplier_name || r.market_name).filter(Boolean));
+    return {
+      title: "Price Compare · cheapest suppliers", sub: "Number of products where each supplier has the lowest recorded price",
+      stats: [{ label: "Products", value: String(prods.length) }, { label: "Price records", value: String(recs.length) }, { label: "Suppliers", value: String(suppliers.size) }],
+      rows: top.map(([k, v]) => ({ a: k, b: `${v} product${v === 1 ? "" : "s"} cheapest` })),
+      link: { label: "Open Price Compare", to: "/price-compare" },
+    };
+  }
   const hit = sub ? rankFuzzy(sub, prods, (p) => `${p.name} ${p.brand ?? ""} ${p.barcode ?? ""} ${p.category ?? ""}`, 5) : [];
   if (!hit.length) {
     // Nothing in Price Compare yet: fall back to the product list's own prices.
@@ -168,7 +187,7 @@ export async function answerSupplier(text: string, b: Bounds): Promise<AnswerCar
   const gross = list.reduce((s, e) => s + num(e.gross_halalas), 0) / 100;
   const vat = list.reduce((s, e) => s + num(e.vat_halalas), 0) / 100;
   const due = list.reduce((s, e) => s + num(e.outstanding_due_halalas), 0) / 100;
-  if (!hit.length && !has(text, /\b(supplier|vat|invoice|purchase tax|tax)\b/)) return null;
+  if (!hit.length && !has(text, /\b(supplier|suppliers|vat|invoice|invoices|purchase tax|tax|zatca|gross)\b/)) return null;
   const c = hit[0];
   return {
     title: c ? `${c.name}` : "Purchase Tax · all suppliers",
@@ -260,7 +279,10 @@ export function keywordRoute(text: string): KeywordRoute {
   if (/\b(best|top)\b.*\b(selling|sold)\b|\bbest\s*sellers?\b/.test(t)) return "top";
   if (/\b(receivable|receivables|who\s+owes?|owe\s+money|customers?\s+who\s+owes?|customers?\s+(with\s+)?(due|baki|outstanding|balance)|total\s+(due|baki))\b/.test(t) && !subject(t)) return "recv";
   if (/\b(stock|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
-  if (/\b(lowest|cheapest|cheap|price|prices|rate|dam|দাম)\b/.test(t)) return "price";
+  const taxy = /\b(vat|tax|zatca|gross|invoices?|purchase\s*tax|verif\w*|rejected|before\s*tax|after\s*tax|audit|(cash|bank)\s*paid|cash\s*remaining)\b/;
+  if (taxy.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
+  if (/\b(lowest|cheapest|cheap|price|prices|rate|dam|দাম|offers?|deals?|expensive)\b/.test(t)) return "price";
+  if (/\bhow\s+much\s+(is|are|does|do)\b/.test(t) && !/\b(sale|sales|sold|expense|expenses|purchase|cash|bank|pos|profit|balance|due|salary|credit|withdraw|stock|vault|document)\b/.test(t)) return "price";
   if (/\b(document|documents|docs?|vault|licen[cs]e|expiring|expired|expiry)\b/.test(t)) return "vault";
   if (/\b(supplier|suppliers|vat|invoice|invoices|purchase tax)\b/.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
   if (/\b(statement|outstanding|baki|due|বাকি|পাওনা)\b/.test(t) && !/\bdue\s*payments?\b/.test(t)) return !subject(t) ? "recv" : "party";

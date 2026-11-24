@@ -6,6 +6,10 @@ const DIGITS: Record<string, string> = { "০": "0", "১": "1", "২": "2", "�
 
 // Two-word phrases first, then single words. Suffixes like "ের/র/টা/টি" are removed before matching.
 const PHRASES: Array<[string, string]> = [
+  ["এই মাসের", "this month"], ["গত মাসের", "last month"], ["এই সপ্তাহের", "this week"], ["গত সপ্তাহের", "last week"],
+  ["কম দামে কে", "cheapest supplier"], ["সবচেয়ে কম দাম", "cheapest price"], ["সবচেয়ে সস্তা", "cheapest"], ["দামের তালিকা", "price list"], ["দাম তুলনা", "price compare"],
+  ["মোট ভ্যাট", "total vat"], ["ভ্যাট রিপোর্ট", "vat report"], ["সাপ্লায়ার লিস্ট", "supplier list"], ["ইনভয়েস লিস্ট", "invoice list"], ["সাপ্লায়ারের লিস্ট", "supplier list"],
+  ["ضريبة القيمة المضافة", "vat"], ["إجمالي الضريبة", "total vat"], ["قائمة الأسعار", "price list"], ["مقارنة الأسعار", "price compare"], ["فواتير الشراء", "purchase invoice"], ["ضريبة الشراء", "purchase tax"], ["أرخص سعر", "cheapest price"], ["سعر اليوم", "price today"],
   ["এই মাস", "this month"], ["এই মাসে", "this month"], ["গত মাস", "last month"], ["গত মাসে", "last month"],
   ["এই সপ্তাহ", "this week"], ["এই সপ্তাহে", "this week"], ["গত সপ্তাহ", "last week"], ["গত সপ্তাহে", "last week"],
   ["ক্যাশ সেল", "cash sale"], ["নগদ বিক্রি", "cash sale"], ["মোট বিক্রি", "total sale"], ["মোট বিক্রয়", "total sale"],
@@ -26,7 +30,7 @@ const WORDS: Record<string, string> = {
   "اليوم": "today", "امس": "yesterday", "أمس": "yesterday", "الجملة": "wholesale", "جملة": "wholesale", "ديون": "due", "دين": "due", "عملاء": "customer", "العملاء": "customer", "عميل": "customer", "مشتريات": "purchase", "المشتريات": "purchase", "شراء": "purchase", "سحب": "withdraw", "مسحوبات": "withdraw", "نقد": "cash", "نقدي": "cash", "كاش": "cash", "بنك": "bank", "شبكة": "pos", "توصيل": "delivery", "عزوز": "azzouz", "نجوم": "nujum", "خالد": "khaled", "سعر": "price", "اسعار": "price", "أسعار": "price", "موظف": "employee", "موظفين": "employee", "راتب": "salary", "رواتب": "salary", "مورد": "supplier", "موردين": "supplier", "ضريبة": "vat", "فاتورة": "invoice", "فواتير": "invoice", "مستند": "document", "مستندات": "document", "كم": "", "هل": "", "يوجد": "", "ما": "", "هو": "", "كان": "", "لدي": "", "عندي": "", "إجمالي": "total", "اجمالي": "total", "مقارنة": "compare", "افتح": "open", "المستودع": "warehouse", "مستودع": "warehouse",
   "নগদ": "cash", "ক্যাশ": "cash", "ব্যাংক": "bank", "ব্যাঙ্ক": "bank", "পস": "pos", "কার্ড": "pos",
   "বাকি": "due", "বকেয়া": "due", "ধার": "credit", "রিপোর্ট": "report", "হিসাব": "report", "সারাংশ": "summary",
-  "তুলনা": "compare", "খুলো": "open", "খুলুন": "open",
+  "তুলনা": "compare", "ভ্যাট": "vat", "ট্যাক্স": "tax", "সাপ্লায়ার": "supplier", "সাপ্লাইয়ার": "supplier", "সরবরাহকারী": "supplier", "ইনভয়েস": "invoice", "বিল": "invoice", "প্রাইস": "price", "কম্পেয়ার": "compare", "কম্পেয়ারিজন": "compare", "সস্তা": "cheapest", "সস্তায়": "cheapest", "কম": "lowest", "রেট": "rate", "তালিকা": "list", "লিস্ট": "list", "ট্যাক্সের": "tax", "ভ্যাটের": "vat", "ضريبة": "vat", "فواتير": "invoice", "فاتورة": "invoice", "مورد": "supplier", "الموردين": "supplier", "موردين": "supplier", "سعر": "price", "اسعار": "price", "أسعار": "price", "الأسعار": "price", "أرخص": "cheapest", "قارن": "compare", "খুলো": "open", "খুলুন": "open",
   "জানুয়ারি": "jan", "ফেব্রুয়ারি": "feb", "মার্চ": "mar", "এপ্রিল": "apr", "মে": "may", "জুন": "jun",
   "জুলাই": "jul", "আগস্ট": "aug", "সেপ্টেম্বর": "sep", "অক্টোবর": "oct", "নভেম্বর": "nov", "ডিসেম্বর": "dec",
 };

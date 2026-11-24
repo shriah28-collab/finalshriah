@@ -152,7 +152,7 @@ function AiInsightsPage() {
       if (!alive) return;
       const pn = ent.parties, cn = ent.cashiers, en = ent.employees, sn = ent.shops.map((x) => x.name);
       setParties(pn); setCashiers(cn); setEmployees(en); setShops(sn);
-      buildDictionary({ shops: sn, cashiers: cn, employees: en, parties: pn });
+      buildDictionary({ shops: sn, cashiers: cn, employees: en, parties: pn, words: ent.words });
     })();
     buildDictionary();
     setHistory(loadHistory());
