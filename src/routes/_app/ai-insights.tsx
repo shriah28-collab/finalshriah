@@ -84,6 +84,18 @@ const ROTATING_PLACEHOLDERS = [
 ];
 
 function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+/** Owner notes like "Jashim means Imran" / "Jashim = Imran" rename a word in what is typed. */
+function applyAliases(text: string, notes: Array<{ note: string }>): string {
+  if (/^\s*(remember|forget|what do you remember|ai memory|memory|ai notes|মনে রাখ|ভুলে যা|মনে আছে)/i.test(text)) return text;
+  let out = text;
+  for (const n of notes) {
+    const m = n.note.match(/^\s*([^=]{2,40}?)\s*(?:=|means|মানে)\s*([^=]{2,40}?)\s*$/i);
+    if (!m) continue;
+    const from = m[1].trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`(^|\\s)${from}(?=\\s|$)`, "gi"), `$1${m[2].trim()}`);
+  }
+  return out;
+}
 function uid() { return Math.random().toString(36).slice(2, 9); }
 
 function AiInsightsPage() {
@@ -223,7 +235,7 @@ function AiInsightsPage() {
   }
 
   async function run(rawQ: string) {
-    const original = rawQ.trim();
+    const original = applyAliases(rawQ.trim(), aiNotes);
     if (!original) return;
 
     // ERP dictionary pass: insert missing spaces ("20mayazzouzsale"),
