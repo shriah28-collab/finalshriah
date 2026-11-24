@@ -1,0 +1,228 @@
+// Ask AI answers for the pages that are not shop money entries:
+// wholesale stock/expense/sale, party statement, suppliers (Purchase Tax), Company Vault,
+// Price Compare, Employees. Exact numbers come from the database, never from an AI guess.
+import { supabase } from "@/integrations/supabase/client";
+import { fuzzyScore, rankFuzzy } from "./ai-fuzzy";
+
+export type AnswerCard = {
+  title: string;
+  sub?: string;
+  stats?: Array<{ label: string; value: string }>;
+  rows?: Array<{ a: string; b?: string; c?: string }>;
+  link?: { label: string; to: string; search?: Record<string, string> };
+};
+export type Bounds = { from: string | null; to: string | null };
+const db = supabase as any;
+const num = (v: any) => Number(v) || 0;
+const fmt = (n: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n);
+const sar = (n: number) => `SAR ${fmt(n)}`;
+const FILLER = /\b(total|today|yesterday|this|last|month|week|year|show|me|the|of|my|all|how|much|many|what|is|are|in|for|a|an|please|stock|price|prices|lowest|cheapest|cheap|rate|list|wholesale|expense|expenses|sale|sales|statement|due|balance|supplier|suppliers|document|documents|doc|docs|employee|employees|vault|find|search|details|info|কত|আছে|দাম|স্টক|বাকি)\b/gi;
+const subject = (t: string) => t.replace(FILLER, " ").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+const has = (t: string, re: RegExp) => re.test(t.toLowerCase());
+
+async function loadAll(table: string, cols: string, extra?: (q: any) => any, limit = 5000): Promise<any[]> {
+  let q = db.from(table).select(cols).limit(limit);
+  if (extra) q = extra(q);
+  const { data, error } = await q;
+  if (error) throw error;
+  return data ?? [];
+}
+
+/* ---------- Stock ---------- */
+export async function answerStock(text: string): Promise<AnswerCard | null> {
+  const items = await loadAll("shop_products", "id,name,name_ar,name_bn,item_code,barcode,search_keywords,stock,min_stock,price,purchase_price", (q) => q.eq("is_deleted", false));
+  const sub = subject(text);
+  if (!sub || has(text, /\btotal\b/)) {
+    const units = items.reduce((s, x) => s + num(x.stock), 0);
+    const cost = items.reduce((s, x) => s + num(x.stock) * num(x.purchase_price), 0);
+    const low = items.filter((x) => num(x.min_stock) > 0 && num(x.stock) <= num(x.min_stock));
+    const out = items.filter((x) => num(x.stock) <= 0);
+    return {
+      title: "Total stock", sub: `${items.length} products`,
+      stats: [{ label: "Units in stock", value: fmt(units) }, { label: "Stock value (cost)", value: sar(cost) }, { label: "Low stock", value: String(low.length) }, { label: "Out of stock", value: String(out.length) }],
+      rows: low.slice(0, 8).map((x) => ({ a: x.name, b: `${fmt(num(x.stock))} left`, c: `min ${fmt(num(x.min_stock))}` })),
+      link: { label: "Open Low Stock", to: "/low-stock" },
+    };
+  }
+  const hit = rankFuzzy(sub, items, (x) => `${x.name} ${x.name_ar ?? ""} ${x.name_bn ?? ""} ${x.item_code ?? ""} ${x.barcode ?? ""} ${x.search_keywords ?? ""}`, 8);
+  if (!hit.length) return null;
+  return {
+    title: `Stock · ${sub}`, sub: `${hit.length} product${hit.length > 1 ? "s" : ""} found`,
+    rows: hit.map((x) => ({ a: x.name, b: `${fmt(num(x.stock))} in stock`, c: `sell ${sar(num(x.price))}` })),
+    link: { label: "Open Wholesale", to: "/store-admin" },
+  };
+}
+
+/* ---------- Price Compare ---------- */
+export async function answerPrice(text: string): Promise<AnswerCard | null> {
+  const [prods, recs] = await Promise.all([
+    loadAll("price_compare_products", "id,name,brand,barcode,category,sale_price"),
+    loadAll("price_compare_records", "product_id,record_date,market_name,supplier_name,purchase_price,selling_price,offer_price", undefined, 20000),
+  ]);
+  const sub = subject(text);
+  const hit = sub ? rankFuzzy(sub, prods, (p) => `${p.name} ${p.brand ?? ""} ${p.barcode ?? ""} ${p.category ?? ""}`, 5) : [];
+  if (!hit.length) return null;
+  const rows = hit.map((p) => {
+    const rs = recs.filter((r) => r.product_id === p.id && num(r.purchase_price) > 0);
+    if (!rs.length) return { a: p.name, b: "No price recorded" };
+    const best = rs.reduce((m, r) => (num(r.purchase_price) < num(m.purchase_price) ? r : m));
+    return { a: p.name, b: `Lowest ${sar(num(best.purchase_price))}`, c: `${best.supplier_name || best.market_name || "—"} · ${best.record_date ?? ""}` };
+  });
+  return { title: `Price · ${sub}`, sub: "Lowest recorded purchase price", rows, link: { label: "Open Price Compare", to: "/price-compare" } };
+}
+
+/* ---------- Company Vault ---------- */
+export async function answerVault(text: string, strict = false): Promise<AnswerCard | null> {
+  const docs = await loadAll("vault_documents", "id,name,doc_number,issued_by,expiry_date,tags,notes,shop_id", (q) => q.eq("is_deleted", false));
+  const sub = subject(text);
+  const today = new Date().toISOString().slice(0, 10);
+  if (has(text, /\b(expir(y|ed|ing|es)|renew|মেয়াদ)\b/)) {
+    const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    const list = docs.filter((d) => d.expiry_date && d.expiry_date <= soon).sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+    return {
+      title: "Documents expiring / expired", sub: "Within the next 60 days",
+      rows: list.slice(0, 12).map((d) => ({ a: d.name, b: d.expiry_date, c: d.expiry_date < today ? "EXPIRED" : "soon" })),
+      link: { label: "Open Company Vault", to: "/company-vault" },
+    };
+  }
+  if (!sub) return null;
+  const hit = rankFuzzy(sub, docs, (d) => `${d.name} ${(d.tags ?? []).join(" ")} ${d.doc_number ?? ""} ${d.issued_by ?? ""}`, 8);
+  if (!hit.length) return strict ? null : null;
+  return {
+    title: `Documents · ${sub}`, sub: `${hit.length} found (name, tags, number)`,
+    rows: hit.map((d) => ({ a: d.name, b: d.expiry_date ? `expires ${d.expiry_date}` : "no expiry", c: (d.tags ?? []).slice(0, 3).join(", ") })),
+    link: { label: "Open Company Vault", to: "/company-vault" },
+  };
+}
+
+/* ---------- Employees ---------- */
+export async function answerEmployee(text: string): Promise<AnswerCard | null> {
+  const emps = await loadAll("employees", "id,name,shop_name,mobile,iqama,monthly_salary,status,notes", (q) => q.eq("is_deleted", false));
+  const sub = subject(text);
+  if (!sub) {
+    if (!has(text, /employee|salary/)) return null;
+    const act = emps.filter((e) => (e.status ?? "active") !== "inactive");
+    return { title: "Employees", sub: `${emps.length} total`, stats: [{ label: "Monthly salary total", value: sar(act.reduce((s, e) => s + num(e.monthly_salary), 0)) }], rows: emps.slice(0, 12).map((e) => ({ a: e.name, b: e.shop_name ?? "", c: e.monthly_salary ? sar(num(e.monthly_salary)) : "" })), link: { label: "Open Employees", to: "/employees" } };
+  }
+  const hit = rankFuzzy(sub, emps, (e) => `${e.name} ${e.mobile ?? ""} ${e.iqama ?? ""}`, 3);
+  if (!hit.length) return null;
+  const rows: NonNullable<AnswerCard["rows"]> = [];
+  const stats: NonNullable<AnswerCard["stats"]> = [];
+  for (const e of hit.slice(0, 1)) {
+    const [ent, exp] = await Promise.all([
+      loadAll("employee_entries", "entry_type,amount", (q) => q.eq("employee_id", e.id).eq("is_deleted", false)),
+      loadAll("employee_expenses", "amount,status", (q) => q.eq("employee_id", e.id).eq("is_deleted", false)),
+    ]);
+    const given = ent.filter((x) => x.entry_type === "given").reduce((s, x) => s + num(x.amount), 0);
+    const recv = ent.filter((x) => x.entry_type === "received").reduce((s, x) => s + num(x.amount), 0);
+    stats.push({ label: "Given to employee", value: sar(given) }, { label: "Received from employee", value: sar(recv) }, { label: "Wallet expenses", value: sar(exp.reduce((s, x) => s + num(x.amount), 0)) }, { label: "Monthly salary", value: e.monthly_salary ? sar(num(e.monthly_salary)) : "—" });
+    rows.push({ a: "Shop", b: e.shop_name ?? "—" }, { a: "Mobile", b: e.mobile ?? "—" }, { a: "Iqama", b: e.iqama ?? "—" }, { a: "Status", b: e.status ?? "active" });
+  }
+  return { title: hit[0].name, sub: hit.length > 1 ? `Also close: ${hit.slice(1).map((x) => x.name).join(", ")}` : "Employee", stats, rows, link: { label: "Open Employee", to: `/employees/${hit[0].id}` } };
+}
+
+/* ---------- Party statement (wholesale customers + suppliers) ---------- */
+export async function answerParty(text: string): Promise<AnswerCard | null> {
+  const sub = subject(text);
+  if (!sub) return null;
+  const [cust, parties] = await Promise.all([
+    loadAll("pos_customers", "id,name,alias,name_ar,phone,tags,opening_due", (q) => q.eq("is_deleted", false)),
+    loadAll("parties", "id,name,party_type,phone,opening_due,opening_advance,opening_payable", (q) => q.eq("is_deleted", false)),
+  ]);
+  const c = rankFuzzy(sub, cust, (x) => `${x.name} ${x.alias ?? ""} ${x.name_ar ?? ""} ${x.phone ?? ""} ${(x.tags ?? []).join?.(" ") ?? x.tags ?? ""}`, 3);
+  if (c.length) {
+    const { data } = await supabase.rpc("pos_customer_balance", { _customer_id: c[0].id });
+    const r: any = Array.isArray(data) ? data[0] : data;
+    return {
+      title: `${c[0].name} · statement`, sub: c.length > 1 ? `Also close: ${c.slice(1).map((x) => x.name).join(", ")}` : "Wholesale customer",
+      stats: [{ label: "Opening", value: sar(num(r?.opening)) }, { label: "Total sales", value: sar(num(r?.total_sales)) }, { label: "Total paid", value: sar(num(r?.total_paid)) }, { label: "Current due", value: sar(num(r?.current_due)) }],
+      link: { label: "Open Wholesale", to: "/store-admin" },
+    };
+  }
+  const p = rankFuzzy(sub, parties, (x) => `${x.name} ${x.phone ?? ""}`, 3);
+  if (p.length) {
+    const x = p[0];
+    return { title: `${x.name}`, sub: x.party_type ?? "Party", stats: [{ label: "Opening due", value: sar(num(x.opening_due)) }, { label: "Opening advance", value: sar(num(x.opening_advance)) }, { label: "Opening payable", value: sar(num(x.opening_payable)) }], link: { label: "Open Wholesale", to: "/store-admin" } };
+  }
+  return null;
+}
+
+/* ---------- Purchase Tax suppliers ---------- */
+export async function answerSupplier(text: string, b: Bounds): Promise<AnswerCard | null> {
+  const comps = await loadAll("purchaser_companies", "id,name,legal_name,arabic_name,code,vat_number,phone,mobile_number,city,supplier_type,is_active");
+  const sub = subject(text);
+  const hit = sub ? rankFuzzy(sub, comps, (c) => `${c.name} ${c.legal_name ?? ""} ${c.arabic_name ?? ""} ${c.code ?? ""} ${c.vat_number ?? ""}`, 3) : [];
+  let q = db.from("pt_entries").select("company_id,entry_type,gross_halalas,vat_halalas,outstanding_due_halalas,entry_date").eq("is_deleted", false).neq("status", "void").limit(20000);
+  if (b.from) q = q.gte("entry_date", b.from);
+  if (b.to) q = q.lte("entry_date", b.to);
+  if (hit.length) q = q.eq("company_id", hit[0].id);
+  const { data: ents } = await q;
+  const list: any[] = ents ?? [];
+  const gross = list.reduce((s, e) => s + num(e.gross_halalas), 0) / 100;
+  const vat = list.reduce((s, e) => s + num(e.vat_halalas), 0) / 100;
+  const due = list.reduce((s, e) => s + num(e.outstanding_due_halalas), 0) / 100;
+  if (!hit.length && !has(text, /\b(supplier|vat|invoice|purchase tax|tax)\b/)) return null;
+  const c = hit[0];
+  return {
+    title: c ? `${c.name}` : "Purchase Tax · all suppliers",
+    sub: c ? [c.vat_number && `VAT ${c.vat_number}`, c.city, c.phone || c.mobile_number].filter(Boolean).join(" · ") || "Supplier" : `${comps.length} suppliers`,
+    stats: [{ label: "Invoices", value: String(list.length) }, { label: "Gross total", value: sar(gross) }, { label: "VAT", value: sar(vat) }, { label: "Outstanding due", value: sar(due) }],
+    link: { label: "Open Purchase Tax", to: "/purchase-tax" },
+  };
+}
+
+/* ---------- Wholesale expense / sale ---------- */
+export async function answerWholesale(text: string, b: Bounds): Promise<AnswerCard | null> {
+  if (has(text, /expense/)) {
+    let q = db.from("wholesale_expenses").select("amount,category,expense_date").eq("is_deleted", false).limit(20000);
+    if (b.from) q = q.gte("expense_date", b.from);
+    if (b.to) q = q.lte("expense_date", b.to);
+    const { data } = await q;
+    const list: any[] = data ?? [];
+    const byCat = new Map<string, number>();
+    list.forEach((e) => byCat.set(e.category || "Other", (byCat.get(e.category || "Other") ?? 0) + num(e.amount)));
+    return { title: "Wholesale expense", sub: `${b.from ?? "start"} → ${b.to ?? "today"}`, stats: [{ label: "Total", value: sar(list.reduce((s, e) => s + num(e.amount), 0)) }, { label: "Entries", value: String(list.length) }], rows: [...byCat.entries()].sort((a, c) => c[1] - a[1]).map(([k, v]) => ({ a: k, b: sar(v) })), link: { label: "Open Wholesale Expenses", to: "/store-admin/expenses" } };
+  }
+  if (has(text, /sale/)) {
+    let q = db.from("shop_sales").select("total,status,txn_date").eq("is_deleted", false).neq("status", "cancelled").limit(20000);
+    if (b.from) q = q.gte("txn_date", b.from);
+    if (b.to) q = q.lte("txn_date", b.to);
+    const { data } = await q;
+    const list: any[] = data ?? [];
+    return { title: "Wholesale sale", sub: `${b.from ?? "start"} → ${b.to ?? "today"}`, stats: [{ label: "Total sale", value: sar(list.reduce((s, e) => s + num(e.total), 0)) }, { label: "Invoices", value: String(list.length) }], link: { label: "Open Wholesale", to: "/store-admin" } };
+  }
+  return null;
+}
+
+/* ---------- Router ---------- */
+/** Keyword routes (run BEFORE the shop ERP flow). */
+export async function routeKeyword(text: string, b: Bounds): Promise<AnswerCard | null> {
+  const t = text.toLowerCase();
+  if (/\bwholesale\b/.test(t) && /(expense|sale)/.test(t)) return answerWholesale(t, b);
+  if (/\b(stock|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return answerStock(text);
+  if (/\b(lowest|cheapest|cheap|price|prices|rate|দাম)\b/.test(t)) return answerPrice(text);
+  if (/\b(document|documents|docs?|vault|licen[cs]e|expiring|expired|expiry)\b/.test(t)) return answerVault(text);
+  if (/\b(supplier|suppliers|vat|invoice|invoices|purchase tax)\b/.test(t)) return answerSupplier(text, b);
+  if (/\b(statement|outstanding|baki|due|বাকি|পাওনা)\b/.test(t)) return answerParty(text);
+  if (/\b(salary|iqama|mobile|phone)\b/.test(t)) return answerEmployee(text);
+  return null;
+}
+
+/** Last chance: the typed words look like a name of something in the app. */
+export async function routeEntity(text: string, b: Bounds): Promise<AnswerCard | null> {
+  for (const fn of [() => answerVault(text, true), () => answerParty(text), () => answerEmployee(text), () => answerSupplier(text, b), () => answerStock(text), () => answerPrice(text)]) {
+    try { const r = await fn(); if (r && (r.rows?.length || r.stats?.length)) return r; } catch { /* try next */ }
+  }
+  return null;
+}
+
+/** For "Do you mean …?": nearest known names. */
+export async function didYouMean(text: string, shops: string[], cashiers: string[], employees: string[], parties: string[]): Promise<string[]> {
+  const out: string[] = [];
+  const sub = subject(text) || text;
+  const pool = [...shops.map((n) => `${n} Report`), ...shops.map((n) => `Today ${n} Sale`), ...cashiers, ...employees, ...parties];
+  for (const x of rankFuzzy(sub, pool, (s) => s, 4)) out.push(x);
+  if (!out.length) out.push("Today Azzouz Sale", "Total Stock", "Settings Backup");
+  return [...new Set(out)].slice(0, 4);
+}
+export { fuzzyScore };

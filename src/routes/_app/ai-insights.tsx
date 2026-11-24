@@ -35,6 +35,7 @@ import { z } from "zod";
 import { parseCashierEntry, findCashier, type CashierRef } from "@/lib/ai-cashier-entry";
 import { AI_PAGES, exactPage, suggestPages } from "@/lib/ai-pages";
 import { aiInterpretCommand } from "@/lib/ai.functions";
+import { routeKeyword, routeEntity, didYouMean, type AnswerCard } from "@/lib/ai-answers";
 import { AiUsagePanel } from "@/components/ai-usage-panel";
 import { AiAnalysisCard } from "@/components/ai-analysis-card";
 import { VoiceMicButton, VoiceStatusPill } from "@/components/voice-mic-button";
@@ -56,6 +57,8 @@ type Bubble =
   | { id: string; kind: "entry"; query: string; draft: EntryDraft }
   | { id: string; kind: "magic"; query: string; result: MagicSearchResult; target: number | null }
   | { id: string; kind: "delivery"; query: string; title: string; total: number; count: number; amount: number; byShop: Array<{ name: string; count: number; amount: number }>; byMan: Array<{ name: string; count: number }> }
+  | { id: string; kind: "answer"; query: string; card: AnswerCard }
+  | { id: string; kind: "dym"; query: string; options: string[] }
   | { id: string; kind: "empty"; query: string; reason: string };
 
 const QUICK_RANGES: { id: DateQuickRange; label: string }[] = [
@@ -304,6 +307,15 @@ function AiInsightsPage() {
         return;
       }
 
+      try {
+        const kw = await routeKeyword(text, bounds);
+        if (kw) {
+          setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card: kw }]);
+          setHistory((h) => [pushHistory({ query: text, summary: kw.title }), ...h]);
+          return;
+        }
+      } catch { /* fall through to the other answers */ }
+
       const cmp = detectCompareIntent(text, { shops, cashiers, employees, parties });
       if (cmp) {
         const result = await runCompare(cmp, bounds);
@@ -358,6 +370,15 @@ function AiInsightsPage() {
         }
       }
 
+      try {
+        const ent = await routeEntity(original, bounds);
+        if (ent) {
+          setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card: ent }]);
+          setHistory((h) => [pushHistory({ query: text, summary: ent.title }), ...h]);
+          return;
+        }
+      } catch { /* fall through */ }
+
       // Nothing matched locally → ask the AI (free model first, Claude only if needed).
       try {
         const ai = await aiInterpretCommand({ data: {
@@ -378,6 +399,12 @@ function AiInsightsPage() {
           }
         }
       } catch { /* AI unavailable — fall through to the normal report */ }
+
+      if (erp.scope === "all" && sq.dateFrom == null && !erp.cashier && !erp.employee && !erp.party) {
+        const options = await didYouMean(original, shops, cashiers, employees, parties);
+        setBubbles((b) => [...b, { id: uid(), kind: "dym", query: text, options }]);
+        return;
+      }
 
       const result = await runReport(erp, bounds);
       setBubbles((b) => [...b, { id: uid(), kind: "report", query: text, result }]);
@@ -748,6 +775,37 @@ function AiInsightsPage() {
                     navigate({ to: path as any });
                   }}>Edit</Button>
                   <Button size="sm" onClick={() => saveDraft(d)}>Save</Button>
+                </div>
+              </Card>
+            );
+          }
+          if (b.kind === "answer") {
+            const c = b.card;
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">{c.sub ?? "Answer"}</p>
+                <p className="mt-0.5 text-base font-semibold">{c.title}</p>
+                {c.stats && c.stats.length > 0 && (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {c.stats.map((x) => <div key={x.label} className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">{x.label}</p><p className="text-sm font-bold tabular-nums">{x.value}</p></div>)}
+                  </div>
+                )}
+                {c.rows && c.rows.length > 0 && (
+                  <ul className="mt-2.5 divide-y divide-border/50 text-[12px]">
+                    {c.rows.map((r, i) => <li key={i} className="flex items-start justify-between gap-3 py-1.5"><span className="font-medium">{r.a}</span><span className="text-right text-muted-foreground">{r.b}{r.c ? <><br />{r.c}</> : null}</span></li>)}
+                  </ul>
+                )}
+                {c.link && <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => navigate({ to: c.link!.to as any, search: c.link!.search as any })}>{c.link.label}</Button></div>}
+              </Card>
+            );
+          }
+          if (b.kind === "dym") {
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-sm font-semibold">Do you mean…?</p>
+                <p className="text-[12px] text-muted-foreground">I could not be sure what you meant. Tap one:</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {b.options.map((o) => <button key={o} type="button" onClick={() => run(o)} className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{o}</button>)}
                 </div>
               </Card>
             );
