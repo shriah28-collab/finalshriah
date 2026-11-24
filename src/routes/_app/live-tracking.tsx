@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Pause, Play } from "lucide-react";
+import { ArrowLeft, BarChart3, ChevronDown, Locate, Map as MapIcon, Maximize2, Pause, Play, Radio, X } from "lucide-react";
+import { useBackClose } from "@/hooks/use-back-close";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { analyze, fmtDur, fmtTime, pointKmh, type Pt } from "@/lib/track-utils";
@@ -22,7 +23,7 @@ type Row = { id: string; name: string; user_id: string };
 type Track = { user_id: string; tracking_enabled: boolean; last_lat: number | null; last_lng: number | null; last_at: string | null; last_speed: number | null };
 type Tab = "live" | "play" | "report" | "maps";
 
-const TABS: { k: Tab; label: string }[] = [{ k: "live", label: "Live Now" }, { k: "play", label: "Route Play" }, { k: "report", label: "Travel Report" }, { k: "maps", label: "Maps" }];
+const TABS: { k: Tab; label: string; Icon: any }[] = [{ k: "live", label: "Live Now", Icon: Radio }, { k: "play", label: "Route Play", Icon: Play }, { k: "report", label: "Travel Report", Icon: BarChart3 }, { k: "maps", label: "Maps", Icon: MapIcon }];
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 const dayOf = (t: string) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 const ONLINE_MS = 3 * 60_000;
@@ -135,6 +136,9 @@ function LiveTrackingPage() {
   const markers = useRef<any[]>([]);
   const playMarker = useRef<any>(null);
   const [mver, setMver] = useState(0);
+  const [full, setFull] = useState(false);
+  useBackClose(full, (o) => { if (!o) setFull(false); });
+  useEffect(() => { if (!full) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setFull(false); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [full]);
   const fitKey = useRef("");
   const fitBox = useRef<any>(null);
   const userMoved = useRef(false);
@@ -256,41 +260,85 @@ function LiveTrackingPage() {
   const selEmp = emps.find((e) => e.user_id === sel);
   const curKmh = cur ? pointKmh(route, Math.min(Math.floor(idx), route.length - 1)) : null;
 
+  const selTrack = sel ? tmap.get(sel) : undefined;
+  const selOnline = !!selTrack?.tracking_enabled && !!selTrack.last_at && nowMs - new Date(selTrack.last_at).getTime() < ONLINE_MS;
+  const selKmh = selTrack?.last_speed != null ? selTrack.last_speed * 3.6 : null;
+  const selStatus = !selTrack?.tracking_enabled ? "Tracking off" : selOnline ? `${selKmh != null && selKmh > 3 ? "Moving" : "Stopped"}${selKmh != null ? ` · ${Math.round(selKmh)} km/h` : ""} · ${fmtTime(selTrack.last_at!)}` : `Offline · ${ago(selTrack.last_at)}`;
+  const recenter = () => { const m = mapRef.current; if (!m || !fitBox.current) return; userMoved.current = false; m.resize(); m.fitBounds(fitBox.current, { padding: 50, maxZoom: 16, duration: 300 }); };
+  const periodLabel = week ? "7 days" : date;
+  const iconBtn = "grid h-9 w-9 place-items-center rounded-xl bg-white text-slate-700 shadow-md active:scale-95";
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-2">
       <div className="flex items-center gap-2.5">
         <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="Back" onClick={() => nav({ to: "/employees" })}><ArrowLeft className="h-4 w-4" /></Button>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold leading-none">Live Tracking</h1>
-          <p className="mt-1 text-[11px] text-muted-foreground">{online} online · {tracked} tracked</p>
+          <p className="mt-1 text-[11px] font-semibold text-green-600">● {online} online · {tracked} tracked</p>
         </div>
-        <span className="rounded-full bg-green-500/15 px-2.5 py-1 text-[11px] font-bold text-green-600">● LIVE</span>
       </div>
 
       <Select value={sel ?? undefined} onValueChange={setSel}>
-        <SelectTrigger className="h-11 rounded-xl" aria-label="Select person"><SelectValue placeholder="Select person" /></SelectTrigger>
+        <SelectTrigger className="h-auto w-full rounded-2xl bg-card px-3 py-2 [&>svg]:hidden" aria-label="Select person">
+          <span className="flex w-full items-center gap-3 text-left">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-violet-600 text-sm font-extrabold text-white">{(selEmp?.name ?? "?").slice(0, 1).toUpperCase()}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold">{selEmp ? `${selEmp.name}${selEmp.user_id === me?.id ? " (You)" : ""}` : "Select person"}</span>
+              <span className="block truncate text-[11px] font-normal text-muted-foreground">{selEmp ? selStatus : "Choose who to track"}</span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </span>
+        </SelectTrigger>
         <SelectContent>
           {emps.map((e) => <SelectItem key={e.user_id} value={e.user_id}>{e.name}{e.user_id === me?.id ? " (You)" : ""}{tmap.get(e.user_id)?.tracking_enabled ? "" : " (off)"}</SelectItem>)}
         </SelectContent>
       </Select>
 
-      <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1">
-        {TABS.map((t) => (
-          <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={cn("rounded-xl px-1 py-2.5 text-[11px] font-bold leading-tight", tab === t.k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground")}>{t.label}</button>
+      <div role="tablist" className="grid grid-cols-4 gap-0.5 rounded-2xl border bg-card p-1">
+        {TABS.map(({ k, label, Icon }) => (
+          <button key={k} role="tab" aria-selected={tab === k} aria-label={label} onClick={() => setTab(k)} className={cn("flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10.5px] font-bold leading-tight", tab === k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground")}>
+            <Icon className="h-4 w-4" />{({ live: "Live", play: "Play", report: "Report", maps: "Maps" } as Record<Tab, string>)[k]}
+          </button>
         ))}
       </div>
 
-      {/* One fixed-size map shared by every tab, so switching tabs can never resize or shift it. */}
-      <div ref={box} className="h-[320px] w-full shrink-0 overflow-hidden rounded-2xl border" />
+      {/* One map shared by every tab. Same size on all tabs; the fullscreen option only changes this wrapper. */}
+      <div className={cn(full ? "fixed inset-0 z-[60] bg-background" : "relative h-[320px] w-full shrink-0 overflow-hidden rounded-3xl border shadow-md")}>
+        <div ref={box} className="absolute inset-0" />
+        {full ? (
+          <>
+            <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center gap-2" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+              <div className="pointer-events-auto min-w-0 flex-1 rounded-2xl bg-white px-3 py-2 text-slate-800 shadow-md">
+                <b className="text-[13px]">{selEmp?.name ?? "Live"}</b> <span className="text-[11px] text-slate-500">· {TABS.find((t) => t.k === tab)?.label}{tab !== "live" ? ` · ${periodLabel}` : ""}</span>
+              </div>
+              <button className={cn(iconBtn, "pointer-events-auto")} aria-label="Exit full screen" onClick={() => setFull(false)}><X className="h-4 w-4" /></button>
+            </div>
+            <div className="pointer-events-none absolute bottom-4 left-3 right-3 flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-xs text-slate-800 shadow-lg" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+              {tab === "live" ? (<><Stat l="Online" v={String(online)} /><Stat l="Tracked" v={String(tracked)} /></>) : (<>
+                <Stat l="Distance" v={`${report.distanceKm.toFixed(1)} km`} /><Stat l="Stops" v={String(report.stops.length)} />
+                <Stat l="Start" v={route[0] ? fmtTime(route[0].recorded_at) : "—"} /><Stat l={tab === "play" && cur ? "Now" : "End"} v={tab === "play" && cur ? fmtTime(cur.recorded_at) : route.length ? fmtTime(route[route.length - 1].recorded_at) : "—"} />
+              </>)}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="absolute left-2.5 top-2.5 flex flex-col gap-2">
+              <button className={iconBtn} aria-label="Full screen" onClick={() => setFull(true)}><Maximize2 className="h-4 w-4" /></button>
+              <button className={iconBtn} aria-label="Recenter" onClick={recenter}><Locate className="h-4 w-4" /></button>
+            </div>
+            {tab !== "live" && <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-xl bg-white/95 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 shadow"><span className="text-green-600">●</span> Start <span className="text-amber-500">●</span> Stop <span className="text-blue-600">●</span> Now</div>}
+          </>
+        )}
+        {full && <button className={cn(iconBtn, "absolute bottom-24 left-3")} aria-label="Recenter" onClick={recenter}><Locate className="h-4 w-4" /></button>}
+      </div>
 
       {tab !== "live" && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" className="h-8 rounded-full" variant={week ? "outline" : "default"} onClick={() => setWeek(false)}>Day</Button>
-          <Button size="sm" className="h-8 rounded-full" variant={week ? "default" : "outline"} onClick={() => setWeek(true)}>7 days</Button>
+          <Button size="sm" className="h-8 rounded-full px-4" variant={week ? "outline" : "default"} onClick={() => setWeek(false)}>Day</Button>
+          <Button size="sm" className="h-8 rounded-full px-4" variant={week ? "default" : "outline"} onClick={() => setWeek(true)}>7 days</Button>
           <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} className="h-8 w-auto rounded-full" aria-label={week ? "Last day of range" : "Day"} />
         </div>
       )}
-
 
       {tab === "live" && (
         <div className="space-y-2">
@@ -380,4 +428,8 @@ function TimelineRow({ color, title, time, note, last }: { color: string; title:
       <b className="text-sm">{time}</b>
     </div>
   );
+}
+
+function Stat({ l, v }: { l: string; v: string }) {
+  return <div><div className="text-[10px] text-slate-500">{l}</div><b>{v}</b></div>;
 }
