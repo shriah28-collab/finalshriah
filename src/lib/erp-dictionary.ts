@@ -29,6 +29,10 @@ const COMMANDS = [
   "top","highest","lowest","why","how","when","what","total","this","last","next",
   "today","yesterday","week","month","year","given","received","income","money",
   "position","difference","stability","health","score","payment","payments",
+  "who","store","admin","owes","owe","me","wholesale","delivery","deliveries","stock","price","prices","customer","customers",
+  "receivable","dashboard","profit","best","selling","product","products","out","low","page","of","invoice","invoices","vat",
+  "balance","statement","outstanding","remaining","pending","list","by","from","to","and","the","my","all","shop","shops",
+  "value","worth","money","amount","how","much","many","did","does","do","collect","collected","sell","sells","sold","items","item","which","most","count","number","name","details","hand","in","on","at","with","revenue","turnover","earn","earned","owe","rpt","seller","sellers","selling","bought","buy","took","out","add","pay","paid","give","gave","cashier","cashiers","entry","entries",
 ];
 
 const TIME_GLUE = ["today","yesterday","week","month","year","weekend"];
@@ -51,6 +55,10 @@ const TYPO_FIX: Record<string, string> = {
   rport: "report", reort: "report", reprt: "report",
   setings: "settings", setting: "settings",
   comapre: "compare", comp: "compare",
+  delivry: "delivery", delivary: "delivery", deliveri: "delivery", delevery: "delivery", delivry: "delivery", deliverys: "deliveries",
+  wholsale: "wholesale", wholesal: "wholesale", holesale: "wholesale", hoslesale: "wholesale", wholesle: "wholesale", whlesale: "wholesale", wholeseal: "wholesale",
+  rpt: "report", dam: "price", dom: "price", stok: "stock", stck: "stock", stcok: "stock",
+  recievable: "receivable", receiveable: "receivable", custmer: "customer", cutomer: "customer", costumer: "customer",
   // Bengali / Arabic-ish phonetic short forms
   almeray: "almarai", almerai: "almarai", almeraie: "almarai",
 };
@@ -172,6 +180,7 @@ function splitGlued(tok: string): string[] {
 export function normalizeQuery(raw: string): string {
   if (!raw) return "";
   let s = bnToEn(raw.toString());
+  s = s.replace(/\bhole\s+sale\b/gi, "wholesale").replace(/\bwhole\s+sale\b/gi, "wholesale");
 
   // 1. Insert spaces between digit↔letter boundaries: "20may" → "20 may"
   s = s.replace(/(\d)([a-zA-Z])/g, "$1 $2").replace(/([a-zA-Z])(\d)/g, "$1 $2");

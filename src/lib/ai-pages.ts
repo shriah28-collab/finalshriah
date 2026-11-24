@@ -28,6 +28,11 @@ export const AI_PAGES: AiPage[] = [
   { id: "daily-report", label: "Daily Report", to: "/daily-report", keywords: "report today day" },
   { id: "wholesale", label: "Wholesale", to: "/store-admin", keywords: "store admin warehouse stock customers invoice pos" },
   { id: "wholesale-expenses", label: "Wholesale › Expenses", to: "/store-admin/expenses", keywords: "wholesale expense w expense" },
+  { id: "store-admin", label: "Store Admin", to: "/store-admin", keywords: "wholesale warehouse admin" },
+  { id: "wholesale-dashboard", label: "Wholesale Dashboard", to: "/store-admin", keywords: "wholesale store overview" },
+  { id: "wholesale-returns", label: "Wholesale Returns", to: "/sales-return", keywords: "wholesale return refund credit note" },
+  { id: "wholesale-profit", label: "Wholesale Profit", to: "/profit-summary", keywords: "wholesale profit loss margin" },
+  { id: "warehouse-ledger", label: "Warehouse Ledger", to: "/reports", keywords: "warehouse ledger supplier payments purchases" },
   { id: "reports", label: "Reports", to: "/reports", keywords: "report analysis" },
   { id: "sales-return", label: "Sales Return", to: "/sales-return", keywords: "return refund" },
   { id: "wallet", label: "Wallet", to: "/my-expenses", keywords: "my expenses employee wallet" },
@@ -86,11 +91,12 @@ export function exactPage(q: string): AiPage | null {
   const qt = queryTokens(q);
   if (!qt.length || qt.length > 5) return null;
   if (/\d/.test(q)) return null;
-  const set = new Set(qt);
+  const st = (w: string) => w.replace(/(?<=..)s$/, "");
+  const set = new Set(qt.map(st));
   let best: AiPage | null = null;
   let bestLen = 99;
   for (const p of AI_PAGES) {
-    const lw = [...new Set(words(p.label))];
+    const lw = [...new Set(words(p.label).map(st))];
     const same = lw.length === set.size && lw.every((w) => set.has(w));
     // "settings backup" also equals "Settings › Backup"; "backup" alone should still go there (unique label word)
     if (same && lw.length < bestLen) { best = p; bestLen = lw.length; }

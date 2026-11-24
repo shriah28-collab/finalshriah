@@ -46,6 +46,7 @@ export const METRIC_LABEL: Record<ErpMetric, string> = {
 
 const METRIC_PHRASES: Array<[RegExp, ErpMetric]> = [
   [/\btotal\s*sale(s)?\b/, "total_sale"],
+  [/\bcash\b.*\b(sell|sells|sold|collect|collected)\b|\b(sell|sold|collect|collected)\b.*\bcash\b/, "cash_sale"],
   [/\btotal\s*purchase(s)?\b/, "total_purchase"],
   [/\bcash\s*sale\b/, "cash_sale"],
   [/\bpos\s*sale\b/, "pos_sale"],
@@ -53,7 +54,7 @@ const METRIC_PHRASES: Array<[RegExp, ErpMetric]> = [
   [/\bcredit\s*sale\b/, "credit_sale"],
   [/\bcash\s*buy\b/, "cash_buy"],
   [/\bcredit\s*buy\b/, "credit_buy"],
-  [/\bdue\s*payment\b|\bdue\b/, "due_payment"],
+  [/\bdue\s*payments?\b|\bsupplier\s*payments?\b|\bdue\b/, "due_payment"],
   [/\bemployee\s*given\b|\bgiven\s*employee\b|\bsalary\s*given\b/, "employee_given"],
   [/\bemployee\s*received\b|\breceived\s*employee\b|\bsalary\s*received\b/, "employee_received"],
   [/\bemployee\s*payment\b|\bemployee\b/, "employee_given"],
@@ -66,10 +67,10 @@ const METRIC_PHRASES: Array<[RegExp, ErpMetric]> = [
   [/\bexpense(s)?\b/, "expense"],
   [/\bwithdraw(al)?\b/, "withdraw"],
   [/\bpurchase(s)?\b/, "total_purchase"],
-  [/\bsale(s)?\b/, "total_sale"],
+  [/\bsale(s)?\b|\bsell(s|ing)?\b|\bsold\b|\brevenue\b|\bturnover\b|\bearn(ed|s)?\b/, "total_sale"],
 ];
 
-const REPORT_RE = /\ball\s*shop\s*report\b|\bfull\s*report\b|\bcompany\s*summary\b|\ball\s*shops\s*summary\b|\bcompany\s*report\b|\breport\b|\bsummary\b/;
+const REPORT_RE = /\ball\s*shop\s*report\b|\bfull\s*report\b|\bcompany\s*summary\b|\ball\s*shops\s*summary\b|\bcompany\s*report\b|\breport\b|\bsummary\b|\bprofit\b|\bbalance\b|\bcash\s*in\s*hand\b|\brpt\b/;
 
 
 const DEFAULT_CASHIERS = ["Anwer", "Imran", "Sajib", "Saiful"];

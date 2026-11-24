@@ -16,7 +16,7 @@ const db = supabase as any;
 const num = (v: any) => Number(v) || 0;
 const fmt = (n: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n);
 const sar = (n: number) => `SAR ${fmt(n)}`;
-const FILLER = /\b(total|today|yesterday|this|last|month|week|year|show|me|the|of|my|all|how|much|many|what|is|are|in|for|a|an|please|stock|price|prices|lowest|cheapest|cheap|rate|list|wholesale|expense|expenses|sale|sales|statement|due|balance|supplier|suppliers|document|documents|doc|docs|employee|employees|vault|find|search|details|info|কত|আছে|দাম|স্টক|বাকি)\b/gi;
+const FILLER = /\b(total|today|yesterday|this|last|month|week|year|show|me|the|of|my|all|how|much|many|what|is|are|in|for|a|an|please|stock|price|prices|lowest|cheapest|cheap|rate|list|wholesale|expense|expenses|sale|sales|statement|due|balance|supplier|suppliers|document|documents|doc|docs|employee|employees|vault|find|search|details|info|customer|customers|money|receivable|receivables|who|owe|owes|with|outstanding|remaining|best|top|selling|sold|products|product|items|sellers|seller|dam|কত|আছে|দাম|স্টক|বাকি)\b/gi;
 const subject = (t: string) => t.replace(FILLER, " ").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
 const has = (t: string, re: RegExp) => re.test(t.toLowerCase());
 
@@ -200,18 +200,87 @@ export async function answerWholesale(text: string, b: Bounds): Promise<AnswerCa
   return null;
 }
 
+/* ---------- Wholesale: who owes money / best sellers ---------- */
+export async function answerReceivables(): Promise<AnswerCard | null> {
+  const cust = await loadAll("pos_customers", "id,name", (q) => q.eq("is_deleted", false).eq("is_active", true), 300);
+  const rows = await Promise.all(cust.map(async (c) => {
+    const { data } = await supabase.rpc("pos_customer_balance", { _customer_id: c.id });
+    const r: any = Array.isArray(data) ? data[0] : data;
+    return { name: c.name as string, due: num(r?.current_due) };
+  }));
+  const owing = rows.filter((r) => r.due > 0.005).sort((a, b) => b.due - a.due);
+  const total = owing.reduce((s, r) => s + r.due, 0);
+  return {
+    title: "Customers who owe money", sub: "Wholesale · current due, biggest first",
+    stats: [{ label: "Total receivable", value: sar(total) }, { label: "Customers", value: String(owing.length) }],
+    rows: owing.slice(0, 12).map((r) => ({ a: r.name, b: sar(r.due) })),
+    link: { label: "Open Wholesale", to: "/store-admin" },
+  };
+}
+
+export async function answerTopProducts(b: Bounds): Promise<AnswerCard | null> {
+  let q = db.from("shop_sales").select("items,txn_date,status").eq("is_deleted", false).neq("status", "cancelled").limit(20000);
+  if (b.from) q = q.gte("txn_date", b.from);
+  if (b.to) q = q.lte("txn_date", b.to);
+  const { data } = await q;
+  const m = new Map<string, { qty: number; amt: number }>();
+  for (const sale of (data ?? []) as any[]) {
+    for (const it of (Array.isArray(sale.items) ? sale.items : []) as any[]) {
+      const name = String(it.name ?? "").trim();
+      if (!name) continue;
+      const chargeable = Math.max(0, num(it.qty) - num(it.free_qty));
+      const e = m.get(name) ?? { qty: 0, amt: 0 };
+      e.qty += num(it.qty); e.amt += chargeable * num(it.price); m.set(name, e);
+    }
+  }
+  const list = [...m.entries()].sort((a, c) => c[1].amt - a[1].amt);
+  return {
+    title: "Best selling products", sub: `Wholesale · ${b.from ?? "start"} → ${b.to ?? "today"} · by sale value`,
+    stats: [{ label: "Products sold", value: String(list.length) }],
+    rows: list.slice(0, 10).map(([k, v]) => ({ a: k, b: sar(v.amt), c: `${fmt(v.qty)} units` })),
+    link: { label: "Open Wholesale", to: "/store-admin" },
+  };
+}
+
 /* ---------- Router ---------- */
 /** Keyword routes (run BEFORE the shop ERP flow). */
-export async function routeKeyword(text: string, b: Bounds): Promise<AnswerCard | null> {
+export type KeywordRoute = "wh-expense" | "wh-sale" | "top" | "recv" | "stock" | "price" | "vault" | "supplier" | "party" | "employee" | null;
+
+/** Pure: which keyword answer a question belongs to (tested offline). */
+export function keywordRoute(text: string): KeywordRoute {
   const t = text.toLowerCase();
-  if (/\bwholesale\b/.test(t) && /(expense|sale)/.test(t)) return answerWholesale(t, b);
-  if (/\b(stock|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return answerStock(text);
-  if (/\b(lowest|cheapest|cheap|price|prices|rate|দাম)\b/.test(t)) return answerPrice(text);
-  if (/\b(document|documents|docs?|vault|licen[cs]e|expiring|expired|expiry)\b/.test(t)) return answerVault(text);
-  if (/\b(supplier|suppliers|vat|invoice|invoices|purchase tax)\b/.test(t)) return answerSupplier(text, b);
-  if (/\b(statement|outstanding|baki|due|বাকি|পাওনা)\b/.test(t)) return answerParty(text);
-  if (/\b(salary|iqama|mobile|phone)\b/.test(t)) return answerEmployee(text);
+  const noWh = t.replace(/\bwholesale\b/g, " ");
+  if (/\bwholesale\b/.test(t)) {
+    if (/\bexpenses?\b/.test(noWh)) return "wh-expense";
+    if (/\b(sales?|sold|turnover)\b/.test(noWh)) return "wh-sale";
+    if (/\b(best|top)\b.*\b(selling|sold|products?|items?)\b|\bbest\s*sellers?\b/.test(noWh)) return "top";
+    if (/\b(customers?|due|baki|statement|receivable|outstanding|owes?)\b/.test(noWh) && !subject(noWh)) return "recv";
+  }
+  if (/\b(best|top)\b.*\b(selling|sold)\b|\bbest\s*sellers?\b/.test(t)) return "top";
+  if (/\b(receivable|receivables|who\s+owes?|owe\s+money|customers?\s+who\s+owes?|customers?\s+(with\s+)?(due|baki|outstanding|balance)|total\s+(due|baki))\b/.test(t) && !subject(t)) return "recv";
+  if (/\b(stock|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
+  if (/\b(lowest|cheapest|cheap|price|prices|rate|dam|দাম)\b/.test(t)) return "price";
+  if (/\b(document|documents|docs?|vault|licen[cs]e|expiring|expired|expiry)\b/.test(t)) return "vault";
+  if (/\b(supplier|suppliers|vat|invoice|invoices|purchase tax)\b/.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
+  if (/\b(statement|outstanding|baki|due|বাকি|পাওনা)\b/.test(t) && !/\bdue\s*payments?\b/.test(t)) return !subject(t) ? "recv" : "party";
+  if (/\b(salary|iqama|mobile|phone)\b/.test(t)) return "employee";
   return null;
+}
+
+export async function routeKeyword(text: string, b: Bounds): Promise<AnswerCard | null> {
+  switch (keywordRoute(text)) {
+    case "wh-expense": return answerWholesale("expense", b);
+    case "wh-sale": return answerWholesale("sale", b);
+    case "top": return answerTopProducts(b);
+    case "recv": return answerReceivables();
+    case "stock": return answerStock(text);
+    case "price": return answerPrice(text);
+    case "vault": return answerVault(text);
+    case "supplier": return answerSupplier(text, b);
+    case "party": return answerParty(text);
+    case "employee": return answerEmployee(text);
+    default: return null;
+  }
 }
 
 /** Last chance: the typed words look like a name of something in the app. */

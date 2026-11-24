@@ -2,9 +2,11 @@
 export type GuideSection = { page: string; to: string; examples: string[] };
 
 export const AI_GUIDE: GuideSection[] = [
-  { page: "Shop", to: "/shop", examples: ["Today Azzouz Total Sale", "Yesterday Nujum Expense", "Last Month Azzouz Purchase", "Today Azzouz Delivery", "Azzouz 1000", "Today Imran Expense 100 SAR Note Fuel", "Compare this month vs last month"] },
+  { page: "Shop", to: "/shop", examples: ["Today Azzouz Total Sale", "Today Azzouz Cash Sale", "Yesterday Nujum Expense", "Last Month Azzouz Purchase", "This week Azzouz Withdraw", "Azzouz plus minus today", "Imran cash sale today", "How much did Azzouz sell today", "Today Azzouz Delivery", "Azzouz 1000", "Today Imran Expense 100 SAR Note Fuel", "Compare Azzouz vs Nujum", "Compare this month vs last month", "Azzouz sale on 20 may"] },
+  { page: "Shop in Bengali / Arabic", to: "/shop", examples: ["আজ azzouz এর বিক্রি কত", "গতকাল nujum খরচ", "আজকের ডেলিভারি", "مبيعات عزوز اليوم", "مصروفات نجوم أمس", "توصيل اليوم"] },
   { page: "Amount search (all pages)", to: "/summary", examples: ["7000", "1500", "Azzouz 5000"] },
-  { page: "Wholesale", to: "/store-admin", examples: ["Total Stock", "Pepsi stock", "Wholesale expense this month", "Wholesale sale today", "Khaled Dua statement"] },
+  { page: "Wholesale", to: "/store-admin", examples: ["Total Stock", "Pepsi stock", "Out of stock", "Wholesale sale this month", "Wholesale expense this month", "Khaled Dua statement", "Who owes me", "Total receivable", "Best selling products this month", "Supplier payment this month", "Warehouse purchase", "Wholesale Returns"] },
+  { page: "Wholesale in Bengali / Arabic", to: "/store-admin", examples: ["আজকের হোলসেল বিক্রি", "হোলসেল খরচ এই মাস", "স্টক আছে পেপসি", "কার কাছে বাকি আছে", "مبيعات الجملة اليوم", "ديون العملاء", "المخزون"] },
   { page: "Daily Report", to: "/daily-report", examples: ["Today Azzouz Report", "Yesterday Nujum Report"] },
   { page: "Purchase Tax Management", to: "/purchase-tax", examples: ["Supplier VAT this month", "Purchase tax invoices this month", "Supplier outstanding due"] },
   { page: "Company Vault", to: "/company-vault", examples: ["Ruqsa", "Documents expiring", "baladiya"] },

@@ -10,6 +10,8 @@ const PHRASES: Array<[string, string]> = [
   ["এই সপ্তাহ", "this week"], ["এই সপ্তাহে", "this week"], ["গত সপ্তাহ", "last week"], ["গত সপ্তাহে", "last week"],
   ["ক্যাশ সেল", "cash sale"], ["নগদ বিক্রি", "cash sale"], ["মোট বিক্রি", "total sale"], ["মোট বিক্রয়", "total sale"],
   ["মোট কেনা", "total purchase"], ["মোট ক্রয়", "total purchase"],
+  ["هذا الشهر", "this month"], ["الشهر الماضي", "last month"], ["هذا الأسبوع", "this week"], ["الشهر الماضى", "last month"],
+  ["إجمالي المبيعات", "total sale"], ["اجمالي المبيعات", "total sale"], ["مبيعات نقدية", "cash sale"], ["بيع نقدي", "cash sale"],
 ];
 const WORDS: Record<string, string> = {
   "আজ": "today", "আজকে": "today", "আজকের": "today", "গতকাল": "yesterday", "কাল": "yesterday",
@@ -18,14 +20,17 @@ const WORDS: Record<string, string> = {
   "খরচ": "expense", "ব্যয়": "expense", "এক্সপেন্স": "expense",
   "উত্তোলন": "withdraw", "উইথড্র": "withdraw",
   "বেতন": "salary", "কর্মী": "employee", "কর্মচারী": "employee", "স্টাফ": "employee",
-  "গুদাম": "warehouse", "ওয়্যারহাউস": "warehouse", "হোলসেল": "warehouse",
+  "গুদাম": "warehouse", "ওয়্যারহাউস": "warehouse", "হোলসেল": "wholesale", "পাইকারি": "wholesale",
+  "ডেলিভারি": "delivery", "স্টক": "stock", "দাম": "price", "কত": "", "কাস্টমার": "customer", "গ্রাহক": "customer", "ব্যালেন্স": "balance", "মোট": "total", "পাওনা": "due", "পেপসি": "pepsi", "ইমরান": "imran", "আনোয়ার": "anwer", "সাইফুল": "saiful", "সাজিব": "sajib", "আজ্জুজ": "azzouz", "আযযুজ": "azzouz", "আজুজ": "azzouz", "আজ্জুজের": "azzouz", "নুজুম": "nujum", "খালেদ": "khaled", "আকলাস": "aklas", "করেছে": "", "করেছি": "", "করল": "", "প্রোডাক্ট": "product", "পণ্য": "product",
+  "مبيعات": "sale", "بيع": "sale", "المبيعات": "sale", "مصروفات": "expense", "مصاريف": "expense", "مصروف": "expense", "مخزون": "stock", "المخزون": "stock", "تقرير": "report", "ملخص": "summary",
+  "اليوم": "today", "امس": "yesterday", "أمس": "yesterday", "الجملة": "wholesale", "جملة": "wholesale", "ديون": "due", "دين": "due", "عملاء": "customer", "العملاء": "customer", "عميل": "customer", "مشتريات": "purchase", "المشتريات": "purchase", "شراء": "purchase", "سحب": "withdraw", "مسحوبات": "withdraw", "نقد": "cash", "نقدي": "cash", "كاش": "cash", "بنك": "bank", "شبكة": "pos", "توصيل": "delivery", "عزوز": "azzouz", "نجوم": "nujum", "خالد": "khaled", "سعر": "price", "اسعار": "price", "أسعار": "price", "موظف": "employee", "موظفين": "employee", "راتب": "salary", "رواتب": "salary", "مورد": "supplier", "موردين": "supplier", "ضريبة": "vat", "فاتورة": "invoice", "فواتير": "invoice", "مستند": "document", "مستندات": "document", "كم": "", "إجمالي": "total", "اجمالي": "total", "مقارنة": "compare", "افتح": "open", "المستودع": "warehouse", "مستودع": "warehouse",
   "নগদ": "cash", "ক্যাশ": "cash", "ব্যাংক": "bank", "ব্যাঙ্ক": "bank", "পস": "pos", "কার্ড": "pos",
   "বাকি": "due", "বকেয়া": "due", "ধার": "credit", "রিপোর্ট": "report", "হিসাব": "report", "সারাংশ": "summary",
   "তুলনা": "compare", "খুলো": "open", "খুলুন": "open",
   "জানুয়ারি": "jan", "ফেব্রুয়ারি": "feb", "মার্চ": "mar", "এপ্রিল": "apr", "মে": "may", "জুন": "jun",
   "জুলাই": "jul", "আগস্ট": "aug", "সেপ্টেম্বর": "sep", "অক্টোবর": "oct", "নভেম্বর": "nov", "ডিসেম্বর": "dec",
 };
-const hasBengali = (s: string) => /[ঀ-৿]/.test(s);
+const hasBengali = (s: string) => /[ঀ-৿؀-ۿ]/.test(s);
 
 export function bnToEn(input: string): string {
   if (!input || !hasBengali(input)) return input;
@@ -35,6 +40,6 @@ export function bnToEn(input: string): string {
     if (!tok.trim()) return tok;
     const core = tok.replace(/[.,;:!?]+$/g, "");
     const tail = tok.slice(core.length);
-    return (WORDS[core] ?? core) + tail;
+    return (WORDS[core] ?? (core.startsWith("ال") ? WORDS[core.slice(2)] : undefined) ?? core) + tail;
   }).join("");
 }
