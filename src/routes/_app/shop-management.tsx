@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FeatureHint } from "@/components/feature-hint";
+import { DeliveryMenManager } from "@/components/shop-delivery";
 import { ShopFormDialog, LogoImage } from "@/components/shop-management/shop-form-dialog";
 import { ShopCashiers } from "@/components/shop-management/shop-cashiers";
 import {
@@ -205,6 +206,7 @@ function ShopManagementPage() {
 
               <div className="space-y-4 text-sm">
                 <ShopCashiers shopId={viewing.id} shopName={shopDisplayName(viewing)} />
+                {isAdmin && <DeliveryMenManager shopId={viewing.id} />}
                 <DetailGroup title="Identity">
                   <DetailRow label="English Name" value={viewing.name_en} />
                   <DetailRow label="Arabic Name" value={viewing.name_ar} rtl />

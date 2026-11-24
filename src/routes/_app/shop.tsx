@@ -1,4 +1,6 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
+import { DeliveryPanel, DeliveryRows, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
+import { Bike } from "lucide-react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
@@ -232,6 +234,11 @@ function ShopPage() {
   const { workingDate } = useWorkingDate();
   const today = workingDate;
   const [kind, setKind] = useState<EntryKind>("sale");
+  // Delivery tab (separate record — never part of any total)
+  const [delivery, setDelivery] = useState(false);
+  const [dlvCounts, setDlvCounts] = useState<Record<string, string>>({});
+  const [dlvAmount, setDlvAmount] = useState("");
+  const [editingDlv, setEditingDlv] = useState<DeliveryRow | null>(null);
   const [date, setDate] = useState(today);
   const [shopId, setShopId] = useState<string>("");
   const [cashierId, setCashierId] = useState<string>("");
@@ -335,6 +342,7 @@ function ShopPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shopId, kind, editing, access.rbaActive, access.canShop]);
   const simpleMode = isSimpleShop(currentShop);
+  const canDelivery = !!shopId && (isAdmin || (["sale", "expense", "purchase", "withdraw"] as const).some((k) => canKind(k, shopId)));
   // Force kind into the simple-shop allowed set whenever the user switches shop
   useEffect(() => {
     if (simpleMode && kind !== "sale" && kind !== "expense") setKind("sale");
@@ -348,6 +356,7 @@ function ShopPage() {
 
   const resetForm = (keepShop = true) => {
     setEditing(null);
+    setDelivery(false); setDlvCounts({}); setDlvAmount(""); setEditingDlv(null);
     setKind("sale");
     setDate(today);
     if (!keepShop) setShopId("");
@@ -539,10 +548,53 @@ function ShopPage() {
     } catch (e) { /* noop */ }
   };
 
+  const dlvLegacy: DeliveryLine[] = editingDlv?.lines ?? [];
+  const saveDelivery = async () => {
+    const men = (qc.getQueryData<any[]>(["shop_delivery_men", shopId]) ?? []) as { id: string; name: string }[];
+    const names = new Map<string, string>([...men.map((m) => [m.id, m.name] as [string, string]), ...dlvLegacy.map((l) => [l.man_id, l.name] as [string, string])]);
+    const lines = Object.entries(dlvCounts)
+      .map(([man_id, c]) => ({ man_id, name: names.get(man_id) ?? "", count: Number(c) || 0 }))
+      .filter((l) => l.count > 0 && l.name);
+    const total_count = lines.reduce((s, l) => s + l.count, 0);
+    if (total_count <= 0) return toast.error("Enter delivery count for at least one delivery man");
+    setBusy(true);
+    const payload = { shop_id: shopId, entry_date: date, lines, total_count, total_amount: Number(dlvAmount) || 0, updated_at: new Date().toISOString() };
+    const { error } = editingDlv
+      ? await (supabase as any).from("shop_deliveries").update(payload).eq("id", editingDlv.id)
+      : await (supabase as any).from("shop_deliveries").insert({ ...payload, created_by: user!.id });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(editingDlv ? "Delivery updated" : "Delivery saved");
+    qc.invalidateQueries({ queryKey: ["shop_deliveries"] });
+    resetForm(true);
+    setFormOpen(false);
+  };
+  const deleteDelivery = async () => {
+    if (!editingDlv) return;
+    if (!(await confirm({ title: "Delete this delivery entry?", description: "This cannot be undone. No other totals are affected.", confirmText: "Delete", icon: "recycle", tone: "warning" }))) return;
+    const { error } = await (supabase as any).from("shop_deliveries").delete().eq("id", editingDlv.id);
+    if (error) return toast.error(error.message);
+    toast.success("Delivery deleted");
+    qc.invalidateQueries({ queryKey: ["shop_deliveries"] });
+    resetForm(true);
+    setFormOpen(false);
+  };
+  const openDelivery = (r: DeliveryRow) => {
+    setEditing(null);
+    setEditingDlv(r);
+    setDelivery(true);
+    setShopId(r.shop_id);
+    setDate(r.entry_date);
+    setDlvCounts(Object.fromEntries((r.lines ?? []).map((l) => [l.man_id, String(l.count)])));
+    setDlvAmount(r.total_amount ? String(r.total_amount) : "");
+    setFormOpen(true);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return toast.error("Not signed in");
     if (!shopId) return toast.error("Select a shop");
+    if (delivery) return saveDelivery();
     if (!editing && !canKind(kind, shopId)) return showActionError(new Error("Permission denied: you are not allowed to create this entry for this shop"));
 
     if (kind === "sale" && num(pos) + num(cashSale) + num(bankSale) + num(creditSale) <= 0)
@@ -1207,6 +1259,9 @@ function ShopPage() {
             </div>
           </div>
         </div>
+        {activeFilters.length === 0 && (
+          <DeliveryRows shopFilter={shopFilter} from={dateRangeBounds.from} to={dateRangeBounds.to} shopNames={shopNamesById} onOpen={openDelivery} />
+        )}
         {filteredEntries.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">No entries for this filter.</p>
         ) : (
@@ -1327,7 +1382,7 @@ function ShopPage() {
       {/* Entry form bottom sheet */}
       <Sheet
         open={formOpen}
-        onOpenChange={(o) => { if (!o && editing) resetForm(true); setFormOpen(o); }}
+        onOpenChange={(o) => { if (!o && (editing || editingDlv || delivery)) resetForm(true); setFormOpen(o); }}
       >
         <SheetContent
           side="bottom"
@@ -1338,7 +1393,7 @@ function ShopPage() {
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold tracking-tight">
-                  {editing ? "Edit Entry" : "New Entry"}
+                  {editing || editingDlv ? "Edit Entry" : "New Entry"}
                 </h2>
                 <p className="truncate text-[11px] text-muted-foreground">
                   {currentShop?.name ?? "Select a shop"}
@@ -1368,19 +1423,22 @@ function ShopPage() {
 
           {/* Tabs */}
           {simpleMode ? (
-            <div className="grid grid-cols-2 gap-2">
-              <KindTab active={kind === "sale"} onClick={() => setKind("sale")} icon={Banknote} label="Cash In" />
-              {canKind("expense", shopId) && <KindTab active={kind === "expense"} onClick={() => setKind("expense")} icon={FileText} label="Expense" />}
+            <div className="grid grid-flow-col auto-cols-fr gap-2">
+              <KindTab active={!delivery && kind === "sale"} onClick={() => { setDelivery(false); setKind("sale"); }} icon={Banknote} label="Cash In" />
+              {canKind("expense", shopId) && <KindTab active={!delivery && kind === "expense"} onClick={() => { setDelivery(false); setKind("expense"); }} icon={FileText} label="Expense" />}
+              {canDelivery && !editing && <KindTab active={delivery} onClick={() => setDelivery(true)} icon={Bike} label="Delivery" />}
             </div>
           ) : (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(0,1fr))] grid-flow-col gap-2">
-              {canKind("sale", shopId) && <KindTab active={kind === "sale"} onClick={() => setKind("sale")} icon={ShoppingCart} label="Sale" />}
-              {canKind("purchase", shopId) && <KindTab active={kind === "purchase"} onClick={() => setKind("purchase")} icon={Package} label="Purchase" />}
-              {canKind("expense", shopId) && <KindTab active={kind === "expense"} onClick={() => setKind("expense")} icon={FileText} label="Expense" />}
-              {canKind("withdraw", shopId) && <KindTab active={kind === "withdraw"} onClick={() => setKind("withdraw")} icon={Banknote} label="Withdraw" />}
+              {canKind("sale", shopId) && <KindTab active={!delivery && kind === "sale"} onClick={() => { setDelivery(false); setKind("sale"); }} icon={ShoppingCart} label="Sale" />}
+              {canKind("purchase", shopId) && <KindTab active={!delivery && kind === "purchase"} onClick={() => { setDelivery(false); setKind("purchase"); }} icon={Package} label="Purchase" />}
+              {canKind("expense", shopId) && <KindTab active={!delivery && kind === "expense"} onClick={() => { setDelivery(false); setKind("expense"); }} icon={FileText} label="Expense" />}
+              {canKind("withdraw", shopId) && <KindTab active={!delivery && kind === "withdraw"} onClick={() => { setDelivery(false); setKind("withdraw"); }} icon={Banknote} label="Withdraw" />}
+              {canDelivery && !editing && <KindTab active={delivery} onClick={() => setDelivery(true)} icon={Bike} label="Delivery" />}
             </div>
           )}
 
+          <div className={delivery ? "hidden" : "space-y-4"}>
           {kind === "sale" && simpleMode && (
             <AmountField label="Cash In" value={cashSale} onChange={setCashSale} big />
           )}
@@ -1493,6 +1551,17 @@ function ShopPage() {
               )}
             </div>
           )}
+          </div>
+          {delivery && (
+            <DeliveryPanel
+              shopId={shopId}
+              counts={dlvCounts} setCounts={setDlvCounts}
+              amount={dlvAmount} setAmount={setDlvAmount}
+              legacyLines={dlvLegacy}
+              isAdmin={isAdmin}
+              onDelete={editingDlv ? deleteDelivery : undefined}
+            />
+          )}
 
             </div>
 
@@ -1505,13 +1574,13 @@ function ShopPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => { if (editing) resetForm(true); setFormOpen(false); }}
+                  onClick={() => { if (editing || editingDlv || delivery) resetForm(true); setFormOpen(false); }}
                 >
                   Cancel
                 </Button>
                 <Button type="submit" disabled={busy} className="h-11 flex-1">
                   <Save className="mr-1 h-4 w-4" />
-                  {busy ? "Saving…" : editing ? "Save changes" : "Save entry"}
+                  {busy ? "Saving…" : delivery ? (editingDlv ? "Save delivery changes" : "Save delivery") : editing ? "Save changes" : "Save entry"}
                 </Button>
               </div>
             </div>
