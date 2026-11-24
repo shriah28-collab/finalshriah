@@ -965,3 +965,15 @@ html[data-ui="v2"] main h1 + p, html[data-ui="v2"] main h1 + div[class*="text-mu
   html[data-ui="v2"] main h1:not([class*="leading-none"]) { margin: 0 !important; }
   html[data-ui="v2"] .emp-toolbar { grid-template-columns: minmax(0,1fr) auto auto auto; }
 }
+
+
+/* Phones and tablets: 16px fields stop iOS/Android from zooming the page on focus, and a scroll margin keeps
+   the focused field clear of sticky headers/footers without the page jumping. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+input, textarea, select { scroll-margin-block: 96px; }

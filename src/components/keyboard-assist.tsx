@@ -14,15 +14,23 @@ export function KeyboardAssist() {
     const reveal = () => {
       const el = document.activeElement as HTMLElement | null;
       if (!el || !el.matches?.(EDITABLE)) return;
-      try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { /* old browser */ }
+      // Only move the page when the field is really hidden (under the keyboard or off-screen).
+      // Always scrolling to the centre made the screen jump every time you tapped the next field.
+      const vp = window.visualViewport;
+      const top = vp?.offsetTop ?? 0;
+      const height = vp?.height ?? window.innerHeight;
+      const r = el.getBoundingClientRect();
+      const margin = 16;
+      if (r.top >= top + margin && r.bottom <= top + height - margin) return;
+      try { el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" }); } catch { /* old browser */ }
     };
     const later = (ms: number) => { clearTimeout(t); t = setTimeout(reveal, ms); };
     const onFocus = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.matches?.(EDITABLE)) later(350); // wait for the keyboard animation
+      if (el?.matches?.(EDITABLE)) later(300); // wait for the keyboard animation
     };
     const vv = window.visualViewport;
-    const onResize = () => later(120);
+    const onResize = () => later(250);
     document.addEventListener("focusin", onFocus);
     vv?.addEventListener("resize", onResize);
     return () => {
