@@ -155,6 +155,39 @@ function simplerQueries(q: string): string[] {
   return [...new Set(list.map((x) => x.trim()).filter((x) => x.length >= 3))];
 }
 
+
+// Paid/free-tier image search APIs: stable and not blocked like scraping. Used first when a key is set in Cloudflare.
+//  SERPER_API_KEY  -> Google Images (serper.dev)      BRAVE_API_KEY -> Brave Search images
+async function serperSearch(query: string, limit: number): Promise<Suggestion[]> {
+  const key = process.env.SERPER_API_KEY;
+  if (!key) throw new Error("no SERPER_API_KEY");
+  const res = await fetch("https://google.serper.dev/images", {
+    method: "POST",
+    headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ q: query, num: Math.min(30, limit * 4), gl: "sa", hl: "en" }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`serper http ${res.status}`);
+  const j: any = await res.json().catch(() => null);
+  return ((j?.images ?? []) as any[])
+    .filter((r) => r?.imageUrl && /^https?:\/\//.test(r.imageUrl) && (Number(r.imageWidth) || 400) >= 300 && (Number(r.imageHeight) || 400) >= 300)
+    .map((r) => ({ thumbnail: String(r.thumbnailUrl || r.imageUrl), image: String(r.imageUrl), title: String(r.title ?? ""), source: "Google", width: r.imageWidth, height: r.imageHeight }));
+}
+
+async function braveSearch(query: string, limit: number): Promise<Suggestion[]> {
+  const key = process.env.BRAVE_API_KEY;
+  if (!key) throw new Error("no BRAVE_API_KEY");
+  const res = await fetch(`https://api.search.brave.com/res/v1/images/search?q=${encodeURIComponent(query)}&count=${Math.min(50, limit * 4)}&safesearch=strict`, {
+    headers: { "X-Subscription-Token": key, Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`brave http ${res.status}`);
+  const j: any = await res.json().catch(() => null);
+  return ((j?.results ?? []) as any[])
+    .filter((r) => r?.properties?.url && /^https?:\/\//.test(r.properties.url))
+    .map((r) => ({ thumbnail: String(r.thumbnail?.src || r.properties.url), image: String(r.properties.url), title: String(r.title ?? ""), source: "Brave", width: r.properties?.width, height: r.properties?.height }));
+}
+
 type SearchInput = { name?: string; barcode?: string; brand?: string; itemCode?: string; query?: string; limit: number };
 
 async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]; report: string }> {
@@ -178,6 +211,17 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
     const track = (name: string, job: Promise<Suggestion[]>) =>
       job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 160)}`); return [] as Suggestion[]; });
     const searchText = input.query?.trim() || [input.brand, input.name].filter(Boolean).join(" ").trim() || input.itemCode?.trim() || input.barcode?.trim() || "";
+
+    // 0) Search APIs (if a key is set): best quality and reliable.
+    if (searchText) {
+      const q0 = `${simplerQueries(searchText)[0]} product white background`;
+      for (const [name, fn] of [["google", serperSearch], ["brave", braveSearch]] as const) {
+        if (out.length >= Math.min(4, input.limit)) break;
+        if (name === "google" && !process.env.SERPER_API_KEY) continue;
+        if (name === "brave" && !process.env.BRAVE_API_KEY) continue;
+        add((await track(name, fn(q0, input.limit))).filter((x) => relevant(searchText, `${x.title} ${x.source} ${x.image}`)));
+      }
+    }
 
     // 1) Bing: clean, large product photos (best look for the website). Open Food Facts is no longer used.
     //    One request at a time (many parallel requests make Bing throttle us and return random pictures).
