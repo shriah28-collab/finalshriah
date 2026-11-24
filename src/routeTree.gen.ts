@@ -19,6 +19,7 @@ import { Route as StoreRouteImport } from './routes/store'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
 import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
+import { Route as AppAiCenterRouteImport } from './routes/_app/ai-center'
 import { Route as AppBackupCenterRouteImport } from './routes/_app/backup-center'
 import { Route as AppBannerAdsRouteImport } from './routes/_app/banner-ads'
 import { Route as AppBusinessExportRouteImport } from './routes/_app/business-export'
@@ -153,6 +154,11 @@ const AppActivityRoute = AppActivityRouteImport.update({
 const AppAiInsightsRoute = AppAiInsightsRouteImport.update({
   id: '/ai-insights',
   path: '/ai-insights',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAiCenterRoute = AppAiCenterRouteImport.update({
+  id: '/ai-center',
+  path: '/ai-center',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBackupCenterRoute = AppBackupCenterRouteImport.update({
@@ -622,6 +628,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
   '/ai-insights': typeof AppAiInsightsRoute
+  '/ai-center': typeof AppAiCenterRoute
   '/backup-center': typeof AppBackupCenterRoute
   '/banner-ads': typeof AppBannerAdsRoute
   '/business-export': typeof AppBusinessExportRoute
@@ -719,6 +726,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
   '/ai-insights': typeof AppAiInsightsRoute
+  '/ai-center': typeof AppAiCenterRoute
   '/backup-center': typeof AppBackupCenterRoute
   '/banner-ads': typeof AppBannerAdsRoute
   '/business-export': typeof AppBusinessExportRoute
@@ -815,6 +823,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/ai-insights': typeof AppAiInsightsRoute
+  '/_app/ai-center': typeof AppAiCenterRoute
   '/_app/backup-center': typeof AppBackupCenterRoute
   '/_app/banner-ads': typeof AppBannerAdsRoute
   '/_app/business-export': typeof AppBusinessExportRoute
@@ -914,6 +923,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/activity'
     | '/ai-insights'
+    | '/ai-center'
     | '/backup-center'
     | '/banner-ads'
     | '/business-export'
@@ -1011,6 +1021,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/activity'
     | '/ai-insights'
+    | '/ai-center'
     | '/backup-center'
     | '/banner-ads'
     | '/business-export'
@@ -1106,6 +1117,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/_app/activity'
     | '/_app/ai-insights'
+    | '/_app/ai-center'
     | '/_app/backup-center'
     | '/_app/banner-ads'
     | '/_app/business-export'
@@ -1283,6 +1295,13 @@ declare module '@tanstack/react-router' {
       path: '/ai-insights'
       fullPath: '/ai-insights'
       preLoaderRoute: typeof AppAiInsightsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ai-center': {
+      id: '/_app/ai-center'
+      path: '/ai-center'
+      fullPath: '/ai-center'
+      preLoaderRoute: typeof AppAiCenterRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/backup-center': {
@@ -2012,6 +2031,7 @@ const AppSalesmanManagementRouteWithChildren =
 interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
   AppAiInsightsRoute: typeof AppAiInsightsRoute
+  AppAiCenterRoute: typeof AppAiCenterRoute
   AppBackupCenterRoute: typeof AppBackupCenterRoute
   AppBannerAdsRoute: typeof AppBannerAdsRoute
   AppBusinessExportRoute: typeof AppBusinessExportRoute
@@ -2057,6 +2077,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppActivityRoute: AppActivityRoute,
   AppAiInsightsRoute: AppAiInsightsRoute,
+  AppAiCenterRoute: AppAiCenterRoute,
   AppBackupCenterRoute: AppBackupCenterRoute,
   AppBannerAdsRoute: AppBannerAdsRoute,
   AppBusinessExportRoute: AppBusinessExportRoute,

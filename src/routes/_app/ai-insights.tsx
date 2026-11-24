@@ -37,6 +37,7 @@ import { AI_PAGES, exactPage, suggestPages } from "@/lib/ai-pages";
 import { aiInterpretCommand } from "@/lib/ai.functions";
 import { routeKeyword, routeEntity, didYouMean, type AnswerCard } from "@/lib/ai-answers";
 import { AiEntryCard } from "@/components/ai-entry-card";
+import { pushRecent } from "@/lib/ai-recent";
 import { AiUsagePanel } from "@/components/ai-usage-panel";
 import { AiAnalysisCard } from "@/components/ai-analysis-card";
 import { VoiceMicButton, VoiceStatusPill } from "@/components/voice-mic-button";
@@ -237,6 +238,7 @@ function AiInsightsPage() {
   async function run(rawQ: string) {
     const original = applyAliases(rawQ.trim(), aiNotes);
     if (!original) return;
+    pushRecent(rawQ.trim());
 
     // ERP dictionary pass: insert missing spaces ("20mayazzouzsale"),
     // fix typos ("azzoz"→"azzouz", "wdraw"→"withdraw"), expand "20may"→"20 may".
@@ -744,6 +746,14 @@ function AiInsightsPage() {
               <h1 className="font-display text-base font-bold leading-none">Ask AI</h1>
             </div>
           </div>
+          <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => navigate({ to: "/ai-center" })}
+            className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15"
+          >
+            <History className="h-3 w-3" />
+            AI Center
+          </button>
           <button
             onClick={() => setFiltersOpen((v) => !v)}
              className="flex items-center gap-1 rounded-full border border-border/60 bg-background px-2.5 py-1 text-[10px] font-medium text-foreground/70 hover:bg-muted"
@@ -751,6 +761,7 @@ function AiInsightsPage() {
             <Calendar className="h-3 w-3" />
             {QUICK_RANGES.find((r) => r.id === quick)?.label ?? "Range"}
           </button>
+          </div>
         </div>
 
         <form
