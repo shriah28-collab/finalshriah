@@ -63,11 +63,26 @@ export const AI_PAGES: AiPage[] = [
   ...SETTINGS.map(([key, label, kw]): AiPage => ({ id: `settings-${key}`, label: `Settings › ${label}`, to: "/settings", search: { section: key }, keywords: `settings ${kw}` })),
 ];
 
-const FILLER = new Set(["open", "go", "to", "show", "page", "goto", "take", "me", "the", "my", "of", "in", "on", "খুল", "যাও"]);
+import { bnToEn } from "./bn-normalize";
+import { lev, soundKey } from "./ai-fuzzy";
+
+const FILLER = new Set(["open", "go", "to", "show", "page", "goto", "take", "me", "the", "my", "of", "in", "on", "খুল", "যাও",
+  "please", "pls", "plz", "i", "want", "need", "view", "see", "visit", "launch", "navigate", "let", "us", "can", "you", "kholo", "khol", "kor", "koro", "dekhao",
+  "খোল", "খোলো", "খুলো", "খুলুন", "চালু", "কর", "করো", "দেখাও", "দেখান", "যান", "চাই", "আমি", "افتح", "اذهب", "الى", "إلى", "اعرض", "ابغى", "أريد"]);
+// Whole-phrase shortcuts that are not the page's label words.
+const PHRASE_ALIAS: Array<[string, string]> = [
+  ["day report", "daily-report"], ["day closing", "daily-closing"], ["month closing", "monthly-closing"],
+  ["stock take", "stock-count"], ["inventory count", "stock-count"], ["inventory", "stock-count"], ["finishing stock", "low-stock"], ["reorder", "low-stock"],
+  ["profit loss", "profit-summary"], ["activity log", "activity"], ["wholesale admin", "store-admin"], ["warehouse admin", "store-admin"],
+  ["staff", "employees"], ["employee", "employees"], ["sale return", "sales-return"], ["salesreturn", "sales-return"], ["dailyreport", "daily-report"], ["dailyclosing", "daily-closing"],
+  ["monthlyclosing", "monthly-closing"], ["lowstock", "low-stock"], ["profitsummary", "profit-summary"], ["storeadmin", "store-admin"], ["pricecompare", "price-compare"],
+  ["daily rpt", "daily-report"], ["daily rport", "daily-report"], ["daily close", "daily-closing"], ["monthly close", "monthly-closing"], ["month close", "monthly-closing"], ["employe", "employees"], ["staf", "employees"], ["emplyee", "employees"], ["employes", "employees"], ["stafs", "employees"],
+  ["backup settings", "settings-backup"], ["theme settings", "settings-appearance"], ["language settings", "settings-general"], ["theme", "settings-appearance"],
+];
 const words = (s: string) => s.toLowerCase().replace(/[›>\/&,]+/g, " ").split(/[^a-z0-9ঀ-৿؀-ۿ]+/).filter(Boolean);
 
 function queryTokens(q: string): string[] {
-  return words(q).filter((t) => !FILLER.has(t));
+  return words(bnToEn(q)).filter((t) => !FILLER.has(t));
 }
 
 /** Pages whose words start with every typed word. Best matches first. */
@@ -102,6 +117,20 @@ export function exactPage(q: string): AiPage | null {
     if (same && lw.length < bestLen) { best = p; bestLen = lw.length; }
   }
   if (best) return best;
+  const joined = qt.join(" ");
+  const al = PHRASE_ALIAS.find(([k]) => k === joined);
+  if (al) { const hit = AI_PAGES.find((p) => p.id === al[1]); if (hit) return hit; }
+  // Typos: every typed word is close to a label word and every label word is covered.
+  const closeWord = (w: string, c: string) => w === c || (w.length >= 4 && c.length >= 4 && w[0] === c[0] && (lev(w, c) <= Math.max(1, Math.floor(Math.min(w.length, c.length) / 4)) || (w.length >= 5 && soundKey(w) === soundKey(c))));
+  if (qt.some((t) => t.length >= 4)) {
+    let fz: AiPage | null = null; let fzLen = 99;
+    for (const p of AI_PAGES) {
+      const lw = [...new Set(words(p.label))];
+      if (lw.length !== qt.length || p.id === "wholesale-expenses") continue; // "wholesale expense" is the expense card, not the page
+      if (qt.every((t) => lw.some((w) => closeWord(t, w))) && lw.every((w) => qt.some((t) => closeWord(t, w))) && lw.length < fzLen) { fz = p; fzLen = lw.length; }
+    }
+    if (fz) return fz;
+  }
   // Single word that only one page's label starts with (e.g. "backup", "vault")
   if (qt.length === 1) {
     const hits = AI_PAGES.filter((p) => words(p.label).some((w) => w === qt[0]));

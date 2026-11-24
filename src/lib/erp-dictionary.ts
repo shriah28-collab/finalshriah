@@ -38,7 +38,7 @@ const COMMANDS = [
 // Common supplier / brand / product words that must never be spell-corrected into another word.
 const PROTECTED_NAMES = [
   "bin","nadec","savola","sadafco","jarir","indomie","lipton","basmati","tide","pepsi","cola","coca","almarai","nadec","danone","nestle","maggi","dettol","persil","ariel","fairy","rice","sugar","flour","oil","milk","tea","juice","water","tuna","tissue","noodles",
-  "expensive","offer","deal","deals","tax","vat","zatca","ledger","company","companies","gross","net","paid","unpaid","verify","verified","reject","rejected","entries","entry","audit","history","tex","brand","category","barcode","offer","offers","market","record","records","export","excel","pdf","share","whatsapp","cheap","cheapest","before","after","settings",
+  "vault","document","documents","docs","expiry","expiring","expired","license","licence","iqama","passport","inventory","count","activity","theme","reorder","finishing","staff","employees","backup","recycle","expensive","offer","deal","deals","tax","vat","zatca","ledger","company","companies","gross","net","paid","unpaid","verify","verified","reject","rejected","entries","entry","audit","history","tex","brand","category","barcode","offer","offers","market","record","records","export","excel","pdf","share","whatsapp","cheap","cheapest","before","after","settings",
 ];
 
 const TIME_GLUE = ["today","yesterday","week","month","year","weekend"];

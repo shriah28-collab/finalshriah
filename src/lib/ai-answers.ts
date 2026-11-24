@@ -279,7 +279,7 @@ export function keywordRoute(text: string): KeywordRoute {
   }
   if (/\b(best|top)\b.*\b(selling|sold)\b|\bbest\s*sellers?\b/.test(t)) return "top";
   if (/\b(receivable|receivables|who\s+owes?|owe\s+money|customers?\s+who\s+owes?|customers?\s+(with\s+)?(due|baki|outstanding|balance)|total\s+(due|baki))\b/.test(t) && !subject(t)) return "recv";
-  if (/\b(stock|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
+  if (/\b(stock|inventory|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
   const taxy = /\b(vat|tax|zatca|gross|invoices?|purchase\s*tax|verif\w*|rejected|before\s*tax|after\s*tax|audit|(cash|bank)\s*paid|cash\s*remaining)\b/;
   if (taxy.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
   if (/\b(lowest|cheapest|cheap|price|prices|rate|dam|দাম|offers?|deals?|expensive)\b/.test(t)) return "price";
