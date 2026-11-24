@@ -30,6 +30,7 @@ export const AI_PAGES: AiPage[] = [
   { id: "wholesale-expenses", label: "Wholesale › Expenses", to: "/store-admin/expenses", keywords: "wholesale expense w expense" },
   { id: "store-admin", label: "Store Admin", to: "/store-admin", keywords: "wholesale warehouse admin" },
   { id: "wholesale-dashboard", label: "Wholesale Dashboard", to: "/store-admin", keywords: "wholesale store overview" },
+  { id: "wholesale-return", label: "Wholesale Return", to: "/sales-return", keywords: "wholesale return refund credit note" },
   { id: "wholesale-returns", label: "Wholesale Returns", to: "/sales-return", keywords: "wholesale return refund credit note" },
   { id: "wholesale-profit", label: "Wholesale Profit", to: "/profit-summary", keywords: "wholesale profit loss margin" },
   { id: "warehouse-ledger", label: "Warehouse Ledger", to: "/reports", keywords: "warehouse ledger supplier payments purchases" },
@@ -91,12 +92,11 @@ export function exactPage(q: string): AiPage | null {
   const qt = queryTokens(q);
   if (!qt.length || qt.length > 5) return null;
   if (/\d/.test(q)) return null;
-  const st = (w: string) => w.replace(/(?<=..)s$/, "");
-  const set = new Set(qt.map(st));
+  const set = new Set(qt);
   let best: AiPage | null = null;
   let bestLen = 99;
   for (const p of AI_PAGES) {
-    const lw = [...new Set(words(p.label).map(st))];
+    const lw = [...new Set(words(p.label))];
     const same = lw.length === set.size && lw.every((w) => set.has(w));
     // "settings backup" also equals "Settings › Backup"; "backup" alone should still go there (unique label word)
     if (same && lw.length < bestLen) { best = p; bestLen = lw.length; }
