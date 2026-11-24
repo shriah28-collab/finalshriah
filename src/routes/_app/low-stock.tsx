@@ -1,6 +1,6 @@
 import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, Pencil, Plus, RefreshCw, Package } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +33,8 @@ function LowStockPage() {
   const qc = useQueryClient();
   const [bucket, setBucket] = useState<Bucket>("all");
   const [search, setSearch] = useState("");
+  const PAGE = 30;
+  const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState<LowProduct | null>(null);
   const [editStock, setEditStock] = useState<string>("");
 
@@ -79,6 +81,9 @@ function LowStockPage() {
       return true;
     });
   }, [list.data, bucket, search]);
+
+  // Show 30 cards at a time: hundreds of cards (3 buttons each) made this page slow on phones.
+  useEffect(() => { setShown(PAGE); }, [bucket, search]);
 
   const save = useMutation({
     mutationFn: async ({ id, stock }: { id: string; stock: number }) => {
@@ -203,7 +208,7 @@ function LowStockPage() {
 
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {filtered.map((p) => {
+          {filtered.slice(0, shown).map((p) => {
             const t = tone(p);
             const cost = Number(p.purchase_price ?? 0) || Number(p.price ?? 0);
             const impact = Math.max(0, Number(p.stock ?? 0)) * cost;
@@ -250,6 +255,14 @@ function LowStockPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+      {filtered.length > shown && (
+        <div className="flex flex-col items-center gap-1">
+          <Button variant="outline" className="h-11 w-full max-w-xs" onClick={() => setShown((n) => n + PAGE)}>
+            Show {Math.min(PAGE, filtered.length - shown)} more
+          </Button>
+          <p className="text-[11px] text-muted-foreground">Showing {shown} of {filtered.length}</p>
         </div>
       )}
 
