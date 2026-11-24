@@ -105,6 +105,8 @@ function relevant(query: string, text: string): boolean {
   if (!tokens.length) return true;
   const hay = text.toLowerCase();
   const hits = tokens.filter((t) => hay.includes(t)).length;
+  // The first word is normally the brand: a picture that does not mention it is almost never the right product.
+  if (tokens.length >= 2 && !hay.includes(tokens[0])) return false;
   return hits >= Math.ceil(tokens.length / 2);
 }
 
@@ -178,7 +180,7 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
       const variants = simplerQueries(offQuery);
       // Web image search first (best coverage), then the food database, then open-licence photos.
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product`, input.limit))));
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, input.limit))));
+      variants.slice(0, 4).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, input.limit))));
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, input.limit))));
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.image}`)).slice(0, input.limit)))));
     }
