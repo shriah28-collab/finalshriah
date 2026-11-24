@@ -458,6 +458,11 @@ function AiInsightsPage() {
         }
       } catch { /* AI unavailable — fall through to the normal report */ }
 
+      if (sq.amount != null && !(sq.text && sq.text.trim().length >= 2)) {
+        setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: `No entry with ${SAR(sq.amount!)} or a nearby amount found ${includeClosed ? "in all history" : "in the current open month"}.${includeClosed ? "" : " Turn on “Include closed months” to search older months."}` }]);
+        return;
+      }
+
       if (erp.scope === "all" && sq.dateFrom == null && !erp.cashier && !erp.employee && !erp.party) {
         const options = await didYouMean(original, shops, cashiers, employees, parties);
         setBubbles((b) => [...b, { id: uid(), kind: "dym", query: text, options }]);
