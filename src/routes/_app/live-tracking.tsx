@@ -6,9 +6,11 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, MapPin, Navigation } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ArrowLeft, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { analyze, fmtDur, fmtTime, pointKmh, type Pt } from "@/lib/track-utils";
 
 export const Route = createFileRoute("/_app/live-tracking")({
   component: LiveTrackingPage,
@@ -17,53 +19,58 @@ export const Route = createFileRoute("/_app/live-tracking")({
 
 type Row = { id: string; name: string; user_id: string };
 type Track = { user_id: string; tracking_enabled: boolean; last_lat: number | null; last_lng: number | null; last_at: string | null; last_speed: number | null };
-type Pt = { lat: number; lng: number; recorded_at: string };
+type Tab = "live" | "play" | "report" | "maps";
 
+const TABS: { k: Tab; label: string }[] = [{ k: "live", label: "Live Now" }, { k: "play", label: "Route Play" }, { k: "report", label: "Travel Report" }, { k: "maps", label: "Maps" }];
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+const dayOf = (t: string) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 const ONLINE_MS = 3 * 60_000;
 const DAY_COLORS = ["#2563eb", "#9333ea", "#ea580c", "#0891b2", "#db2777", "#65a30d", "#ca8a04"];
+const SPEEDS = [1, 2, 4, 8];
 
-function km(pts: Pt[]) {
-  const R = 6371, r = Math.PI / 180; let d = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i];
-    const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
-    d += 2 * R * Math.asin(Math.sqrt(h));
-  }
-  return d;
-}
 function ago(t: string | null) {
   if (!t) return "never";
   const m = Math.round((Date.now() - new Date(t).getTime()) / 60000);
   if (m < 1) return "just now";
   if (m < 60) return `${m} min ago`;
-  if (m < 1440) return `${Math.floor(m / 60)} h ago`;
+  if (m < 1440) return `${Math.floor(m / 60)} h ${m % 60} min ago`;
   return new Date(t).toLocaleString();
+}
+
+function pill(text: string, bg = "#0f172a") {
+  const e = document.createElement("div");
+  e.textContent = text;
+  e.style.cssText = `background:${bg};color:#fff;font:700 10px system-ui;padding:3px 8px;border-radius:10px;white-space:nowrap;transform:translateY(-16px);box-shadow:0 1px 3px rgba(0,0,0,.4)`;
+  return e;
+}
+function dotEl(color: string, size = 14) {
+  const e = document.createElement("div");
+  e.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)`;
+  return e;
 }
 
 function LiveTrackingPage() {
   const { isAdmin } = useUserAccess();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const [tab, setTab] = useState<Tab>("live");
   const [sel, setSel] = useState<string | null>(null);
   const [date, setDate] = useState(today());
   const [week, setWeek] = useState(false);
 
   const { data: emps = [] } = useQuery({
-    queryKey: ["track_emps"],
-    enabled: isAdmin,
-    queryFn: async () => {
-      const { data } = await (supabase as any).from("employees").select("id,name,user_id").not("user_id", "is", null).eq("is_deleted", false).order("name");
-      return (data ?? []) as Row[];
-    },
+    queryKey: ["track_emps"], enabled: isAdmin,
+    queryFn: async () => ((await (supabase as any).from("employees").select("id,name,user_id").not("user_id", "is", null).eq("is_deleted", false).order("name")).data ?? []) as Row[],
   });
   const { data: tracks = [] } = useQuery({
-    queryKey: ["emp_tracking_all"],
-    enabled: isAdmin,
-    refetchInterval: 15_000,
+    queryKey: ["emp_tracking_all"], enabled: isAdmin, refetchInterval: 15_000,
     queryFn: async () => ((await (supabase as any).from("emp_tracking").select("*")).data ?? []) as Track[],
   });
   const tmap = useMemo(() => new Map(tracks.map((t) => [t.user_id, t])), [tracks]);
+
+  useEffect(() => {
+    if (!sel && emps.length) setSel((emps.find((e) => tmap.get(e.user_id)?.tracking_enabled) ?? emps[0]).user_id);
+  }, [emps, tmap, sel]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -72,29 +79,40 @@ function LiveTrackingPage() {
   }, [isAdmin, qc]);
 
   const { data: route = [] } = useQuery({
-    queryKey: ["emp_route", sel, date, week],
-    enabled: isAdmin && !!sel,
-    refetchInterval: week || date === today() ? 20_000 : false,
+    queryKey: ["emp_route", sel, date, week], enabled: isAdmin && !!sel && tab !== "live",
+    refetchInterval: tab !== "play" && (week || date === today()) ? 20_000 : false,
     queryFn: async () => {
       const day0 = new Date(`${date}T00:00:00+03:00`).getTime();
       const from = new Date(week ? day0 - 6 * 86400000 : day0).toISOString();
       const to = new Date(day0 + 86400000).toISOString();
       const all: Pt[] = [];
       for (let page = 0; page < 40; page++) {
-        const { data } = await (supabase as any).from("emp_locations").select("lat,lng,recorded_at").eq("user_id", sel).gte("recorded_at", from).lt("recorded_at", to).order("recorded_at").range(page * 1000, page * 1000 + 999);
+        const { data } = await (supabase as any).from("emp_locations").select("lat,lng,speed,recorded_at").eq("user_id", sel).gte("recorded_at", from).lt("recorded_at", to).order("recorded_at").range(page * 1000, page * 1000 + 999);
         all.push(...((data ?? []) as Pt[]));
         if (!data || data.length < 1000) break;
       }
       return all;
     },
   });
-
-  const dayOf = (t: string) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const report = useMemo(() => analyze(route), [route]);
   const days = useMemo(() => {
     const m = new Map<string, Pt[]>();
     for (const p of route) { const k = dayOf(p.recorded_at); (m.get(k) ?? m.set(k, []).get(k)!).push(p); }
     return [...m.entries()].map(([d, pts], i) => ({ d, pts, color: DAY_COLORS[i % DAY_COLORS.length] }));
   }, [route]);
+
+  // ---- playback ----
+  const [playing, setPlaying] = useState(false);
+  const [idx, setIdx] = useState(0);
+  const [factor, setFactor] = useState(1);
+  useEffect(() => { setIdx(0); setPlaying(false); }, [sel, date, week, tab]);
+  useEffect(() => {
+    if (!playing || route.length < 2) return;
+    const rate = Math.max(6, route.length / 40) * factor;
+    const t = setInterval(() => setIdx((i) => { const n = i + rate * 0.1; if (n >= route.length - 1) { setPlaying(false); return route.length - 1; } return n; }), 100);
+    return () => clearInterval(t);
+  }, [playing, factor, route.length]);
+  const cur = route[Math.min(Math.floor(idx), route.length - 1)];
 
   async function toggle(r: Row, on: boolean) {
     const { error } = await (supabase as any).from("emp_tracking").upsert({ user_id: r.user_id, tracking_enabled: on, updated_at: new Date().toISOString() });
@@ -108,6 +126,7 @@ function LiveTrackingPage() {
   const mapRef = useRef<any>(null);
   const libRef = useRef<any>(null);
   const markers = useRef<any[]>([]);
+  const playMarker = useRef<any>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -120,95 +139,215 @@ function LiveTrackingPage() {
       const lib = ml.default ?? ml;
       libRef.current = lib;
       const map = new lib.Map({
-        container: box.current,
-        center: [46.7, 24.7], zoom: 9,
+        container: box.current, center: [46.7, 24.7], zoom: 9,
         style: { version: 8, sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap" } }, layers: [{ id: "osm", type: "raster", source: "osm" }] },
       });
       map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
       map.on("load", () => {
-        map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": ["get", "color"], "line-width": 4 }, layout: { "line-cap": "round", "line-join": "round" } });
+        const empty = { type: "FeatureCollection", features: [] };
+        map.addSource("route", { type: "geojson", data: empty });
+        map.addSource("prog", { type: "geojson", data: empty });
+        map.addLayer({ id: "route-solid", type: "line", source: "route", filter: ["==", ["get", "style"], "solid"], paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.45 }, layout: { "line-cap": "round", "line-join": "round" } });
+        map.addLayer({ id: "route-dots", type: "line", source: "route", filter: ["==", ["get", "style"], "dots"], paint: { "line-color": ["get", "color"], "line-width": 4, "line-dasharray": [0.1, 2] }, layout: { "line-cap": "round", "line-join": "round" } });
+        map.addLayer({ id: "prog", type: "line", source: "prog", paint: { "line-color": "#2563eb", "line-width": 5 }, layout: { "line-cap": "round", "line-join": "round" } });
         mapRef.current = map; setReady(true);
       });
     })();
     return () => { dead = true; mapRef.current?.remove(); mapRef.current = null; setReady(false); };
   }, [isAdmin]);
 
+  useEffect(() => { if (ready) setTimeout(() => mapRef.current?.resize(), 50); }, [tab, ready]);
+
+  // static layer: markers + lines per tab
   useEffect(() => {
     const map = mapRef.current, lib = libRef.current;
     if (!ready || !map || !lib) return;
     markers.current.forEach((m) => m.remove()); markers.current = [];
-    const dot = (color: string, size = 14) => { const e = document.createElement("div"); e.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)`; return e; };
+    playMarker.current = null;
     const bounds = new lib.LngLatBounds(); let any = false;
-    const add = (lng: number, lat: number, el: HTMLElement, label: string) => { markers.current.push(new lib.Marker({ element: el }).setLngLat([lng, lat]).setPopup(new lib.Popup({ offset: 10 }).setText(label)).addTo(map)); bounds.extend([lng, lat]); any = true; };
-    const feats = sel ? days.filter((x) => x.pts.length > 1).map((x) => ({ type: "Feature", properties: { color: x.color }, geometry: { type: "LineString", coordinates: x.pts.map((p) => [p.lng, p.lat]) } })) : [];
+    const add = (lng: number, lat: number, el: HTMLElement, popup?: string) => {
+      const m = new lib.Marker({ element: el }).setLngLat([lng, lat]);
+      if (popup) m.setPopup(new lib.Popup({ offset: 12 }).setText(popup));
+      m.addTo(map); markers.current.push(m); bounds.extend([lng, lat]); any = true;
+    };
+    const feats: any[] = [];
+    if (tab === "live") {
+      for (const r of emps) {
+        const t = tmap.get(r.user_id);
+        if (!t?.tracking_enabled || t.last_lat == null || t.last_lng == null) continue;
+        const online = !!t.last_at && Date.now() - new Date(t.last_at).getTime() < ONLINE_MS;
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;flex-direction:column;align-items:center";
+        wrap.append(pill(`${r.name} · ${t.last_at ? fmtTime(t.last_at) : ""}`, online ? "#0f172a" : "#475569"), dotEl(online ? "#2563eb" : "#9ca3af", 16));
+        wrap.firstElementChild!.setAttribute("style", (wrap.firstElementChild as HTMLElement).style.cssText + ";transform:none;margin-bottom:3px");
+        add(t.last_lng, t.last_lat, wrap, `${r.name} · ${ago(t.last_at)}`);
+      }
+    } else if (tab === "play" || tab === "maps") {
+      const style = tab === "maps" ? "dots" : "solid";
+      for (const x of days) if (x.pts.length > 1) feats.push({ type: "Feature", properties: { color: tab === "play" && !week ? "#2563eb" : x.color, style }, geometry: { type: "LineString", coordinates: x.pts.map((p) => [p.lng, p.lat]) } });
+      for (const p of route) bounds.extend([p.lng, p.lat]);
+      if (route.length) any = true;
+      for (const s of report.stops) {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;flex-direction:column;align-items:center";
+        if (tab === "maps") { const pl = pill(`${fmtTime(s.start)} · ${fmtDur(s.seconds)}`); pl.style.transform = "none"; pl.style.marginBottom = "3px"; wrap.append(pl); }
+        wrap.append(dotEl("#f59e0b", 14));
+        add(s.lng, s.lat, wrap, `Stopped ${fmtDur(s.seconds)} (${fmtTime(s.start)}–${fmtTime(s.end)})`);
+      }
+      if (route.length) {
+        const a = route[0], b = route[route.length - 1];
+        add(a.lng, a.lat, dotEl("#16a34a", 16), `Start ${fmtTime(a.recorded_at)}`);
+        if (tab === "maps" && route.length > 1) add(b.lng, b.lat, dotEl("#2563eb", 18), `Now/End ${fmtTime(b.recorded_at)}`);
+        if (tab === "play") {
+          const m = new lib.Marker({ element: dotEl("#2563eb", 20) }).setLngLat([a.lng, a.lat]).addTo(map);
+          markers.current.push(m); playMarker.current = m;
+        }
+      }
+    }
     (map.getSource("route") as any)?.setData({ type: "FeatureCollection", features: feats });
-    if (sel && route.length) {
-      const a = route[0], b = route[route.length - 1];
-      add(a.lng, a.lat, dot("#16a34a"), `Start ${new Date(a.recorded_at).toLocaleTimeString()}`);
-      if (route.length > 1) add(b.lng, b.lat, dot("#dc2626"), `End ${new Date(b.recorded_at).toLocaleTimeString()}`);
-      route.forEach((p) => bounds.extend([p.lng, p.lat]));
-    }
-    for (const r of emps) {
-      const t = tmap.get(r.user_id);
-      if (!t?.tracking_enabled || t.last_lat == null || t.last_lng == null) continue;
-      if (sel && sel !== r.user_id) continue;
-      const online = t.last_at && Date.now() - new Date(t.last_at).getTime() < ONLINE_MS;
-      add(t.last_lng, t.last_lat, dot(online ? "#2563eb" : "#6b7280", 18), `${r.name} · ${ago(t.last_at)}`);
-    }
-    if (any) map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 500 });
-  }, [ready, route, days, emps, tmap, sel]);
+    (map.getSource("prog") as any)?.setData({ type: "FeatureCollection", features: [] });
+    if (any && tab !== "report") map.fitBounds(bounds, { padding: 50, maxZoom: 16, duration: 400 });
+  }, [ready, tab, route, days, report, emps, tmap, week]);
+
+  // playback layer
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || tab !== "play" || !route.length || !playMarker.current) return;
+    const i = Math.min(Math.floor(idx), route.length - 1);
+    const p = route[i];
+    playMarker.current.setLngLat([p.lng, p.lat]);
+    (map.getSource("prog") as any)?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route.slice(0, i + 1).map((q) => [q.lng, q.lat]) } });
+    if (playing && !map.getBounds().contains([p.lng, p.lat])) map.panTo([p.lng, p.lat]);
+  }, [idx, ready, tab, route, playing]);
 
   if (!isAdmin) return <div className="p-6 text-sm text-muted-foreground">Admin only.</div>;
+  const nowMs = Date.now();
+  const online = emps.filter((e) => { const t = tmap.get(e.user_id); return t?.tracking_enabled && t.last_at && nowMs - new Date(t.last_at).getTime() < ONLINE_MS; }).length;
+  const tracked = emps.filter((e) => tmap.get(e.user_id)?.tracking_enabled).length;
   const selEmp = emps.find((e) => e.user_id === sel);
+  const curKmh = cur ? pointKmh(route, Math.min(Math.floor(idx), route.length - 1)) : null;
+  const showMap = tab !== "report";
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="Back" onClick={() => nav({ to: "/employees" })}><ArrowLeft className="h-4 w-4" /></Button>
-        <h1 className="text-xl font-bold leading-none">Live Tracking</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold leading-none">Live Tracking</h1>
+          <p className="mt-1 text-[11px] text-muted-foreground">{online} online · {tracked} tracked</p>
+        </div>
+        <span className="rounded-full bg-green-500/15 px-2.5 py-1 text-[11px] font-bold text-green-600">● LIVE</span>
       </div>
 
-      <div ref={box} className="h-[42vh] min-h-[260px] w-full overflow-hidden rounded-2xl border" />
+      <Select value={sel ?? undefined} onValueChange={setSel}>
+        <SelectTrigger className="h-11 rounded-xl" aria-label="Select person"><SelectValue placeholder="Select person" /></SelectTrigger>
+        <SelectContent>
+          {emps.map((e) => <SelectItem key={e.user_id} value={e.user_id}>{e.name}{tmap.get(e.user_id)?.tracking_enabled ? "" : " (off)"}</SelectItem>)}
+        </SelectContent>
+      </Select>
 
-      {sel && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
-          <b className="mr-auto">{selEmp?.name}</b>
-          <Button size="sm" variant={week ? "outline" : "default"} onClick={() => setWeek(false)}>Day</Button>
-          <Button size="sm" variant={week ? "default" : "outline"} onClick={() => setWeek(true)}>7 days</Button>
-          <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} className="h-9 w-auto" aria-label={week ? "Last day of the 7-day range" : "Day"} />
-          <span className="text-muted-foreground">{route.length} points · {km(route).toFixed(1)} km</span>
-          <Button size="sm" variant="ghost" onClick={() => setSel(null)}>Show all</Button>
-          {week && days.length > 0 && (
-            <div className="flex w-full flex-wrap gap-2 pt-1 text-xs">
-              {days.map((x) => (
-                <span key={x.d} className="inline-flex items-center gap-1 rounded-full border px-2 py-1"><i className="h-2 w-2 rounded-full" style={{ background: x.color }} />{x.d.slice(5)} · {km(x.pts).toFixed(1)} km</span>
-              ))}
-            </div>
+      <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1">
+        {TABS.map((t) => (
+          <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} className={cn("rounded-xl px-1 py-2.5 text-[11px] font-bold leading-tight", tab === t.k ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground")}>{t.label}</button>
+        ))}
+      </div>
+
+      {tab !== "live" && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" className="h-8 rounded-full" variant={week ? "outline" : "default"} onClick={() => setWeek(false)}>Day</Button>
+          <Button size="sm" className="h-8 rounded-full" variant={week ? "default" : "outline"} onClick={() => setWeek(true)}>7 days</Button>
+          <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} className="h-8 w-auto rounded-full" aria-label={week ? "Last day of range" : "Day"} />
+        </div>
+      )}
+
+      <div ref={box} className={cn("w-full overflow-hidden rounded-2xl border", showMap ? (tab === "play" ? "h-[38vh] min-h-[240px]" : "h-[44vh] min-h-[260px]") : "hidden")} />
+
+      {tab === "live" && (
+        <div className="space-y-2">
+          {emps.length === 0 && <p className="text-sm text-muted-foreground">No employee with a login yet.</p>}
+          {emps.map((r) => {
+            const t = tmap.get(r.user_id); const on = !!t?.tracking_enabled;
+            const isOn = on && !!t?.last_at && nowMs - new Date(t.last_at).getTime() < ONLINE_MS;
+            const kmh = t?.last_speed != null ? t.last_speed * 3.6 : null;
+            return (
+              <div key={r.id} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+                <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => { setSel(r.user_id); setTab("maps"); }} aria-label={`Show map of ${r.name}`}>
+                  <span className={cn("h-3 w-3 shrink-0 rounded-full", isOn ? "bg-blue-500" : "bg-gray-400")} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{r.name}</span>
+                    <span className="block text-xs text-muted-foreground">{!on ? "Tracking off" : isOn ? (kmh != null && kmh > 3 ? "Moving" : "Stopped") : `Offline · last seen ${ago(t?.last_at ?? null)}`}</span>
+                  </span>
+                  {on && t?.last_at && <span className="text-right text-xs"><b className="block">{fmtTime(t.last_at)}</b><span className="text-muted-foreground">{kmh != null ? `${Math.round(kmh)} km/h` : "—"}</span></span>}
+                </button>
+                <Switch checked={on} onCheckedChange={(v) => toggle(r, v)} aria-label={`Track ${r.name}`} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === "play" && (
+        <div className="space-y-3 rounded-2xl border bg-card p-3.5">
+          {route.length < 2 ? <p className="text-sm text-muted-foreground">No route for this period{selEmp ? ` (${selEmp.name})` : ""}.</p> : (
+            <>
+              <div className="flex items-center gap-3">
+                <Button size="icon" className="h-12 w-12 rounded-full" aria-label={playing ? "Pause" : "Play"} onClick={() => { if (idx >= route.length - 1) setIdx(0); setPlaying((p) => !p); }}>{playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</Button>
+                <div>
+                  <p className="text-lg font-extrabold leading-tight">{cur ? fmtTime(cur.recorded_at) : "—"}{week && cur ? <span className="ml-2 text-xs font-medium text-muted-foreground">{dayOf(cur.recorded_at).slice(5)}</span> : null}</p>
+                  <p className="text-[11px] text-muted-foreground">{curKmh != null ? `${Math.round(curKmh)} km/h` : "—"} · {fmtTime(route[0].recorded_at)} → {fmtTime(route[route.length - 1].recorded_at)}</p>
+                </div>
+              </div>
+              <input type="range" min={0} max={route.length - 1} step={1} value={Math.floor(idx)} onChange={(e) => { setPlaying(false); setIdx(Number(e.target.value)); }} className="w-full accent-blue-600" aria-label="Route position" />
+              <div className="grid grid-cols-4 gap-2">
+                {SPEEDS.map((s) => <Button key={s} size="sm" variant={factor === s ? "default" : "outline"} className="rounded-lg" onClick={() => setFactor(s)}>{s}x</Button>)}
+              </div>
+              <p className="text-[11px] text-muted-foreground"><span className="text-amber-500">●</span> = stopped 1 min or more</p>
+            </>
           )}
         </div>
       )}
 
-      <div className="space-y-2">
-        {emps.length === 0 && <p className="text-sm text-muted-foreground">No employee with a login yet.</p>}
-        {emps.map((r) => {
-          const t = tmap.get(r.user_id);
-          const on = !!t?.tracking_enabled;
-          const online = on && t?.last_at && Date.now() - new Date(t.last_at).getTime() < ONLINE_MS;
-          return (
-            <div key={r.id} className={cn("flex items-center gap-3 rounded-xl border bg-card p-3", sel === r.user_id && "ring-2 ring-primary")}>
-              <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setSel(r.user_id)} aria-label={`Show route of ${r.name}`}>
-                <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", online ? "bg-blue-500/15 text-blue-600" : "bg-muted text-muted-foreground")}>{online ? <Navigation className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{r.name}</span>
-                  <span className="block text-xs text-muted-foreground">{!on ? "Tracking off" : online ? "Online now" : `Last seen ${ago(t?.last_at ?? null)}`}</span>
-                </span>
-              </button>
-              <Switch checked={on} onCheckedChange={(v) => toggle(r, v)} aria-label={`Track ${r.name}`} />
-            </div>
-          );
-        })}
-      </div>
+      {tab === "report" && (
+        route.length === 0 ? <p className="text-sm text-muted-foreground">No data for this period.</p> : (
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              ["Total Distance", report.distanceKm.toFixed(1), "km"], ["Max Speed", String(Math.round(report.maxKmh)), "km/h"],
+              ["Average Speed", String(Math.round(report.avgKmh)), "km/h"], ["Points", report.points.toLocaleString(), ""],
+              ["Moving", fmtDur(report.movingSec), ""], ["Stopped", fmtDur(report.stoppedSec), ""],
+            ].map(([l, v, u]) => (
+              <div key={l} className="rounded-xl border bg-card p-3"><p className="text-[10px] text-muted-foreground">{l}</p><p className="text-xl font-extrabold">{v}<span className="ml-1 text-[11px] font-medium">{u}</span></p></div>
+            ))}
+            {week && days.length > 0 && (
+              <div className="col-span-2 flex flex-wrap gap-2 pt-1 text-xs">
+                {days.map((x) => <span key={x.d} className="inline-flex items-center gap-1 rounded-full border px-2 py-1"><i className="h-2 w-2 rounded-full" style={{ background: x.color }} />{x.d.slice(5)} · {(analyze(x.pts).distanceKm).toFixed(1)} km</span>)}
+              </div>
+            )}
+          </div>
+        )
+      )}
+
+      {tab === "maps" && (
+        <div className="overflow-hidden rounded-2xl border bg-card">
+          {route.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No route for this period.</p> : (
+            <>
+              <TimelineRow color="#16a34a" title="Start" time={fmtTime(route[0].recorded_at)} note={week ? dayOf(route[0].recorded_at).slice(5) : ""} />
+              {report.stops.map((s, i) => <TimelineRow key={i} color="#f59e0b" title={`Stop ${i + 1}`} time={fmtTime(s.start)} note={`stopped ${fmtDur(s.seconds)}`} />)}
+              <TimelineRow color="#2563eb" title={date === today() ? "Now" : "End"} time={fmtTime(route[route.length - 1].recorded_at)} note="" last />
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TimelineRow({ color, title, time, note, last }: { color: string; title: string; time: string; note: string; last?: boolean }) {
+  return (
+    <div className={cn("flex items-center gap-3 px-3 py-2.5", !last && "border-b")}>
+      <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: color }} />
+      <b className="flex-1 text-sm">{title}</b>
+      <span className="text-xs text-muted-foreground">{note}</span>
+      <b className="text-sm">{time}</b>
     </div>
   );
 }
