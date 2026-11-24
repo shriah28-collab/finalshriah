@@ -264,6 +264,7 @@ function AiInsightsPage() {
     const label = type === "employee_given" ? "given" : type === "employee_received" ? "received" : type === "sale" ? "sale" : type;
     const noteAuto = needs ? `${who} ${label} ` : null;
     const draft: EntryDraft = { kind: "entry", type, amount: info.amount, date: info.date, shop: info.shop, party: null, employee: info.employee, note: noteAuto, noteAuto, cashier: info.cashier, cashierId: info.cashierId, shopId: info.shopId };
+    pushRecent(`${info.name} ${info.amount} ${label}`);
     setInput("");
     setBubbles((b) => [...b, { id: uid(), kind: "user", text: `${info.name} ${info.amount} · ${label}` }, { id: uid(), kind: "entry", query: info.name, draft }]);
   }
