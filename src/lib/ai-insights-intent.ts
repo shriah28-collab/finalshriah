@@ -37,6 +37,9 @@ export type EntryDraft = {
   party: string | null;
   employee: string | null;
   note: string | null;
+  cashier?: string | null;
+  cashierId?: string | null;
+  shopId?: string | null;
 };
 
 export function detectEntryIntent(

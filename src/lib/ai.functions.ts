@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { aiComplete, parseJsonLoose, AiError } from "@/lib/ai.server";
+import { aiComplete, aiFreeThenClaude, parseJsonLoose, AiError } from "@/lib/ai.server";
 
 function wrap<T>(fn: () => Promise<T>): Promise<T> {
   return fn().catch((e) => { if (e instanceof AiError) throw new Error(e.message); throw e; });
@@ -63,4 +63,30 @@ export const aiProductNames = createServerFn({ method: "POST" })
       user: data.name, maxTokens: 200, tier: "fast", feature: "Product names", userId: (context as any).userId,
     });
     return parseJsonLoose(out) as { en: string; ar: string; bn: string; category: string };
+  }));
+
+/** Understands a free-typed command the local rules could not (page to open, or an entry to add). */
+export const aiInterpretCommand = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    text: z.string().min(1).max(400),
+    pages: z.array(z.object({ id: z.string(), label: z.string() })).max(80),
+    cashiers: z.array(z.string()).max(300),
+    shops: z.array(z.string()).max(30),
+  }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const system =
+      "You read short commands typed by the owner of a retail ERP (English, Bengali or Arabic, many typos). " +
+      "Decide ONE action and answer ONLY JSON.\n" +
+      '1) Open a page: {"action":"navigate","pageId":"<id from PAGES>"}\n' +
+      '2) Add an entry: {"action":"entry","type":"expense|purchase|withdraw","amount":<number>,"cashier":"<exact name from CASHIERS>","note":"<text or empty>","date":"<YYYY-MM-DD or empty = today>"}\n' +
+      '3) Anything else (a question about data): {"action":"none"}\n' +
+      "Never invent a pageId or a cashier. If unsure use none.\n" +
+      "PAGES: " + data.pages.map((p) => `${p.id}=${p.label}`).join("; ") + "\n" +
+      "CASHIERS: " + data.cashiers.join(", ") + "\nSHOPS: " + data.shops.join(", ");
+    const r = await aiFreeThenClaude(
+      { system, user: data.text, maxTokens: 200, tier: "fast", feature: "Ask AI command", userId: (context as any).userId },
+      (t) => { try { const j = parseJsonLoose(t) as any; return ["navigate", "entry", "none"].includes(j?.action); } catch { return false; } },
+    );
+    return { result: parseJsonLoose(r.text) as any, by: r.by };
   }));

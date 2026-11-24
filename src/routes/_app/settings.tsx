@@ -27,6 +27,7 @@ import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settin
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
 export const Route = createFileRoute('/_app/settings')({
+  validateSearch: (s: Record<string, unknown>): { section?: string } => ({ section: typeof s.section === 'string' ? s.section : undefined }),
   head: () => ({ meta: [
     { title: 'Global Settings — ShRiAh ERP' }, { name: 'description', content: 'Manage application preferences, appearance, notifications, recovery and service health in ShRiAh ERP.' },
     { property: 'og:title', content: 'Global Settings — ShRiAh ERP' }, { property: 'og:description', content: 'Workspace preferences, protected data management and actual service diagnostics.' },
@@ -63,10 +64,13 @@ const TONES: Record<string, string> = {
 const SETTING_TONE: Record<string, string> = {'general': 'violet', 'appearance': 'sky', 'notifications': 'amber', 'storage': 'emerald', 'backup': 'sky', 'recycle': 'violet', 'delete': 'rose', 'audit': 'violet', 'security': 'emerald', 'offline': 'amber', 'google-sheets': 'emerald'};
 
 function SettingsPage() {
-  const [active, setActive] = useState<SettingKey>('general');
+  const search = Route.useSearch();
+  const validKeys = SETTINGS_GROUPS.flatMap(g => g.items.map(i => i.key as string));
+  const initial = (search?.section && validKeys.includes(search.section) ? search.section : 'general') as SettingKey;
+  const [active, setActive] = useState<SettingKey>(initial);
   const [query, setQuery] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [mobileDetail, setMobileDetail] = useState(false);
+  const [mobileDetail, setMobileDetail] = useState(!!(search?.section && validKeys.includes(search.section)));
   const confirm = useConfirm();
   const preferences = useGlobalPreferences();
   const account = useAuth();

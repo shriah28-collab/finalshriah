@@ -32,6 +32,9 @@ import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { z } from "zod";
+import { parseCashierEntry, findCashier, type CashierRef } from "@/lib/ai-cashier-entry";
+import { AI_PAGES, exactPage, suggestPages } from "@/lib/ai-pages";
+import { aiInterpretCommand } from "@/lib/ai.functions";
 import { AiUsagePanel } from "@/components/ai-usage-panel";
 import { AiAnalysisCard } from "@/components/ai-analysis-card";
 import { VoiceMicButton, VoiceStatusPill } from "@/components/voice-mic-button";
@@ -163,6 +166,13 @@ function AiInsightsPage() {
   );
 
   // Debounced suggestions — rank against the NORMALIZED input so typos still surface results
+  const [cashierRefs, setCashierRefs] = useState<CashierRef[]>([]);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("cashiers").select("id,name,shop_id,shops(name)").eq("is_deleted", false).limit(500);
+      setCashierRefs(((data ?? []) as any[]).map((c) => ({ id: c.id, name: c.name, shop_id: c.shop_id, shop_name: c.shops?.name ?? "" })));
+    })();
+  }, []);
   const [debouncedInput, setDebouncedInput] = useState("");
   useEffect(() => {
     const t = setTimeout(() => setDebouncedInput(input), 120);
@@ -179,6 +189,10 @@ function AiInsightsPage() {
     return Array.from(new Set([...primary, ...fallback])).slice(0, 7);
   }, [debouncedInput, pool]);
 
+  const pageSuggestions = useMemo(
+    () => suggestPages(debouncedInput, 6).filter((p) => { const k = pageKeyFromPath(p.to); return !k || access.hasPage(k); }),
+    [debouncedInput, access],
+  );
   // (suggestions + scroll effects defined above)
 
   function pickQuick(r: DateQuickRange) {
@@ -202,6 +216,30 @@ function AiInsightsPage() {
     setBubbles((b) => [...b, { id: uid(), kind: "user", text: original }]);
     if (corrected && corrected.toLowerCase() !== original.toLowerCase()) {
       toast.message("Auto-corrected", { description: `Interpreted as: ${corrected}` });
+    }
+
+    const allowedPage = (to: string) => { const k = pageKeyFromPath(to); return !k || access.hasPage(k); };
+    const goPage = (label: string, to: string, search?: Record<string, string>) => {
+      if (!allowedPage(to)) {
+        setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: `Access Restricted — you can't open ${label}.` }]);
+        return;
+      }
+      setBubbles((b) => [...b, { id: uid(), kind: "navigate", query: text, to, label }]);
+      setTimeout(() => navigate({ to: to as any, search: search as any }), 400);
+    };
+
+    const ex = exactPage(original);
+    if (ex) { goPage(ex.label, ex.to, ex.search); return; }
+
+    const ce = parseCashierEntry(original, cashierRefs);
+    if (ce) {
+      if (!ce.ok) {
+        setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: `Multiple cashiers match: ${ce.ambiguous.join(", ")}. Please write the full name.` }]);
+        return;
+      }
+      setBubbles((b) => [...b, { id: uid(), kind: "entry", query: text, draft: ce.draft }]);
+      setHistory((h) => [pushHistory({ query: text, summary: `Draft: ${ce.draft.type} ${SAR(ce.draft.amount)} · ${ce.draft.cashier}` }), ...h]);
+      return;
     }
 
     const nav = detectNavigationIntent(text);
@@ -288,6 +326,27 @@ function AiInsightsPage() {
         }
       }
 
+      // Nothing matched locally → ask the AI (free model first, Claude only if needed).
+      try {
+        const ai = await aiInterpretCommand({ data: {
+          text: original,
+          pages: AI_PAGES.filter((p) => allowedPage(p.to)).map((p) => ({ id: p.id, label: p.label })),
+          cashiers: cashierRefs.map((c) => c.name), shops,
+        } });
+        const r: any = ai.result;
+        if (r?.action === "navigate") {
+          const pg = AI_PAGES.find((p) => p.id === r.pageId);
+          if (pg) { goPage(pg.label, pg.to, pg.search); return; }
+        } else if (r?.action === "entry" && ["expense", "purchase", "withdraw"].includes(r.type) && Number(r.amount) > 0) {
+          const c = findCashier(String(r.cashier ?? ""), cashierRefs);
+          if (c && !Array.isArray(c)) {
+            const draft: EntryDraft = { kind: "entry", type: r.type, amount: Number(r.amount), date: /^\d{4}-\d{2}-\d{2}$/.test(r.date ?? "") ? r.date : null, shop: c.shop_name, party: null, employee: null, note: r.note ? String(r.note) : null, cashier: c.name, cashierId: c.id, shopId: c.shop_id };
+            setBubbles((b) => [...b, { id: uid(), kind: "entry", query: text, draft }]);
+            return;
+          }
+        }
+      } catch { /* AI unavailable — fall through to the normal report */ }
+
       const result = await runReport(erp, bounds);
       setBubbles((b) => [...b, { id: uid(), kind: "report", query: text, result }]);
       setHistory((h) => [pushHistory({ query: text, summary: `Report · ${result.scopeLabel}` }), ...h]);
@@ -306,16 +365,20 @@ function AiInsightsPage() {
       if (!userId) throw new Error("Not signed in");
       const date = draft.date ?? new Date().toISOString().slice(0, 10);
 
+      if ((draft.type === "expense" || draft.type === "withdraw" || draft.type === "purchase") && draft.cashierId && !draft.note?.trim()) {
+        toast.error("Note is required — write: ... Note Fuel");
+        return;
+      }
       if (draft.type === "expense" || draft.type === "withdraw" || draft.type === "purchase") {
-        let shopId: string | null = null;
-        if (draft.shop) {
+        let shopId: string | null = draft.shopId ?? null;
+        if (!shopId && draft.shop) {
           const { data: s } = await supabase.from("shops").select("id").ilike("name", draft.shop).limit(1);
           shopId = s?.[0]?.id ?? null;
         }
         if (shopId) {
           const payload: any = {
             txn_date: date, shop_id: shopId, entry_type: draft.type, created_by: userId,
-            notes: draft.note,
+            notes: draft.note, cashier_id: draft.cashierId ?? null,
             purchase_amount: draft.type === "purchase" ? draft.amount : 0,
             expense_amount: draft.type === "expense" ? draft.amount : 0,
             withdraw_amount: draft.type === "withdraw" ? draft.amount : 0,
@@ -381,6 +444,10 @@ function AiInsightsPage() {
   }, [search?.q]);
 
   const currentPlaceholder = ROTATING_PLACEHOLDERS[placeholderIdx];
+
+  if (!access.loading && !access.isAdmin) {
+    return <div className="p-6 text-center text-sm text-muted-foreground">Ask AI is for admins only.</div>;
+  }
 
   return (
     <div className="mobile-page-stack mx-auto max-w-3xl">
@@ -460,12 +527,25 @@ function AiInsightsPage() {
           </Button>
 
           {/* Live suggestion dropdown */}
-          {focused && autocompletes.length > 0 && (
+          {focused && (autocompletes.length > 0 || pageSuggestions.length > 0) && (
             <div className="absolute left-0 right-0 top-full z-40 mt-2 rounded-2xl border border-border/60 bg-background shadow-md animate-fade-in">
               <div className="px-3 pt-2 pb-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Smart Suggestions
               </div>
               <ul className="pb-1.5">
+                {pageSuggestions.map((p) => (
+                  <li key={`pg-${p.id}`}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); setInput(""); setBubbles((b) => [...b, { id: uid(), kind: "navigate", query: p.label, to: p.to, label: p.label }]); setTimeout(() => navigate({ to: p.to as any, search: p.search as any }), 400); }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] hover:bg-muted/70"
+                    >
+                      <Compass className="h-3 w-3 shrink-0 text-primary/70" />
+                      <span className="truncate">Go to {p.label}</span>
+                      <ArrowRight className="ml-auto h-3 w-3 text-muted-foreground" />
+                    </button>
+                  </li>
+                ))}
                 {autocompletes.map((s) => (
                   <li key={s}>
                     <button
@@ -621,10 +701,11 @@ function AiInsightsPage() {
                 <ul className="mt-2 space-y-1 text-[12px]">
                   <li className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-semibold tabular-nums">{SAR(d.amount)}</span></li>
                   <li className="flex justify-between"><span className="text-muted-foreground">Date</span><span>{d.date ?? "Today"}</span></li>
+                  {d.cashier && <li className="flex justify-between"><span className="text-muted-foreground">Cashier</span><span>{d.cashier}</span></li>}
                   {d.shop && <li className="flex justify-between"><span className="text-muted-foreground">Shop</span><span>{d.shop}</span></li>}
                   {d.party && <li className="flex justify-between"><span className="text-muted-foreground">Supplier</span><span>{d.party}</span></li>}
                   {d.employee && <li className="flex justify-between"><span className="text-muted-foreground">Employee</span><span>{d.employee}</span></li>}
-                  {d.note && <li className="flex justify-between"><span className="text-muted-foreground">Note</span><span>{d.note}</span></li>}
+                  {d.note ? <li className="flex justify-between"><span className="text-muted-foreground">Note</span><span>{d.note}</span></li> : d.cashierId ? <li className="text-[11px] font-medium text-destructive">Note missing — retype with: Note ...</li> : null}
                 </ul>
                 <div className="mt-3 flex justify-end gap-2">
                   <Button size="sm" variant="ghost" onClick={() => setBubbles((bs) => bs.filter((x) => x.id !== b.id))}>
