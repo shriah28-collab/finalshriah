@@ -180,14 +180,17 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
     const searchText = input.query?.trim() || [input.brand, input.name].filter(Boolean).join(" ").trim() || input.itemCode?.trim() || input.barcode?.trim() || "";
 
     // 1) Bing: clean, large product photos (best look for the website). Open Food Facts is no longer used.
+    //    One request at a time (many parallel requests make Bing throttle us and return random pictures).
     if (searchText) {
       const variants = simplerQueries(searchText);
-      const jobs: Promise<Suggestion[]>[] = [];
-      variants.slice(0, 2).forEach((q, i) => {
-        jobs.push(track(`bing${i + 1}`, bingSearch(q, input.limit, true, "product white background")));
-        jobs.push(track(`bingb${i + 1}`, bingSearch(q, input.limit, false, "product")));
-      });
-      for (const r of await Promise.all(jobs)) add(r);
+      const attempts: Array<[string, boolean, string]> = [[variants[0], true, "product white background"], [variants[0], false, "product"]];
+      if (variants[1]) attempts.push([variants[1], true, "product white background"]);
+      let n = 0;
+      for (const [q, clean, extra] of attempts) {
+        if (out.length >= Math.min(4, input.limit)) break;
+        n++;
+        add(await track(`bing${n}`, bingSearch(q, input.limit, clean, extra)));
+      }
     }
 
     // 2) Only if Bing gave almost nothing: other free web sources, with a name check.
