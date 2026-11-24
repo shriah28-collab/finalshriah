@@ -1,6 +1,7 @@
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { LocationPermissionGate } from "@/components/location-permission-gate";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -282,6 +283,7 @@ function AppLayout() {
     <OrderNotificationsProvider>
     <div className="min-h-screen bg-background text-foreground">
       <LocationPermissionGate />
+      <PullToRefresh />
       {/* Desktop sidebar */}
       <aside
         className={cn(
