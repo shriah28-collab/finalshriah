@@ -15,7 +15,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_app/ai-center")({ component: AiCenter });
 
 type Tab = "recent" | "guide" | "memory" | "credit";
-const TABS: Array<[Tab, string, typeof History]> = [["recent", "Recent", History], ["guide", "What to ask", BookOpen], ["memory", "Memory", Brain], ["credit", "Credit", Wallet]];
+const TABS: Array<[Tab, string, typeof History]> = [["recent", "Recent", History], ["guide", "What to ask", BookOpen], ["memory", "Teach", Brain], ["credit", "Credit", Wallet]];
 
 function AiCenter() {
   const navigate = useNavigate();
@@ -24,6 +24,8 @@ function AiCenter() {
   const [recent, setRecent] = useState<RecentQ[]>([]);
   const [notes, setNotes] = useState<Array<{ id: string; note: string }>>([]);
   const [draft, setDraft] = useState("");
+  const [scA, setScA] = useState("");
+  const [scB, setScB] = useState("");
 
   useEffect(() => { setRecent(loadRecent()); }, []);
   useEffect(() => {
@@ -42,6 +44,14 @@ function AiCenter() {
     const { data, error } = await (supabase as any).from("ai_memory").insert({ note }).select("id,note").single();
     if (error) return toast.error(error.message);
     setNotes((n) => [...n, data]); setDraft("");
+  }
+  async function addShortcut() {
+    const a = scA.trim(), b = scB.trim();
+    if (a.length < 2 || b.length < 2) return toast.error("Fill both boxes");
+    if (a.length > 40 || b.length > 40 || /=/.test(a + b)) return toast.error("Keep each box under 40 letters, without =");
+    const { data, error } = await (supabase as any).from("ai_memory").insert({ note: `${a} = ${b}` }).select("id,note").single();
+    if (error) return toast.error(error.message);
+    setNotes((n) => [...n, data]); setScA(""); setScB(""); toast.success("Shortcut saved");
   }
   async function delNote(id: string) {
     await (supabase as any).from("ai_memory").delete().eq("id", id);
@@ -96,9 +106,20 @@ function AiCenter() {
 
       {tab === "memory" && (
         <div className="space-y-2">
-          <p className="text-[11px] text-muted-foreground">Things the AI should always know. Example: “Jashim means Imran”.</p>
+          <Card className="space-y-2 p-3">
+            <p className="text-sm font-semibold">New shortcut</p>
+            <label className="block text-[11px] font-medium text-muted-foreground">When I type
+              <input value={scA} onChange={(e) => setScA(e.target.value)} placeholder="today sale" className="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground" />
+            </label>
+            <label className="block text-[11px] font-medium text-muted-foreground">It means
+              <input value={scB} onChange={(e) => setScB(e.target.value)} placeholder="Today Azzouz Total Sale" className="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground" />
+            </label>
+            <Button className="h-11 w-full" onClick={addShortcut}>Save shortcut</Button>
+            <p className="text-[11px] text-muted-foreground">Tip: tap “Wrong answer?” under any answer in Ask AI and the correction is saved here.</p>
+          </Card>
+          <p className="text-[11px] text-muted-foreground">Other things the AI should always know. Example: “Azzouz fuel is always Expense”.</p>
           <div className="flex gap-2">
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Jashim means Imran" className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm" />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Jashim means Imran" className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-base" />
             <Button onClick={addNote}>Add</Button>
           </div>
           {notes.length === 0 && <Card className="p-4 text-sm text-muted-foreground">Nothing remembered yet.</Card>}

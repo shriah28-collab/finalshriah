@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles, Send, Loader2, Compass, FileText, X, Calendar, ArrowRight, Search, History, Trash2 } from "lucide-react";
+import { Sparkles, Send, Loader2, Compass, FileText, X, Calendar, ArrowRight, Search, History, Trash2, ThumbsDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -62,7 +62,7 @@ type Bubble =
   | { id: string; kind: "delivery"; query: string; title: string; total: number; count: number; amount: number; byShop: Array<{ name: string; count: number; amount: number }>; byMan: Array<{ name: string; count: number }> }
   | { id: string; kind: "answer"; query: string; card: AnswerCard }
   | { id: string; kind: "choose"; query: string; amount: number; date: string | null; name: string; shopId: string | null; shop: string | null; cashierId: string | null; cashier: string | null; employee: string | null }
-  | { id: string; kind: "dym"; query: string; options: string[] }
+  | { id: string; kind: "dym"; query: string; options: string[]; title?: string }
   | { id: string; kind: "empty"; query: string; reason: string };
 
 const QUICK_RANGES: { id: DateQuickRange; label: string }[] = [
@@ -97,6 +97,25 @@ function applyAliases(text: string, notes: Array<{ note: string }>): string {
     out = out.replace(new RegExp(`(^|\\s)${from}(?=\\s|$)`, "gi"), `$1${m[2].trim()}`);
   }
   return out;
+}
+function typedBefore(bubbles: Array<{ id: string; kind: string; text?: string }>, id: string): string | null {
+  const i = bubbles.findIndex((x) => x.id === id);
+  for (let k = i - 1; k >= 0; k--) if (bubbles[k].kind === "user") return (bubbles[k] as any).text ?? null;
+  return null;
+}
+/** Thumbs-down under an answer: say what you meant; it is saved as a memory note and asked again. */
+function FixThis({ typed, onSave }: { typed: string; onSave: (meant: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [meant, setMeant] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) return <div className="mt-0.5 flex justify-end px-2"><button type="button" aria-label="Wrong answer? Fix it" onClick={() => setOpen(true)} className="flex min-h-9 items-center gap-1 rounded-full px-3 text-[11px] text-muted-foreground"><ThumbsDown className="h-3.5 w-3.5" />Wrong answer?</button></div>;
+  return <div className="mx-2 mt-1 rounded-xl border border-border bg-muted/40 p-2.5">
+    <p className="text-[12px] font-medium">You typed “{typed}”. What did you mean?</p>
+    <div className="mt-1.5 flex gap-2">
+      <input value={meant} onChange={(e) => setMeant(e.target.value)} placeholder="for example: Today Azzouz Sale" className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-base" />
+      <Button size="sm" className="h-10" disabled={busy || meant.trim().length < 2} onClick={async () => { setBusy(true); try { await onSave(meant.trim()); setOpen(false); setMeant(""); } finally { setBusy(false); } }}>Save</Button>
+    </div>
+  </div>;
 }
 function uid() { return Math.random().toString(36).slice(2, 9); }
 
@@ -295,6 +314,14 @@ function AiInsightsPage() {
       if (error) { setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: "Could not save to memory: " + error.message }]); return; }
       setAiNotes((n) => [...n, data]);
       setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card: { title: "Remembered", sub: "AI memory", rows: [{ a: note }] } }]);
+      return;
+    }
+    // A shop name on its own: ask what about it (a customer with the same name is offered too).
+    const shopAlone = shops.find((n) => n.toLowerCase() === original.trim().toLowerCase());
+    if (shopAlone) {
+      const options = [`Today ${shopAlone} Sale`, `Today ${shopAlone} Expense`, `${shopAlone} Report`];
+      if (parties.some((n) => n.toLowerCase() === shopAlone.toLowerCase())) options.push(`${shopAlone} statement`);
+      setBubbles((b) => [...b, { id: uid(), kind: "dym", query: text, options, title: `What do you want for ${shopAlone}?` }]);
       return;
     }
     if (/^\s*(what do you remember|ai memory|memory|ai notes|মনে আছে.*)\s*\??$/i.test(original)) {
@@ -704,8 +731,8 @@ function AiInsightsPage() {
             return (
               <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
                 {b.options.length ? (<>
-                  <p className="text-sm font-semibold">Do you mean…?</p>
-                  <p className="text-[12px] text-muted-foreground">These look close to what you typed. Tap one:</p>
+                  <p className="text-sm font-semibold">{b.title ?? "Do you mean…?"}</p>
+                  <p className="text-[12px] text-muted-foreground">{b.title ? "Tap one:" : "These look close to what you typed. Tap one:"}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {b.options.map((o) => <button key={o} type="button" onClick={() => run(o)} className="min-h-9 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[12px] font-medium text-primary">{o}</button>)}
                   </div>
@@ -1018,6 +1045,15 @@ function AiInsightsPage() {
             <div key={b.id}>
               <span className={cn("ml-2 inline-block rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider", by === "claude" ? "bg-amber-500/15 text-amber-700" : "bg-primary/10 text-primary")}>{by === "claude" ? "Claude" : "ShRiAh AI"}</span>
               {renderBubble(b)}
+              {["metric", "report", "answer", "dym", "empty", "compare", "magic", "delivery"].includes(b.kind) && <FixThis typed={typedBefore(bubbles as any, b.id) ?? ("query" in b ? b.query : "")} onSave={async (meant) => {
+                const typed = (typedBefore(bubbles as any, b.id) ?? ("query" in b ? b.query : "")).trim();
+                const note = typed.length <= 40 && meant.length <= 40 && !/[=]/.test(typed + meant) ? `${typed} = ${meant}` : `Correction: when I type "${typed}" I mean "${meant}"`;
+                const { data, error } = await (supabase as any).from("ai_memory").insert({ note }).select("id,note").single();
+                if (error) { toast.error("Could not save: " + error.message); return; }
+                setAiNotes((n) => [...n, data]);
+                toast.success("Saved. I will remember this.");
+                void run(meant);
+              }} />}
             </div>
           );
         })}
