@@ -55,6 +55,7 @@ type Bubble =
   | { id: string; kind: "navigate"; query: string; to: string; label: string }
   | { id: string; kind: "entry"; query: string; draft: EntryDraft }
   | { id: string; kind: "magic"; query: string; result: MagicSearchResult; target: number | null }
+  | { id: string; kind: "delivery"; query: string; title: string; total: number; count: number; amount: number; byShop: Array<{ name: string; count: number; amount: number }>; byMan: Array<{ name: string; count: number }> }
   | { id: string; kind: "empty"; query: string; reason: string };
 
 const QUICK_RANGES: { id: DateQuickRange; label: string }[] = [
@@ -275,6 +276,33 @@ function AiInsightsPage() {
         from: sq.dateFrom ?? from ?? null,
         to: sq.dateTo ?? to ?? null,
       };
+
+      // Delivery questions: "Today Azzouz Delivery", "Last month delivery"
+      if (/\bdeliver(y|ies)\b/i.test(text)) {
+        let q = (supabase as any).from("shop_deliveries").select("shop_id,entry_date,lines,total_count,total_amount,shops(name)").limit(2000);
+        if (bounds.from) q = q.gte("entry_date", bounds.from);
+        if (bounds.to) q = q.lte("entry_date", bounds.to);
+        if (erp.scope !== "all" && erp.scope !== "warehouse") {
+          const { data: sh } = await supabase.from("shops").select("id").ilike("name", erp.scope).limit(1);
+          if (sh?.[0]?.id) q = q.eq("shop_id", sh[0].id);
+        }
+        const { data: rows, error } = await q;
+        if (error) throw error;
+        const shopMap = new Map<string, { name: string; count: number; amount: number }>();
+        const manMap = new Map<string, number>();
+        let count = 0, amount = 0;
+        for (const r of (rows ?? []) as any[]) {
+          count += Number(r.total_count) || 0; amount += Number(r.total_amount) || 0;
+          const nm = r.shops?.name ?? "Shop";
+          const e = shopMap.get(nm) ?? { name: nm, count: 0, amount: 0 };
+          e.count += Number(r.total_count) || 0; e.amount += Number(r.total_amount) || 0; shopMap.set(nm, e);
+          for (const l of (r.lines ?? []) as any[]) manMap.set(l.name, (manMap.get(l.name) ?? 0) + (Number(l.count) || 0));
+        }
+        const title = `Delivery · ${erp.scope !== "all" && erp.scope !== "warehouse" ? erp.scope : "All shops"} · ${bounds.from ?? "start"} → ${bounds.to ?? "today"}`;
+        setBubbles((b) => [...b, { id: uid(), kind: "delivery", query: text, title, total: (rows ?? []).length, count, amount, byShop: [...shopMap.values()], byMan: [...manMap.entries()].map(([name, c]) => ({ name, count: c })).sort((a, b) => b.count - a.count) }]);
+        setHistory((h) => [pushHistory({ query: text, summary: `Delivery · ${count} orders` }), ...h]);
+        return;
+      }
 
       const cmp = detectCompareIntent(text, { shops, cashiers, employees, parties });
       if (cmp) {
@@ -721,6 +749,20 @@ function AiInsightsPage() {
                   }}>Edit</Button>
                   <Button size="sm" onClick={() => saveDraft(d)}>Save</Button>
                 </div>
+              </Card>
+            );
+          }
+          if (b.kind === "delivery") {
+            return (
+              <Card key={b.id} className="m-2 p-3.5 animate-fade-in">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary/80">{b.title}</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">Deliveries</p><p className="text-xl font-bold tabular-nums">{b.count}</p></div>
+                  <div className="rounded-xl bg-muted/50 p-2.5"><p className="text-[10px] text-muted-foreground">Amount</p><p className="text-xl font-bold tabular-nums">{SAR(b.amount)}</p></div>
+                </div>
+                {b.byShop.length > 0 && <ul className="mt-2.5 space-y-1 text-[12px]">{b.byShop.map((x) => <li key={x.name} className="flex justify-between"><span>{x.name}</span><span className="tabular-nums">{x.count} · {SAR(x.amount)}</span></li>)}</ul>}
+                {b.byMan.length > 0 && <div className="mt-2.5 border-t border-border/50 pt-2"><p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">By delivery man</p><ul className="space-y-1 text-[12px]">{b.byMan.map((x) => <li key={x.name} className="flex justify-between"><span>{x.name}</span><span className="tabular-nums">{x.count}</span></li>)}</ul></div>}
+                {b.total === 0 && <p className="mt-2 text-[12px] text-muted-foreground">No delivery entries in this period.</p>}
               </Card>
             );
           }
