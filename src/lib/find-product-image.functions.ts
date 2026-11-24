@@ -174,34 +174,35 @@ async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]
       }
     };
 
-    // Run every source at the same time; a source that is blocked or slow just returns nothing.
     const report: string[] = [];
     const track = (name: string, job: Promise<Suggestion[]>) =>
       job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 160)}`); return [] as Suggestion[]; });
-    const jobs: Promise<Suggestion[]>[] = [];
-    const barcode = input.barcode?.trim();
-    if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(track("off-barcode", offByBarcode(barcode)));
-    const offQuery = input.query?.trim() || [input.brand, input.name].filter(Boolean).join(" ").trim() || input.itemCode?.trim() || "";
-    if (offQuery) {
-      const variants = simplerQueries(offQuery);
-      // Web image search first (best coverage), then the food database, then open-licence photos.
+    const searchText = input.query?.trim() || [input.brand, input.name].filter(Boolean).join(" ").trim() || input.itemCode?.trim() || input.barcode?.trim() || "";
+
+    // 1) Bing: clean, large product photos (best look for the website). Open Food Facts is no longer used.
+    if (searchText) {
+      const variants = simplerQueries(searchText);
+      const jobs: Promise<Suggestion[]>[] = [];
       variants.slice(0, 2).forEach((q, i) => {
         jobs.push(track(`bing${i + 1}`, bingSearch(q, input.limit, true, "product white background")));
         jobs.push(track(`bingb${i + 1}`, bingSearch(q, input.limit, false, "product")));
       });
-      variants.slice(0, 4).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, input.limit))));
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, input.limit))));
+      for (const r of await Promise.all(jobs)) add(r);
+    }
+
+    // 2) Only if Bing gave almost nothing: other free web sources, with a name check.
+    if (out.length < 3 && searchText) {
+      const jobs: Promise<Suggestion[]>[] = [];
+      const variants = simplerQueries(searchText);
       variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.image}`)).slice(0, input.limit)))));
+      const tried = new Set<string>();
+      for (const q of queries) {
+        if (tried.has(q)) continue;
+        tried.add(q);
+        jobs.push(track("ddg", ddgSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.source} ${x.image}`)).slice(0, input.limit))));
+      }
+      for (const r of await Promise.all(jobs)) add(r);
     }
-    const tried = new Set<string>();
-    for (const q of queries) {
-      if (tried.has(q)) continue;
-      tried.add(q);
-      jobs.push(track("ddg", ddgSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.source} ${x.image}`)).slice(0, input.limit))));
-    }
-    // Best sources first: Open Food Facts (packaging photos), then web image search, then Openverse.
-    const results = await Promise.all(jobs);
-    for (const r of results) add(r);
     return { suggestions: out, report: report.join(", ") };
 }
 
