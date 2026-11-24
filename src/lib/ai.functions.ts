@@ -12,25 +12,6 @@ export const aiStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => ({ claude: !!process.env.ANTHROPIC_API_KEY }));
 
-/** Reads a receipt / invoice / delivery slip photo and returns form fields. */
-export const aiReadReceipt = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ imageDataUrl: z.string().min(50).max(6_000_000) }).parse(i))
-  .handler(({ data, context }) => wrap(async () => {
-    const system =
-      "You read photos of receipts, supplier invoices and delivery slips for a Saudi retail/wholesale business (text may be Arabic, English or Bengali). " +
-      'Answer ONLY with JSON: {"amount": number|null, "date": "YYYY-MM-DD"|null, "party": string|null, "invoice_no": string|null, "vat": number|null, "description": string, "confidence": "high"|"medium"|"low"}. ' +
-      "amount = final total paid including VAT, as a plain number. description = one short line in English of what was bought. Use null when unreadable; never guess.";
-    const out = await aiComplete({
-      system, user: "Read this document.", imageDataUrl: data.imageDataUrl,
-      maxTokens: 400, tier: "smart", feature: "Receipt scan", userId: (context as any).userId,
-    });
-    return parseJsonLoose(out) as {
-      amount: number | null; date: string | null; party: string | null; invoice_no: string | null;
-      vat: number | null; description: string; confidence: string;
-    };
-  }));
-
 /** Writes a short Bengali business analysis from numbers the app already computed. */
 export const aiAnalyze = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

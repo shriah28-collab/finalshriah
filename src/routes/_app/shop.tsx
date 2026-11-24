@@ -35,7 +35,6 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { useWorkingDate } from "@/hooks/use-working-date";
 import { cn } from "@/lib/utils";
-import { AiReceiptScan } from "@/components/ai-receipt-scan";
 import { useSignedAttachmentUrl } from "@/lib/attachment-url";
 import { EditHistoryButton } from "@/components/edit-history";
 import { shareToWhatsApp } from "@/lib/whatsapp-share";
@@ -1594,17 +1593,6 @@ function ShopPage() {
             <>
               <AmountField label="Withdraw Amount" value={withdrawAmt} onChange={setWithdrawAmt} big />
             </>
-          )}
-
-          {(kind === "expense" || kind === "purchase") && !simpleMode && (
-            <AiReceiptScan
-              onResult={(d, f) => {
-                if (d.amount != null) { if (kind === "expense") setExpenseAmt(String(d.amount)); else setPurchaseAmt(String(d.amount)); }
-                const line = [d.date ? `Bill ${d.date}` : "", d.party, d.description, d.invoice_no ? `Inv ${d.invoice_no}` : ""].filter(Boolean).join(" - ");
-                if (line && !notes.trim()) { setNotes(line); setNotesError(""); }
-                setFile(f);
-              }}
-            />
           )}
 
           {/* Common */}

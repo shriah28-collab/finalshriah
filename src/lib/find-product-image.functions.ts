@@ -147,6 +147,66 @@ function simplerQueries(q: string): string[] {
   return [...new Set(list.map((x) => x.trim()).filter((x) => x.length >= 3))];
 }
 
+type SearchInput = { name?: string; barcode?: string; brand?: string; itemCode?: string; query?: string; limit: number };
+
+async function doSearch(input: SearchInput): Promise<{ suggestions: Suggestion[]; report: string }> {
+    const queries: string[] = [];
+    if (input.query?.trim()) queries.push(input.query.trim());
+    if (input.barcode?.trim()) queries.push(`${input.barcode.trim()} product packaging`);
+    const nameParts = [input.brand, input.name].filter(Boolean).join(" ").trim();
+    if (nameParts) queries.push(`${nameParts} product package white background`);
+    if (input.itemCode?.trim() && !nameParts) queries.push(input.itemCode.trim());
+
+    const out: Suggestion[] = [];
+    const add = (list: Suggestion[]) => {
+      for (const x of list) {
+        if (out.length >= input.limit) break;
+        if (!x.thumbnail || !x.image || out.find((y) => y.image === x.image)) continue;
+        out.push(x);
+      }
+    };
+
+    // Run every source at the same time; a source that is blocked or slow just returns nothing.
+    const report: string[] = [];
+    const track = (name: string, job: Promise<Suggestion[]>) =>
+      job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 24)}`); return [] as Suggestion[]; });
+    const jobs: Promise<Suggestion[]>[] = [];
+    const barcode = input.barcode?.trim();
+    if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(track("off-barcode", offByBarcode(barcode)));
+    const offQuery = input.query?.trim() || [input.brand, input.name].filter(Boolean).join(" ").trim() || input.itemCode?.trim() || "";
+    if (offQuery) {
+      const variants = simplerQueries(offQuery);
+      // Web image search first (best coverage), then the food database, then open-licence photos.
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product`, input.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, input.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, input.limit))));
+      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.image}`)).slice(0, input.limit)))));
+    }
+    const tried = new Set<string>();
+    for (const q of queries) {
+      if (tried.has(q)) continue;
+      tried.add(q);
+      jobs.push(track("ddg", ddgSearch(q, input.limit * 2).then((l) => l.filter((x) => relevant(q, `${x.title} ${x.source} ${x.image}`)).slice(0, input.limit))));
+    }
+    // Best sources first: Open Food Facts (packaging photos), then web image search, then Openverse.
+    const results = await Promise.all(jobs);
+    for (const r of results) add(r);
+    return { suggestions: out, report: report.join(", ") };
+}
+
+/** Turns a local/Arabic/Bengali/mixed product name into a short English web-image search phrase. */
+async function rewriteQuery(name: string, userId: string | undefined, provider: "free" | "claude"): Promise<string> {
+  const { aiComplete, parseJsonLoose } = await import("@/lib/ai.server");
+  const out = await aiComplete({
+    system:
+      "You help find a product photo on the web. Turn the product name (may be Arabic, Bengali, English or mixed, may have typos) into the best SHORT English image-search phrase: brand + product type + size if given. " +
+      'Use the real brand spelling. Answer ONLY JSON {"q":"..."}.',
+    user: name, maxTokens: 80, tier: "fast", provider, feature: "Find image", userId,
+  });
+  const q = String(parseJsonLoose(out)?.q ?? "").trim();
+  return q.length >= 3 && q.length <= 120 ? q : "";
+}
+
 export const searchProductImages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
@@ -159,49 +219,27 @@ export const searchProductImages = createServerFn({ method: "POST" })
       limit: z.number().min(1).max(12).default(6),
     }).parse(input),
   )
-  .handler(async ({ data }) => {
-    const queries: string[] = [];
-    if (data.query?.trim()) queries.push(data.query.trim());
-    if (data.barcode?.trim()) queries.push(`${data.barcode.trim()} product packaging`);
-    const nameParts = [data.brand, data.name].filter(Boolean).join(" ").trim();
-    if (nameParts) queries.push(`${nameParts} product package white background`);
-    if (data.itemCode?.trim() && !nameParts) queries.push(data.itemCode.trim());
+  .handler(async ({ data, context }) => {
+    // 1) Free web sources first.
+    let res = await doSearch(data);
+    const want = Math.min(3, data.limit);
+    if (res.suggestions.length >= want) return res;
 
-    const out: Suggestion[] = [];
-    const add = (list: Suggestion[]) => {
-      for (const x of list) {
-        if (out.length >= data.limit) break;
-        if (!x.thumbnail || !x.image || out.find((y) => y.image === x.image)) continue;
-        out.push(x);
-      }
-    };
-
-    // Run every source at the same time; a source that is blocked or slow just returns nothing.
-    const report: string[] = [];
-    const track = (name: string, job: Promise<Suggestion[]>) =>
-      job.then((r) => { report.push(`${name}:${r.length}`); return r; }).catch((e) => { report.push(`${name}:${String(e?.message ?? e).slice(0, 24)}`); return [] as Suggestion[]; });
-    const jobs: Promise<Suggestion[]>[] = [];
-    const barcode = data.barcode?.trim();
-    if (barcode && /^\d{6,14}$/.test(barcode)) jobs.push(track("off-barcode", offByBarcode(barcode)));
-    const offQuery = data.query?.trim() || [data.brand, data.name].filter(Boolean).join(" ").trim() || data.itemCode?.trim() || "";
-    if (offQuery) {
-      const variants = simplerQueries(offQuery);
-      // Web image search first (best coverage), then the food database, then open-licence photos.
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`bing${i + 1}`, bingSearch(`${q} product`, data.limit))));
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off2-${i + 1}`, offSearchV2(q, data.limit))));
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`off${i + 1}`, offSearch(q, data.limit))));
-      variants.slice(0, 2).forEach((q, i) => jobs.push(track(`ov${i + 1}`, openverseSearch(q, data.limit))));
+    // 2) Too few real matches: let AI turn the name into a better English search phrase
+    //    (free model first, Claude only if the free one gives nothing useful), then search again.
+    const label = [data.brand, data.name, data.query].filter(Boolean).join(" ").trim();
+    if (!label) return res;
+    const uid = (context as any).userId as string | undefined;
+    let q = "";
+    try { q = await rewriteQuery(label, uid, "free"); } catch { /* try Claude next */ }
+    if (!q || q.toLowerCase() === label.toLowerCase()) {
+      try { q = await rewriteQuery(label, uid, "claude"); } catch { /* no key or failed */ }
     }
-    const tried = new Set<string>();
-    for (const q of queries) {
-      if (tried.has(q)) continue;
-      tried.add(q);
-      jobs.push(track("ddg", ddgSearch(q, data.limit)));
-    }
-    // Best sources first: Open Food Facts (packaging photos), then web image search, then Openverse.
-    const results = await Promise.all(jobs);
-    for (const r of results) add(r);
-    return { suggestions: out, report: report.join(", ") };
+    if (!q || q.toLowerCase() === label.toLowerCase()) return res;
+    const more = await doSearch({ limit: data.limit, query: q, barcode: data.barcode });
+    const seen = new Set(res.suggestions.map((x) => x.image));
+    const merged = [...res.suggestions, ...more.suggestions.filter((x) => !seen.has(x.image))].slice(0, data.limit);
+    return { suggestions: merged, report: `${res.report} | retry "${q}": ${more.report}` };
   });
 
 export const saveRemoteProductImage = createServerFn({ method: "POST" })

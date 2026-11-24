@@ -21,6 +21,8 @@ export type AiRequest = {
   /** Which part of the app is asking (shown in the usage panel). */
   feature?: string;
   userId?: string;
+  /** "auto" (default): Claude when the key exists, otherwise free. "free": only the free model. "claude": only Claude. */
+  provider?: "auto" | "free" | "claude";
 };
 
 // Estimated price in USD per 1 million tokens (input / output). Used only for the usage panel.
@@ -109,8 +111,40 @@ async function viaWorkersAi(ai: any, r: AiRequest): Promise<string> {
   }
 }
 
+/**
+ * Free model first. The answer is accepted only if `accept` says it is good;
+ * otherwise (error, empty, wrong language...) Claude is asked instead.
+ * Returns which one answered so the UI/logs can tell.
+ */
+export async function aiFreeThenClaude(
+  r: AiRequest,
+  accept: (text: string) => boolean,
+): Promise<{ text: string; by: "free" | "claude" }> {
+  let freeError: unknown = null;
+  try {
+    const text = await aiComplete({ ...r, provider: "free" });
+    if (text && accept(text)) return { text, by: "free" };
+  } catch (e) { freeError = e; }
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) {
+    if (freeError instanceof AiError) throw freeError;
+    throw new AiError("The free AI could not give a good answer, and the Claude key is not added yet.", "NOT_CONFIGURED");
+  }
+  const text = await aiComplete({ ...r, provider: "claude" });
+  return { text, by: "claude" };
+}
+
 export async function aiComplete(r: AiRequest): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY;
+  if (r.provider === "claude") {
+    if (!key) throw new AiError("AI service is not configured.", "NOT_CONFIGURED");
+    return viaAnthropic(key, r);
+  }
+  if (r.provider === "free") {
+    const ai = await workersAiBinding();
+    if (!ai) throw new AiError("Free AI is not available.", "NOT_CONFIGURED");
+    return viaWorkersAi(ai, r);
+  }
   if (key) return viaAnthropic(key, r);
   const ai = await workersAiBinding();
   if (ai) return viaWorkersAi(ai, r);
