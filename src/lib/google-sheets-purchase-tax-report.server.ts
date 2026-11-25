@@ -11,10 +11,12 @@ export const REPORT_TITLE = 'Purchase Tax Report', REPORT_KEY = 'shriah_extra_pu
 // The control panel lives on its own worksheet so the report sheet stays clean for print / PDF.
 export const CTRL_TITLE = 'Report Controls', CTRL_KEY = 'shriah_extra_purchase_tax_report_controls_v1';
 const CTRL_REF = `'${CTRL_TITLE}'!`;
+/** Settings live on the controls sheet: every reference into its A:G panel is prefixed with the sheet name. */
+const ctl = (f: string) => f.replace(/(\$[A-G]\$\d+)(:\$[A-G]\$\d+)?/g, m => CTRL_REF + m);
 type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; conditionalFormats?: unknown[] };
 export type PtMeta = { shops?: Record<string, string>[]; seller?: Record<string, string> } | null;
 
-const INK = { red: .08, green: .16, blue: .22 }, WHITE = { red: 1, green: 1, blue: 1 }, GREEN = { red: .84, green: .94, blue: .88 }, BLUE = { red: .88, green: .93, blue: .98 }, INPUT = { red: 1, green: .95, blue: .7 }, GREY = { red: .45, green: .5, blue: .55 };
+const INK = { red: .08, green: .16, blue: .22 }, WHITE = { red: 1, green: 1, blue: 1 }, GREEN = { red: .84, green: .94, blue: .88 }, INPUT = { red: 1, green: .95, blue: .7 }, GREY = { red: .45, green: .5, blue: .55 };
 const LANGS = ['English', 'Arabic', 'English + Arabic'];
 const GROUPS = ['None', 'Supplier', 'Date', 'Shop', 'VAT Treatment', 'Purchaser'];
 const SORTS = ['Newest first', 'Oldest first', 'Supplier A-Z', 'Supplier Z-A', 'Gross (high-low)', 'VAT (high-low)'];
@@ -108,7 +110,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
  q_ncol,COLUMNS(q_sel),q_gkv,INDEX(q_srt,0,27),
  q_tot,LAMBDA(q_m,q_lab,MAKEARRAY(1,q_ncol,LAMBDA(q_r,q_c,IF(q_c=1,q_lab,LET(q_v,INDEX(q_m,0,q_c),IF(COUNT(q_v)>0,SUM(q_v),"")))))),
  q_cnt,LAMBDA(q_m,IF($B$8=TRUE," ("&ROWS(q_m)&")","")),
- q_body,IF(q_grp=1,VSTACK(q_hdr,q_sel),REDUCE(q_hdr,UNIQUE(q_gkv),LAMBDA(q_acc,q_k,LET(q_m,FILTER(q_sel,q_gkv=q_k),q_lab,MAKEARRAY(1,q_ncol,LAMBDA(q_r,q_c,IF(q_c=1,"▸ "&q_k,""))),IF($B$7=TRUE,VSTACK(q_acc,q_lab,q_m,q_tot(q_m,"Σ "&${L('Subtotal', 'المجموع الفرعي')}&" — "&q_k&q_cnt(q_m))),VSTACK(q_acc,q_lab,q_m)))))),
+ q_body,IF(q_grp=1,VSTACK(q_hdr,q_sel),REDUCE(q_hdr,UNIQUE(q_gkv),LAMBDA(q_acc,q_k,LET(q_m,FILTER(q_sel,q_gkv=q_k),IF($B$7=TRUE,VSTACK(q_acc,q_m,q_tot(q_m,"Σ "&${L('Subtotal', 'المجموع الفرعي')}&" — "&q_k&q_cnt(q_m))),VSTACK(q_acc,q_m)))))),
  IF($B$24=TRUE,VSTACK(q_body,q_tot(q_sel,"★ "&${L('Grand Total', 'الإجمالي العام')}&q_cnt(q_sel))),q_body)),
  ${L('No records match the selected filters', 'لا توجد سجلات مطابقة للفلاتر')}),"")`.replace(/\n/g, '');
 
@@ -139,7 +141,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
 
   // ---- write ----
   const tools = (sh: number) => {
-    const cells = (r: number, c: number, rows: unknown[][]) => ({ updateCells: { start: { sheetId: sh, rowIndex: r, columnIndex: c }, rows: rows.map(row => ({ values: row.map(V) })), fields: 'userEnteredValue' } });
+    const cells = (r: number, c: number, rows: unknown[][]) => ({ updateCells: { start: { sheetId: sh, rowIndex: r, columnIndex: c }, rows: rows.map(row => ({ values: row.map(v => V(typeof v === 'string' && v.startsWith('=') ? ctl(v) : v)) })), fields: 'userEnteredValue' } });
     const fmt = (r0: number, r1: number, c0: number, c1: number, format: Record<string, unknown>, fields: string) => ({ repeatCell: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: format }, fields: fields.split(',').map(f => `userEnteredFormat.${f}`).join(',') } });
     const hdrFmt = (r: number, c0: number, c1: number) => fmt(r, r + 1, c0, c1, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,wrapStrategy,verticalAlignment');
     const oneOf = (r0: number, r1: number, c: number, values: string[]) => ({ setDataValidation: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1 }, rule: { condition: { type: 'ONE_OF_LIST', values: values.slice(0, 500).map(userEnteredValue => ({ userEnteredValue })) }, showCustomUi: true, strict: true } } });
@@ -216,7 +218,6 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     R.rule(6, 7, 8, 16, '=I7<>""', { backgroundColor: GREEN, textFormat: { bold: true } }),
     ...BLOCKS.map(([a, b]) => R.rule(9, 10, a, b, `=${colLetter(a)}10<>""`, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } })),
     R.rule(24, 25, 8, 40, '=I25<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
-    R.rule(25, ROWS, 8, 40, '=LEFT($I26,1)="▸"', { backgroundColor: BLUE, textFormat: { bold: true } }),
     R.rule(25, ROWS, 8, 40, '=OR(LEFT($I26,1)="Σ",LEFT($I26,1)="★")', { backgroundColor: GREEN, textFormat: { bold: true } }),
     R.hide(0, 8), R.width(8, 40, 135), R.hide(40, 55),
   ];
