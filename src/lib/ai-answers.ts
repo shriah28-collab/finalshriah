@@ -103,17 +103,22 @@ export function priceHistoryCard(text: string, prods: any[], recs: any[]): Answe
     const win = timeline.filter((x) => !from || String(x.r.record_date) >= from);
     if (!win.length) return { title: `Price history · ${p.name}`, sub: `No price records in ${label}`, link };
     const prices = win.map((x) => num(x.r.purchase_price));
-    const first = prices[0], latest = prices[prices.length - 1];
+    // Change is measured per supplier (first → latest price from the same supplier), then averaged.
+    const bySup = new Map<string, number[]>();
+    for (const x of win) { const k = keyOf(x.r); (bySup.get(k) ?? bySup.set(k, []).get(k)!).push(num(x.r.purchase_price)); }
+    const changes = [...bySup.values()].filter((v) => v.length > 1).map((v) => pct(v[0], v[v.length - 1]));
+    const avg = changes.length ? changes.reduce((x, y) => x + y, 0) / changes.length : null;
+    const latestBySup = [...bySup.values()].map((v) => v[v.length - 1]);
     return {
-      title: `Price history · ${p.name}`, sub: `${win.length} record${win.length > 1 ? "s" : ""} · ${label}`,
+      title: `Price history · ${p.name}`, sub: `${win.length} record${win.length > 1 ? "s" : ""} · ${bySup.size} supplier${bySup.size > 1 ? "s" : ""} · ${label}`,
       stats: [
-        { label: "First", value: sar(first) }, { label: "Latest", value: sar(latest) },
-        { label: "Lowest", value: sar(Math.min(...prices)) }, { label: "Highest", value: sar(Math.max(...prices)) },
-        { label: "Change", value: win.length < 2 ? "—" : `${sign(latest - first)}${pct(first, latest).toFixed(1)}%`.replace("+-", "-") },
+        { label: "Lowest ever", value: sar(Math.min(...prices)) }, { label: "Highest ever", value: sar(Math.max(...prices)) },
+        { label: "Latest range", value: latestBySup.length > 1 ? `${sar(Math.min(...latestBySup))} – ${sar(Math.max(...latestBySup))}` : sar(latestBySup[0]) },
+        { label: "Avg change", value: avg == null ? "—" : `${avg > 0 ? "▲ +" : avg < 0 ? "▼ " : "= "}${avg.toFixed(1)}%` },
       ],
       rows: win.slice(-12).reverse().map((x) => {
         const price = num(x.r.purchase_price), d = x.prev != null ? price - x.prev : 0;
-        return { a: `${x.r.record_date} · ${x.r.supplier_name || x.r.market_name || "—"}`, b: sar(price), c: x.prev == null ? "first price" : `${sign(d)}${fmt(Math.abs(d) < 0.005 ? 0 : d)} (${pct(x.prev, price).toFixed(1)}%)`.replace("+-", "-") };
+        return { a: `${x.r.record_date} · ${x.r.supplier_name || x.r.market_name || "—"}`, b: sar(price), c: x.prev == null ? "first price" : Math.abs(d) < 0.005 ? "no change" : `${sign(d)}${fmt(Math.abs(d) < 0.005 ? 0 : d)} (${pct(x.prev, price).toFixed(1)}%)`.replace("+-", "-") };
       }),
       link,
     };
