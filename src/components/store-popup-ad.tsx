@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useQuery } from "@tanstack/react-query";
 import { X, Minus, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -101,10 +102,10 @@ export function StorePopupAd({ onNavigate }: { onNavigate?: (ad: PopupAd) => voi
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-background/50 p-5 backdrop-blur-sm animate-in fade-in-0" onClick={() => setState("mini")}>
-      <div className="w-full max-w-sm animate-in zoom-in-95" onClick={(e) => e.stopPropagation()}>
+      <SwipeClosePanel onClose={() => setState("mini")} className="w-full max-w-sm animate-in zoom-in-95" onClick={(e) => e.stopPropagation()}>
         <PopupAdCard ad={ad} onClose={() => setState("closed")} onMinimize={() => setState("mini")} onAction={act}
           countdown={ad.auto_minimize_seconds ? pct : null} />
-      </div>
+      </SwipeClosePanel>
     </div>
   );
 }

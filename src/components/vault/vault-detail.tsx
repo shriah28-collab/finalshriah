@@ -1,5 +1,6 @@
 // Company Vault — document detail sheet + in-app file preview.
 import { useEffect, useState } from "react";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { toast } from "sonner";
 import {
   Download, Share2, Pencil, RefreshCcw, FileUp, Plus, Bell, Star, Archive, ArchiveRestore, Trash2, Eye,
@@ -62,7 +63,7 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, fav, onFa
   useEffect(() => { if (doc) logVaultEvent(doc.id, "preview").catch(() => {}); }, [doc?.id]);
   if (!doc) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-background/95 backdrop-blur-sm animate-in fade-in-0">
+    <SwipeClosePanel onClose={onClose} className="fixed inset-0 z-[60] flex flex-col bg-background/95 backdrop-blur-sm animate-in fade-in-0">
       <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-sm font-bold">{doc.name}</p>
@@ -91,7 +92,7 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, fav, onFa
         {can("replace_attachment") && <Button variant="outline" className="rounded-[16px]" onClick={onReplace}><FileUp className="mr-1 h-4 w-4" />Replace</Button>}
         <Button variant="outline" className="rounded-[16px]" onClick={() => setShowVers((s) => !s)}><History className="mr-1 h-4 w-4" />Versions ({versions.length})</Button>
       </div>
-    </div>
+    </SwipeClosePanel>
   );
 }
 

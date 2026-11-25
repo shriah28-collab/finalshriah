@@ -1,4 +1,5 @@
 import { useUserAccess } from "@/hooks/use-user-access";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
@@ -482,14 +483,14 @@ function PriceCompareInner() {
 
       {/* Attachment lightbox */}
       {lightbox && (
-        <div className="fixed inset-0 z-[60] bg-black/90 grid place-items-center p-4" onClick={() => setLightbox(null)}>
+        <SwipeClosePanel onClose={() => setLightbox(null)} className="fixed inset-0 z-[60] bg-black/90 grid place-items-center p-4" onClick={() => setLightbox(null)}>
           <button className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 grid place-items-center text-white" onClick={() => setLightbox(null)}>
             <X className="h-5 w-5" />
           </button>
           {/\.pdf($|\?)/i.test(lightbox)
             ? <iframe src={lightbox} className="w-full h-full max-w-3xl bg-white rounded-lg" />
             : <img src={lightbox} alt="" className="max-h-full max-w-full rounded-lg" />}
-        </div>
+        </SwipeClosePanel>
       )}
 
       <ProductPickerDialog

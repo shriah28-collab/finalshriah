@@ -162,3 +162,8 @@ export function useConfirm(): Ctx {
   if (!ctx) throw new Error("useConfirm must be used within ConfirmProvider");
   return ctx;
 }
+
+/** Same as useConfirm but returns null instead of throwing when no provider is mounted. */
+export function useConfirmOptional(): Ctx | null {
+  return useContext(ConfirmContext);
+}

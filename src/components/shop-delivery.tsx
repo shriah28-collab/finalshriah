@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, Plus, X, Pencil, Trash2, Share2, Maximize2 } from "lucide-react";
@@ -332,10 +333,10 @@ export function DeliveryDetail({
           <Button className="h-12 w-full text-base font-semibold" onClick={share}><Share2 className="mr-2 h-5 w-5" /> Share as Image</Button>
         </DialogFooter>
         {full && url && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
+          <SwipeClosePanel onClose={() => setFull(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
             <button onClick={() => setFull(false)} className="absolute right-4 top-4 text-white"><X className="h-6 w-6" /></button>
             {isImg ? <img src={url} className="max-h-full max-w-full object-contain" alt="" /> : <iframe src={url} className="h-full w-full bg-white" />}
-          </div>
+          </SwipeClosePanel>
         )}
       </DialogContent>
     </Dialog>

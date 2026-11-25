@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { X, ZoomIn, ZoomOut, RotateCw, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useBackClose } from "@/hooks/use-back-close";
@@ -36,7 +37,8 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
   if (!open || !url) return null;
 
   return (
-    <div
+    <SwipeClosePanel
+      onClose={onClose}
       onClick={onClose}
       className="fixed inset-0 z-[100] flex flex-col bg-black/95 animate-in fade-in duration-150"
     >
@@ -86,7 +88,7 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
           draggable={false}
         />
       </div>
-    </div>
+    </SwipeClosePanel>
   );
 }
 

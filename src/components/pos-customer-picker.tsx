@@ -1,4 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -160,7 +161,8 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
 
       {open && typeof document !== "undefined" && createPortal(
         <div className="pointer-events-auto fixed inset-0 z-[100] flex items-stretch justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={handleClose}>
-          <div
+          <SwipeClosePanel
+            onClose={handleClose}
             className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden border border-border/70 bg-background shadow-2xl sm:h-[90dvh] sm:max-w-lg sm:rounded-[1.75rem]"
             onClick={(e) => e.stopPropagation()}
           >
@@ -285,7 +287,7 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
                 </>
               )}
             </div>
-          </div>
+          </SwipeClosePanel>
         </div>,
         document.body,
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { prepareUpload } from "@/lib/compress-upload";
 import { useQuery } from "@tanstack/react-query";
 import { Camera, ImageIcon, Loader2, X } from "lucide-react";
@@ -58,7 +59,7 @@ export function AttachmentPicker({ items, onChange, disabled }: { items: Pending
 }
 
 function Viewer({ src, onClose }: { src: string; onClose: () => void }) {
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 p-4" onClick={onClose}><img src={src} alt="Attachment" className="max-h-full max-w-full rounded-xl object-contain" /></div>;
+  return <SwipeClosePanel onClose={onClose} className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 p-4" onClick={onClose}><img src={src} alt="Attachment" className="max-h-full max-w-full rounded-xl object-contain" /></SwipeClosePanel>;
 }
 
 /** Uploads after the entry exists; on any failure removes what was uploaded and reports it. */

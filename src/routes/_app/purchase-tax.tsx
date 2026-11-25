@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { prepareUpload } from "@/lib/compress-upload";
 import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1111,7 +1112,7 @@ function PtDayFinalVerification({ shop, shopName, date, locked }: { shop: string
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {img && <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4" onClick={() => setImg("")}><img src={img} alt="Final verification evidence" className="max-h-full max-w-full rounded-xl" /></div>}
+      {img && <SwipeClosePanel onClose={() => setImg("")} className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4" onClick={() => setImg("")}><img src={img} alt="Final verification evidence" className="max-h-full max-w-full rounded-xl" /></SwipeClosePanel>}
     </section>
   );
 }
