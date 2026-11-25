@@ -173,8 +173,8 @@ async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec
     if (sheets.some(s => s.properties.title === SUMMARY_TITLE)) throw new SheetsError(`An unowned "${SUMMARY_TITLE}" worksheet exists; no existing data was overwritten.`, 400);
     const ids = new Set(sheets.map(s => s.properties.sheetId));
     let sid = Math.floor(Math.random() * 2000000000); while (ids.has(sid)) sid = Math.floor(Math.random() * 2000000000);
-    await sheetsCall(user, `${path}:batchUpdate`, { requests: [{ addSheet: { properties: { sheetId: sid, title: SUMMARY_TITLE, gridProperties: { rowCount: 400, columnCount: 40, hideGridlines: true } } } }, { createDeveloperMetadata: { developerMetadata: { metadataKey: SUMMARY_KEY, metadataValue: user, visibility: 'DOCUMENT', location: { sheetId: sid } } } }] });
-    sheet = { properties: { sheetId: sid, title: SUMMARY_TITLE, gridProperties: { rowCount: 400, columnCount: 40 } } };
+    await sheetsCall(user, `${path}:batchUpdate`, { requests: [{ addSheet: { properties: { sheetId: sid, title: SUMMARY_TITLE, gridProperties: { rowCount: 400, columnCount: 64, hideGridlines: true } } } }, { createDeveloperMetadata: { developerMetadata: { metadataKey: SUMMARY_KEY, metadataValue: user, visibility: 'DOCUMENT', location: { sheetId: sid } } } }] });
+    sheet = { properties: { sheetId: sid, title: SUMMARY_TITLE, gridProperties: { rowCount: 400, columnCount: 64 } } };
   }
   if (sheet.properties.title !== SUMMARY_TITLE) throw new SheetsError(`Restore the owned worksheet name "${SUMMARY_TITLE}" before retrying.`, 400);
   const sid = sheet.properties.sheetId, src = `'${spec.sheetTitle}'`, last = colLetter(spec.headers.length - 1), d = `${src}!A8:${last}`;
@@ -188,6 +188,8 @@ async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec
   const put = (r: number, c: number, vals: string[]) => ({ updateCells: { start: { sheetId: sid, rowIndex: r, columnIndex: c }, rows: [{ values: vals.map(f) }], fields: 'userEnteredValue' } });
   const money = '"SAR "#,##0.00;[Red]-"SAR "#,##0.00';
   const requests: Record<string, unknown>[] = [
+    ...(sheet.properties.gridProperties.columnCount < 64 ? [{ appendDimension: { sheetId: sid, dimension: 'COLUMNS', length: 64 - sheet.properties.gridProperties.columnCount } }] : []),
+    ...(sheet.properties.gridProperties.rowCount < 400 ? [{ appendDimension: { sheetId: sid, dimension: 'ROWS', length: 400 - sheet.properties.gridProperties.rowCount } }] : []),
     { updateCells: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 400, startColumnIndex: 0, endColumnIndex: 60 }, fields: 'userEnteredValue,userEnteredFormat' } },
     { repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 400, startColumnIndex: 0, endColumnIndex: 60 }, cell: { userEnteredFormat: { textFormat: { fontFamily: 'Arial', fontSize: 11, foregroundColor: theme.ink }, verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat' } },
     put(0, 0, ['SHRIAH GROUP ERP']), put(1, 0, ['Purchase Tax / VAT Summary (live formulas from the Purchase Tax VAT register)']),
