@@ -72,10 +72,11 @@ export function fetchSharedInvoiceSettings() {
     ]);
     if (a.error) throw a.error;
     if (b.error) throw b.error;
-    const st = a.data as SharedInvoiceSettings;
+    // A user without read access (or a missing row) must not crash the report/invoice builders: fall back to defaults.
+    const st = ((a.data ?? { default_format: "am80" }) as unknown) as SharedInvoiceSettings;
     st.a4_columns = normalizeCols(st.a4_columns, A4_COLUMNS);
     st.am80_fields = normalizeCols(st.am80_fields, AM80_FIELDS);
-    return { st, seller: b.data as SharedSeller };
+    return { st, seller: (b.data ?? {}) as SharedSeller };
   })();
   cache = { at: Date.now(), v };
   v.catch((e) => { cache = null; console.warn("[invoice-settings] could not load shared settings", e); });
