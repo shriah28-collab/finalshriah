@@ -66,14 +66,14 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   // ---- formula building blocks over the register ----
   const src = `'${spec.sheetTitle}'`, last = colLetter(spec.headers.length - 1);
   const rg = (name: string) => `${src}!${colLetter(H(name) - 1)}8:${colLetter(H(name) - 1)}`;
-  const col = (name: string) => `INDEX(d0,0,${H(name)})`;
+  const col = (name: string) => `INDEX(regd,0,${H(name)})`;
   const DICTR = '$AZ$4:$BB$40';
   const tr = (e: string) => `ARRAYFORMULA(IFERROR(IF(lang=3,VLOOKUP(${e},${DICTR},2,0)&" | "&VLOOKUP(${e},${DICTR},3,0),VLOOKUP(${e},${DICTR},IF(lang=2,3,2),0)),${e}))`;
   const dt = (e: string) => `ARRAYFORMULA(IF(${e}="","",TEXT(${e},"yyyy-mm-dd")))`;
   const AR = col('Supplier Arabic Name'), LEG = col('Supplier Legal Name'), SUP = col('Supplier');
   const sup = `ARRAYFORMULA(IF(lang=2,IF(${AR}<>"",${AR},IF(${LEG}<>"",${LEG},${SUP})),IF(lang=3,IF(${AR}<>"",IF(${LEG}<>"",${LEG},${SUP})&" | "&${AR},IF(${LEG}<>"",${LEG},${SUP})),IF(${LEG}<>"",${LEG},${SUP}))))`;
   const FILTERS = [`${rg('Status')}<>""`, `${rg('Entry Date')}>=N($B$9)`, `(($B$10="")+(${rg('Entry Date')}<=N($B$10))>0)`, `(($B$11="All Shops")+(${rg('Shop')}=$B$11)>0)`, `(($B$12="All Suppliers")+(${rg('Supplier')}=$B$12)>0)`, `(($B$13="All Purchasers")+(${rg('Purchaser')}=$B$13)>0)`];
-  const P0 = `lang,${LANG},d0,FILTER(${src}!A8:${last},${FILTERS.join(',')})`;
+  const P0 = `lang,${LANG},regd,FILTER(${src}!A8:${last},${FILTERS.join(',')})`;
   const L = (en: string, ar: string) => `CHOOSE(lang,"${en}","${ar}","${en} | ${ar}")`;
   const xs: Record<string, string> = {
     date: dt(col('Entry Date')), invoiceDate: dt(col('Invoice Date')), invoice: col('Invoice No'), reference: col('Bank Reference'), verification: tr(col('Status')), supplier: sup, legal: LEG, arabic: AR, vatNumber: col('Supplier VAT No'), cr: col('Supplier CR No'),
@@ -83,20 +83,20 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   };
   const xv = COLS.map((c, i) => `xc_${i + 1},${xs[c[0]]}`).join(',');
   const detail = `=IF($B$19=TRUE,IFERROR(LET(${P0},${xv},
- g,MATCH($B$5,{${GROUPS.map(g => `"${g}"`).join(',')}},0),sm,MATCH($B$6,{${SORTS.map(g => `"${g}"`).join(',')}},0),
- gk,ARRAYFORMULA(IF(g=1,"",IF(g=2,xc_6&"",IF(g=3,xc_1&"",IF(g=4,xc_24&"",IF(g=5,xc_15&"",xc_25&"")))))),
- sk,IF(sm<=2,${col('Entry Date')},IF(sm<=4,ARRAYFORMULA(LOWER(xc_6&"")),IF(sm=5,xc_14,xc_13))),
- s,SORT(HSTACK(${COLS.map((_, i) => `xc_${i + 1}`).join(',')},gk,sk),27,TRUE,28,OR(sm=2,sm=3)),
- idx,SORT(FILTER(SEQUENCE(26),$F$4:$F$29=TRUE),FILTER($G$4:$G$29,$F$4:$F$29=TRUE),TRUE),
- pickc,"select "&TEXTJOIN(",",TRUE,ARRAYFORMULA("Col"&idx)),
- sel,QUERY(s,pickc,0),
- hdrAll,IF(lang=2,TRANSPOSE($E$4:$E$29),IF(lang=3,TRANSPOSE($D$4:$D$29&" | "&$E$4:$E$29),TRANSPOSE($D$4:$D$29))),
- hdr,QUERY(hdrAll,pickc,0),
- n,COLUMNS(sel),gkv,INDEX(s,0,27),
- tot,LAMBDA(m,lab,MAKEARRAY(1,n,LAMBDA(r,c,IF(c=1,lab,LET(v,INDEX(m,0,c),IF(COUNT(v)>0,SUM(v),"")))))),
- cnt,LAMBDA(m,IF($B$8=TRUE," ("&ROWS(m)&")","")),
- body,IF(g=1,VSTACK(hdr,sel),REDUCE(hdr,UNIQUE(gkv),LAMBDA(acc,k,LET(m,FILTER(sel,gkv=k),lab,MAKEARRAY(1,n,LAMBDA(r,c,IF(c=1,"▸ "&k,""))),IF($B$7=TRUE,VSTACK(acc,lab,m,tot(m,"Σ "&${L('Subtotal', 'المجموع الفرعي')}&" — "&k&cnt(m))),VSTACK(acc,lab,m)))))),
- IF($B$24=TRUE,VSTACK(body,tot(sel,"★ "&${L('Grand Total', 'الإجمالي العام')}&cnt(sel))),body)),
+ q_grp,MATCH($B$5,{${GROUPS.map(g => `"${g}"`).join(',')}},0),q_smode,MATCH($B$6,{${SORTS.map(g => `"${g}"`).join(',')}},0),
+ q_gkey,ARRAYFORMULA(IF(q_grp=1,"",IF(q_grp=2,xc_6&"",IF(q_grp=3,xc_1&"",IF(q_grp=4,xc_24&"",IF(q_grp=5,xc_15&"",xc_25&"")))))),
+ q_skey,IF(q_smode<=2,${col('Entry Date')},IF(q_smode<=4,ARRAYFORMULA(LOWER(xc_6&"")),IF(q_smode=5,xc_14,xc_13))),
+ q_srt,SORT(HSTACK(${COLS.map((_, i) => `xc_${i + 1}`).join(',')},q_gkey,q_skey),27,TRUE,28,OR(q_smode=2,q_smode=3)),
+ q_idx,SORT(FILTER(SEQUENCE(26),$F$4:$F$29=TRUE),FILTER($G$4:$G$29,$F$4:$F$29=TRUE),TRUE),
+ q_pick,"select "&TEXTJOIN(",",TRUE,ARRAYFORMULA("Col"&q_idx)),
+ q_sel,QUERY(q_srt,q_pick,0),
+ q_hdrall,IF(lang=2,TRANSPOSE($E$4:$E$29),IF(lang=3,TRANSPOSE($D$4:$D$29&" | "&$E$4:$E$29),TRANSPOSE($D$4:$D$29))),
+ q_hdr,QUERY(q_hdrall,q_pick,0),
+ q_ncol,COLUMNS(q_sel),q_gkv,INDEX(q_srt,0,27),
+ q_tot,LAMBDA(q_m,q_lab,MAKEARRAY(1,q_ncol,LAMBDA(q_r,q_c,IF(q_c=1,q_lab,LET(q_v,INDEX(q_m,0,q_c),IF(COUNT(q_v)>0,SUM(q_v),"")))))),
+ q_cnt,LAMBDA(q_m,IF($B$8=TRUE," ("&ROWS(q_m)&")","")),
+ q_body,IF(q_grp=1,VSTACK(q_hdr,q_sel),REDUCE(q_hdr,UNIQUE(q_gkv),LAMBDA(q_acc,q_k,LET(q_m,FILTER(q_sel,q_gkv=q_k),q_lab,MAKEARRAY(1,q_ncol,LAMBDA(q_r,q_c,IF(q_c=1,"▸ "&q_k,""))),IF($B$7=TRUE,VSTACK(q_acc,q_lab,q_m,q_tot(q_m,"Σ "&${L('Subtotal', 'المجموع الفرعي')}&" — "&q_k&q_cnt(q_m))),VSTACK(q_acc,q_lab,q_m)))))),
+ IF($B$24=TRUE,VSTACK(q_body,q_tot(q_sel,"★ "&${L('Grand Total', 'الإجمالي العام')}&q_cnt(q_sel))),q_body)),
  ${L('No records match the selected filters', 'لا توجد سجلات مطابقة للفلاتر')}),"")`.replace(/\n/g, '');
 
   const blk = (flag: number, inner: string) => `=IF($B$${flag}=TRUE,IFERROR(LET(${P0},${inner}),""),"")`;
@@ -108,7 +108,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   const payBlock = blk(23, `QUERY({${tr(col('Payment Status'))},${col('Status')},${col('After Tax')},${col('Paid')},${col('Outstanding Due')}},"select Col1,count(Col2),sum(Col3),sum(Col4),sum(Col5) group by Col1 order by sum(Col3) desc limit 12 label ${sumLabels(['count(Col2)', 'sum(Col3)', 'sum(Col4)', 'sum(Col5)'])}",0)`);
   const elig = `SUMPRODUCT((${col('VAT Recoverable')}="Yes")*${col('VAT')})`;
   const reconBlock = blk(22, `{${L('Total Before Tax', 'الإجمالي قبل الضريبة')},SUM(${col('Before Tax')});${L('Total Input VAT', 'إجمالي ضريبة المدخلات')},SUM(${col('VAT')});${L('Recoverable Input VAT', 'ضريبة المدخلات القابلة للاسترداد')},${elig};${L('Non-recoverable VAT', 'الضريبة غير القابلة للاسترداد')},SUM(${col('VAT')})-${elig};${L('Total After Tax', 'الإجمالي بعد الضريبة')},SUM(${col('After Tax')});${L('Check (should be 0)', 'فحص (يجب أن يكون 0)')},ROUND(SUM(${col('VAT')})-${elig}-(SUM(${col('VAT')})-${elig}),2)}`);
-  const finBlock = blk(18, `{ROWS(d0),SUM(${col('Before Tax')}),SUM(${col('VAT')}),SUM(${col('After Tax')}),${elig},SUM(${col('VAT')})-${elig},SUM(${col('Paid')}),SUM(${col('Outstanding Due')})}`);
+  const finBlock = blk(18, `{ROWS(regd),SUM(${col('Before Tax')}),SUM(${col('VAT')}),SUM(${col('After Tax')}),${elig},SUM(${col('VAT')})-${elig},SUM(${col('Paid')}),SUM(${col('Outstanding Due')})}`);
   const shopRow = `MATCH($B$11,$AO$8:$AO$200,0)`;
   const dir = (c: string) => `INDEX($${c}$8:$${c}$200,${shopRow})`;
   const shopVal = (i: number) => {
@@ -169,7 +169,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     checkbox(15, 25, 1), checkbox(27, 34, 1), checkbox(3, 29, 5),
     { setDataValidation: { range: { sheetId: sid, startRowIndex: 3, endRowIndex: 29, startColumnIndex: 6, endColumnIndex: 7 }, rule: { condition: { type: 'NUMBER_BETWEEN', values: [{ userEnteredValue: '1' }, { userEnteredValue: '99' }] }, strict: true } } },
     // look
-    hdrFmt(0, 0, 8), hdrFmt(1, 0, 8), hdrFmt(2, 0, 2), hdrFmt(14, 0, 2), hdrFmt(26, 0, 2), hdrFmt(2, 3, 7),
+    fmt(0, 2, 0, 8, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'OVERFLOW_CELL' }, 'backgroundColor,textFormat,wrapStrategy'), hdrFmt(2, 0, 2), hdrFmt(14, 0, 2), hdrFmt(26, 0, 2), hdrFmt(2, 3, 7),
     fmt(1, 2, 0, 8, { textFormat: { italic: true, foregroundColor: WHITE } }, 'textFormat'),
     fmt(3, 13, 1, 2, { backgroundColor: INPUT, textFormat: { bold: true } }, 'backgroundColor,textFormat'),
     fmt(15, 25, 1, 2, { backgroundColor: INPUT }, 'backgroundColor'), fmt(27, 34, 1, 2, { backgroundColor: INPUT }, 'backgroundColor'),
