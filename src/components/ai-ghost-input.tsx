@@ -47,10 +47,15 @@ export const GhostInput = forwardRef<HTMLInputElement, Props>(function GhostInpu
     });
   }, [ghost, value]);
 
+  // Finish the word, add a space, and park the cursor at the very end (ready for the next word).
   function accept() {
     if (!ghost) return;
-    onChange(value + ghost);
-    requestAnimationFrame(() => inner.current?.focus());
+    const next = value + ghost + " ";
+    onChange(next);
+    const park = () => { const el = inner.current; if (!el) return; el.focus(); try { el.setSelectionRange(next.length, next.length); } catch { /* ignore */ } };
+    requestAnimationFrame(park);
+    setTimeout(park, 60); // after the browser places the caret where the finger tapped
+    setTimeout(park, 200);
   }
 
   return (
@@ -59,6 +64,7 @@ export const GhostInput = forwardRef<HTMLInputElement, Props>(function GhostInpu
         ref={inner}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onClick={() => { if (ghost && focused) accept(); }}
         onFocus={() => { setFocused(true); onFocus?.(); }}
         onBlur={() => { setTimeout(() => setFocused(false), 150); onBlur?.(); }}
         onKeyDown={(e) => {
@@ -81,8 +87,8 @@ export const GhostInput = forwardRef<HTMLInputElement, Props>(function GhostInpu
           <button
             type="button"
             tabIndex={-1}
-            onMouseDown={(e) => { e.preventDefault(); accept(); }}
-            onTouchStart={(e) => { e.preventDefault(); accept(); }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); accept(); }}
             className="pointer-events-auto cursor-pointer rounded-md bg-primary/10 text-primary/80 underline decoration-dotted"
             style={{ font: "inherit", letterSpacing: "inherit", padding: 0 }}
             aria-label={`Complete the word`}
