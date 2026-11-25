@@ -141,7 +141,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
 
   // ---- write ----
   const tools = (sh: number) => {
-    const cells = (r: number, c: number, rows: unknown[][]) => ({ updateCells: { start: { sheetId: sh, rowIndex: r, columnIndex: c }, rows: rows.map(row => ({ values: row.map(v => V(typeof v === 'string' && v.startsWith('=') ? ctl(v) : v)) })), fields: 'userEnteredValue' } });
+    const cells = (r: number, c: number, rows: unknown[][]) => ({ updateCells: { start: { sheetId: sh, rowIndex: r, columnIndex: c }, rows: rows.map(row => ({ values: row.map(V) })), fields: 'userEnteredValue' } });
     const fmt = (r0: number, r1: number, c0: number, c1: number, format: Record<string, unknown>, fields: string) => ({ repeatCell: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: format }, fields: fields.split(',').map(f => `userEnteredFormat.${f}`).join(',') } });
     const hdrFmt = (r: number, c0: number, c1: number) => fmt(r, r + 1, c0, c1, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,wrapStrategy,verticalAlignment');
     const oneOf = (r0: number, r1: number, c: number, values: string[]) => ({ setDataValidation: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1 }, rule: { condition: { type: 'ONE_OF_LIST', values: values.slice(0, 500).map(userEnteredValue => ({ userEnteredValue })) }, showCustomUi: true, strict: true } } });
