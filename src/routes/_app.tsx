@@ -221,18 +221,18 @@ function AppLayout() {
         search={item.search as any}
         onClick={() => setDrawerOpen(false)}
         className={cn(
-          "group flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors",
+          "group flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors",
           active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted/60"
         )}
       >
         <span className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",
           iconTone(item.to + item.label),
           active && "ring-2 ring-primary/30"
         )}>
-          <Icon className="h-4 w-4" strokeWidth={2} />
+          <Icon className="h-5 w-5" strokeWidth={2} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-tight">{item.label}</span>
+        <span className="min-w-0 flex-1 truncate text-[15px] font-medium leading-tight">{item.label}</span>
         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 rtl:rotate-180" />
       </Link>
     );
@@ -276,7 +276,7 @@ function AppLayout() {
         </div>
       </div>
 
-      <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [-webkit-overflow-scrolling:touch]">
+      <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [-webkit-overflow-scrolling:touch]">
         {GROUPS.map((group, gi) => {
           const open = !group.collapsible || wsOpen || group.items.some(isItemActive);
           return (
@@ -286,13 +286,13 @@ function AppLayout() {
                   type="button"
                   onClick={() => setWsOpen((v) => !v)}
                   aria-expanded={open}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-foreground hover:bg-muted/60"
+                  className="flex w-full items-center gap-2 rounded-2xl px-3 py-3.5 text-left text-[15px] font-semibold text-foreground hover:bg-muted/60"
                 >
                   <span className="min-w-0 flex-1 truncate">{group.title}</span>
                   <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-90")} />
                 </button>
               )}
-              {open && <div className={cn("space-y-0.5", group.collapsible && "mt-0.5 border-l border-border/60 pl-2 ml-3")}>{group.items.map(renderDrawerItem)}</div>}
+              {open && <div className={cn("space-y-1", group.collapsible && "mt-0.5 border-l border-border/60 pl-2 ml-3")}>{group.items.map(renderDrawerItem)}</div>}
             </div>
           );
         })}
@@ -448,7 +448,7 @@ function AppLayout() {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="w-[68vw] max-w-[270px] border-e [&>button.absolute]:hidden border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
+                className="w-[86vw] max-w-[360px] border-e [&>button.absolute]:hidden border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
               >
                 {SideDrawerContent}
               </SheetContent>

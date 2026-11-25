@@ -606,7 +606,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       )}
 
       <div className="mb-2 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {([["active", "Active", statusCounts.active], ["inactive", "Inactive", statusCounts.inactive]] as const).map(([k, l, n]) => (
+        {([["active", "Active", statusCounts.active], ["inactive", "Inactive", statusCounts.inactive], ["all", "All", statusCounts.all]] as const).map(([k, l, n]) => (
           <button
             key={k}
             type="button"
