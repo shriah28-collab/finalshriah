@@ -20,5 +20,6 @@ export const AI_GUIDE: GuideSection[] = [
   { page: "Employees list", to: "/employees", examples: ["How many employees", "Employees list"] },
   { page: "Company Transactions", to: "/company-transactions", examples: ["Company transactions this month", "Company balance"] },
   { page: "Activity", to: "/activity", examples: ["Recent changes", "Who edited today", "Activity today"] },
+  { page: "Price history", to: "/price-compare", examples: ["Pepsi price history", "Pepsi price last 3 months", "which supplier raised prices", "prices that went down", "price changes this month", "পেপসির দামের ইতিহাস"] },
   { page: "AI memory", to: "/ai-center", examples: ["remember: Jashim means Imran", "what do you remember", "forget all"] },
 ];

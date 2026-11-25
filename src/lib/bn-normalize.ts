@@ -5,7 +5,7 @@
 const DIGITS: Record<string, string> = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
 
 // Two-word phrases first, then single words. Suffixes like "ের/র/টা/টি" are removed before matching.
-const PHRASES: Array<[string, string]> = [
+export const PHRASES: Array<[string, string]> = [
   ["النسخ الاحتياطي", "settings backup"], ["ব্যাকআপ সেটিংস", "settings backup"], ["ব্যাকআপ", "backup"], ["রিসাইকেল বিন", "recycle bin"],
   ["এই মাসে", "this month"], ["গত মাসে", "last month"], ["এই সপ্তাহে", "this week"], ["গত সপ্তাহে", "last week"], ["মেয়াদ শেষ", "expired"], ["কে এডিট", "who edited"], ["কে ডিলিট", "who deleted"], ["রিসেন্ট পরিবর্তন", "recent changes"], ["আজকের পরিবর্তন", "recent changes"],
   ["آخر التغييرات", "recent changes"], ["من عدل", "who edited"], ["من حذف", "who deleted"], ["وثائق منتهية", "documents expired"], ["الوثائق التي تنتهي", "documents expiring"], ["وثائق تنتهي", "documents expiring"],
@@ -22,7 +22,10 @@ const PHRASES: Array<[string, string]> = [
   ["هذا الشهر", "this month"], ["الشهر الماضي", "last month"], ["هذا الأسبوع", "this week"], ["الشهر الماضى", "last month"],
   ["إجمالي المبيعات", "total sale"], ["اجمالي المبيعات", "total sale"], ["مبيعات نقدية", "cash sale"], ["بيع نقدي", "cash sale"],
 ];
-const WORDS: Record<string, string> = {
+export const WORDS: Record<string, string> = {
+  "ইতিহাস": "history", "বাড়ল": "increased", "বেড়েছে": "increased", "বাড়িয়েছে": "increased", "বাড়ছে": "increased", "বাড়লো": "increased", "বৃদ্ধি": "increased",
+  "কমল": "decreased", "কমেছে": "decreased", "কমিয়েছে": "decreased", "কমছে": "decreased", "কমলো": "decreased", "হ্রাস": "decreased",
+  "বদলেছে": "changed", "বদল": "changed", "পরিবর্তন": "changed", "বদলাইছে": "changed",
   "আজ": "today", "আজকে": "today", "আজকের": "today", "গতকাল": "yesterday", "কাল": "yesterday",
   "বিক্রি": "sale", "বিক্রয়": "sale", "সেল": "sale",
   "কেনা": "purchase", "ক্রয়": "purchase", "কেনাকাটা": "purchase", "পারচেজ": "purchase",
@@ -41,14 +44,122 @@ const WORDS: Record<string, string> = {
 };
 const hasBengali = (s: string) => /[ঀ-৿؀-ۿ]/.test(s);
 
+/** Spellings that sound alike are treated as the same letter (ী/ি, ণ/ন, শ/ষ/স …). */
+function canon(w: string): string {
+  return w
+    .replace(/[\u200c\u200d]/g, "")
+    .replace(/ী/g, "ি").replace(/ূ/g, "ু").replace(/ণ/g, "ন").replace(/[শষ]/g, "স")
+    .replace(/য়/g, "য").replace(/ড়|ঢ়/g, "র").replace(/ৎ/g, "ত").replace(/ঁ/g, "").replace(/ঙ্গ/g, "ং").replace(/ঞ্চ/g, "ঞ")
+    .replace(/্য/g, "").replace(/[ঃ]/g, "")
+    .replace(/খ/g, "ক").replace(/ঘ/g, "গ").replace(/ছ/g, "চ").replace(/ঝ/g, "জ").replace(/ঠ/g, "ট").replace(/ঢ/g, "ড")
+    .replace(/থ/g, "ত").replace(/ধ/g, "দ").replace(/ফ/g, "প").replace(/ভ/g, "ব").replace(/য/g, "জ");
+}
+/** Consonants only: catches a word typed without its vowel signs (বকি for বাকি). */
+const skel = (w: string) => canon(w).replace(/[\u09BE-\u09CC\u09D7\u0981-\u0983]/g, "");
+const SUFFIXES = ["গুলো", "গুলি", "টা", "টি", "ের", "কে", "রা", "েরা", "ে", "র", "য়", "ও"];
+
+let _idx: { exact: Map<string, string>; list: Array<[string, string]>; phrases: Map<string, string>; skel: Map<string, { en: string; mc: number } | null> } | null = null;
+function index() {
+  if (_idx) return _idx;
+  const exact = new Map<string, string>();
+  const list: Array<[string, string]> = [];
+  for (const [bn, en] of Object.entries(WORDS)) {
+    if (!/[\u0980-\u09FF]/.test(bn) || en === "") continue;
+    const c = canon(bn);
+    if (!exact.has(c)) exact.set(c, en);
+    list.push([c, en]);
+  }
+  const phrases = new Map<string, string>();
+  for (const [bn, en] of PHRASES) if (/[\u0980-\u09FF]/.test(bn)) phrases.set(canon(bn), en);
+  const mcount = (w: string) => (w.match(/[\u09BE-\u09CC]/g) ?? []).length;
+  const sk = new Map<string, { en: string; mc: number } | null>();
+  for (const [bn, en] of Object.entries(WORDS)) {
+    if (!/[\u0980-\u09FF]/.test(bn) || en === "") continue;
+    const k = skel(bn);
+    if (Array.from(k).length < 2) continue;
+    const prev = sk.get(k);
+    sk.set(k, sk.has(k) && (prev === null || prev?.en !== en) ? null : { en, mc: mcount(bn) });
+  }
+  _idx = { exact, list, phrases, skel: sk };
+  return _idx;
+}
+
+function dist(a: string, b: string): number {
+  const A = Array.from(a), B = Array.from(b);
+  const d: number[][] = [];
+  for (let i = 0; i <= A.length; i++) d[i] = [i];
+  for (let j = 1; j <= B.length; j++) d[0][j] = j;
+  for (let i = 1; i <= A.length; i++) for (let j = 1; j <= B.length; j++) {
+    const c = A[i - 1] === B[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && A[i - 1] === B[j - 2] && A[i - 2] === B[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[A.length][B.length];
+}
+
+// Everyday Bengali words that are NOT commands and must never be "corrected" into one.
+const KEEP = new Set(["দোকান", "দোকানদার", "কোম্পানি", "কোম্পানী", "ভাই", "সাহেব", "মিয়া", "মালিক", "ম্যানেজার", "ড্রাইভার", "কাস্টমার", "গ্রাহক", "বাজার", "শাখা", "মাল", "পণ্যের"].map((w) => w));
+
+/** Bengali word with a spelling slip → the English word it means, or undefined. */
+function fuzzyBn(core: string): string | undefined {
+  if (!/[\u0980-\u09FF]/.test(core)) return undefined;
+  const { exact, list } = index();
+  for (const k of KEEP) if (core === k || (core.startsWith(k) && SUFFIXES.includes(core.slice(k.length)))) return undefined;
+  const c = canon(core);
+  const tryOne = (x: string): string | undefined => {
+    const e = exact.get(x);
+    if (e !== undefined) return e;
+    const len = Array.from(x).length;
+    if (len < 4) return undefined;
+    let best: string | undefined, bd = 9, tie = false;
+    for (const [k, en] of list) {
+      if (Math.abs(Array.from(k).length - len) > 1) continue;
+      const dd = dist(x, k);
+      if (dd > 1) continue;
+      if (len === 4 && skel(x) !== skel(k)) continue; // short words: only vowel-sign slips, so names stay untouched
+      if (dd < bd) { bd = dd; best = en; tie = false; } else if (dd === bd && en !== best) tie = true;
+    }
+    return tie ? undefined : best;
+  };
+  const direct = tryOne(c);
+  if (direct !== undefined) return direct;
+  if (Array.from(core).length >= 3) {
+    const k = index().skel.get(skel(core));
+    // only when the word was typed with fewer vowel signs than the real word (বকি for বাকি)
+    if (k && (core.match(/[\u09BE-\u09CC]/g) ?? []).length < k.mc) return k.en;
+  }
+  for (const suf of SUFFIXES) {
+    const sc = canon(suf);
+    if (c.endsWith(sc) && Array.from(c).length - Array.from(sc).length >= 2) {
+      const r = tryOne(c.slice(0, c.length - sc.length));
+      if (r !== undefined) return r;
+    }
+  }
+  return undefined;
+}
+
 export function bnToEn(input: string): string {
   if (!input || !hasBengali(input)) return input;
   let text = input.replace(/[০-৯]/g, (d) => DIGITS[d]);
   for (const [bn, en] of PHRASES) text = text.split(bn).join(en);
+  // second chance for two-word phrases written with a spelling slip
+  if (/[\u0980-\u09FF]/.test(text)) {
+    const toks = text.split(/(\s+)/);
+    for (let i = 0; i + 2 < toks.length; i += 2) {
+      const a = toks[i], b = toks[i + 2];
+      if (!/[\u0980-\u09FF]/.test(a) || !/[\u0980-\u09FF]/.test(b)) continue;
+      const en = index().phrases.get(canon(`${a} ${b}`));
+      if (en) { toks.splice(i, 3, en); i -= 2; }
+    }
+    text = toks.join("");
+  }
   return text.split(/(\s+)/).map((tok) => {
     if (!tok.trim()) return tok;
     const core = tok.replace(/[.,;:!?]+$/g, "");
     const tail = tok.slice(core.length);
-    return (WORDS[core] ?? (core.startsWith("ال") ? WORDS[core.slice(2)] : undefined) ?? core) + tail;
-  }).join("");
+    const hit = WORDS[core] ?? (core.startsWith("ال") ? WORDS[core.slice(2)] : undefined);
+    if (hit !== undefined) return hit + tail;
+    const fz = fuzzyBn(core);
+    return (fz !== undefined ? fz : core) + tail;
+  }).join("").replace(/\b(month|week|today|yesterday|sale|sales|expense|stock|price|purchase|report)(?:গুলো|গুলি|টা|টি|ের|কে|র|ে)(?=\s|$)/g, "$1");
 }

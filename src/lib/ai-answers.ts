@@ -56,11 +56,105 @@ export async function answerStock(text: string): Promise<AnswerCard | null> {
 }
 
 /* ---------- Price Compare ---------- */
+
+/* ---------- Price history ---------- */
+const PRICE_HIST = /\b(history|historic|trend|trends|changed?|changes|increas\w*|decreas\w*|dropp?e?d?|went\s+(up|down)|gone\s+(up|down)|rise|rose|risen|hik\w*|raised|reduced|reduc\w*|over\s+time|timeline|previous\w*|earlier|movers?)\b/;
+const HIST_STRIP = /\b(history|historic|trend|trends|changed?|changes|increased?|increases|increasing|decreased?|decreases|decreasing|dropped?|drops?|went|gone|up|down|rise|rose|risen|hiked?|hikes|raised|reduced|reduce|over|time|timeline|previous|previously|earlier|movers?|biggest|which|by|how|has|have|did|does|been|ever|since|ago|that|are|were|was|got|get|become|became|any|there|their|its|than|more|less|recent|recently|now|then|months?|years?|weeks?|days?|\d+)\b/gi;
+
+function histFrom(t: string): { from: string | null; label: string } {
+  const low = t.toLowerCase();
+  const m = low.match(/(?:last|past|previous)\s+(\d+)\s+(day|week|month|year)s?/) || low.match(/\b(\d+)\s+(day|week|month|year)s?\b/);
+  if (m) {
+    const n = Number(m[1]), unit = m[2];
+    const days = unit === "day" ? n : unit === "week" ? n * 7 : unit === "month" ? n * 30.4 : n * 365;
+    return { from: riyadhDateOf(Date.now() - days * 86400000), label: `last ${n} ${unit}${n > 1 ? "s" : ""}` };
+  }
+  if (/\bthis\s+year\b/.test(low)) return { from: `${riyadhToday().slice(0, 4)}-01-01`, label: "this year" };
+  if (/\blast\s+month\b/.test(low)) return { from: riyadhDateOf(Date.now() - 61 * 86400000), label: "last 2 months" };
+  if (/\bthis\s+month\b/.test(low)) return { from: `${riyadhToday().slice(0, 7)}-01`, label: "this month" };
+  return { from: null, label: "all time" };
+}
+
+export function priceHistoryCard(text: string, prods: any[], recs: any[]): AnswerCard | null {
+  const low = text.toLowerCase();
+  const { from, label } = histFrom(text);
+  const up = /\b(increas\w*|rise|rose|risen|hik\w*|raised|went\s+up|gone\s+up|expensive|costlier)\b/.test(low);
+  const down = /\b(decreas\w*|dropp?e?d?|reduc\w*|went\s+down|gone\s+down|cheaper)\b/.test(low);
+  const sub = subject(text.replace(HIST_STRIP, " "));
+  const valid = recs.filter((r) => num(r.purchase_price) > 0 && r.record_date);
+  const keyOf = (r: any) => `${r.product_id}|${r.supplier_name || r.market_name || "—"}`;
+  const nameOf = new Map(prods.map((p) => [p.id, p.name as string]));
+  const pct = (a: number, b: number) => (a > 0 ? ((b - a) / a) * 100 : 0);
+  const sign = (n: number) => (n > 0 ? "▲ +" : n < 0 ? "▼ " : "= ");
+  const link = { label: "Open Price Compare", to: "/price-compare" };
+
+  if (sub) {
+    const hit = rankFuzzy(sub, prods, (p) => `${p.name} ${p.brand ?? ""} ${p.barcode ?? ""} ${p.category ?? ""}`, 3);
+    if (!hit.length) return null;
+    const p = hit[0];
+    const all = valid.filter((r) => r.product_id === p.id).sort((a, b) => String(a.record_date).localeCompare(String(b.record_date)));
+    if (!all.length) return { title: `Price history · ${p.name}`, sub: "No price recorded yet", link };
+    const last = new Map<string, number>();
+    const timeline = all.map((r) => {
+      const k = keyOf(r), prev = last.get(k);
+      last.set(k, num(r.purchase_price));
+      return { r, prev };
+    });
+    const win = timeline.filter((x) => !from || String(x.r.record_date) >= from);
+    if (!win.length) return { title: `Price history · ${p.name}`, sub: `No price records in ${label}`, link };
+    const prices = win.map((x) => num(x.r.purchase_price));
+    const first = prices[0], latest = prices[prices.length - 1];
+    return {
+      title: `Price history · ${p.name}`, sub: `${win.length} record${win.length > 1 ? "s" : ""} · ${label}`,
+      stats: [
+        { label: "First", value: sar(first) }, { label: "Latest", value: sar(latest) },
+        { label: "Lowest", value: sar(Math.min(...prices)) }, { label: "Highest", value: sar(Math.max(...prices)) },
+        { label: "Change", value: win.length < 2 ? "—" : `${sign(latest - first)}${pct(first, latest).toFixed(1)}%`.replace("+-", "-") },
+      ],
+      rows: win.slice(-12).reverse().map((x) => {
+        const price = num(x.r.purchase_price), d = x.prev != null ? price - x.prev : 0;
+        return { a: `${x.r.record_date} · ${x.r.supplier_name || x.r.market_name || "—"}`, b: sar(price), c: x.prev == null ? "first price" : `${sign(d)}${fmt(Math.abs(d) < 0.005 ? 0 : d)} (${pct(x.prev, price).toFixed(1)}%)`.replace("+-", "-") };
+      }),
+      link,
+    };
+  }
+
+  // No product named: biggest movers (latest price vs the one before it, per product + supplier).
+  const groups = new Map<string, any[]>();
+  for (const r of valid) { const k = keyOf(r); (groups.get(k) ?? groups.set(k, []).get(k)!).push(r); }
+  const moves: Array<{ name: string; sup: string; from: number; to: number; pct: number; date: string }> = [];
+  for (const [k, list] of groups) {
+    list.sort((a, b) => String(a.record_date).localeCompare(String(b.record_date)));
+    if (list.length < 2) continue;
+    const b = list[list.length - 1], a = list[list.length - 2];
+    if (from && String(b.record_date) < from) continue;
+    const pa = num(a.purchase_price), pb = num(b.purchase_price);
+    if (pa === pb) continue;
+    moves.push({ name: nameOf.get(b.product_id) ?? "—", sup: k.split("|")[1], from: pa, to: pb, pct: pct(pa, pb), date: String(b.record_date) });
+  }
+  let list = moves;
+  if (up && !down) list = moves.filter((m) => m.pct > 0);
+  else if (down && !up) list = moves.filter((m) => m.pct < 0);
+  list = list.sort((x, y) => (down && !up ? x.pct - y.pct : up && !down ? y.pct - x.pct : Math.abs(y.pct) - Math.abs(x.pct))).slice(0, 10);
+  return {
+    title: up && !down ? "Price increases" : down && !up ? "Price decreases" : "Biggest price changes",
+    sub: `Latest price vs the one before · ${label}`,
+    stats: [{ label: "Products changed", value: String(moves.length) }, { label: "Went up", value: String(moves.filter((m) => m.pct > 0).length) }, { label: "Went down", value: String(moves.filter((m) => m.pct < 0).length) }],
+    rows: list.length ? list.map((m) => ({ a: `${m.name} · ${m.sup}`, b: `${sar(m.from)} → ${sar(m.to)}`, c: `${m.pct > 0 ? "▲ +" : "▼ "}${m.pct.toFixed(1)}% · ${m.date}` })) : [{ a: "No price changes found", b: "" }],
+    link,
+  };
+}
+
 export async function answerPrice(text: string): Promise<AnswerCard | null> {
   const [prods, recs] = await Promise.all([
     loadAll("price_compare_products", "id,name,brand,barcode,category,sale_price"),
     loadAll("price_compare_records", "product_id,record_date,market_name,supplier_name,purchase_price,selling_price,offer_price", undefined, 20000),
   ]);
+  const hist = PRICE_HIST.test(text.toLowerCase());
+  if (hist) {
+    const card = priceHistoryCard(text, prods, recs);
+    if (card) return card;
+  }
   const sub = subject(text);
   if (!sub && prods.length) {
     // No product named: show who is cheapest overall, from the latest records.
