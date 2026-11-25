@@ -46,8 +46,6 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
     requests.push({ updateCells: { start: { sheetId: sid, rowIndex: first, columnIndex: idCol }, rows: rows.map(r => ({ values: [cell(r.id)] })), fields: 'userEnteredValue' } });
   }
   requests.push(update(sid, HEADER_ROW, idCol, [['erp_record_id']]), update(sid, totalRow, 0, [['Grand Total']]));
-  // Hidden helper: 1 when the row is visible (not hidden by a filter / slicer), 0 otherwise. The Purchase Tax Summary follows it.
-  if (spec.key === 'purchase_tax' && shown) requests.push({ updateCells: { start: { sheetId: sid, rowIndex: first, columnIndex: n }, rows: rows.map((_, i) => ({ values: [{ userEnteredValue: { formulaValue: `=SUBTOTAL(103,A${first + 1 + i})` } }] })), fields: 'userEnteredValue' } });
   const sumEnd = totalRow; // sheet row number of the last range row (row above the total)
   for (const c of spec.totals) requests.push({ updateCells: { start: { sheetId: sid, rowIndex: totalRow, columnIndex: c }, rows: [{ values: [{ userEnteredValue: { formulaValue: `=SUBTOTAL(109,${colLetter(c)}8:${colLetter(c)}${sumEnd})` } }] }], fields: 'userEnteredValue' } });
   if (keep) for (const req of remapUserArea(keep, rows.map(r => r.id), sid, first, userStart, totalRow)) requests.push(req);
@@ -123,7 +121,7 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   expectedTotals(spec, rows.filter((_, i) => !hidden.has(first + i))).forEach((exp, i) => {
     if (Math.abs(Number(totalValues[spec.totals[i]!] ?? 0) - exp) > 0.01) throw new SheetsError(`${spec.title} Grand Total does not match the ERP records.`, 502);
   });
-  if (spec.key === 'purchase_tax') await writePurchaseTaxSummary(user, id, spec, sid);
+  if (spec.key === 'purchase_tax') await writePurchaseTaxSummary(user, id, spec, rows.map(r => r.values));
   return { verified: true, report: spec.key, records: shown, sheetId: sid };
 }
 
@@ -169,14 +167,21 @@ function remapUserArea(keep: KeptArea, newIds: string[], sid: number, first: num
 
 const SUMMARY_TITLE = 'Purchase Tax Summary', SUMMARY_KEY = 'shriah_extra_purchase_tax_summary_v1';
 
-/** Live formula summary (VAT return style). Only formulas are written, so it follows the register as rows are added. */
-async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec, _mainSheetId: number) {
+/** Live formula summary (VAT return style) with its own dropdown filters (row 4). Only formulas/validation are written. */
+async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec, regRows: (string | number)[][]) {
   const path = `/v4/spreadsheets/${id}`;
   const meta = await sheetsCall(user, `${path}?fields=sheets(properties,developerMetadata)`);
   const sheets = (meta['sheets'] ?? []) as Sheet[];
   let sheet = sheets.find(s => s.developerMetadata?.some(m => m.metadataKey === SUMMARY_KEY && m.metadataValue === user));
-  let follow = 'Yes'; // "Follow register filters" switch (cell C3) keeps the user's last choice
-  if (sheet) { try { const cur = await sheetsCall(user, `${path}/values/${encodeURIComponent(`'${SUMMARY_TITLE}'!C3`)}`); if (((cur['values'] ?? [[]]) as unknown[][])[0]?.[0] === 'No') follow = 'No'; } catch { /* default */ } }
+  const H = (name: string) => spec.headers.indexOf(name);
+  const uniq = (name: string) => [...new Set(regRows.map(r => String(r[H(name)] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const filters = [
+    { label: 'Shop', all: 'All Shops', col: 'Shop' }, { label: 'Supplier', all: 'All Suppliers', col: 'Supplier' },
+    { label: 'Status', all: 'All Status', col: 'Status' }, { label: 'Payment Type', all: 'All Payment Types', col: 'Payment Type' },
+  ].map(f => ({ ...f, options: [f.all, ...uniq(f.col)] }));
+  // The user's last filter choices (row 4) survive every sync as long as the value still exists.
+  let kept: unknown[] = [];
+  if (sheet) { try { const cur = await sheetsCall(user, `${path}/values/${encodeURIComponent(`'${SUMMARY_TITLE}'!A4:F4`)}?valueRenderOption=UNFORMATTED_VALUE`); kept = ((cur['values'] ?? [[]]) as unknown[][])[0] ?? []; } catch { /* defaults */ } }
   if (!sheet) {
     if (sheets.some(s => s.properties.title === SUMMARY_TITLE)) throw new SheetsError(`An unowned "${SUMMARY_TITLE}" worksheet exists; no existing data was overwritten.`, 400);
     const ids = new Set(sheets.map(s => s.properties.sheetId));
@@ -185,46 +190,53 @@ async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec
     sheet = { properties: { sheetId: sid, title: SUMMARY_TITLE, gridProperties: { rowCount: 400, columnCount: 64 } } };
   }
   if (sheet.properties.title !== SUMMARY_TITLE) throw new SheetsError(`Restore the owned worksheet name "${SUMMARY_TITLE}" before retrying.`, 400);
-  const sid = sheet.properties.sheetId, src = `'${spec.sheetTitle}'`, helper = colLetter(spec.headers.length), d = `${src}!A8:${helper}`;
-  const helperN = `Col${spec.headers.length + 1}`, thr = `IF($C$3="No",0,1)`, helperRng = `${src}!${helper}8:${helper}`;
-  const col = (name: string) => colLetter(spec.headers.indexOf(name));
-  const sum = (name: string, crit = '') => `=SUMIFS(${src}!${col(name)}8:${col(name)},${src}!${col('Status')}8:${col('Status')},"<>",${helperRng},">="&${thr}${crit})`;
-  const colN = (name: string) => `Col${spec.headers.indexOf(name) + 1}`;
-  const grp = (key: string, label: string) => ({ label, formula: `=IFERROR(QUERY(${d},"select ${colN(key)}, count(${colN('Status')}), sum(${colN('Before Tax')}), sum(${colN('VAT')}), sum(${colN('After Tax')}), sum(${colN('Outstanding Due')}) where ${colN('Status')} is not null and ${helperN} >= "&${thr}&" group by ${colN(key)} order by sum(${colN('After Tax')}) desc label count(${colN('Status')}) '', sum(${colN('Before Tax')}) '', sum(${colN('VAT')}) '', sum(${colN('After Tax')}) '', sum(${colN('Outstanding Due')}) ''",0),"")` });
-  const sections = [grp('Supplier', 'By Supplier'), grp('Shop', 'By Shop'), grp('Status', 'By Status'), grp('Payment Type', 'By Payment Type'), grp('VAT Rate', 'By VAT Rate'), grp('Classification', 'By Classification')];
-  // Months list (spill) + per-month sums over the register: no QUERY date-arithmetic, so it keeps working as rows are added.
+  const sid = sheet.properties.sheetId, src = `'${spec.sheetTitle}'`, last = colLetter(spec.headers.length - 1);
+  const col = (name: string) => colLetter(H(name));
   const rng = (name: string) => `${src}!${col(name)}8:${col(name)}`;
-  const monthList = `=IFERROR(SORT(UNIQUE(ARRAYFORMULA(TEXT(FILTER(${rng('Entry Date')},${rng('Status')}<>"",${helperRng}>=${thr}),"yyyy-mm"))),1,FALSE),"")`;
-  const perMonth = (name: string | null) => `=IFERROR(ARRAYFORMULA(IF($A9:$A="","",${name ? 'SUMIFS' : 'COUNTIFS'}(${name ? `${rng(name)},` : ''}${rng('Entry Date')},">="&DATEVALUE($A9:$A&"-01"),${rng('Entry Date')},"<"&EDATE(DATEVALUE($A9:$A&"-01"),1),${rng('Status')},"<>",${helperRng},">="&${thr}))),"")`;
-  const f = (v: string) => (v.startsWith('=') ? { userEnteredValue: { formulaValue: v } } : { userEnteredValue: { stringValue: v } });
-  const put = (r: number, c: number, vals: string[]) => ({ updateCells: { start: { sheetId: sid, rowIndex: r, columnIndex: c }, rows: [{ values: vals.map(f) }], fields: 'userEnteredValue' } });
+  const pick = filters.map((f, i) => { const v = kept[i]; return typeof v === 'string' && f.options.includes(v) ? v : f.all; });
+  const dateKept = (i: number) => (typeof kept[i] === 'number' ? (kept[i] as number) : '');
+  // Row filter (array of 1/0) built from the dropdowns: B4 shop, C4 supplier, D4 status, E4 payment type, F4/G4 dates.
+  const flt = `(${rng('Status')}<>"")*((($B$4="All Shops")+(${rng('Shop')}=$B$4))>0)*((($C$4="All Suppliers")+(${rng('Supplier')}=$C$4))>0)*((($D$4="All Status")+(${rng('Status')}=$D$4))>0)*((($E$4="All Payment Types")+(${rng('Payment Type')}=$E$4))>0)*(${rng('Entry Date')}>=N($F$4))*((($G$4="")+(${rng('Entry Date')}<=N($G$4)))>0)`;
+  const sum = (name: string, extra = '') => `=IFERROR(ARRAYFORMULA(SUMPRODUCT(${flt}${extra},${rng(name)})),0)`;
+  const fd = `FILTER(${src}!A8:${last},${flt}=1)`;
+  const c = (name: string) => `Col${H(name) + 1}`;
+  const grp = (key: string, label: string) => ({ label, formula: `=IFERROR(QUERY(${fd},"select ${c(key)}, count(${c('Status')}), sum(${c('Before Tax')}), sum(${c('VAT')}), sum(${c('After Tax')}), sum(${c('Outstanding Due')}) where ${c('Status')} is not null group by ${c(key)} order by sum(${c('After Tax')}) desc label count(${c('Status')}) '', sum(${c('Before Tax')}) '', sum(${c('VAT')}) '', sum(${c('After Tax')}) '', sum(${c('Outstanding Due')}) ''",0),"")` });
+  const sections = [grp('Supplier', 'By Supplier'), grp('Shop', 'By Shop'), grp('Status', 'By Status'), grp('Payment Type', 'By Payment Type'), grp('VAT Rate', 'By VAT Rate'), grp('Classification', 'By Classification')];
+  const monthly = `=IFERROR(LET(d,${fd},QUERY({ARRAYFORMULA(TEXT(INDEX(d,0,${H('Entry Date') + 1}),"yyyy-mm")),INDEX(d,0,${H('Status') + 1}),INDEX(d,0,${H('Before Tax') + 1}),INDEX(d,0,${H('VAT') + 1}),INDEX(d,0,${H('After Tax') + 1}),INDEX(d,0,${H('Outstanding Due') + 1})},"select Col1, count(Col2), sum(Col3), sum(Col4), sum(Col5), sum(Col6) group by Col1 order by Col1 desc label count(Col2) '', sum(Col3) '', sum(Col4) '', sum(Col5) '', sum(Col6) ''",0)),"")`;
+  const f = (v: string | number) => (typeof v === 'number' ? { userEnteredValue: { numberValue: v } } : v.startsWith('=') ? { userEnteredValue: { formulaValue: v } } : { userEnteredValue: { stringValue: v } });
+  const put = (r: number, c0: number, vals: (string | number)[]) => ({ updateCells: { start: { sheetId: sid, rowIndex: r, columnIndex: c0 }, rows: [{ values: vals.map(f) }], fields: 'userEnteredValue' } });
   const money = '"SAR "#,##0.00;[Red]-"SAR "#,##0.00';
+  const FR = 2; // filter label row (zero-based); controls on FR+1; KPI header FR+2; KPI values FR+3; section title FR+5; headers FR+6; data FR+7
   const requests: Record<string, unknown>[] = [
     ...(sheet.properties.gridProperties.columnCount < 64 ? [{ appendDimension: { sheetId: sid, dimension: 'COLUMNS', length: 64 - sheet.properties.gridProperties.columnCount } }] : []),
     ...(sheet.properties.gridProperties.rowCount < 400 ? [{ appendDimension: { sheetId: sid, dimension: 'ROWS', length: 400 - sheet.properties.gridProperties.rowCount } }] : []),
     { updateCells: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 400, startColumnIndex: 0, endColumnIndex: 60 }, fields: 'userEnteredValue,userEnteredFormat' } },
     { repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 400, startColumnIndex: 0, endColumnIndex: 60 }, cell: { userEnteredFormat: { textFormat: { fontFamily: 'Arial', fontSize: 11, foregroundColor: theme.ink }, verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat' } },
-    put(0, 0, ['SHRIAH GROUP ERP']), put(1, 0, ['Purchase Tax / VAT Summary (live formulas from the Purchase Tax VAT register)']), put(2, 0, ['Follow register filters?', '', follow, 'Yes = count only rows visible in the Purchase Tax VAT sheet (after your filters / slicers); No = count all rows']),
-    { setDataValidation: { range: { sheetId: sid, startRowIndex: 2, endRowIndex: 3, startColumnIndex: 2, endColumnIndex: 3 }, rule: { condition: { type: 'ONE_OF_LIST', values: [{ userEnteredValue: 'Yes' }, { userEnteredValue: 'No' }] }, showCustomUi: true, strict: true } } },
-    { repeatCell: { range: { sheetId: sid, startRowIndex: 2, endRowIndex: 3, startColumnIndex: 0, endColumnIndex: 3 }, cell: { userEnteredFormat: { backgroundColor: { red: 1, green: 0.95, blue: 0.7 }, textFormat: { bold: true } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.bold' } },
-    put(3, 0, ['Total Before Tax', 'Total VAT (Input)', 'Total After Tax', 'Total Paid', 'Total Outstanding', 'Recoverable VAT', 'Non-recoverable VAT', 'Records']),
-    put(4, 0, [sum('Before Tax'), sum('VAT'), sum('After Tax'), sum('Paid'), sum('Outstanding Due'), sum('VAT', `,${src}!${col('VAT Recoverable')}8:${col('VAT Recoverable')},"Yes"`), sum('VAT', `,${src}!${col('VAT Recoverable')}8:${col('VAT Recoverable')},"No"`), `=COUNTIFS(${src}!${col('Status')}8:${col('Status')},"<>",${helperRng},">="&${thr})`]),
+    put(0, 0, ['SHRIAH GROUP ERP']), put(1, 0, ['Purchase Tax / VAT Summary (live formulas from the Purchase Tax VAT register)']),
+    put(FR, 0, ['Shop', 'Supplier', 'Status', 'Payment Type', 'Date From', 'Date To', '', 'Choose from the dropdowns below; every table on this sheet follows them. Dates: type 2026-11-01.']),
+    put(FR + 1, 0, [...pick, ...[dateKept(4), dateKept(5)]]),
+    put(FR + 2, 0, ['Total Before Tax', 'Total VAT (Input)', 'Total After Tax', 'Total Paid', 'Total Outstanding', 'Recoverable VAT', 'Non-recoverable VAT', 'Records']),
+    put(FR + 3, 0, [sum('Before Tax'), sum('VAT'), sum('After Tax'), sum('Paid'), sum('Outstanding Due'), sum('VAT', `*(${rng('VAT Recoverable')}="Yes")`), sum('VAT', `*(${rng('VAT Recoverable')}="No")`), `=IFERROR(ARRAYFORMULA(SUM(${flt})),0)`]),
+    put(FR + 5, 0, ['By Month']), put(FR + 6, 0, ['Month', 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(FR + 7, 0, [monthly]),
   ];
-  // Month table in A8; grouped tables follow side by side, each 6 columns wide + 1 spacer.
-  requests.push(put(6, 0, ['By Month']), put(7, 0, ['Month', 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(8, 0, [monthList]), put(8, 1, [perMonth(null)]), put(8, 2, [perMonth('Before Tax')]), put(8, 3, [perMonth('VAT')]), put(8, 4, [perMonth('After Tax')]), put(8, 5, [perMonth('Outstanding Due')]));
+  filters.forEach((fl, i) => requests.push({ setDataValidation: { range: { sheetId: sid, startRowIndex: FR + 1, endRowIndex: FR + 2, startColumnIndex: i, endColumnIndex: i + 1 }, rule: { condition: { type: 'ONE_OF_LIST', values: fl.options.slice(0, 500).map(v => ({ userEnteredValue: v })) }, showCustomUi: true, strict: true } } }));
+  requests.push({ setDataValidation: { range: { sheetId: sid, startRowIndex: FR + 1, endRowIndex: FR + 2, startColumnIndex: 4, endColumnIndex: 6 }, rule: { condition: { type: 'DATE_IS_VALID' }, strict: true } } });
+  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: FR + 1, endRowIndex: FR + 2, startColumnIndex: 4, endColumnIndex: 6 }, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' }, horizontalAlignment: 'LEFT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
   sections.forEach((sec, i) => {
-    const c = 8 + i * 7;
-    requests.push(put(6, c, [sec.label]), put(7, c, [sec.label.replace('By ', ''), 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(8, c, [sec.formula]));
+    const c0 = 8 + i * 7;
+    requests.push(put(FR + 5, c0, [sec.label]), put(FR + 6, c0, [sec.label.replace('By ', ''), 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(FR + 7, c0, [sec.formula]));
   });
   const hdr = (r: number, c0: number, c1: number) => ({ repeatCell: { range: { sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: { backgroundColor: theme.ink, textFormat: { bold: true, foregroundColor: theme.paper } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.bold,userEnteredFormat.textFormat.foregroundColor' } });
-  requests.push(hdr(0, 0, 14), hdr(1, 0, 14), hdr(3, 0, 8), hdr(7, 0, 6));
-  sections.forEach((_, i) => requests.push(hdr(7, 8 + i * 7, 14 + i * 7)));
-  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 4, endRowIndex: 5, startColumnIndex: 0, endColumnIndex: 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money }, textFormat: { bold: true }, backgroundColor: theme.total } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.textFormat.bold,userEnteredFormat.backgroundColor' } });
-  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 8, endRowIndex: 400, startColumnIndex: 2, endColumnIndex: 6 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } });
-  sections.forEach((_, i) => requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 8, endRowIndex: 400, startColumnIndex: 10 + i * 7, endColumnIndex: 14 + i * 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } }));
-  for (let c = 0; c < 56; c++) requests.push({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 }, properties: { pixelSize: c >= 8 && (c - 8) % 7 === 0 ? 190 : c < 8 ? 150 : 130 }, fields: 'pixelSize' } });
+  requests.push(hdr(0, 0, 14), hdr(1, 0, 14), hdr(FR + 2, 0, 8), hdr(FR + 6, 0, 6));
+  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: FR, endRowIndex: FR + 1, startColumnIndex: 0, endColumnIndex: 6 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } });
+  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: FR + 1, endRowIndex: FR + 2, startColumnIndex: 0, endColumnIndex: 6 }, cell: { userEnteredFormat: { backgroundColor: { red: 1, green: 0.95, blue: 0.7 }, textFormat: { bold: true } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.bold' } });
+  sections.forEach((_, i) => requests.push(hdr(FR + 6, 8 + i * 7, 14 + i * 7)));
+  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: FR + 3, endRowIndex: FR + 4, startColumnIndex: 0, endColumnIndex: 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money }, textFormat: { bold: true }, backgroundColor: theme.total } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.textFormat.bold,userEnteredFormat.backgroundColor' } });
+  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: FR + 7, endRowIndex: 400, startColumnIndex: 2, endColumnIndex: 6 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } });
+  sections.forEach((_, i) => requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: FR + 7, endRowIndex: 400, startColumnIndex: 10 + i * 7, endColumnIndex: 14 + i * 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } }));
+  for (let k = 0; k < 56; k++) requests.push({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: k, endIndex: k + 1 }, properties: { pixelSize: k >= 8 && (k - 8) % 7 === 0 ? 190 : k < 8 ? 170 : 130 }, fields: 'pixelSize' } });
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
-  const chk = await sheetsCall(user, `${path}/values/${encodeURIComponent(`'${SUMMARY_TITLE}'!A5:H5`)}?valueRenderOption=UNFORMATTED_VALUE`);
+  const chk = await sheetsCall(user, `${path}/values/${encodeURIComponent(`'${SUMMARY_TITLE}'!A${FR + 4}:H${FR + 4}`)}?valueRenderOption=UNFORMATTED_VALUE`);
   const row = ((chk['values'] ?? [[]]) as unknown[][])[0] ?? [];
   if (row.some(v => typeof v === 'string' && /^#(REF!|ERROR!|VALUE!|N\/A|DIV\/0!|NAME\?)/.test(v))) throw new SheetsError(`${SUMMARY_TITLE} formulas failed readback.`, 502);
 }
