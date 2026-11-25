@@ -8,6 +8,9 @@ import { colLetter, type ExtraSpec } from './google-sheets-extra-reports';
  * changing an option re-draws the report at once. The user's choices are read back and kept on every sync.
  */
 export const REPORT_TITLE = 'Purchase Tax Report', REPORT_KEY = 'shriah_extra_purchase_tax_report_v1';
+// The control panel lives on its own worksheet so the report sheet stays clean for print / PDF.
+export const CTRL_TITLE = 'Report Controls', CTRL_KEY = 'shriah_extra_purchase_tax_report_controls_v1';
+const CTRL_REF = `'${CTRL_TITLE}'!`;
 type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; conditionalFormats?: unknown[] };
 export type PtMeta = { shops?: Record<string, string>[]; seller?: Record<string, string> } | null;
 
@@ -24,22 +27,34 @@ const DICT: [string, string, string][] = [['standard', 'Standard-rated', 'خاض
 
 const LANG = `MATCH($B$4,{"English","Arabic","English + Arabic"},0)`;
 const hl = (en: string, ar: string) => `=CHOOSE(${LANG},"${en}","${ar}","${en} | ${ar}")`;
-const V = (v: unknown) => typeof v === 'boolean' ? { userEnteredValue: { boolValue: v } } : typeof v === 'number' ? { userEnteredValue: { numberValue: v } } : typeof v === 'string' && v.startsWith('=') ? { userEnteredValue: { formulaValue: v } } : v === '' || v == null ? {} : { userEnteredValue: { stringValue: String(v) } };
+const V = (v: unknown) => typeof v === 'boolean' ? { userEnteredValue: { boolValue: v } } : typeof v === 'number' ? { userEnteredValue: { numberValue: v } } : typeof v === 'string' && v.startsWith('=') ? { userEnteredValue: { formulaValue: v.replace(/\$([A-G])\$(\d+)(?::\$([A-G])\$(\d+))?/g, m => `${CTRL_REF}${m}`) } } : v === '' || v == null ? {} : { userEnteredValue: { stringValue: String(v) } };
 
 export async function writePurchaseTaxReport(user: string, id: string, spec: ExtraSpec, regRows: (string | number)[][], meta: PtMeta) {
   const path = `/v4/spreadsheets/${id}`;
   const info = await sheetsCall(user, `${path}?fields=sheets(properties,developerMetadata,conditionalFormats)`);
   const sheets = (info['sheets'] ?? []) as Sheet[];
-  let sheet = sheets.find(s => s.developerMetadata?.some(m => m.metadataKey === REPORT_KEY && m.metadataValue === user));
+  const owned = (key: string) => sheets.find(s => s.developerMetadata?.some(m => m.metadataKey === key && m.metadataValue === user));
   const ROWS = 3000, COLSN = 64;
-  if (!sheet) {
-    if (sheets.some(s => s.properties.title === REPORT_TITLE)) throw new SheetsError(`An unowned "${REPORT_TITLE}" worksheet exists; no existing data was overwritten.`, 400);
-    const ids = new Set(sheets.map(s => s.properties.sheetId));
-    let sid = Math.floor(Math.random() * 2000000000); while (ids.has(sid)) sid = Math.floor(Math.random() * 2000000000);
-    await sheetsCall(user, `${path}:batchUpdate`, { requests: [{ addSheet: { properties: { sheetId: sid, title: REPORT_TITLE, gridProperties: { rowCount: ROWS, columnCount: COLSN, hideGridlines: true } } } }, { createDeveloperMetadata: { developerMetadata: { metadataKey: REPORT_KEY, metadataValue: user, visibility: 'DOCUMENT', location: { sheetId: sid } } } }] });
-    sheet = { properties: { sheetId: sid, title: REPORT_TITLE, gridProperties: { rowCount: ROWS, columnCount: COLSN } } };
-  }
-  if (sheet.properties.title !== REPORT_TITLE) throw new SheetsError(`Restore the owned worksheet name "${REPORT_TITLE}" before retrying.`, 400);
+  let sheet = owned(REPORT_KEY), ctrl = owned(CTRL_KEY);
+  // The user's choices live on the controls sheet; on the first run after the split they are read from the old combined sheet.
+  let kept: unknown[][] = [];
+  const readKept = async (title: string) => { const cur = await sheetsCall(user, `${path}/values/${encodeURIComponent(`'${title}'!A1:G40`)}?valueRenderOption=UNFORMATTED_VALUE`); return (cur['values'] ?? []) as unknown[][]; };
+  try { if (ctrl) kept = await readKept(CTRL_TITLE); else if (sheet) kept = await readKept(REPORT_TITLE); } catch { /* first run */ }
+  const ids = new Set(sheets.map(s => s.properties.sheetId));
+  const ensure = async (existing: Sheet | undefined, title: string, key: string): Promise<Sheet> => {
+    if (!existing) {
+      if (sheets.some(s => s.properties.title === title)) throw new SheetsError(`An unowned "${title}" worksheet exists; no existing data was overwritten.`, 400);
+      let nid = Math.floor(Math.random() * 2000000000); while (ids.has(nid)) nid = Math.floor(Math.random() * 2000000000);
+      ids.add(nid);
+      await sheetsCall(user, `${path}:batchUpdate`, { requests: [{ addSheet: { properties: { sheetId: nid, title, gridProperties: { rowCount: ROWS, columnCount: COLSN, hideGridlines: true } } } }, { createDeveloperMetadata: { developerMetadata: { metadataKey: key, metadataValue: user, visibility: 'DOCUMENT', location: { sheetId: nid } } } }] });
+      return { properties: { sheetId: nid, title, gridProperties: { rowCount: ROWS, columnCount: COLSN } } };
+    }
+    if (existing.properties.title !== title) throw new SheetsError(`Restore the owned worksheet name "${title}" before retrying.`, 400);
+    return existing;
+  };
+  ctrl = await ensure(ctrl, CTRL_TITLE, CTRL_KEY);
+  sheet = await ensure(sheet, REPORT_TITLE, REPORT_KEY);
+  const csid = ctrl.properties.sheetId;
   const sid = sheet.properties.sheetId;
   const H = (name: string) => spec.headers.indexOf(name) + 1; // 1-based
   const uniq = (name: string) => [...new Set(regRows.map(r => String(r[H(name) - 1] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -48,8 +63,6 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   const lists = { shop: ['All Shops', ...shopNames], supplier: ['All Suppliers', ...uniq('Supplier')], purchaser: ['All Purchasers', ...uniq('Purchaser')] };
 
   // ---- the user's previous choices survive every sync ----
-  let kept: unknown[][] = [];
-  try { const cur = await sheetsCall(user, `${path}/values/${encodeURIComponent(`'${REPORT_TITLE}'!A1:G40`)}?valueRenderOption=UNFORMATTED_VALUE`); kept = (cur['values'] ?? []) as unknown[][]; } catch { /* first run */ }
   const at = (r: number, c: number) => kept[r - 1]?.[c];
   const pickList = (r: number, opts: string[], dflt: string) => { const v = at(r, 1); return typeof v === 'string' && opts.includes(v) ? v : dflt; };
   const pickBool = (r: number, dflt: boolean) => { const v = at(r, 1); return typeof v === 'boolean' ? v : dflt; };
@@ -125,75 +138,89 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   const titleLine = `=LET(lang,${LANG},"SHRIAH GROUP ERP — "&${L('Purchase VAT Ledger', 'دفتر ضريبة المشتريات')})`;
 
   // ---- write ----
-  const cells = (r: number, c: number, rows: unknown[][]) => ({ updateCells: { start: { sheetId: sid, rowIndex: r, columnIndex: c }, rows: rows.map(row => ({ values: row.map(V) })), fields: 'userEnteredValue' } });
-  const fmt = (r0: number, r1: number, c0: number, c1: number, format: Record<string, unknown>, fields: string) => ({ repeatCell: { range: { sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: format }, fields: fields.split(',').map(f => `userEnteredFormat.${f}`).join(',') } });
-  const hdrFmt = (r: number, c0: number, c1: number) => fmt(r, r + 1, c0, c1, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,wrapStrategy,verticalAlignment');
-  const oneOf = (r0: number, r1: number, c: number, values: string[]) => ({ setDataValidation: { range: { sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1 }, rule: { condition: { type: 'ONE_OF_LIST', values: values.slice(0, 500).map(userEnteredValue => ({ userEnteredValue })) }, showCustomUi: true, strict: true } } });
-  const checkbox = (r0: number, r1: number, c: number) => ({ setDataValidation: { range: { sheetId: sid, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1 }, rule: { condition: { type: 'BOOLEAN' } } } });
-  const full = { sheetId: sid, startRowIndex: 0, endRowIndex: ROWS, startColumnIndex: 0, endColumnIndex: COLSN };
-  const requests: Record<string, unknown>[] = [
-    ...(sheet.properties.gridProperties.rowCount < ROWS ? [{ appendDimension: { sheetId: sid, dimension: 'ROWS', length: ROWS - sheet.properties.gridProperties.rowCount } }] : []),
-    ...(sheet.properties.gridProperties.columnCount < COLSN ? [{ appendDimension: { sheetId: sid, dimension: 'COLUMNS', length: COLSN - sheet.properties.gridProperties.columnCount } }] : []),
-    ...Array.from({ length: sheet.conditionalFormats?.length ?? 0 }, () => ({ deleteConditionalFormatRule: { sheetId: sid, index: 0 } })),
-    { updateCells: { range: full, fields: 'userEnteredValue,userEnteredFormat,dataValidation' } },
-    { repeatCell: { range: full, cell: { userEnteredFormat: { textFormat: { fontFamily: 'Arial', fontSize: 10, foregroundColor: INK }, verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat' } },
-    cells(0, 0, [['SHRIAH GROUP ERP — Purchase Tax Report Builder'], ['Change any yellow cell: the report on the right (column I) redraws instantly. Your choices are kept on every sync.']]),
-    cells(2, 0, [['REPORT SETTINGS', '']]),
-    cells(3, 0, [['Report Language', settings.lang], ['Grouping', settings.group], ['Sorting', settings.sort], ['Show Subtotals', settings.sub], ['Show Transaction Count', settings.cnt], ['Date From', settings.from], ['Date To', settings.to], ['Shop', settings.shop], ['Supplier', settings.supplier], ['Purchaser', settings.purchaser]]),
-    cells(14, 0, [['REPORT SECTIONS', '']]),
-    cells(15, 0, SECTIONS.map((s, i) => [s[0], sections[i]])),
-    cells(26, 0, [['SHOP INFORMATION (shown when one shop is selected)', '']]),
-    cells(27, 0, SHOP_FIELDS.map((s, i) => [s[0], shopInfo[i]])),
-    cells(2, 3, [['Report Column', 'العمود', 'Show', 'Order']]),
-    cells(3, 3, COLS.map((c, i) => [c[1], c[2], shown[i], order[i]])),
-    cells(0, 8, [[titleLine]]), cells(1, 8, [[bizLine]]), cells(2, 8, [[shopLine]]), cells(3, 8, [[periodLine]]),
-    cells(5, 8, [[hl('Transactions', 'عدد المعاملات'), hl('Before Tax', 'قبل الضريبة'), hl('Input VAT', 'ضريبة المدخلات'), hl('After Tax', 'بعد الضريبة'), hl('Recoverable VAT', 'القابلة للاسترداد'), hl('Non-recoverable VAT', 'غير القابلة للاسترداد'), hl('Paid', 'المدفوع'), hl('Outstanding', 'المستحق')]]),
-    cells(6, 8, [[finBlock]]),
-    cells(8, 8, [[hl('Supplier-wise Summary', 'ملخص الموردين')]]), cells(8, 15, [[hl('VAT Treatment Summary', 'ملخص المعاملة الضريبية')]]), cells(8, 21, [[hl('Payment Summary', 'ملخص المدفوعات')]]), cells(8, 27, [[hl('Input VAT Reconciliation', 'تسوية ضريبة المدخلات')]]),
-    cells(9, 8, [[hl('Supplier', 'المورد'), hl('Invoices', 'الفواتير'), hl('Before Tax', 'قبل الضريبة'), hl('VAT', 'الضريبة'), hl('After Tax', 'بعد الضريبة'), hl('Due', 'المستحق')]]),
-    cells(9, 15, [[hl('VAT Treatment', 'المعاملة الضريبية'), hl('Invoices', 'الفواتير'), hl('Before Tax', 'قبل الضريبة'), hl('VAT', 'الضريبة'), hl('After Tax', 'بعد الضريبة')]]),
-    cells(9, 21, [[hl('Payment Status', 'حالة الدفع'), hl('Invoices', 'الفواتير'), hl('After Tax', 'بعد الضريبة'), hl('Paid', 'المدفوع'), hl('Due', 'المستحق')]]),
-    cells(9, 27, [[hl('Item', 'البند'), hl('Amount', 'المبلغ')]]),
-    cells(10, 8, [[supplierBlock]]), cells(10, 15, [[treatBlock]]), cells(10, 21, [[payBlock]]), cells(10, 27, [[reconBlock]]),
-    cells(22, 8, [[footerLine]]),
-    cells(24, 8, [[detail]]),
-    // hidden lookup tables used by the formulas (seller, shop directory, enum dictionary)
-    cells(2, 40, [['Seller (from ERP)']]), cells(3, 40, [[meta?.seller?.['legal_name'] ?? '', meta?.seller?.['legal_name_ar'] ?? '', meta?.seller?.['vat'] ?? '', meta?.seller?.['cr'] ?? '']]),
-    cells(6, 40, [['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile']]),
-    ...(shops.length ? [cells(7, 40, shops.slice(0, 190).map(s => ['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile'].map(k => s[k] ?? '')))] : []),
-    cells(2, 51, [['dictionary']]), cells(3, 51, DICT.map(d => [...d])),
-    // dropdowns / checkboxes
-    oneOf(3, 4, 1, LANGS), oneOf(4, 5, 1, GROUPS), oneOf(5, 6, 1, SORTS), checkbox(6, 8, 1),
-    oneOf(10, 11, 1, lists.shop), oneOf(11, 12, 1, lists.supplier), oneOf(12, 13, 1, lists.purchaser),
-    { setDataValidation: { range: { sheetId: sid, startRowIndex: 8, endRowIndex: 10, startColumnIndex: 1, endColumnIndex: 2 }, rule: { condition: { type: 'DATE_IS_VALID' }, strict: true } } },
-    checkbox(15, 25, 1), checkbox(27, 34, 1), checkbox(3, 29, 5),
-    { setDataValidation: { range: { sheetId: sid, startRowIndex: 3, endRowIndex: 29, startColumnIndex: 6, endColumnIndex: 7 }, rule: { condition: { type: 'NUMBER_BETWEEN', values: [{ userEnteredValue: '1' }, { userEnteredValue: '99' }] }, strict: true } } },
-    // look
-    fmt(0, 2, 0, 8, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'OVERFLOW_CELL' }, 'backgroundColor,textFormat,wrapStrategy'), hdrFmt(2, 0, 2), hdrFmt(14, 0, 2), hdrFmt(26, 0, 2), hdrFmt(2, 3, 7),
-    fmt(1, 2, 0, 8, { textFormat: { italic: true, foregroundColor: WHITE } }, 'textFormat'),
-    fmt(3, 13, 1, 2, { backgroundColor: INPUT, textFormat: { bold: true } }, 'backgroundColor,textFormat'),
-    fmt(15, 25, 1, 2, { backgroundColor: INPUT }, 'backgroundColor'), fmt(27, 34, 1, 2, { backgroundColor: INPUT }, 'backgroundColor'),
-    fmt(3, 29, 5, 7, { backgroundColor: INPUT, horizontalAlignment: 'CENTER' }, 'backgroundColor,horizontalAlignment'),
-    fmt(8, 10, 1, 2, { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' }, horizontalAlignment: 'LEFT' }, 'numberFormat,horizontalAlignment'),
-    fmt(0, 1, 8, 40, { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'), fmt(1, 4, 8, 40, { textFormat: { bold: true } }, 'textFormat'),
-    hdrFmt(5, 8, 16), fmt(6, 7, 8, 16, { numberFormat: { type: 'NUMBER', pattern: '#,##0.00' }, backgroundColor: GREEN, textFormat: { bold: true } }, 'numberFormat,backgroundColor,textFormat'),
-    fmt(6, 7, 8, 9, { numberFormat: { type: 'NUMBER', pattern: '0' } }, 'numberFormat'),
-    ...[[8, 14], [15, 20], [21, 26], [27, 29]].flatMap(([a, b]) => [hdrFmt(9, a!, b!), fmt(8, 9, a!, b!, { textFormat: { bold: true, fontSize: 11 } }, 'textFormat'), fmt(10, 22, a!, b!, { numberFormat: { type: 'NUMBER', pattern: '#,##0.00' } }, 'numberFormat')]),
-    fmt(10, 22, 9, 10, { numberFormat: { type: 'NUMBER', pattern: '0' } }, 'numberFormat'), fmt(10, 22, 16, 17, { numberFormat: { type: 'NUMBER', pattern: '0' } }, 'numberFormat'), fmt(10, 22, 22, 23, { numberFormat: { type: 'NUMBER', pattern: '0' } }, 'numberFormat'),
-    fmt(22, 23, 8, 20, { textFormat: { italic: true, foregroundColor: GREY } }, 'textFormat'),
-    fmt(25, ROWS, 8, 40, { numberFormat: { type: 'NUMBER', pattern: '#,##0.00' } }, 'numberFormat'),
-    { addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: sid, startRowIndex: 24, endRowIndex: 25, startColumnIndex: 8, endColumnIndex: 40 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: '=I25<>""' }] }, format: { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } } } } } },
-    { addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: sid, startRowIndex: 25, endRowIndex: ROWS, startColumnIndex: 8, endColumnIndex: 40 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: '=LEFT($I26,1)="▸"' }] }, format: { backgroundColor: BLUE, textFormat: { bold: true } } } } } },
-    { addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: sid, startRowIndex: 25, endRowIndex: ROWS, startColumnIndex: 8, endColumnIndex: 40 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: '=OR(LEFT($I26,1)="Σ",LEFT($I26,1)="★")' }] }, format: { backgroundColor: GREEN, textFormat: { bold: true } } } } } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 0, endIndex: 1 }, properties: { pixelSize: 250 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 1, endIndex: 2 }, properties: { pixelSize: 190 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 2, endIndex: 3 }, properties: { pixelSize: 20 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 3, endIndex: 5 }, properties: { pixelSize: 210 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 5, endIndex: 7 }, properties: { pixelSize: 60 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 7, endIndex: 8 }, properties: { pixelSize: 24 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 8, endIndex: 40 }, properties: { pixelSize: 135 }, fields: 'pixelSize' } },
-    { updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: 40, endIndex: 55 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } },
+  const tools = (sh: number) => {
+    const cells = (r: number, c: number, rows: unknown[][]) => ({ updateCells: { start: { sheetId: sh, rowIndex: r, columnIndex: c }, rows: rows.map(row => ({ values: row.map(V) })), fields: 'userEnteredValue' } });
+    const fmt = (r0: number, r1: number, c0: number, c1: number, format: Record<string, unknown>, fields: string) => ({ repeatCell: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: format }, fields: fields.split(',').map(f => `userEnteredFormat.${f}`).join(',') } });
+    const hdrFmt = (r: number, c0: number, c1: number) => fmt(r, r + 1, c0, c1, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'WRAP', verticalAlignment: 'MIDDLE' }, 'backgroundColor,textFormat,wrapStrategy,verticalAlignment');
+    const oneOf = (r0: number, r1: number, c: number, values: string[]) => ({ setDataValidation: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1 }, rule: { condition: { type: 'ONE_OF_LIST', values: values.slice(0, 500).map(userEnteredValue => ({ userEnteredValue })) }, showCustomUi: true, strict: true } } });
+    const checkbox = (r0: number, r1: number, c: number) => ({ setDataValidation: { range: { sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c, endColumnIndex: c + 1 }, rule: { condition: { type: 'BOOLEAN' } } } });
+    const width = (c0: number, c1: number, px: number) => ({ updateDimensionProperties: { range: { sheetId: sh, dimension: 'COLUMNS', startIndex: c0, endIndex: c1 }, properties: { pixelSize: px }, fields: 'pixelSize' } });
+    const hide = (c0: number, c1: number) => ({ updateDimensionProperties: { range: { sheetId: sh, dimension: 'COLUMNS', startIndex: c0, endIndex: c1 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } });
+    const rule = (r0: number, r1: number, c0: number, c1: number, formula: string, format: Record<string, unknown>) => ({ addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: sh, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: formula }] }, format } } } });
+    const base = (g: Sheet) => [
+      ...(g.properties.gridProperties.rowCount < ROWS ? [{ appendDimension: { sheetId: sh, dimension: 'ROWS', length: ROWS - g.properties.gridProperties.rowCount } }] : []),
+      ...(g.properties.gridProperties.columnCount < COLSN ? [{ appendDimension: { sheetId: sh, dimension: 'COLUMNS', length: COLSN - g.properties.gridProperties.columnCount } }] : []),
+      ...Array.from({ length: g.conditionalFormats?.length ?? 0 }, () => ({ deleteConditionalFormatRule: { sheetId: sh, index: 0 } })),
+      { updateCells: { range: { sheetId: sh, startRowIndex: 0, endRowIndex: ROWS, startColumnIndex: 0, endColumnIndex: COLSN }, fields: 'userEnteredValue,userEnteredFormat,dataValidation' } },
+      { repeatCell: { range: { sheetId: sh, startRowIndex: 0, endRowIndex: ROWS, startColumnIndex: 0, endColumnIndex: COLSN }, cell: { userEnteredFormat: { textFormat: { fontFamily: 'Arial', fontSize: 10, foregroundColor: INK }, verticalAlignment: 'MIDDLE' } }, fields: 'userEnteredFormat' } },
+    ];
+    return { cells, fmt, hdrFmt, oneOf, checkbox, width, hide, rule, base };
+  };
+  const R = tools(sid), C = tools(csid);
+  const ifData = (cond: string, en: string, ar: string) => `=IF(${cond}="","",CHOOSE(${LANG},"${en}","${ar}","${en} | ${ar}"))`;
+  const NUM = { type: 'NUMBER', pattern: '#,##0.00' }, INT = { type: 'NUMBER', pattern: '0' };
+  const ctrlRequests: Record<string, unknown>[] = [
+    ...C.base(ctrl),
+    C.cells(0, 0, [['SHRIAH GROUP ERP — Purchase Tax Report Controls'], ['Change any yellow cell. The finished report is on the "Purchase Tax Report" sheet — print it or save that sheet as PDF. Your choices are kept on every sync.']]),
+    C.cells(2, 0, [['REPORT SETTINGS', '']]),
+    C.cells(3, 0, [['Report Language', settings.lang], ['Grouping', settings.group], ['Sorting', settings.sort], ['Show Subtotals', settings.sub], ['Show Transaction Count', settings.cnt], ['Date From', settings.from], ['Date To', settings.to], ['Shop', settings.shop], ['Supplier', settings.supplier], ['Purchaser', settings.purchaser]]),
+    C.cells(14, 0, [['REPORT SECTIONS', '']]),
+    C.cells(15, 0, SECTIONS.map((x, i) => [x[0], sections[i]])),
+    C.cells(26, 0, [['SHOP INFORMATION (shown when one shop is selected)', '']]),
+    C.cells(27, 0, SHOP_FIELDS.map((x, i) => [x[0], shopInfo[i]])),
+    C.cells(2, 3, [['Report Column', 'العمود', 'Show', 'Order']]),
+    C.cells(3, 3, COLS.map((x, i) => [x[1], x[2], shown[i], order[i]])),
+    C.oneOf(3, 4, 1, LANGS), C.oneOf(4, 5, 1, GROUPS), C.oneOf(5, 6, 1, SORTS), C.checkbox(6, 8, 1),
+    C.oneOf(10, 11, 1, lists.shop), C.oneOf(11, 12, 1, lists.supplier), C.oneOf(12, 13, 1, lists.purchaser),
+    { setDataValidation: { range: { sheetId: csid, startRowIndex: 8, endRowIndex: 10, startColumnIndex: 1, endColumnIndex: 2 }, rule: { condition: { type: 'DATE_IS_VALID' }, strict: true } } },
+    C.checkbox(15, 25, 1), C.checkbox(27, 34, 1), C.checkbox(3, 29, 5),
+    { setDataValidation: { range: { sheetId: csid, startRowIndex: 3, endRowIndex: 29, startColumnIndex: 6, endColumnIndex: 7 }, rule: { condition: { type: 'NUMBER_BETWEEN', values: [{ userEnteredValue: '1' }, { userEnteredValue: '99' }] }, strict: true } } },
+    C.fmt(0, 2, 0, 8, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE }, wrapStrategy: 'OVERFLOW_CELL' }, 'backgroundColor,textFormat,wrapStrategy'),
+    C.fmt(1, 2, 0, 8, { textFormat: { italic: true, foregroundColor: WHITE } }, 'textFormat'),
+    C.hdrFmt(2, 0, 2), C.hdrFmt(14, 0, 2), C.hdrFmt(26, 0, 2), C.hdrFmt(2, 3, 7),
+    C.fmt(3, 13, 1, 2, { backgroundColor: INPUT, textFormat: { bold: true } }, 'backgroundColor,textFormat'),
+    C.fmt(15, 25, 1, 2, { backgroundColor: INPUT }, 'backgroundColor'), C.fmt(27, 34, 1, 2, { backgroundColor: INPUT }, 'backgroundColor'),
+    C.fmt(3, 29, 5, 7, { backgroundColor: INPUT, horizontalAlignment: 'CENTER' }, 'backgroundColor,horizontalAlignment'),
+    C.fmt(8, 10, 1, 2, { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' }, horizontalAlignment: 'LEFT' }, 'numberFormat,horizontalAlignment'),
+    C.width(0, 1, 250), C.width(1, 2, 190), C.width(2, 3, 20), C.width(3, 5, 210), C.width(5, 7, 60),
   ];
+  const BLOCKS: [number, number, string][] = [[8, 14, 'I11'], [15, 20, 'P11'], [21, 26, 'V11'], [27, 29, 'AB11']];
+  const reportRequests: Record<string, unknown>[] = [
+    ...R.base(sheet),
+    R.cells(0, 8, [[titleLine]]), R.cells(1, 8, [[bizLine]]), R.cells(2, 8, [[shopLine]]), R.cells(3, 8, [[periodLine]]),
+    // headers appear only when their block has data
+    R.cells(5, 8, [[ifData('$I$7', 'Transactions', 'عدد المعاملات'), ifData('$I$7', 'Before Tax', 'قبل الضريبة'), ifData('$I$7', 'Input VAT', 'ضريبة المدخلات'), ifData('$I$7', 'After Tax', 'بعد الضريبة'), ifData('$I$7', 'Recoverable VAT', 'القابلة للاسترداد'), ifData('$I$7', 'Non-recoverable VAT', 'غير القابلة للاسترداد'), ifData('$I$7', 'Paid', 'المدفوع'), ifData('$I$7', 'Outstanding', 'المستحق')]]),
+    R.cells(6, 8, [[finBlock]]),
+    R.cells(8, 8, [[ifData('I11', 'Supplier-wise Summary', 'ملخص الموردين')]]), R.cells(8, 15, [[ifData('P11', 'VAT Treatment Summary', 'ملخص المعاملة الضريبية')]]), R.cells(8, 21, [[ifData('V11', 'Payment Summary', 'ملخص المدفوعات')]]), R.cells(8, 27, [[ifData('AB11', 'Input VAT Reconciliation', 'تسوية ضريبة المدخلات')]]),
+    R.cells(9, 8, [[['Supplier', 'المورد', 'I11'], ['Invoices', 'الفواتير', 'I11'], ['Before Tax', 'قبل الضريبة', 'I11'], ['VAT', 'الضريبة', 'I11'], ['After Tax', 'بعد الضريبة', 'I11'], ['Due', 'المستحق', 'I11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    R.cells(9, 15, [[['VAT Treatment', 'المعاملة الضريبية', 'P11'], ['Invoices', 'الفواتير', 'P11'], ['Before Tax', 'قبل الضريبة', 'P11'], ['VAT', 'الضريبة', 'P11'], ['After Tax', 'بعد الضريبة', 'P11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    R.cells(9, 21, [[['Payment Status', 'حالة الدفع', 'V11'], ['Invoices', 'الفواتير', 'V11'], ['After Tax', 'بعد الضريبة', 'V11'], ['Paid', 'المدفوع', 'V11'], ['Due', 'المستحق', 'V11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    R.cells(9, 27, [[['Item', 'البند', 'AB11'], ['Amount', 'المبلغ', 'AB11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    R.cells(10, 8, [[supplierBlock]]), R.cells(10, 15, [[treatBlock]]), R.cells(10, 21, [[payBlock]]), R.cells(10, 27, [[reconBlock]]),
+    R.cells(22, 8, [[footerLine]]),
+    R.cells(24, 8, [[detail]]),
+    // hidden lookup tables used by the formulas (seller, shop directory, enum dictionary)
+    R.cells(2, 40, [['Seller (from ERP)']]), R.cells(3, 40, [[meta?.seller?.['legal_name'] ?? '', meta?.seller?.['legal_name_ar'] ?? '', meta?.seller?.['vat'] ?? '', meta?.seller?.['cr'] ?? '']]),
+    R.cells(6, 40, [['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile']]),
+    ...(shops.length ? [R.cells(7, 40, shops.slice(0, 190).map(x => ['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile'].map(k => x[k] ?? '')))] : []),
+    R.cells(2, 51, [['dictionary']]), R.cells(3, 51, DICT.map(d => [...d])),
+    // look
+    R.fmt(0, 1, 8, 40, { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'), R.fmt(1, 4, 8, 40, { textFormat: { bold: true } }, 'textFormat'),
+    R.fmt(6, 7, 8, 16, { numberFormat: NUM }, 'numberFormat'), R.fmt(6, 7, 8, 9, { numberFormat: INT }, 'numberFormat'),
+    ...BLOCKS.flatMap(([a, b]) => [R.fmt(8, 9, a, b, { textFormat: { bold: true, fontSize: 11 } }, 'textFormat'), R.fmt(10, 22, a, b, { numberFormat: NUM }, 'numberFormat')]),
+    R.fmt(10, 22, 9, 10, { numberFormat: INT }, 'numberFormat'), R.fmt(10, 22, 16, 17, { numberFormat: INT }, 'numberFormat'), R.fmt(10, 22, 22, 23, { numberFormat: INT }, 'numberFormat'),
+    R.fmt(22, 23, 8, 20, { textFormat: { italic: true, foregroundColor: GREY } }, 'textFormat'),
+    R.fmt(25, ROWS, 8, 40, { numberFormat: NUM }, 'numberFormat'),
+    // dark header fills only where a header has text; green KPI strip only when it has values
+    R.rule(5, 6, 8, 16, '=I6<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
+    R.rule(6, 7, 8, 16, '=I7<>""', { backgroundColor: GREEN, textFormat: { bold: true } }),
+    ...BLOCKS.map(([a, b]) => R.rule(9, 10, a, b, `=${colLetter(a)}10<>""`, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } })),
+    R.rule(24, 25, 8, 40, '=I25<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
+    R.rule(25, ROWS, 8, 40, '=LEFT($I26,1)="▸"', { backgroundColor: BLUE, textFormat: { bold: true } }),
+    R.rule(25, ROWS, 8, 40, '=OR(LEFT($I26,1)="Σ",LEFT($I26,1)="★")', { backgroundColor: GREEN, textFormat: { bold: true } }),
+    R.hide(0, 8), R.width(8, 40, 135), R.hide(40, 55),
+  ];
+  const requests = [...ctrlRequests, ...reportRequests];
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
   // readback: the first rows of every formula block must not be an error value
   const chk = await sheetsCall(user, `${path}/values:batchGet?ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I1:P7`)}&ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I25:N27`)}&valueRenderOption=UNFORMATTED_VALUE`);

@@ -128,7 +128,7 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
       const msg = e instanceof Error ? e.message : String(e);
       console.error('Purchase Tax Report sheet failed', msg);
       // Leave a visible note on the owned report sheet so a problem is never silent.
-      try { await sheetsCall(user, `/v4/spreadsheets/${id}/values:batchUpdate`, { valueInputOption: 'RAW', data: [{ range: "'Purchase Tax Report'!A1", values: [[`Report builder sync problem: ${msg.slice(0, 500)}`]] }] }); } catch { /* sheet may not exist yet */ }
+      try { await sheetsCall(user, `/v4/spreadsheets/${id}/values:batchUpdate`, { valueInputOption: 'RAW', data: [{ range: "'Report Controls'!A2", values: [[`Report builder sync problem: ${msg.slice(0, 500)}`]] }] }); } catch { /* sheet may not exist yet */ }
     }
     try { await (await import('./google-sheets-purchase-tax-statement.server')).writePurchaseTaxStatement(user, id, spec, rows.map(r => r.values), ptMeta ?? null); } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
