@@ -87,9 +87,10 @@ export async function writeShopDailyReport(userId: string, id: string, snapshot:
     for (const col of [1, 4]) requests.push({ setDataValidation: { range: range(layout.report, 5, 6, col, col + 1), rule: { condition: { type: 'DATE_IS_VALID' }, strict: true, showCustomUi: true } } });
   }
   // Conditional formatting follows spill/filter movement and covers future rows.
-  const formatting = await sheetsCall(userId, `/v4/spreadsheets/${id}?fields=sheets(properties.sheetId,conditionalFormats)`);
+  const formatting = await sheetsCall(userId, `/v4/spreadsheets/${id}?fields=sheets(properties.sheetId,conditionalFormats,basicFilter)`);
   type Rule = { booleanRule?: { condition?: { values?: { userEnteredValue?: string }[] } } };
-  const reportRules = ((formatting['sheets'] ?? []) as { properties: { sheetId: number }; conditionalFormats?: Rule[] }[]).find(s => s.properties.sheetId === layout.report)?.conditionalFormats ?? [];
+  const reportSheet = ((formatting['sheets'] ?? []) as { properties: { sheetId: number }; conditionalFormats?: Rule[]; basicFilter?: Record<string, unknown> }[]).find(s => s.properties.sheetId === layout.report);
+  const reportRules = reportSheet?.conditionalFormats ?? [];
   const managed = ['=$A9="Grand Total"', '=AND($A9<>"",$A9<>"Grand Total",ISEVEN(ROW()))'];
   for (let i = reportRules.length - 1; i >= 0; i--) if (managed.includes(reportRules[i]?.booleanRule?.condition?.values?.[0]?.userEnteredValue ?? '')) requests.push({ deleteConditionalFormatRule: { sheetId: layout.report, index: i } });
   for (const [formula, format] of [[managed[1], { backgroundColor: palette.stripe }], [managed[0], { backgroundColor: palette.muted, textFormat: { bold: true } }]] as const) requests.push({ addConditionalFormatRule: { index: 0, rule: { ranges: [{ sheetId: layout.report, startRowIndex: 8, endColumnIndex: 12 }], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: formula }] }, format } } } });
@@ -102,6 +103,8 @@ export async function writeShopDailyReport(userId: string, id: string, snapshot:
   requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 3, endColumnIndex: 12 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '#,##0.00;[Red]-#,##0.00' }, horizontalAlignment: 'RIGHT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
   requests.push({ repeatCell: { range: { sheetId: layout.report, startRowIndex: 8, startColumnIndex: 2, endColumnIndex: 3 }, cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat' } });
   requests.push(...shopReportFilterRequests(layout.report));
+  // Native header filter buttons on the data header row (row 8); existing filter choices are kept on refresh.
+  requests.push({ setBasicFilter: { filter: { ...(reportSheet?.basicFilter ?? {}), range: { sheetId: layout.report, startRowIndex: 7, startColumnIndex: 0, endColumnIndex: 12 } } } });
   requests.push({ updateCells: { start: { sheetId: layout.report, rowIndex: 8, columnIndex: 0 }, rows: [{ values: [{ userEnteredValue: { formulaValue: shopReportFormula(layout.dataTitle, delta.endRow) } }] }], fields: 'userEnteredValue' } });
   await sheetsCall(userId, `/v4/spreadsheets/${id}:batchUpdate`, { requests });
   const read = await sheetsCall(userId, `/v4/spreadsheets/${id}/values/'${layout.dataTitle}'!A1:O${delta.endRow}?valueRenderOption=UNFORMATTED_VALUE`);
