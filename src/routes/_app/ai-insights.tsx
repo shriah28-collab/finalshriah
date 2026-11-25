@@ -643,12 +643,11 @@ function AiInsightsPage() {
   useEffect(() => {
     const q = (search?.q ?? "").toString().trim();
     if (!q || ranOnceRef.current === q) return;
-    ranOnceRef.current = q;
-    // small delay so entities load first for better entity matching
-    const t = setTimeout(() => run(q), 250);
+    // Wait for shop / customer names to load (up to 2.5 s) so names like "Azzouz" are recognised.
+    const t = setTimeout(() => { ranOnceRef.current = q; void run(q); }, shops.length ? 150 : 2500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search?.q]);
+  }, [search?.q, shops.length]);
 
   const currentPlaceholder = ROTATING_PLACEHOLDERS[placeholderIdx];
 
