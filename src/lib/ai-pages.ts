@@ -71,12 +71,14 @@ const FILLER = new Set(["open", "go", "to", "show", "page", "goto", "take", "me"
   "খোল", "খোলো", "খুলো", "খুলুন", "চালু", "কর", "করো", "দেখাও", "দেখান", "যান", "চাই", "আমি", "افتح", "اذهب", "الى", "إلى", "اعرض", "ابغى", "أريد"]);
 // Whole-phrase shortcuts that are not the page's label words.
 const PHRASE_ALIAS: Array<[string, string]> = [
-  ["day report", "daily-report"], ["day closing", "daily-closing"], ["month closing", "monthly-closing"],
+  ["day report", "daily-report"], ["day closing", "daily-closing"], ["month closing", "monthly-closing"], ["monthly close", "monthly-closing"], ["monthly snapshot", "monthly-snapshot"], ["month snapshot", "monthly-snapshot"], ["snapshot", "monthly-snapshot"],
   ["stock take", "stock-count"], ["inventory count", "stock-count"], ["inventory", "stock-count"], ["finishing stock", "low-stock"], ["reorder", "low-stock"],
   ["profit loss", "profit-summary"], ["activity log", "activity"], ["wholesale admin", "store-admin"], ["warehouse admin", "store-admin"],
   ["staff", "employees"], ["employee", "employees"], ["sale return", "sales-return"], ["salesreturn", "sales-return"], ["dailyreport", "daily-report"], ["dailyclosing", "daily-closing"],
   ["monthlyclosing", "monthly-closing"], ["lowstock", "low-stock"], ["profitsummary", "profit-summary"], ["storeadmin", "store-admin"], ["pricecompare", "price-compare"],
   ["daily rpt", "daily-report"], ["daily rport", "daily-report"], ["daily close", "daily-closing"], ["monthly close", "monthly-closing"], ["month close", "monthly-closing"], ["employe", "employees"], ["staf", "employees"], ["emplyee", "employees"], ["employes", "employees"], ["stafs", "employees"],
+  ["notification settings", "settings-notifications"], ["notifications settings", "settings-notifications"], ["login security", "settings-security"], ["security settings", "settings-security"], ["storage usage", "settings-storage"], ["google sheets settings", "settings-google-sheets"], ["offline mode", "settings-offline"],
+  ["recycle bin", "settings-recycle"], ["recycle", "settings-recycle"],
   ["backup settings", "settings-backup"], ["theme settings", "settings-appearance"], ["language settings", "settings-general"], ["theme", "settings-appearance"],
 ];
 const words = (s: string) => s.toLowerCase().replace(/[›>\/&,]+/g, " ").split(/[^a-z0-9ঀ-৿؀-ۿ]+/).filter(Boolean);
@@ -117,6 +119,16 @@ export function exactPage(q: string): AiPage | null {
     if (same && lw.length < bestLen) { best = p; bestLen = lw.length; }
   }
   if (best) return best;
+  // "monthly snapshot this month" / "monthly close last month": same page, time words ignored.
+  const TIME = new Set(["today", "yesterday", "this", "last", "week", "month", "now", "current", "আজ", "গতকাল"]);
+  const qtNoTime = qt.filter((t) => !TIME.has(t));
+  if (qtNoTime.length !== qt.length && qtNoTime.length >= 1) {
+    const j2 = qtNoTime.join(" ");
+    const al2 = PHRASE_ALIAS.find(([k, id]) => k === j2 && /^monthly-/.test(id));
+    const direct = AI_PAGES.find((p) => /^monthly-/.test(p.id) && words(p.label).join(" ") === j2);
+    const hit2 = direct ?? (al2 ? AI_PAGES.find((p) => p.id === al2[1]) : undefined);
+    if (hit2) return hit2;
+  }
   const joined = qt.join(" ");
   const al = PHRASE_ALIAS.find(([k]) => k === joined);
   if (al) { const hit = AI_PAGES.find((p) => p.id === al[1]); if (hit) return hit; }

@@ -283,13 +283,13 @@ export function keywordRoute(text: string): KeywordRoute {
   if (/\b(orders?)\b/.test(t) && !/\b(deliver\w*|purchase|payment)\b/.test(t)) return "orders";
   if (/\b(how\s+many|total|count|list|all|number\s+of)\s+(employees?|staff)\b|\b(employees?|staff)\s+(count|list|total)\b|\bwho\s+(works|are\s+the\s+staff)\b/.test(t)) return "emps";
   if (/\bcompany\s+(transactions?|balance|cash|money)\b/.test(t)) return "company";
-  if (/\b(recent\s+changes?|last\s+changes?|who\s+(edited|deleted|changed|added)|audit\s*log|activity\s*log|what\s+changed|activity\s+(today|yesterday|now|recent))\b/.test(t)) return "activity";
-  if (/\b(stock|inventory|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
-  const taxy = /\b(vat|tax|zatca|gross(?!\s+profit)|invoices?|purchase\s*tax|verif\w*|rejected|before\s*tax|after\s*tax|audit|(cash|bank)\s*paid|cash\s*remaining)\b/;
+  if (/\b(recent\s+changes?|last\s+changes?|who\s+(edited|deleted|changed|added)|activity\s*log|audit\s*log|what\s+changed|activity\s+(today|yesterday|now|recent))\b/.test(t)) return "activity";
+  if (/\b(stock|inventory|reorder|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
+  const taxy = /\b(vat|tax|zatca|gross(?!\s+profit)|invoices?|purchase\s*tax|verif\w*|rejected|before\s*tax|after\s*tax|audit(?!\s*log)|(cash|bank)\s*paid|cash\s*remaining)\b/;
   if (taxy.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
   if (/\b(lowest|cheapest|cheap|price|prices|rate|dam|দাম|offers?|deals?|expensive)\b/.test(t)) return "price";
   if (/\bhow\s+much\s+(is|are|does|do)\b/.test(t) && !/\b(sale|sales|sold|expense|expenses|purchase|cash|bank|pos|profit|balance|due|salary|credit|withdraw|stock|vault|document)\b/.test(t)) return "price";
-  if (/\b(document|documents|docs?|vault|licen[cs]e|expiring|expired|expiry)\b/.test(t)) return "vault";
+  if (/\b(document|documents|docs?|vault|licen[cs]e|expiring|expired|expiry|ruqsa|baladiya|iqama\s+expiry)\b/.test(t)) return "vault";
   if (/\b(supplier|suppliers|vat|invoice|invoices|purchase tax)\b/.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
   if (/\b(statement|outstanding|baki|due|বাকি|পাওনা)\b/.test(t) && !/\bdue\s*payments?\b/.test(t)) return !subject(t) ? "recv" : "party";
   if (/\b(salary|iqama|mobile|phone)\b/.test(t)) return "employee";
