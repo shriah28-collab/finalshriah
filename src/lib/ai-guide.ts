@@ -15,5 +15,10 @@ export const AI_GUIDE: GuideSection[] = [
   { page: "Open any page", to: "/settings", examples: ["Settings Backup", "settings", "Open Daily Closing", "Company Vault", "Purchase Tax Management"] },
   { page: "Shop name alone", to: "/ai-insights", examples: ["Azzouz", "Nujum"] },
   { page: "Fix a wrong answer", to: "/ai-center", examples: ["Tap Wrong answer? under any answer", "Teach tab: today sale = Today Azzouz Total Sale"] },
+  { page: "Sales Return", to: "/sales-return", examples: ["Sales return this month", "How many returns", "Return amount today"] },
+  { page: "Website orders", to: "/store-admin", examples: ["Pending orders", "Today orders", "How many orders this month"] },
+  { page: "Employees list", to: "/employees", examples: ["How many employees", "Employees list"] },
+  { page: "Company Transactions", to: "/company-transactions", examples: ["Company transactions this month", "Company balance"] },
+  { page: "Activity", to: "/activity", examples: ["Recent changes", "Who edited today", "Activity today"] },
   { page: "AI memory", to: "/ai-center", examples: ["remember: Jashim means Imran", "what do you remember", "forget all"] },
 ];

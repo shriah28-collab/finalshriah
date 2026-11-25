@@ -265,7 +265,7 @@ export async function answerTopProducts(b: Bounds): Promise<AnswerCard | null> {
 
 /* ---------- Router ---------- */
 /** Keyword routes (run BEFORE the shop ERP flow). */
-export type KeywordRoute = "wh-expense" | "wh-sale" | "top" | "recv" | "stock" | "price" | "vault" | "supplier" | "party" | "employee" | null;
+export type KeywordRoute = "wh-expense" | "wh-sale" | "top" | "recv" | "stock" | "price" | "vault" | "supplier" | "party" | "employee" | "returns" | "orders" | "emps" | "company" | "activity" | null;
 
 /** Pure: which keyword answer a question belongs to (tested offline). */
 export function keywordRoute(text: string): KeywordRoute {
@@ -279,8 +279,13 @@ export function keywordRoute(text: string): KeywordRoute {
   }
   if (/\b(best|top)\b.*\b(selling|sold)\b|\bbest\s*sellers?\b/.test(t)) return "top";
   if (/\b(receivable|receivables|who\s+owes?|owe\s+money|customers?\s+who\s+owes?|customers?\s+(with\s+)?(due|baki|outstanding|balance)|total\s+(due|baki))\b/.test(t) && !subject(t)) return "recv";
+  if (/\b(sales?\s+returns?|returns?|refunds?|returned)\b/.test(t) && !/\bstock\s*count\b/.test(t) && !/\b(vat|tax|zatca)\b/.test(t)) return "returns";
+  if (/\b(orders?)\b/.test(t) && !/\b(deliver\w*|purchase|payment)\b/.test(t)) return "orders";
+  if (/\b(how\s+many|total|count|list|all|number\s+of)\s+(employees?|staff)\b|\b(employees?|staff)\s+(count|list|total)\b|\bwho\s+(works|are\s+the\s+staff)\b/.test(t)) return "emps";
+  if (/\bcompany\s+(transactions?|balance|cash|money)\b/.test(t)) return "company";
+  if (/\b(recent\s+changes?|last\s+changes?|who\s+(edited|deleted|changed|added)|audit\s*log|activity\s*log|what\s+changed|activity\s+(today|yesterday|now|recent))\b/.test(t)) return "activity";
   if (/\b(stock|inventory|স্টক)\b/.test(t) && !/\b(shop|azzouz|nujum)\b/.test(t)) return "stock";
-  const taxy = /\b(vat|tax|zatca|gross|invoices?|purchase\s*tax|verif\w*|rejected|before\s*tax|after\s*tax|audit|(cash|bank)\s*paid|cash\s*remaining)\b/;
+  const taxy = /\b(vat|tax|zatca|gross(?!\s+profit)|invoices?|purchase\s*tax|verif\w*|rejected|before\s*tax|after\s*tax|audit|(cash|bank)\s*paid|cash\s*remaining)\b/;
   if (taxy.test(t) && !/\bsupplier\s*payments?\b/.test(t)) return "supplier";
   if (/\b(lowest|cheapest|cheap|price|prices|rate|dam|দাম|offers?|deals?|expensive)\b/.test(t)) return "price";
   if (/\bhow\s+much\s+(is|are|does|do)\b/.test(t) && !/\b(sale|sales|sold|expense|expenses|purchase|cash|bank|pos|profit|balance|due|salary|credit|withdraw|stock|vault|document)\b/.test(t)) return "price";
@@ -289,6 +294,74 @@ export function keywordRoute(text: string): KeywordRoute {
   if (/\b(statement|outstanding|baki|due|বাকি|পাওনা)\b/.test(t) && !/\bdue\s*payments?\b/.test(t)) return !subject(t) ? "recv" : "party";
   if (/\b(salary|iqama|mobile|phone)\b/.test(t)) return "employee";
   return null;
+}
+
+const inRange = (q: any, col: string, b: Bounds) => { if (b.from) q = q.gte(col, b.from); if (b.to) q = q.lte(col, b.to); return q; };
+const rangeLabel = (b: Bounds) => (b.from || b.to ? `${b.from ?? "…"} → ${b.to ?? "…"}` : "all time");
+
+export async function answerReturns(b: Bounds): Promise<AnswerCard | null> {
+  let q = db.from("sales_returns").select("return_number,customer_name,return_value,refund_amount,created_at").order("created_at", { ascending: false }).limit(2000);
+  if (b.from) q = q.gte("created_at", `${b.from}T00:00:00+03:00`);
+  if (b.to) q = q.lte("created_at", `${b.to}T23:59:59+03:00`);
+  const { data } = await q;
+  const rows = (data ?? []) as any[];
+  return {
+    title: "Sales returns", sub: `Wholesale · ${rangeLabel(b)}`,
+    stats: [{ label: "Returns", value: String(rows.length) }, { label: "Return value", value: sar(rows.reduce((s, r) => s + num(r.return_value), 0)) }, { label: "Refunded", value: sar(rows.reduce((s, r) => s + num(r.refund_amount), 0)) }],
+    rows: rows.slice(0, 8).map((r) => ({ a: `${r.return_number ?? "Return"} · ${r.customer_name ?? "—"}`, b: sar(num(r.return_value)) })),
+    link: { label: "Open Sales Return", to: "/sales-return" },
+  };
+}
+
+export async function answerOrders(b: Bounds): Promise<AnswerCard | null> {
+  let q = db.from("shop_orders").select("order_number,customer_name,total,status,created_at").eq("is_deleted", false).order("created_at", { ascending: false }).limit(3000);
+  if (b.from) q = q.gte("created_at", `${b.from}T00:00:00+03:00`);
+  if (b.to) q = q.lte("created_at", `${b.to}T23:59:59+03:00`);
+  const { data } = await q;
+  const rows = (data ?? []) as any[];
+  const by = new Map<string, number>();
+  for (const r of rows) by.set(String(r.status), (by.get(String(r.status)) ?? 0) + 1);
+  return {
+    title: "Website orders", sub: `Store Admin · ${rangeLabel(b)}`,
+    stats: [{ label: "Orders", value: String(rows.length) }, { label: "Order value", value: sar(rows.reduce((s, r) => s + num(r.total), 0)) }, ...[...by.entries()].slice(0, 2).map(([k, v]) => ({ label: k, value: String(v) }))],
+    rows: rows.slice(0, 8).map((r) => ({ a: `${r.order_number ?? "Order"} · ${r.customer_name ?? "—"} · ${r.status}`, b: sar(num(r.total)) })),
+    link: { label: "Open Store Admin", to: "/store-admin" },
+  };
+}
+
+export async function answerEmployeeList(): Promise<AnswerCard | null> {
+  const { data } = await db.from("employees").select("name,shop_name,monthly_salary,status").eq("is_deleted", false).order("name").limit(500);
+  const rows = (data ?? []) as any[];
+  return {
+    title: "Employees", sub: "Active staff list",
+    stats: [{ label: "Employees", value: String(rows.length) }, { label: "Monthly salaries", value: sar(rows.reduce((s, r) => s + num(r.monthly_salary), 0)) }],
+    rows: rows.slice(0, 15).map((r) => ({ a: `${r.name}${r.shop_name ? " · " + r.shop_name : ""}`, b: r.monthly_salary ? sar(num(r.monthly_salary)) : "—" })),
+    link: { label: "Open Employees", to: "/employees" },
+  };
+}
+
+export async function answerCompanyTxns(b: Bounds): Promise<AnswerCard | null> {
+  const { data } = await inRange(db.from("company_transactions").select("txn_date,txn_type,category,amount").eq("is_deleted", false).order("txn_date", { ascending: false }).limit(5000), "txn_date", b);
+  const rows = (data ?? []) as any[];
+  const by = new Map<string, number>();
+  for (const r of rows) by.set(String(r.txn_type), (by.get(String(r.txn_type)) ?? 0) + num(r.amount));
+  return {
+    title: "Company transactions", sub: `${rangeLabel(b)}`,
+    stats: [{ label: "Entries", value: String(rows.length) }, ...[...by.entries()].slice(0, 3).map(([k, v]) => ({ label: k, value: sar(v) }))],
+    rows: rows.slice(0, 8).map((r) => ({ a: `${r.txn_date} · ${r.txn_type}${r.category ? " · " + r.category : ""}`, b: sar(num(r.amount)) })),
+    link: { label: "Open Company Transactions", to: "/company-transactions" },
+  };
+}
+
+export async function answerActivity(): Promise<AnswerCard | null> {
+  const { data } = await db.from("entity_history").select("entity_type,action,changed_at").order("changed_at", { ascending: false }).limit(10);
+  const rows = (data ?? []) as any[];
+  return {
+    title: "Recent activity", sub: "Latest changes in the app",
+    stats: [{ label: "Shown", value: String(rows.length) }],
+    rows: rows.map((r) => ({ a: `${String(r.entity_type).replace(/_/g, " ")} · ${r.action}`, b: String(r.changed_at ?? "").slice(0, 16).replace("T", " ") })),
+    link: { label: "Open Activity", to: "/activity" },
+  };
 }
 
 export async function routeKeyword(text: string, b: Bounds): Promise<AnswerCard | null> {
@@ -303,6 +376,11 @@ export async function routeKeyword(text: string, b: Bounds): Promise<AnswerCard 
     case "supplier": return answerSupplier(text, b);
     case "party": return answerParty(text);
     case "employee": return answerEmployee(text);
+    case "returns": return answerReturns(b);
+    case "orders": return answerOrders(b);
+    case "emps": return answerEmployeeList();
+    case "company": return answerCompanyTxns(b);
+    case "activity": return answerActivity();
     default: return null;
   }
 }
