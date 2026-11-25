@@ -49,7 +49,7 @@ export async function writePurchaseTaxStatement(user: string, id: string, spec: 
   const lab = (l: string, v: string) => `IF(${v}="","","${l}: "&${v})`;
   const one = (shopF: string, sellerF: string) => `=IFERROR(IF($C$8="All Shops",${sellerF},${shopF}),"")`;
   const headerLines = [
-    one(dir('AC'), `$U$4`),
+    one(dir('AC'), `IF($U$4="","All Shops",$U$4)`),
     one(join(`IF(${dir('V')}="","",${dir('V')})`, lab('Legal', dir('W')), lab('الاسم القانوني', dir('X'))), `$V$4`),
     one(join(lab('VAT No', dir('Y')), lab('CR No', dir('Z'))), join(lab('VAT No', '$W$4'), lab('CR No', '$X$4'))),
     one(join(lab('Address', dir('AA')), lab('Mobile', dir('AD'))), `""`),
