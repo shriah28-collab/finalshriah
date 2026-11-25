@@ -119,7 +119,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
  q_cnt,LAMBDA(q_m,IF($B$8=TRUE," ("&ROWS(q_m)&")","")),
  q_body,IF(q_grp=1,VSTACK(q_hdr,q_sel),REDUCE(q_hdr,UNIQUE(q_gkv),LAMBDA(q_acc,q_k,LET(q_m,FILTER(q_sel,q_gkv=q_k),IF($B$7=TRUE,VSTACK(q_acc,q_m,q_tot(q_m,"Σ "&${L('Subtotal', 'المجموع الفرعي')}&" — "&q_k&q_cnt(q_m))),VSTACK(q_acc,q_m)))))),
  IF($B$24=TRUE,VSTACK(q_body,q_tot(q_sel,"★ "&${L('Grand Total', 'الإجمالي العام')}&q_cnt(q_sel))),q_body)),
- ${L('No records match the selected filters', 'لا توجد سجلات مطابقة للفلاتر')}),"")`.replace(/\n/g, '');
+ CHOOSE(${LANG},"No records match the selected filters","لا توجد سجلات مطابقة للفلاتر","No records match the selected filters | لا توجد سجلات مطابقة للفلاتر")),"")`.replace(/\n/g, '');
 
   const blk = (flag: number, inner: string) => `=IF($B$${flag}=TRUE,IFERROR(LET(${P0},${inner}),""),"")`;
   const q = (cols: string[], aggs: string, order: string, labels: number) => `QUERY({${cols.join(',')}},"select ${aggs} group by Col1 order by ${order} limit 12 label ${Array.from({ length: labels }, (_, i) => `${aggs.includes(`count(Col2)`) && i === 0 ? 'count(Col2)' : ''}`).join('')}",0)`;
