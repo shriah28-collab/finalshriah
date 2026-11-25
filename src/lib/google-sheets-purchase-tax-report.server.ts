@@ -104,7 +104,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     cash: col('Cash Paid'), bank: col('Bank Paid'), due: col('Outstanding Due'), payment: tr(col('Payment Status')), shop: col('Shop'), purchaser: col('Purchaser'), notes: col('Notes'),
   };
   const xv = COLS.map((c, i) => `xc_${i + 1},${xs[c[0]]}`).join(',');
-  const detail = `=IF($B$19=TRUE,IFERROR(LET(${P0},${xv},
+  const detail = `=IF($B$19=TRUE,IFERROR(LET(${P0},IF(IFERROR(ROWS(regd),0)=0,CHOOSE(lang,"No records match the selected filters","لا توجد سجلات مطابقة للفلاتر","No records match the selected filters | لا توجد سجلات مطابقة للفلاتر"),LET(${xv},
  q_grp,MATCH($B$5,{${GROUPS.map(g => `"${g}"`).join(',')}},0),q_smode,MATCH($B$6,{${SORTS.map(g => `"${g}"`).join(',')}},0),
  q_gkey,ARRAYFORMULA(IF(q_grp=1,"",IF(q_grp=2,xc_6&"",IF(q_grp=3,xc_1&"",IF(q_grp=4,xc_24&"",IF(q_grp=5,xc_15&"",xc_25&"")))))),
  q_skey,IF(q_smode<=2,${col('Entry Date')},IF(q_smode<=4,ARRAYFORMULA(LOWER(xc_6&"")),IF(q_smode=5,xc_14,xc_13))),
@@ -118,7 +118,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
  q_tot,LAMBDA(q_m,q_lab,MAKEARRAY(1,q_ncol,LAMBDA(q_r,q_c,IF(q_c=1,q_lab,LET(q_v,INDEX(q_m,0,q_c),IF(COUNT(q_v)>0,SUM(q_v),"")))))),
  q_cnt,LAMBDA(q_m,IF($B$8=TRUE," ("&ROWS(q_m)&")","")),
  q_body,IF(q_grp=1,VSTACK(q_hdr,q_sel),REDUCE(q_hdr,UNIQUE(q_gkv),LAMBDA(q_acc,q_k,LET(q_m,FILTER(q_sel,q_gkv=q_k),IF($B$7=TRUE,VSTACK(q_acc,q_m,q_tot(q_m,"Σ "&${L('Subtotal', 'المجموع الفرعي')}&" — "&q_k&q_cnt(q_m))),VSTACK(q_acc,q_m)))))),
- IF($B$24=TRUE,VSTACK(q_body,q_tot(q_sel,"★ "&${L('Grand Total', 'الإجمالي العام')}&q_cnt(q_sel))),q_body)),
+ IF($B$24=TRUE,VSTACK(q_body,q_tot(q_sel,"★ "&${L('Grand Total', 'الإجمالي العام')}&q_cnt(q_sel))),q_body)))),
  CHOOSE(${LANG},"No records match the selected filters","لا توجد سجلات مطابقة للفلاتر","No records match the selected filters | لا توجد سجلات مطابقة للفلاتر")),"")`.replace(/\n/g, '');
 
   const blk = (flag: number, inner: string) => `=IF($B$${flag}=TRUE,IFERROR(LET(${P0},${inner}),""),"")`;
