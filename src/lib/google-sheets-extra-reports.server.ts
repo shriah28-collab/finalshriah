@@ -195,8 +195,8 @@ async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec
   const rng = (name: string) => `${src}!${col(name)}8:${col(name)}`;
   const pick = filters.map((f, i) => { const v = kept[i]; return typeof v === 'string' && f.options.includes(v) ? v : f.all; });
   const dateKept = (i: number) => (typeof kept[i] === 'number' ? (kept[i] as number) : '');
-  // Row filter (array of 1/0) built from the dropdowns: B4 shop, C4 supplier, D4 status, E4 payment type, F4/G4 dates.
-  const flt = `(${rng('Status')}<>"")*((($B$4="All Shops")+(${rng('Shop')}=$B$4))>0)*((($C$4="All Suppliers")+(${rng('Supplier')}=$C$4))>0)*((($D$4="All Status")+(${rng('Status')}=$D$4))>0)*((($E$4="All Payment Types")+(${rng('Payment Type')}=$E$4))>0)*(${rng('Entry Date')}>=N($F$4))*((($G$4="")+(${rng('Entry Date')}<=N($G$4)))>0)`;
+  // Row filter (array of 1/0) built from the dropdowns: A4 shop, B4 supplier, C4 status, D4 payment type, E4/F4 dates.
+  const flt = `(${rng('Status')}<>"")*((($A$4="All Shops")+(${rng('Shop')}=$A$4))>0)*((($B$4="All Suppliers")+(${rng('Supplier')}=$B$4))>0)*((($C$4="All Status")+(${rng('Status')}=$C$4))>0)*((($D$4="All Payment Types")+(${rng('Payment Type')}=$D$4))>0)*(${rng('Entry Date')}>=N($E$4))*((($F$4="")+(${rng('Entry Date')}<=N($F$4)))>0)`;
   const sum = (name: string, extra = '') => `=IFERROR(ARRAYFORMULA(SUMPRODUCT(${flt}${extra},${rng(name)})),0)`;
   const fd = `FILTER(${src}!A8:${last},${flt}=1)`;
   const c = (name: string) => `Col${H(name) + 1}`;
