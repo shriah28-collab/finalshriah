@@ -6,7 +6,7 @@ describe('Shop daily report mapping', () => {
   it('combines identical shop + cashier + date into one row with ERP financial fields', () => {
     const rows = groupShopReport(snapshot([entry('1', { pos_sale: 100, cash_sale: 20, bank_sale: 30, credit_sale: 40, due_receivable: 50, difference: 6 }), entry('2', { pos_sale: 200, cash_sale: 10, bank_sale: 15, credit_sale: 25, due_receivable: 35, difference: -2, purchase_amount: 80, withdraw_amount: 90 }), entry('3', { entry_type: 'expense', expense_amount: 70 })]));
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.values).toEqual(['متجر A', 'Anwer', sheetDate('2026-10-05'), 300, 30, 45, 65, 85, 4, 80, 70, 90]);
+    expect(rows[0]?.values).toEqual(['متجر A', 'Anwer', sheetDate('2026-10-05'), 300, 30, 45, 65, 85, 4, 80, 70, 90, 0, 0]);
   });
   it('never combines different shops, cashiers or dates', () => {
     expect(groupShopReport(snapshot([entry('1'), entry('2', { shop_id: 'shop-b' }), entry('3', { cashier_id: 'cashier-b' }), entry('4', { txn_date: '2026-10-06' })]))).toHaveLength(4);

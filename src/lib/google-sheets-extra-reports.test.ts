@@ -18,12 +18,18 @@ describe('extra Google Sheets reports', () => {
     const ok = ['a', '2026-11-25', 'income', 'Sales', 10, 0, ''];
     expect(extraRows(s, [ok])[0]!.values).toEqual([46351, 'income', 'Sales', 10, 0, '']);
     expect(() => extraRows(s, [ok, ok])).toThrow(/duplicate/);
-    expect(() => extraRows(s, [['b', 'x', 'y', 'z', 'NaN', 0, '']])).toThrow(/invalid ERP amount/);
+    expect(() => extraRows(s, [['b', '2026-11-25', 'y', 'z', 'NaN', 0, '']])).toThrow(/invalid ERP amount/);
     expect(() => extraRows(s, [['c', 'x']])).toThrow(/row shape/);
+  });
+  it('change log sheet accepts a 10-field snapshot row', () => {
+    const s = EXTRA_BY_KEY.change_log;
+    const rows = extraRows(s, [['7', '2026-11-25', '21:05:11', 'Edited', 'Company Transaction', '2026-11-25', 2, 'admin', 'amount: 1 → 2', 'rec-1']]);
+    expect(rows[0]!.values).toHaveLength(9);
+    expect(rows[0]!.values[5]).toBe(2);
   });
   it('sums total columns', () => {
     const s = EXTRA_BY_KEY.company_txn;
-    const rows = extraRows(s, [['a', 'd', 'income', 'c', 10, 0, ''], ['b', 'd', 'expense', 'c', 0, 4.5, '']]);
+    const rows = extraRows(s, [['a', '2026-11-25', 'income', 'c', 10, 0, ''], ['b', '2026-11-25', 'expense', 'c', 0, 4.5, '']]);
     expect(expectedTotals(s, rows)).toEqual([10, 4.5]);
   });
   it('converts ISO dates to Google serial days', () => { expect(isoToSheetDate('1970-01-01')).toBe(25569); expect(isoToSheetDate('')).toBe(''); expect(() => isoToSheetDate('bad')).toThrow(); });
