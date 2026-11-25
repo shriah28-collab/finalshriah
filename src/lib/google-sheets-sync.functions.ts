@@ -85,18 +85,77 @@ export const switchSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   const metadata = await spreadsheetMetadata(context.userId,id);
   await verifySheetsWrite(context.userId,id);
   const now = new Date().toISOString();
-  const changed = await admin.from('gs_sync_targets').update({spreadsheet_id:id,spreadsheet_title:metadata.title,month_filter:data.month ?? null,reconnect_required:false,lease_id:null,lease_until:null,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
+  const changed = await admin.from('gs_sync_targets').update({spreadsheet_id:id,spreadsheet_title:metadata.title,month_filter:data.month ?? null,prev_spreadsheet_id:t.spreadsheet_id,prev_spreadsheet_title:t.spreadsheet_title,prev_month_filter:t.month_filter,reconnect_required:false,lease_id:null,lease_until:null,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
   if (changed.error) throw changed.error;
   if (!changed.data.length) throw new Error('A synchronization batch is running. Try again in a minute.');
-  // Fill the new file from scratch: every enabled report is queued again.
+  const out = await requeueAll(admin,context.userId,t);
+  return {id,title:metadata.title,queued:out.queued,failed:out.failed};
+});
+
+type TargetRow = Database['public']['Tables']['gs_sync_targets']['Row'];
+/** Fill the (new) file from scratch: every enabled report is queued again. */
+async function requeueAll(admin: Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'], userId: string, t: Pick<TargetRow,'report_only'|'wholesale_summary_enabled'|'stock_inventory_enabled'|'extra_reports'>) {
   const queue: Array<[string,Record<string,unknown>]> = [];
-  if (t.report_only) queue.push(['gs_queue_shop_report',{_user:context.userId}]);
-  if (t.wholesale_summary_enabled) queue.push(['gs_queue_wholesale_summary',{_user:context.userId}]);
-  if (t.stock_inventory_enabled) queue.push(['gs_queue_stock_inventory',{_user:context.userId}]);
-  for (const key of t.extra_reports ?? []) queue.push(['gs_queue_extra_report',{_user:context.userId,_key:key}]);
+  if (t.report_only) queue.push(['gs_queue_shop_report',{_user:userId}]);
+  if (t.wholesale_summary_enabled) queue.push(['gs_queue_wholesale_summary',{_user:userId}]);
+  if (t.stock_inventory_enabled) queue.push(['gs_queue_stock_inventory',{_user:userId}]);
+  for (const key of t.extra_reports ?? []) queue.push(['gs_queue_extra_report',{_user:userId,_key:key}]);
   const failed: string[] = [];
   for (const [name,args] of queue) { const r = await (admin.rpc as unknown as (n:string,a:unknown)=>Promise<{error:{message:string}|null}>)(name,args); if (r.error) failed.push(name); }
-  return {id,title:metadata.title,queued:queue.length-failed.length,failed};
+  return {queued:queue.length-failed.length,failed};
+}
+
+/** Swap back to the file used before the last switch (nothing is deleted anywhere). */
+export const revertSheetsSpreadsheet = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const existing = await admin.from('gs_sync_targets').select('*').eq('user_id',context.userId).single();
+  if (existing.error) throw existing.error;
+  const t = existing.data;
+  if (!t.prev_spreadsheet_id) throw new Error('There is no previous file to go back to.');
+  const {spreadsheetMetadata,verifySheetsWrite} = await import('./google-sheets-sync.server');
+  const metadata = await spreadsheetMetadata(context.userId,t.prev_spreadsheet_id);
+  await verifySheetsWrite(context.userId,t.prev_spreadsheet_id);
+  const now = new Date().toISOString();
+  const changed = await admin.from('gs_sync_targets').update({spreadsheet_id:t.prev_spreadsheet_id,spreadsheet_title:metadata.title,month_filter:t.prev_month_filter,prev_spreadsheet_id:t.spreadsheet_id,prev_spreadsheet_title:t.spreadsheet_title,prev_month_filter:t.month_filter,reconnect_required:false,lease_id:null,lease_until:null,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch is running. Try again in a minute.');
+  const out = await requeueAll(admin,context.userId,t);
+  return {title:metadata.title,queued:out.queued,failed:out.failed};
+});
+
+/** Turn the month filter on / off for the current file. */
+export const setMonthFilter = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable()}).parse(input)).handler(async ({context,data}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const existing = await admin.from('gs_sync_targets').select('*').eq('user_id',context.userId).single();
+  if (existing.error) throw existing.error;
+  if (!existing.data.spreadsheet_id) throw new Error('Connect a Google spreadsheet first.');
+  const now = new Date().toISOString();
+  const changed = await admin.from('gs_sync_targets').update({month_filter:data.month,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch is running. Try again in a minute.');
+  const out = await requeueAll(admin,context.userId,existing.data);
+  return {queued:out.queued,failed:out.failed};
+});
+
+export const listChangeLog = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({limit:z.number().int().min(1).max(200).default(50)}).parse(input ?? {})).handler(async ({context,data}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const rows = await (admin.rpc as unknown as (n:string,a:unknown)=>Promise<{data:Record<string,unknown>[]|null;error:{message:string}|null}>)('gs_change_log_rows',{_limit:data.limit});
+  if (rows.error) throw new Error(rows.error.message);
+  const total = await (admin as unknown as {from:(t:string)=>{select:(c:string,o:{count:'exact';head:true})=>Promise<{count:number|null;error:{message:string}|null}>}}).from('gs_change_log').select('id',{count:'exact',head:true});
+  return {rows:(rows.data ?? []) as {id:number;day:string;time:string;action:string;module:string;rec_date:string;amount:number;who:string;details:string;record_id:string}[],total:total.count ?? 0};
+});
+
+/** Permanent removal: the row leaves the database log and (through the DB trigger + sync) the Google worksheet. */
+export const purgeChangeLog = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ids:z.array(z.number().int().positive()).max(500).optional(),all:z.boolean().optional()}).refine(v => !!v.all !== !!v.ids?.length,'Choose entries or everything.').parse(input)).handler(async ({context,data}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const table = (admin as unknown as {from:(t:string)=>{delete:(o?:{count:'exact'})=>{in:(c:string,v:number[])=>Promise<{count:number|null;error:{message:string}|null}>;gt:(c:string,v:number)=>Promise<{count:number|null;error:{message:string}|null}>}}}).from('gs_change_log');
+  const result = data.all ? await table.delete({count:'exact'}).gt('id',0) : await table.delete({count:'exact'}).in('id',data.ids!);
+  if (result.error) throw new Error(result.error.message);
+  return {removed:result.count ?? 0};
 });
 
 export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({action:z.enum(['pause','resume','initial','retry','retry_all','disconnect']),jobId:z.number().int().positive().optional()}).parse(input)).handler(async ({context,data}) => {
@@ -212,7 +271,7 @@ export const enableStockInventorySync = createServerFn({ method: 'POST' }).middl
   return { ok: true };
 });
 
-const extraKeys = z.enum(['purchase_tax', 'daily_closing', 'monthly_summary', 'employee_statements', 'my_wallet', 'company_txn', 'shop_delivery']);
+const extraKeys = z.enum(['purchase_tax', 'daily_closing', 'monthly_summary', 'employee_statements', 'my_wallet', 'company_txn', 'shop_delivery', 'change_log']);
 /** Turns one additional report worksheet on or off. Turning off only stops updates; the Google worksheet and ERP records are kept. */
 export const setExtraReportSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ key: extraKeys, enabled: z.boolean() }).strict().parse(input)).handler(async ({ context, data }) => {
   await requireAdmin(context.supabase, context.userId);

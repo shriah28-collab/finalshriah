@@ -13,7 +13,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
-import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, switchSheetsSpreadsheet, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync, setLegacyReportSync } from '@/lib/google-sheets-sync.functions';
+import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, switchSheetsSpreadsheet, revertSheetsSpreadsheet, setMonthFilter, listChangeLog, purgeChangeLog, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync, setLegacyReportSync } from '@/lib/google-sheets-sync.functions';
 import type { SyncStatus } from '@/lib/google-sheets-sync';
 import { EXTRA_REPORTS, type ExtraKey } from '@/lib/google-sheets-extra-reports';
 import { toast } from 'sonner';
@@ -60,7 +60,7 @@ function ToggleRow({ icon, title, text, enabled, locked, hint, busy, onChange, o
 export function GoogleSheetsSettings() {
   const { user } = useAuth(), confirm = useConfirm(), qc = useQueryClient();
   const { general } = useGlobalPreferences();
-  const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), switchFile = useServerFn(switchSheetsSpreadsheet), action = useServerFn(sheetsSyncAction), test = useServerFn(testSheetsConnection);
+  const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), switchFile = useServerFn(switchSheetsSpreadsheet), revertFile = useServerFn(revertSheetsSpreadsheet), monthFilterFn = useServerFn(setMonthFilter), logList = useServerFn(listChangeLog), logPurge = useServerFn(purgeChangeLog), action = useServerFn(sheetsSyncAction), test = useServerFn(testSheetsConnection);
   const enableReport = useServerFn(enableShopReportSync), enableWholesale = useServerFn(enableWholesaleSummarySync), enableInventory = useServerFn(enableStockInventorySync), setExtra = useServerFn(setExtraReportSync), setLegacy = useServerFn(setLegacyReportSync);
   const [logOpen, setLogOpen] = useState(false), [historyOpen, setHistoryOpen] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -73,6 +73,8 @@ export function GoogleSheetsSettings() {
     enabled: !!user, retry: false, refetchInterval: 60000,
   });
   const data = query.data, target = data?.target;
+  const logQuery = useQuery({ queryKey: ['gs-change-log', user?.id], queryFn: () => logList({ data: { limit: 30 } }), enabled: !!user && !!data?.allowed, retry: false, refetchInterval: 60000 });
+  const refreshLog = () => qc.invalidateQueries({ queryKey: ['gs-change-log', user?.id] });
   const refresh = () => qc.invalidateQueries({ queryKey: ['google-sheets-sync', user?.id] });
   const run = async (fn: () => Promise<unknown>, message: string) => { setBusy(true); try { await fn(); await refresh(); toast.success(message); } catch (error) { showActionError(error); } finally { setBusy(false); } };
   const timestamp = (value: string | null | undefined) => value ? formatPresentationDate(value, general) : 'Not yet';
@@ -108,6 +110,7 @@ export function GoogleSheetsSettings() {
         <span className="truncate">{target?.spreadsheet_title}</span>
         <span>· Last sync {timestamp(target?.last_success_at)}</span>
       </p>
+      <p className={cn('mx-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium', target?.month_filter ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border bg-muted/40 text-muted-foreground')}>{target?.month_filter ? `মাস ফিল্টার চালু: ${target.month_filter} — রিপোর্ট শিটে শুধু এই মাসের ডাটা যাচ্ছে` : 'মাস ফিল্টার বন্ধ — সব মাসের ডাটা যাচ্ছে'}</p>
     </div>}
     {!hasSheet && <Card className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-center gap-4">
@@ -174,6 +177,7 @@ export function GoogleSheetsSettings() {
         ['my_wallet', <Wallet key="e" className="h-4 w-4" />, 'Employee wallet deposits and expenses by category.'],
         ['company_txn', <Building2 key="f" className="h-4 w-4" />, 'Company income and expense transactions.'],
         ['shop_delivery', <Truck key="g" className="h-4 w-4" />, 'Deliveries per delivery man: date, shop, count and amount.'],
+        ['change_log', <History key="h" className="h-4 w-4" />, 'Safety copy of every deleted or edited entry. Rows stay even after the ERP entry is gone.'],
       ] as [ExtraKey, ReactNode, string][]).map(([key, icon, text]) => {
         const spec = EXTRA_REPORTS.find(r => r.key === key)!;
         const on = (target?.extra_reports ?? []).includes(key);
@@ -220,6 +224,29 @@ export function GoogleSheetsSettings() {
       </div>}
     </Card>}
 
+    {/* Deleted & changed log */}
+    {hasSheet && <Card className="space-y-3 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div><h3 className="text-sm font-semibold">Deleted & Changed Log</h3>
+          <p className="text-xs text-muted-foreground">ডিলিট বা এডিট হওয়া প্রতিটা এন্ট্রির কপি এখানে (আর Google Sheet-এর "Deleted and Changed Log" ট্যাবে) থেকে যায়। "স্থায়ীভাবে মোছো" চাপলে এখান থেকে ও শিট থেকে একেবারে চলে যাবে।</p></div>
+        {!!logQuery.data?.total && <Button variant="outline" size="sm" disabled={busy} className="text-destructive hover:text-destructive" onClick={async () => { if (await confirm({ title: 'পুরো Log স্থায়ীভাবে মুছবে?', description: `${logQuery.data?.total} টা লাইন ডাটাবেস ও Google Sheet দুই জায়গা থেকেই চিরতরে মুছে যাবে। এটা ফেরানো যাবে না।`, confirmText: 'সব মুছে ফেলো', tone: 'warning' })) run(async () => { await logPurge({ data: { all: true } }); await refreshLog(); }, 'পুরো Log মুছে ফেলা হয়েছে'); }}>সব স্থায়ীভাবে মোছো</Button>}
+      </div>
+      {logQuery.isLoading && <p className="text-xs text-muted-foreground">Loading…</p>}
+      {logQuery.isError && <p role="alert" className="text-xs text-destructive">Log লোড করা যায়নি। Log চালু করতে উপরে "Deleted and Changed Log" অন করো।</p>}
+      {!!logQuery.data && !logQuery.data.rows.length && <p className="py-3 text-center text-sm text-muted-foreground">এখনো কোনো ডিলিট বা এডিট নেই।</p>}
+      <div className="space-y-2">
+        {logQuery.data?.rows.map(row => <div key={row.id} className="min-w-0 space-y-1 rounded-lg border border-border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm"><Badge variant="outline">{row.action}</Badge><span className="font-medium">{row.module}</span>{row.rec_date && <span className="text-xs text-muted-foreground">{row.rec_date}</span>}{!!row.amount && <span className="text-xs font-medium">SAR {row.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>}</div>
+            <Button variant="outline" size="sm" disabled={busy} className="text-destructive hover:text-destructive" onClick={async () => { if (await confirm({ title: 'স্থায়ীভাবে মুছবে?', description: 'এই লাইনটা ডাটাবেস ও Google Sheet থেকে চিরতরে মুছে যাবে।', confirmText: 'মুছে ফেলো', tone: 'warning' })) run(async () => { await logPurge({ data: { ids: [row.id] } }); await refreshLog(); }, 'স্থায়ীভাবে মোছা হয়েছে'); }}>স্থায়ীভাবে মোছো</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{row.day} {row.time} · {row.who}</p>
+          {row.details && <p className="break-words text-xs">{row.details}</p>}
+        </div>)}
+      </div>
+      {!!logQuery.data && logQuery.data.total > logQuery.data.rows.length && <p className="text-center text-xs text-muted-foreground">সর্বশেষ {logQuery.data.rows.length} টা দেখানো হচ্ছে (মোট {logQuery.data.total})</p>}
+    </Card>}
+
     {/* Monthly file switch */}
     {hasSheet && <Card className="space-y-3 p-4">
       <div><h3 className="text-sm font-semibold">নতুন মাসের Google Sheet ফাইল / Switch monthly file</h3>
@@ -230,7 +257,11 @@ export function GoogleSheetsSettings() {
         if (!await confirm({ title: 'Google Sheet ফাইল বদলাবে?', description: `এখন থেকে ${swMonth} মাসের ডাটা নতুন ফাইলে যাবে। পুরোনো ফাইল অপরিবর্তিত থাকবে।`, confirmText: 'ফাইল বদলাও', tone: 'warning' })) return;
         run(async () => { const r = await switchFile({ data: { id: swLink.trim(), month: swMonth } }); if (r.failed.length) throw new Error('Some reports could not be queued: ' + r.failed.join(', ')); setSwLink(''); }, 'ফাইল বদলানো হয়েছে, নতুন ফাইল ভরা শুরু হয়েছে');
       }}><FileSpreadsheet className="h-4 w-4" />এই ফাইলে যাও</Button>
-      {target?.month_filter && <p className="text-xs text-muted-foreground">বর্তমান মাস ফিল্টার: <span className="font-mono">{target.month_filter}</span></p>}
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+        {target?.prev_spreadsheet_id && <Button variant="outline" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: 'আগের ফাইলে ফিরে যাবে?', description: `"${target.prev_spreadsheet_title ?? 'আগের ফাইল'}" ফাইলে আবার ডাটা যেতে শুরু করবে। এখনকার ফাইল যেমন আছে তেমনই থাকবে।`, confirmText: 'ফিরে যাও', tone: 'warning' })) run(async () => { const r = await revertFile(); if (r.failed.length) throw new Error('Some reports could not be queued: ' + r.failed.join(', ')); }, 'আগের ফাইলে ফেরা হয়েছে'); }}><RotateCcw className="h-4 w-4" />আগের ফাইলে ফিরে যাও{target.prev_spreadsheet_title ? ` (${target.prev_spreadsheet_title})` : ''}</Button>}
+        {target?.month_filter && <Button variant="outline" size="sm" disabled={busy} onClick={async () => { if (await confirm({ title: 'মাস ফিল্টার বন্ধ করবে?', description: 'এখন থেকে রিপোর্ট শিটে সব মাসের ডাটা যাবে।', confirmText: 'বন্ধ করো', tone: 'warning' })) run(async () => { await monthFilterFn({ data: { month: null } }); }, 'মাস ফিল্টার বন্ধ হয়েছে'); }}>মাস ফিল্টার বন্ধ করো</Button>}
+        {!target?.month_filter && <Button variant="outline" size="sm" disabled={busy || !swMonth} onClick={() => run(async () => { await monthFilterFn({ data: { month: swMonth } }); }, `মাস ফিল্টার চালু: ${swMonth}`)}>এই ফাইলে শুধু {swMonth || 'নির্বাচিত'} মাস রাখো</Button>}
+      </div>
     </Card>}
 
     {/* Manage */}

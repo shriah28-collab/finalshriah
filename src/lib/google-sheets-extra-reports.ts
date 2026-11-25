@@ -1,5 +1,5 @@
 /** Six additional focused report worksheets. The ERP is authoritative; Google only mirrors a full snapshot. */
-export type ExtraKey = 'purchase_tax' | 'daily_closing' | 'monthly_summary' | 'employee_statements' | 'my_wallet' | 'company_txn' | 'shop_delivery';
+export type ExtraKey = 'purchase_tax' | 'daily_closing' | 'monthly_summary' | 'employee_statements' | 'my_wallet' | 'company_txn' | 'shop_delivery' | 'change_log';
 export type ExtraSpec = {
   key: ExtraKey; title: string; sheetTitle: string; metadataKey: string;
   headers: string[];
@@ -41,6 +41,10 @@ export const EXTRA_REPORTS: ExtraSpec[] = [
   { key: 'shop_delivery', title: 'Shop Deliveries', sheetTitle: 'Shop Deliveries', metadataKey: 'shriah_extra_shop_delivery_v1',
     headers: ['Date', 'Shop', 'Delivery Man', 'Deliveries', 'Amount', 'Notes'],
     money: [4], counts: [3], totals: [3, 4], widths: [100, 150, 200, 120, 120, 280], slicers: [1, 2, 0], dates: [0] },
+  // Safety copy of everything that was deleted or edited in the ERP. It only ever grows; "Delete permanently" in Settings removes rows.
+  { key: 'change_log', title: 'Deleted and Changed Log', sheetTitle: 'Deleted and Changed Log', metadataKey: 'shriah_extra_change_log_v1',
+    headers: ['Date', 'Time', 'Action', 'Module', 'Record Date', 'Amount', 'Changed By', 'Details', 'Record ID'],
+    money: [5], totals: [], widths: [100, 80, 90, 150, 100, 110, 140, 520, 260], slicers: [2, 3, 6, 0], dates: [0] },
 ];
 
 export const EXTRA_BY_KEY = Object.fromEntries(EXTRA_REPORTS.map(r => [r.key, r])) as Record<ExtraKey, ExtraSpec>;
