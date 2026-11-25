@@ -91,6 +91,8 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/company-transactions", label: "Company Transactions",  icon: Building2,     pageKey: "company-transactions" },
       { to: "/employees",          label: "Employees",               icon: Users,         pageKey: "employees" },
       { to: "/daily-closing",      label: "Daily Closing",           icon: CalendarCheck, pageKey: "daily-closing" },
+      { to: "/daily-report",       label: "Daily Report",            icon: ClipboardList, pageKey: "daily-report" },
+      { to: "/my-expenses",        label: "My Wallet",               icon: Wallet,        pageKey: "my-expenses" },
     ],
   },
   {

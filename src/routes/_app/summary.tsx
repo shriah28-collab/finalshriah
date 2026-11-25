@@ -309,7 +309,7 @@ function SummaryPage() {
             <Sparkles className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/80">Ask AI</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/80">Ask ShRiAh AI</p>
             <p className="truncate text-[13px] font-medium text-foreground">Get insights on demand</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
