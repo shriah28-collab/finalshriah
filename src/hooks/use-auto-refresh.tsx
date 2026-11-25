@@ -8,7 +8,7 @@ const LIVE_TABLES = [
   "shop_entries", "shop_sales", "shop_purchases", "shop_products", "pos_payments", "pos_customers",
   "wholesale_expenses", "employee_expenses", "employee_entries", "company_transactions", "vault_documents",
   "vault_transactions", "daily_closings", "parties", "transactions", "sales_returns", "cash_handovers",
-  "overview_entries", "pt_entries", "price_compare_records", "shop_orders", "employees",
+  "overview_entries", "pt_entries", "purchaser_companies", "price_compare_records", "shop_orders", "employees",
 ];
 
 /**
@@ -23,26 +23,32 @@ export function useAutoRefresh(enabled = true) {
     if (!enabled || typeof window === "undefined") return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last = 0;
-    const refresh = (delay: number) => {
+    let pendingWhileHidden = false;
+    // This device's own saves refresh quickly. Changes made by other people are batched: with many staff
+    // entering data, refreshing every screen on every change made the whole app slow and heavy.
+    const run = () => { last = Date.now(); void qc.invalidateQueries(); };
+    const refresh = (delay: number, minGap: number) => {
+      if (typeof document !== "undefined" && document.hidden) { pendingWhileHidden = true; return; }
       clearTimeout(timer);
       timer = setTimeout(() => {
-        // At most one global refresh every 1.5s (guards against any refetch -> write -> refetch loop).
-        const wait = 1500 - (Date.now() - last);
-        if (wait > 0) { timer = setTimeout(() => { last = Date.now(); void qc.invalidateQueries(); }, wait); return; }
-        last = Date.now();
-        void qc.invalidateQueries();
+        const wait = minGap - (Date.now() - last);
+        if (wait > 0) { timer = setTimeout(run, wait); return; }
+        run();
       }, delay);
     };
-    const onWritten = () => refresh(350);
+    const onVisible = () => { if (!document.hidden && pendingWhileHidden) { pendingWhileHidden = false; refresh(300, 1500); } };
+    document.addEventListener("visibilitychange", onVisible);
+    const onWritten = () => refresh(350, 1500);
     window.addEventListener(DATA_WRITTEN_EVENT, onWritten);
     let channel: ReturnType<typeof supabase.channel> | undefined;
     try {
       channel = supabase.channel("erp-live-data");
-      for (const table of LIVE_TABLES) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => refresh(1200));
+      for (const table of LIVE_TABLES) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => refresh(1500, 6000));
       channel.subscribe();
     } catch { /* realtime is best-effort */ }
     return () => {
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(DATA_WRITTEN_EVENT, onWritten);
       if (channel) void supabase.removeChannel(channel);
     };

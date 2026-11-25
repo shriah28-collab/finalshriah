@@ -4,7 +4,7 @@ const sb = supabase as any;
 export type Supplier = { id: string; name: string; code: string | null; phone: string | null; description: string | null; is_active: boolean; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null };
 export function useCompanies(enabled = true) {
   return useQuery<Supplier[]>({
-    queryKey: ["pt", "companies"], enabled, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true, refetchInterval: 60_000,
+    queryKey: ["pt", "companies"], enabled, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data, error } = await sb.from("purchaser_companies").select("*").order("name");
       if (error) throw error;

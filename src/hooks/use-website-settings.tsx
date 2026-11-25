@@ -262,7 +262,7 @@ export function useWebsiteSettings() {
     // refetch to avoid a stale in-memory cache blocking new toggles.
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
-    refetchInterval: 60_000,
+    // (no polling: the realtime subscription below already refreshes on every change)
   });
 
   useEffect(() => {
