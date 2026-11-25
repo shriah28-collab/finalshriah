@@ -18,8 +18,11 @@ export type ExtraSpec = {
 
 export const EXTRA_REPORTS: ExtraSpec[] = [
   { key: 'purchase_tax', title: 'Purchase Tax / VAT', sheetTitle: 'Purchase Tax VAT', metadataKey: 'shriah_extra_purchase_tax_v1',
-    headers: ['Entry Date', 'Invoice Date', 'Invoice No', 'Supplier', 'Supplier VAT No', 'Shop', 'Type', 'Status', 'Payment Type', 'Before Tax', 'VAT', 'After Tax', 'Paid', 'Outstanding Due', 'VAT Recoverable', 'Notes'],
-    money: [9, 10, 11, 12, 13], totals: [9, 10, 11, 12, 13], widths: [100, 100, 120, 190, 150, 110, 90, 90, 110, 120, 110, 120, 110, 130, 120, 240], slicers: [5, 3, 7, 8, 0], dates: [0, 1] },
+    // ZATCA-style purchase (input VAT) register. Money columns are 19-25; the order here is the order in the sheet.
+    headers: ['Entry Date', 'Invoice Date', 'Invoice No', 'Invoice Type', 'Supplier', 'Supplier Legal Name', 'Supplier Arabic Name', 'Supplier VAT No', 'Supplier CR No', 'Supplier VAT Status', 'Supplier Address', 'Shop', 'Status', 'Classification', 'VAT Treatment', 'Amount Mode', 'VAT Rate', 'Payment Type', 'Payment Status', 'Before Tax', 'VAT', 'After Tax', 'Paid', 'Cash Paid', 'Bank Paid', 'Outstanding Due', 'VAT Recoverable', 'Currency', 'Bank Method', 'Bank Account', 'Bank Reference', 'Has Attachment', 'Created At', 'Notes'],
+    money: [19, 20, 21, 22, 23, 24, 25], totals: [19, 20, 21, 22, 23, 24, 25],
+    widths: [100, 100, 120, 100, 190, 190, 190, 150, 130, 120, 280, 110, 90, 110, 110, 110, 80, 110, 120, 120, 110, 120, 110, 110, 110, 130, 120, 80, 120, 150, 150, 110, 140, 240],
+    slicers: [11, 4, 12, 17, 13, 0], dates: [0, 1] },
   { key: 'daily_closing', title: 'Daily Closing', sheetTitle: 'Daily Closing Report', metadataKey: 'shriah_extra_daily_closing_v1',
     headers: ['Closing Date', 'Opening Cash', 'Cash Sale', 'Withdraw', 'Purchase', 'Expense', 'Expected Cash', 'Counted Cash', 'Difference', 'Distribution Total', 'Distribution (Shops + Wholesale)', 'Status', 'Notes'],
     money: [1, 2, 3, 4, 5, 6, 7, 8, 9], totals: [2, 3, 4, 5, 9], widths: [110, 120, 120, 110, 110, 110, 125, 125, 110, 140, 320, 90, 240], slicers: [11, 0], dates: [0] },
