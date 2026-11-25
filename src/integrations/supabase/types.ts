@@ -1437,6 +1437,7 @@ export type Database = {
           spreadsheet_id: string | null
           spreadsheet_title: string | null
           extra_reports: string[]
+          month_filter: string | null
           stock_inventory_enabled: boolean
           sync_create: boolean
           sync_delete: boolean
@@ -1465,6 +1466,7 @@ export type Database = {
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
           extra_reports?: string[]
+          month_filter?: string | null
           stock_inventory_enabled?: boolean
           sync_create?: boolean
           sync_delete?: boolean
@@ -1493,6 +1495,7 @@ export type Database = {
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
           extra_reports?: string[]
+          month_filter?: string | null
           stock_inventory_enabled?: boolean
           sync_create?: boolean
           sync_delete?: boolean

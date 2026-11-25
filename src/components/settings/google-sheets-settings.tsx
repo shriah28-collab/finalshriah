@@ -13,7 +13,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
-import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync, setLegacyReportSync } from '@/lib/google-sheets-sync.functions';
+import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, switchSheetsSpreadsheet, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync, setLegacyReportSync } from '@/lib/google-sheets-sync.functions';
 import type { SyncStatus } from '@/lib/google-sheets-sync';
 import { EXTRA_REPORTS, type ExtraKey } from '@/lib/google-sheets-extra-reports';
 import { toast } from 'sonner';
@@ -60,12 +60,13 @@ function ToggleRow({ icon, title, text, enabled, locked, hint, busy, onChange, o
 export function GoogleSheetsSettings() {
   const { user } = useAuth(), confirm = useConfirm(), qc = useQueryClient();
   const { general } = useGlobalPreferences();
-  const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), action = useServerFn(sheetsSyncAction), test = useServerFn(testSheetsConnection);
+  const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), switchFile = useServerFn(switchSheetsSpreadsheet), action = useServerFn(sheetsSyncAction), test = useServerFn(testSheetsConnection);
   const enableReport = useServerFn(enableShopReportSync), enableWholesale = useServerFn(enableWholesaleSummarySync), enableInventory = useServerFn(enableStockInventorySync), setExtra = useServerFn(setExtraReportSync), setLegacy = useServerFn(setLegacyReportSync);
   const [logOpen, setLogOpen] = useState(false), [historyOpen, setHistoryOpen] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [status, setStatus] = useState('all'), [page, setPage] = useState(0);
   const [mode, setMode] = useState<'existing' | 'new'>('new'), [link, setLink] = useState(''), [email, setEmail] = useState(''), [title, setTitle] = useState('ShRiAh ERP'), [busy, setBusy] = useState(false);
+  const [swMode, setSwMode] = useState<'existing' | 'new'>('existing'), [swLink, setSwLink] = useState(''), [swTitle, setSwTitle] = useState(''), [swEmail, setSwEmail] = useState(''), [swMonth, setSwMonth] = useState(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }).slice(0, 7));
   const query = useQuery({
     queryKey: ['google-sheets-sync', user?.id, status, page],
     queryFn: () => get({ data: { page, ...(status === 'all' ? {} : { status: status as SyncStatus }) } }),
@@ -217,6 +218,25 @@ export function GoogleSheetsSettings() {
           <Button variant="outline" size="icon" aria-label="Next page" disabled={data.jobs.length < 50} onClick={() => setPage(page + 1)}><ChevronRight className="h-4 w-4" /></Button>
         </div>}
       </div>}
+    </Card>}
+
+    {/* Monthly file switch */}
+    {hasSheet && <Card className="space-y-3 p-4">
+      <div><h3 className="text-sm font-semibold">নতুন মাসের Google Sheet ফাইল / Switch monthly file</h3>
+        <p className="text-xs text-muted-foreground">নতুন ফাইল বানিয়ে (বা আগে বানানো ফাইলের লিংক দিয়ে) সেটাতে যাও। পুরোনো ফাইল যেমন আছে তেমনই থাকবে। রিপোর্ট শিটগুলোতে শুধু সিলেক্ট করা মাসের ডাটা যাবে।</p></div>
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant={swMode === 'existing' ? 'default' : 'outline'} onClick={() => setSwMode('existing')}>আগের বানানো ফাইল</Button>
+        <Button type="button" size="sm" variant={swMode === 'new' ? 'default' : 'outline'} onClick={() => setSwMode('new')}>নতুন ফাইল বানাও</Button>
+      </div>
+      {swMode === 'existing'
+        ? <div className="space-y-1"><Label htmlFor="sw-link">Google Sheet link</Label><Input id="sw-link" value={swLink} onChange={e => setSwLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /><p className="text-xs text-muted-foreground">ফাইলটা আগে এই ইমেইলে Editor হিসেবে শেয়ার করবে: <span className="font-mono">{data.serviceAccountEmail}</span></p></div>
+        : <div className="grid gap-2 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="sw-title">ফাইলের নাম</Label><Input id="sw-title" value={swTitle} onChange={e => setSwTitle(e.target.value)} placeholder="December 26 ShRiAh Erp GSheet" /></div><div className="space-y-1"><Label htmlFor="sw-email">তোমার Google ইমেইল</Label><Input id="sw-email" type="email" value={swEmail} onChange={e => setSwEmail(e.target.value)} placeholder="you@gmail.com" /></div></div>}
+      <div className="space-y-1"><Label htmlFor="sw-month">কোন মাসের ডাটা (Saudi)</Label><Input id="sw-month" type="month" value={swMonth} onChange={e => setSwMonth(e.target.value)} className="max-w-[12rem]" /></div>
+      <Button disabled={busy || !swMonth || (swMode === 'existing' ? !swLink.trim() : !swTitle.trim() || !swEmail.trim())} onClick={async () => {
+        if (!await confirm({ title: 'Google Sheet ফাইল বদলাবে?', description: `এখন থেকে ${swMonth} মাসের ডাটা নতুন ফাইলে যাবে। পুরোনো ফাইল অপরিবর্তিত থাকবে।`, confirmText: 'ফাইল বদলাও', tone: 'warning' })) return;
+        run(async () => { const r = await switchFile({ data: { ...(swMode === 'existing' ? { id: swLink.trim() } : { title: swTitle.trim(), email: swEmail.trim() }), month: swMonth } }); if (r.failed.length) throw new Error('Some reports could not be queued: ' + r.failed.join(', ')); setSwLink(''); setSwTitle(''); }, 'ফাইল বদলানো হয়েছে, নতুন ফাইল ভরা শুরু হয়েছে');
+      }}><FileSpreadsheet className="h-4 w-4" />এই ফাইলে যাও</Button>
+      {target?.month_filter && <p className="text-xs text-muted-foreground">বর্তমান মাস ফিল্টার: <span className="font-mono">{target.month_filter}</span></p>}
     </Card>}
 
     {/* Manage */}

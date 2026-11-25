@@ -68,6 +68,37 @@ export const chooseSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   return {id,title:metadata.title};
 });
 
+export const switchSheetsSpreadsheet = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({id:z.string().max(300).optional(),title:z.string().trim().min(1).max(120).optional(),email:z.string().trim().email().max(200).optional(),month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable().optional()}).refine(v => !!v.id !== !!v.title,'Paste an existing spreadsheet link or create a new one.').refine(v => !v.title || !!v.email,'Enter your Google email so the new spreadsheet can be shared with you.').parse(input)).handler(async ({context,data}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const existing = await admin.from('gs_sync_targets').select('*').eq('user_id',context.userId).single();
+  if (existing.error) throw existing.error;
+  const t = existing.data;
+  if (!t.spreadsheet_id) throw new Error('Connect a Google spreadsheet first.');
+  const {sheetsCall,spreadsheetMetadata,verifySheetsWrite,shareSpreadsheet} = await import('./google-sheets-sync.server');
+  let id: string;
+  if (data.title) {
+    const created = await sheetsCall(context.userId,'/v4/spreadsheets',{properties:{title:data.title}});
+    id = String(created['spreadsheetId']);
+    await shareSpreadsheet(id,data.email!);
+  } else id = spreadsheetId(data.id ?? '');
+  const metadata = await spreadsheetMetadata(context.userId,id);
+  await verifySheetsWrite(context.userId,id);
+  const now = new Date().toISOString();
+  const changed = await admin.from('gs_sync_targets').update({spreadsheet_id:id,spreadsheet_title:metadata.title,month_filter:data.month ?? null,reconnect_required:false,lease_id:null,lease_until:null,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch is running. Try again in a minute.');
+  // Fill the new file from scratch: every enabled report is queued again.
+  const queue: Array<[string,Record<string,unknown>]> = [];
+  if (t.report_only) queue.push(['gs_queue_shop_report',{_user:context.userId}]);
+  if (t.wholesale_summary_enabled) queue.push(['gs_queue_wholesale_summary',{_user:context.userId}]);
+  if (t.stock_inventory_enabled) queue.push(['gs_queue_stock_inventory',{_user:context.userId}]);
+  for (const key of t.extra_reports ?? []) queue.push(['gs_queue_extra_report',{_user:context.userId,_key:key}]);
+  const failed: string[] = [];
+  for (const [name,args] of queue) { const r = await (admin.rpc as unknown as (n:string,a:unknown)=>Promise<{error:{message:string}|null}>)(name,args); if (r.error) failed.push(name); }
+  return {id,title:metadata.title,queued:queue.length-failed.length,failed};
+});
+
 export const sheetsSyncAction = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({action:z.enum(['pause','resume','initial','retry','retry_all','disconnect']),jobId:z.number().int().positive().optional()}).parse(input)).handler(async ({context,data}) => {
   await requireAdmin(context.supabase,context.userId);
   const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
