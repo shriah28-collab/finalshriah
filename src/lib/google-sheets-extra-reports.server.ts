@@ -12,7 +12,7 @@ const HEADER_ROW = 6; // zero-based; data starts on sheet row 8
  * Writes one owned report worksheet from a full ERP snapshot. Only the worksheet marked with this user's
  * developer metadata is written; a same-named sheet that is not owned is never overwritten.
  */
-export async function writeExtraReport(user: string, id: string, spec: ExtraSpec, raw: ExtraRow[]) {
+export async function writeExtraReport(user: string, id: string, spec: ExtraSpec, raw: ExtraRow[], meta?: import('./google-sheets-purchase-tax-report.server').PtMeta) {
   const rows = extraRows(spec, raw), shown = rows.length, n = spec.headers.length, idCol = n + 1; // one blank spacer column, then hidden ERP ids
   const first = HEADER_ROW + 1, lastData = HEADER_ROW + shown, totalRow = HEADER_ROW + 1 + Math.max(shown, 1); // zero-based; one spare row when empty so SUBTOTAL never references itself
   const path = `/v4/spreadsheets/${id}`, q = `'${spec.sheetTitle}'`, needed = totalRow + 12, cols = idCol + 13; // 12 spare columns to the right of the hidden id column are the user's own area
@@ -121,7 +121,11 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   expectedTotals(spec, rows.filter((_, i) => !hidden.has(first + i))).forEach((exp, i) => {
     if (Math.abs(Number(totalValues[spec.totals[i]!] ?? 0) - exp) > 0.01) throw new SheetsError(`${spec.title} Grand Total does not match the ERP records.`, 502);
   });
-  if (spec.key === 'purchase_tax') await writePurchaseTaxSummary(user, id, spec, rows.map(r => r.values));
+  if (spec.key === 'purchase_tax') {
+    await writePurchaseTaxSummary(user, id, spec, rows.map(r => r.values));
+    // The report builder is an add-on: a problem there is logged, it never fails the register sync.
+    try { await (await import('./google-sheets-purchase-tax-report.server')).writePurchaseTaxReport(user, id, spec, rows.map(r => r.values), meta ?? null); } catch (e) { console.error('Purchase Tax Report sheet failed', e instanceof Error ? e.message : e); }
+  }
   return { verified: true, report: spec.key, records: shown, sheetId: sid };
 }
 

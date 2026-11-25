@@ -105,7 +105,8 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       const snapshot = await db.rpc('gs_extra_snapshot', { _key: extraSpec.key });
       if (snapshot.error) throw snapshot.error;
       const { writeExtraReport } = await import('./google-sheets-extra-reports.server');
-      const result = await writeExtraReport(target.user_id, target.spreadsheet_id, extraSpec, snapshot.data as unknown as import('./google-sheets-extra-reports').ExtraRow[]);
+      const ptMeta = extraSpec.key === 'purchase_tax' ? await db.rpc('gs_purchase_tax_meta') : null;
+      const result = await writeExtraReport(target.user_id, target.spreadsheet_id, extraSpec, snapshot.data as unknown as import('./google-sheets-extra-reports').ExtraRow[], (ptMeta?.data ?? null) as never);
       const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: source.title });
       if (finished.error) throw finished.error;
       for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary', 'gs_dispatch_stock_inventory', 'gs_dispatch_extra_report'] as const) {
