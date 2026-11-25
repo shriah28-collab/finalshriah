@@ -5,7 +5,7 @@ const theme = { ink: { red: .08, green: .16, blue: .22 }, paper: { red: 1, green
 const cell = (v: string | number) => ({ userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v } });
 const update = (sheetId: number, rowIndex: number, columnIndex: number, rows: (string | number)[][]) => ({ updateCells: { start: { sheetId, rowIndex, columnIndex }, rows: rows.map(r => ({ values: r.map(cell) })), fields: 'userEnteredValue' } });
 type Values = { values?: (string | number)[][] };
-type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; basicFilter?: Record<string, unknown>; conditionalFormats?: unknown[]; slicers?: { slicerId: number; spec?: { columnIndex?: number } }[] };
+type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; basicFilter?: Record<string, unknown>; conditionalFormats?: unknown[]; slicers?: { slicerId: number; spec?: { columnIndex?: number; title?: string } }[] };
 const HEADER_ROW = 6; // zero-based; data starts on sheet row 8
 
 /**
@@ -74,12 +74,20 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   const widths = spec.widths.map((base, i) => Math.max(base, spec.headers[i]!.length * 9 + 44));
   const dataRange = { sheetId: sid, startRowIndex: HEADER_ROW, endRowIndex: totalRow, startColumnIndex: 0, endColumnIndex: userEnd };
   const existing = sheet.slicers ?? [];
-  for (const old of existing) if (!spec.slicers.includes(old.spec?.columnIndex ?? -1)) requests.push({ deleteEmbeddedObject: { objectId: old.slicerId } });
-  for (const [k, col] of spec.slicers.entries()) {
-    const have = existing.find(x => x.spec?.columnIndex === col);
+  // A slicer is reusable only if it still points at the same column with the same title (the report layout may have changed).
+  const reusable = (x: { spec?: { columnIndex?: number; title?: string } }) => spec.slicers.includes(x.spec?.columnIndex ?? -1) && x.spec?.title === spec.headers[x.spec?.columnIndex ?? -1];
+  for (const old of existing) if (!reusable(old)) requests.push({ deleteEmbeddedObject: { objectId: old.slicerId } });
+  const positions = spec.slicers.map((col, k) => {
     let x = k * 212 + 6, anchor = 0; while (anchor < widths.length - 1 && x >= widths[anchor]!) { x -= widths[anchor]!; anchor++; }
-    const position = { overlayPosition: { anchorCell: { sheetId: sid, rowIndex: 3, columnIndex: anchor }, offsetXPixels: x, offsetYPixels: 8, widthPixels: 204, heightPixels: 80 } };
-    if (have) { requests.push({ updateSlicerSpec: { slicerId: have.slicerId, spec: { dataRange }, fields: 'dataRange' } }, { updateEmbeddedObjectPosition: { objectId: have.slicerId, newPosition: position, fields: 'anchorCell,offsetXPixels,offsetYPixels,widthPixels,heightPixels' } }); continue; }
+    return { col, position: { overlayPosition: { anchorCell: { sheetId: sid, rowIndex: 3, columnIndex: anchor }, offsetXPixels: x, offsetYPixels: 8, widthPixels: 204, heightPixels: 80 } } };
+  });
+  // First refresh every kept slicer to the new data range, only then add new ones (Google rejects slicers whose row ranges partly overlap).
+  for (const { col, position } of positions) {
+    const have = existing.find(x => reusable(x) && x.spec?.columnIndex === col);
+    if (have) requests.push({ updateSlicerSpec: { slicerId: have.slicerId, spec: { dataRange }, fields: 'dataRange' } }, { updateEmbeddedObjectPosition: { objectId: have.slicerId, newPosition: position, fields: 'anchorCell,offsetXPixels,offsetYPixels,widthPixels,heightPixels' } });
+  }
+  for (const { col, position } of positions) {
+    if (existing.some(x => reusable(x) && x.spec?.columnIndex === col)) continue;
     requests.push({ addSlicer: { slicer: { spec: { dataRange, columnIndex: col, title: spec.headers[col], applyToPivotTables: false }, position } } });
   }
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
