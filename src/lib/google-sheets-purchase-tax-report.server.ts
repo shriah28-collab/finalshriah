@@ -8,6 +8,7 @@ import { colLetter, type ExtraSpec } from './google-sheets-extra-reports';
  * changing an option re-draws the report at once. The user's choices are read back and kept on every sync.
  */
 export const REPORT_TITLE = 'Purchase Tax Report', REPORT_KEY = 'shriah_extra_purchase_tax_report_v1';
+export const SUMM_TITLE = 'Report Summary', SUMM_KEY = 'shriah_extra_purchase_tax_report_summary_v1';
 // The control panel lives on its own worksheet so the report sheet stays clean for print / PDF.
 export const CTRL_TITLE = 'Report Controls', CTRL_KEY = 'shriah_extra_purchase_tax_report_controls_v1';
 const CTRL_REF = `'${CTRL_TITLE}'!`;
@@ -56,6 +57,8 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   };
   ctrl = await ensure(ctrl, CTRL_TITLE, CTRL_KEY);
   sheet = await ensure(sheet, REPORT_TITLE, REPORT_KEY);
+  const summ = await ensure(owned(SUMM_KEY), SUMM_TITLE, SUMM_KEY);
+  const ssid = summ.properties.sheetId;
   const csid = ctrl.properties.sheetId;
   const sid = sheet.properties.sheetId;
   const H = (name: string) => spec.headers.indexOf(name) + 1; // 1-based
@@ -74,7 +77,9 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     from: pickDate(9), to: pickDate(10), shop: pickList(11, lists.shop, 'All Shops'), supplier: pickList(12, lists.supplier, 'All Suppliers'), purchaser: pickList(13, lists.purchaser, 'All Purchasers'),
   };
   const sections = SECTIONS.map((_, i) => pickBool(16 + i, true));
-  const shopInfo = SHOP_FIELDS.map((_, i) => pickBool(28 + i, [0, 3, 5].includes(i)));
+  const savedInfo = SHOP_FIELDS.map((_, i) => pickBool(28 + i, true));
+  const oldDefault = savedInfo.every((v, i) => v === [0, 3, 5].includes(i));
+  const shopInfo = oldDefault ? SHOP_FIELDS.map(() => true) : savedInfo;
   const shown = COLS.map((c, i) => { const v = at(4 + i, 5); return typeof v === 'boolean' ? v : DEFAULT_SHOWN.includes(c[0]); });
   const order = COLS.map((_, i) => { const v = at(4 + i, 6); return typeof v === 'number' && Number.isFinite(v) ? v : i + 1; });
 
@@ -126,12 +131,12 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   const finBlock = blk(18, `{ROWS(regd),SUM(${col('Before Tax')}),SUM(${col('VAT')}),SUM(${col('After Tax')}),${elig},SUM(${col('VAT')})-${elig},SUM(${col('Paid')}),SUM(${col('Outstanding Due')})}`);
   const shopRow = `MATCH($B$11,$AO$8:$AO$200,0)`;
   const dir = (c: string) => `INDEX($${c}$8:$${c}$200,${shopRow})`;
-  const shopVal = (i: number) => {
-    const [en, ar, c] = SHOP_FIELDS[i]!;
-    const v = i === 0 ? `CHOOSE(lang,${dir('AP')},IF(${dir('AQ')}="",${dir('AP')},${dir('AQ')}),${dir('AP')}&IF(${dir('AQ')}="",""," | "&${dir('AQ')}))` : i === 5 ? `CHOOSE(lang,${dir('AV')},IF(${dir('AW')}="",${dir('AV')},${dir('AW')}),${dir('AV')}&IF(${dir('AW')}="",""," | "&${dir('AW')}))` : dir(c);
-    return `IF($B$${28 + i}=TRUE,IF(${v}="","",CHOOSE(lang,"${en}","${ar}","${en} | ${ar}")&": "&${v}),"")`;
-  };
-  const shopLine = `=IFERROR(LET(lang,${LANG},IF($B$11="All Shops",CHOOSE(lang,"All shops","كل المحلات","All shops | كل المحلات"),TEXTJOIN("   •   ",TRUE,${SHOP_FIELDS.map((_, i) => shopVal(i)).join(',')}))),"")`;
+  const shopPart = (flag: number, label: string, expr: string) => `IF($B$${flag}=TRUE,IF(${expr}="","","${label}: "&${expr}),"")`;
+  const specific = `$B$11<>"All Shops"`;
+  const shopLine1 = `=IFERROR(IF($B$11="All Shops",CHOOSE(${LANG},"All shops","كل المحلات","All shops | كل المحلات"),IF($B$28=TRUE,TEXTJOIN(" | ",TRUE,${dir('AP')},${dir('AQ')}),"")),"")`;
+  const shopLine2 = `=IFERROR(IF(${specific},TEXTJOIN("   •   ",TRUE,${shopPart(29, 'Legal Name', dir('AR'))},${shopPart(30, 'الاسم القانوني', dir('AS'))}),""),"")`;
+  const shopLine3 = `=IFERROR(IF(${specific},TEXTJOIN("   •   ",TRUE,${shopPart(31, 'VAT No', dir('AT'))},${shopPart(32, 'CR No', dir('AU'))}),""),"")`;
+  const shopLine4 = `=IFERROR(IF(${specific},TEXTJOIN("   •   ",TRUE,${shopPart(33, 'Address', `TEXTJOIN(" | ",TRUE,${dir('AV')},${dir('AW')})`)},${shopPart(34, 'Mobile', dir('AX'))}),""),"")`;
   const sellerName = `CHOOSE(lang,$AO$4,IF($AP$4="",$AO$4,$AP$4),$AO$4&IF($AP$4="",""," | "&$AP$4))`;
   const bizLine = `=IF($B$16=TRUE,IFERROR(LET(lang,${LANG},TEXTJOIN("   •   ",TRUE,${sellerName},IF($AQ$4="","",CHOOSE(lang,"VAT No: ","الرقم الضريبي: ","VAT No | الرقم الضريبي: ")&$AQ$4),IF($AR$4="","",CHOOSE(lang,"CR No: ","السجل التجاري: ","CR No | السجل التجاري: ")&$AR$4))),""),"")`;
   const periodLine = `=IF($B$17=TRUE,LET(lang,${LANG},${L('Period', 'الفترة')}&": "&IF($B$9="","—",TEXT($B$9,"yyyy-mm-dd"))&" → "&IF($B$10="","—",TEXT($B$10,"yyyy-mm-dd"))&"   •   "&${L('Shop', 'المحل')}&": "&$B$11&"   •   "&${L('Supplier', 'المورد')}&": "&$B$12&"   •   "&${L('Purchaser', 'المشتري')}&": "&$B$13),"")`;
@@ -158,7 +163,7 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     ];
     return { cells, fmt, hdrFmt, oneOf, checkbox, width, hide, rule, base };
   };
-  const R = tools(sid), C = tools(csid);
+  const R = tools(sid), C = tools(csid), S = tools(ssid);
   const ifData = (cond: string, en: string, ar: string) => `=IF(${cond}="","",CHOOSE(${LANG},"${en}","${ar}","${en} | ${ar}"))`;
   const NUM = { type: 'NUMBER', pattern: '#,##0.00' }, INT = { type: 'NUMBER', pattern: '0' };
   const ctrlRequests: Record<string, unknown>[] = [
@@ -187,44 +192,55 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     C.width(0, 1, 250), C.width(1, 2, 190), C.width(2, 3, 20), C.width(3, 5, 210), C.width(5, 7, 60),
   ];
   const BLOCKS: [number, number, string][] = [[8, 14, 'I11'], [15, 20, 'P11'], [21, 26, 'V11'], [27, 29, 'AB11']];
+  const lookups = (T: ReturnType<typeof tools>) => [
+    T.cells(2, 40, [['Seller (from ERP)']]), T.cells(3, 40, [[meta?.seller?.['legal_name'] ?? '', meta?.seller?.['legal_name_ar'] ?? '', meta?.seller?.['vat'] ?? '', meta?.seller?.['cr'] ?? '']]),
+    T.cells(6, 40, [['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile']]),
+    ...(shops.length ? [T.cells(7, 40, shops.slice(0, 190).map(x => ['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile'].map(k => x[k] ?? '')))] : []),
+    T.cells(2, 51, [['dictionary']]), T.cells(3, 51, DICT.map(d => [...d])),
+  ];
+  // Main sheet: the detailed transaction table sits right under the header lines; nothing else is on it.
+  const DR = 8; // zero-based row of the details header
   const reportRequests: Record<string, unknown>[] = [
     ...R.base(sheet),
-    R.cells(0, 8, [[titleLine]]), R.cells(1, 8, [[bizLine]]), R.cells(2, 8, [[shopLine]]), R.cells(3, 8, [[periodLine]]),
-    // headers appear only when their block has data
-    R.cells(5, 8, [[ifData('$I$7', 'Transactions', 'عدد المعاملات'), ifData('$I$7', 'Before Tax', 'قبل الضريبة'), ifData('$I$7', 'Input VAT', 'ضريبة المدخلات'), ifData('$I$7', 'After Tax', 'بعد الضريبة'), ifData('$I$7', 'Recoverable VAT', 'القابلة للاسترداد'), ifData('$I$7', 'Non-recoverable VAT', 'غير القابلة للاسترداد'), ifData('$I$7', 'Paid', 'المدفوع'), ifData('$I$7', 'Outstanding', 'المستحق')]]),
-    R.cells(6, 8, [[finBlock]]),
-    R.cells(8, 8, [[ifData('I11', 'Supplier-wise Summary', 'ملخص الموردين')]]), R.cells(8, 15, [[ifData('P11', 'VAT Treatment Summary', 'ملخص المعاملة الضريبية')]]), R.cells(8, 21, [[ifData('V11', 'Payment Summary', 'ملخص المدفوعات')]]), R.cells(8, 27, [[ifData('AB11', 'Input VAT Reconciliation', 'تسوية ضريبة المدخلات')]]),
-    R.cells(9, 8, [[['Supplier', 'المورد', 'I11'], ['Invoices', 'الفواتير', 'I11'], ['Before Tax', 'قبل الضريبة', 'I11'], ['VAT', 'الضريبة', 'I11'], ['After Tax', 'بعد الضريبة', 'I11'], ['Due', 'المستحق', 'I11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    R.cells(9, 15, [[['VAT Treatment', 'المعاملة الضريبية', 'P11'], ['Invoices', 'الفواتير', 'P11'], ['Before Tax', 'قبل الضريبة', 'P11'], ['VAT', 'الضريبة', 'P11'], ['After Tax', 'بعد الضريبة', 'P11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    R.cells(9, 21, [[['Payment Status', 'حالة الدفع', 'V11'], ['Invoices', 'الفواتير', 'V11'], ['After Tax', 'بعد الضريبة', 'V11'], ['Paid', 'المدفوع', 'V11'], ['Due', 'المستحق', 'V11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    R.cells(9, 27, [[['Item', 'البند', 'AB11'], ['Amount', 'المبلغ', 'AB11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    R.cells(10, 8, [[supplierBlock]]), R.cells(10, 15, [[treatBlock]]), R.cells(10, 21, [[payBlock]]), R.cells(10, 27, [[reconBlock]]),
-    R.cells(22, 8, [[footerLine]]),
-    R.cells(24, 8, [[detail]]),
-    // hidden lookup tables used by the formulas (seller, shop directory, enum dictionary)
-    R.cells(2, 40, [['Seller (from ERP)']]), R.cells(3, 40, [[meta?.seller?.['legal_name'] ?? '', meta?.seller?.['legal_name_ar'] ?? '', meta?.seller?.['vat'] ?? '', meta?.seller?.['cr'] ?? '']]),
-    R.cells(6, 40, [['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile']]),
-    ...(shops.length ? [R.cells(7, 40, shops.slice(0, 190).map(x => ['key', 'name', 'name_ar', 'legal_name', 'legal_name_ar', 'vat', 'cr', 'address', 'address_ar', 'mobile'].map(k => x[k] ?? '')))] : []),
-    R.cells(2, 51, [['dictionary']]), R.cells(3, 51, DICT.map(d => [...d])),
-    // look
-    R.fmt(0, 1, 8, 40, { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'), R.fmt(1, 4, 8, 40, { textFormat: { bold: true } }, 'textFormat'),
-    R.fmt(6, 7, 8, 16, { numberFormat: NUM }, 'numberFormat'), R.fmt(6, 7, 8, 9, { numberFormat: INT }, 'numberFormat'),
-    ...BLOCKS.flatMap(([a, b]) => [R.fmt(8, 9, a, b, { textFormat: { bold: true, fontSize: 11 } }, 'textFormat'), R.fmt(10, 22, a, b, { numberFormat: NUM }, 'numberFormat')]),
-    R.fmt(10, 22, 9, 10, { numberFormat: INT }, 'numberFormat'), R.fmt(10, 22, 16, 17, { numberFormat: INT }, 'numberFormat'), R.fmt(10, 22, 22, 23, { numberFormat: INT }, 'numberFormat'),
-    R.fmt(22, 23, 8, 20, { textFormat: { italic: true, foregroundColor: GREY } }, 'textFormat'),
-    R.fmt(25, ROWS, 8, 40, { numberFormat: NUM }, 'numberFormat'),
-    // dark header fills only where a header has text; green KPI strip only when it has values
-    R.rule(5, 6, 8, 16, '=I6<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
-    R.rule(6, 7, 8, 16, '=I7<>""', { backgroundColor: GREEN, textFormat: { bold: true } }),
-    ...BLOCKS.map(([a, b]) => R.rule(9, 10, a, b, `=${colLetter(a)}10<>""`, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } })),
-    R.rule(24, 25, 8, 40, '=I25<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
-    R.rule(25, ROWS, 8, 40, '=OR(LEFT($I26,1)="Σ",LEFT($I26,1)="★")', { backgroundColor: GREEN, textFormat: { bold: true } }),
+    R.cells(0, 8, [[titleLine]]), R.cells(1, 8, [[bizLine]]), R.cells(2, 8, [[shopLine1]]), R.cells(3, 8, [[shopLine2]]), R.cells(4, 8, [[shopLine3]]), R.cells(5, 8, [[shopLine4]]), R.cells(6, 8, [[periodLine]]),
+    R.cells(7, 8, [[footerLine]]),
+    R.cells(DR, 8, [[detail]]),
+    ...lookups(R),
+    R.fmt(0, 1, 8, 40, { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'), R.fmt(1, 7, 8, 40, { textFormat: { bold: true } }, 'textFormat'),
+    R.fmt(7, 8, 8, 20, { textFormat: { italic: true, foregroundColor: GREY } }, 'textFormat'),
+    R.fmt(DR + 1, ROWS, 8, 40, { numberFormat: NUM }, 'numberFormat'),
+    R.rule(DR, DR + 1, 8, 40, `=I${DR + 1}<>""`, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
+    R.rule(DR + 1, ROWS, 8, 40, `=OR(LEFT($I${DR + 2},1)="Σ",LEFT($I${DR + 2},1)="★")`, { backgroundColor: GREEN, textFormat: { bold: true } }),
     R.hide(0, 8), R.width(8, 40, 135), R.hide(40, 55),
   ];
-  const requests = [...ctrlRequests, ...reportRequests];
+  // Summary sheet: KPI strip + the four summary tables; headers appear only when their table has data.
+  const summRequests: Record<string, unknown>[] = [
+    ...S.base(summ),
+    S.cells(0, 8, [[titleLine.replace('Purchase VAT Ledger', 'Purchase VAT Summary').replace('دفتر ضريبة المشتريات', 'ملخص ضريبة المشتريات')]]), S.cells(3, 8, [[periodLine]]),
+    S.cells(5, 8, [[ifData('$I$7', 'Transactions', 'عدد المعاملات'), ifData('$I$7', 'Before Tax', 'قبل الضريبة'), ifData('$I$7', 'Input VAT', 'ضريبة المدخلات'), ifData('$I$7', 'After Tax', 'بعد الضريبة'), ifData('$I$7', 'Recoverable VAT', 'القابلة للاسترداد'), ifData('$I$7', 'Non-recoverable VAT', 'غير القابلة للاسترداد'), ifData('$I$7', 'Paid', 'المدفوع'), ifData('$I$7', 'Outstanding', 'المستحق')]]),
+    S.cells(6, 8, [[finBlock]]),
+    S.cells(8, 8, [[ifData('I11', 'Supplier-wise Summary', 'ملخص الموردين')]]), S.cells(8, 15, [[ifData('P11', 'VAT Treatment Summary', 'ملخص المعاملة الضريبية')]]), S.cells(8, 21, [[ifData('V11', 'Payment Summary', 'ملخص المدفوعات')]]), S.cells(8, 27, [[ifData('AB11', 'Input VAT Reconciliation', 'تسوية ضريبة المدخلات')]]),
+    S.cells(9, 8, [[['Supplier', 'المورد', 'I11'], ['Invoices', 'الفواتير', 'I11'], ['Before Tax', 'قبل الضريبة', 'I11'], ['VAT', 'الضريبة', 'I11'], ['After Tax', 'بعد الضريبة', 'I11'], ['Due', 'المستحق', 'I11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    S.cells(9, 15, [[['VAT Treatment', 'المعاملة الضريبية', 'P11'], ['Invoices', 'الفواتير', 'P11'], ['Before Tax', 'قبل الضريبة', 'P11'], ['VAT', 'الضريبة', 'P11'], ['After Tax', 'بعد الضريبة', 'P11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    S.cells(9, 21, [[['Payment Status', 'حالة الدفع', 'V11'], ['Invoices', 'الفواتير', 'V11'], ['After Tax', 'بعد الضريبة', 'V11'], ['Paid', 'المدفوع', 'V11'], ['Due', 'المستحق', 'V11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    S.cells(9, 27, [[['Item', 'البند', 'AB11'], ['Amount', 'المبلغ', 'AB11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
+    S.cells(10, 8, [[supplierBlock]]), S.cells(10, 15, [[treatBlock]]), S.cells(10, 21, [[payBlock]]), S.cells(10, 27, [[reconBlock]]),
+    S.cells(22, 8, [[footerLine]]),
+    ...lookups(S),
+    S.fmt(0, 1, 8, 40, { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'), S.fmt(3, 4, 8, 40, { textFormat: { bold: true } }, 'textFormat'),
+    S.fmt(6, 7, 8, 16, { numberFormat: NUM }, 'numberFormat'), S.fmt(6, 7, 8, 9, { numberFormat: INT }, 'numberFormat'),
+    ...BLOCKS.flatMap(([a, b]) => [S.fmt(8, 9, a, b, { textFormat: { bold: true, fontSize: 11 } }, 'textFormat'), S.fmt(10, 22, a, b, { numberFormat: NUM }, 'numberFormat')]),
+    S.fmt(10, 22, 9, 10, { numberFormat: INT }, 'numberFormat'), S.fmt(10, 22, 16, 17, { numberFormat: INT }, 'numberFormat'), S.fmt(10, 22, 22, 23, { numberFormat: INT }, 'numberFormat'),
+    S.fmt(22, 23, 8, 20, { textFormat: { italic: true, foregroundColor: GREY } }, 'textFormat'),
+    S.rule(5, 6, 8, 16, '=I6<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
+    S.rule(6, 7, 8, 16, '=I7<>""', { backgroundColor: GREEN, textFormat: { bold: true } }),
+    ...BLOCKS.map(([a, b]) => S.rule(9, 10, a, b, `=${colLetter(a)}10<>""`, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } })),
+    S.hide(0, 8), S.width(8, 40, 135), S.hide(40, 55),
+  ];
+  const requests = [...ctrlRequests, ...reportRequests, ...summRequests];
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
   // readback: the first rows of every formula block must not be an error value
-  const chk = await sheetsCall(user, `${path}/values:batchGet?ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I1:P7`)}&ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I25:N27`)}&valueRenderOption=UNFORMATTED_VALUE`);
+  const chk = await sheetsCall(user, `${path}/values:batchGet?ranges=${encodeURIComponent(`'${SUMM_TITLE}'!I1:P7`)}&ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I9:N12`)}&valueRenderOption=UNFORMATTED_VALUE`);
   const bad = JSON.stringify(chk['valueRanges'] ?? []).match(/#(REF!|ERROR!|VALUE!|N\/A|DIV\/0!|NAME\?)/);
   if (bad) throw new SheetsError(`${REPORT_TITLE} formulas failed readback (${bad[0]}).`, 502);
 }
