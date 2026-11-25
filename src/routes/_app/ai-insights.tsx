@@ -39,6 +39,7 @@ import { parseCashierEntry, findCashier, type CashierRef } from "@/lib/ai-cashie
 import { AI_PAGES, exactPage, suggestPages } from "@/lib/ai-pages";
 import { aiInterpretCommand } from "@/lib/ai.functions";
 import { routeKeyword, routeEntity, didYouMean, type AnswerCard } from "@/lib/ai-answers";
+import { extraRoute, splitQuestions, answerVatByMonth, answerOverdue, answerShopRank, answerWhy, pairIntent } from "@/lib/ai-extra";
 import { AiEntryCard } from "@/components/ai-entry-card";
 import { pushRecent } from "@/lib/ai-recent";
 import { AiUsagePanel } from "@/components/ai-usage-panel";
@@ -297,6 +298,16 @@ function AiInsightsPage() {
     if (!original) return;
     pushRecent(rawQ.trim());
 
+    // Several questions in one message ("Today Azzouz sale and Nujum expense") → answer each in order.
+    {
+      const parts = splitQuestions(original);
+      if (parts.length > 1) {
+        setInput("");
+        for (const p of parts) await run(p);
+        return;
+      }
+    }
+
     // ERP dictionary pass: insert missing spaces ("20mayazzouzsale"),
     // fix typos ("azzoz"→"azzouz", "wdraw"→"withdraw"), expand "20may"→"20 may".
     const normalized = normalizeQuery(original) || original;
@@ -433,6 +444,26 @@ function AiInsightsPage() {
         setHistory((h) => [pushHistory({ query: text, summary: `Delivery · ${count} orders` }), ...h]);
         return;
       }
+
+      // VAT by month · overdue invoices · "which shop …" · "A or B …" · "why …"
+      try {
+        const ex = extraRoute(text, shops);
+        if (ex) {
+          if (ex.kind === "pair") {
+            const result = await runCompare(pairIntent(ex.a, ex.b, text), bounds);
+            setBubbles((b) => [...b, { id: uid(), kind: "compare", query: text, result }]);
+            setHistory((h) => [pushHistory({ query: text, summary: `Compare ${result.aLabel} vs ${result.bLabel}` }), ...h]);
+            return;
+          }
+          const card = ex.kind === "vat-month" ? await answerVatByMonth(bounds)
+            : ex.kind === "overdue" ? await answerOverdue(ex.days)
+            : ex.kind === "shop-rank" ? await answerShopRank(ex.metric, ex.order, bounds, shops)
+            : await answerWhy(ex.metric, ex.shop, bounds, !!ex.profit);
+          setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card }]);
+          setHistory((h) => [pushHistory({ query: text, summary: card.title }), ...h]);
+          return;
+        }
+      } catch { /* fall through to the other answers */ }
 
       try {
         const kw = await routeKeyword(text, bounds);
