@@ -451,7 +451,7 @@ function CompanyVaultPage() {
       <ManageDialog open={manage} onOpenChange={setManage} data={data} canCats={can("manage_categories")} canFolders={can("manage_folders")} onSaved={refresh} />
 
       <DocumentDetailSheet doc={detail} data={data} can={(c) => can(c, detail)} isAdmin={perm.isAdmin} onClose={() => setDetailId(null)} on={{
-        preview: () => detail && setPreviewId(detail.id),
+        preview: () => { if (detail) { setPreviewId(detail.id); setDetailId(null); } },
         edit: () => detail && setDocDlg({ open: true, doc: detail }),
         renew: () => detail && setRenew({ doc: detail, mode: "renew" }),
         replace: () => detail && setRenew({ doc: detail, mode: "replace" }),
