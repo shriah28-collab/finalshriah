@@ -183,7 +183,10 @@ async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec
   const colN = (name: string) => `Col${spec.headers.indexOf(name) + 1}`;
   const grp = (key: string, label: string) => ({ label, formula: `=IFERROR(QUERY(${d},"select ${colN(key)}, count(${colN('Status')}), sum(${colN('Before Tax')}), sum(${colN('VAT')}), sum(${colN('After Tax')}), sum(${colN('Outstanding Due')}) where ${colN('Status')} is not null group by ${colN(key)} order by sum(${colN('After Tax')}) desc label count(${colN('Status')}) '', sum(${colN('Before Tax')}) '', sum(${colN('VAT')}) '', sum(${colN('After Tax')}) '', sum(${colN('Outstanding Due')}) ''",0),"")` });
   const sections = [grp('Supplier', 'By Supplier'), grp('Shop', 'By Shop'), grp('Status', 'By Status'), grp('Payment Type', 'By Payment Type'), grp('VAT Rate', 'By VAT Rate'), grp('Classification', 'By Classification')];
-  const monthly = `=IFERROR(QUERY(${d},"select year(${colN('Entry Date')}), month(${colN('Entry Date')})+1, count(${colN('Status')}), sum(${colN('Before Tax')}), sum(${colN('VAT')}), sum(${colN('After Tax')}), sum(${colN('Outstanding Due')}) where ${colN('Status')} is not null group by year(${colN('Entry Date')}), month(${colN('Entry Date')}) order by year(${colN('Entry Date')}) desc, month(${colN('Entry Date')}) desc label count(${colN('Status')}) '', sum(${colN('Before Tax')}) '', sum(${colN('VAT')}) '', sum(${colN('After Tax')}) '', sum(${colN('Outstanding Due')}) ''",0),"")`;
+  // Months list (spill) + per-month sums over the register: no QUERY date-arithmetic, so it keeps working as rows are added.
+  const rng = (name: string) => `${src}!${col(name)}8:${col(name)}`;
+  const monthList = `=IFERROR(SORT(UNIQUE(ARRAYFORMULA(TEXT(FILTER(${rng('Entry Date')},${rng('Status')}<>""),"yyyy-mm"))),1,FALSE),"")`;
+  const perMonth = (name: string | null) => `=IFERROR(ARRAYFORMULA(IF($A9:$A="","",${name ? 'SUMIFS' : 'COUNTIFS'}(${name ? `${rng(name)},` : ''}${rng('Entry Date')},">="&DATEVALUE($A9:$A&"-01"),${rng('Entry Date')},"<"&EDATE(DATEVALUE($A9:$A&"-01"),1),${rng('Status')},"<>"))),"")`;
   const f = (v: string) => (v.startsWith('=') ? { userEnteredValue: { formulaValue: v } } : { userEnteredValue: { stringValue: v } });
   const put = (r: number, c: number, vals: string[]) => ({ updateCells: { start: { sheetId: sid, rowIndex: r, columnIndex: c }, rows: [{ values: vals.map(f) }], fields: 'userEnteredValue' } });
   const money = '"SAR "#,##0.00;[Red]-"SAR "#,##0.00';
@@ -197,16 +200,16 @@ async function writePurchaseTaxSummary(user: string, id: string, spec: ExtraSpec
     put(4, 0, [sum('Before Tax'), sum('VAT'), sum('After Tax'), sum('Paid'), sum('Outstanding Due'), sum('VAT', `,${src}!${col('VAT Recoverable')}8:${col('VAT Recoverable')},"Yes"`), sum('VAT', `,${src}!${col('VAT Recoverable')}8:${col('VAT Recoverable')},"No"`), `=COUNTIFS(${src}!${col('Status')}8:${col('Status')},"<>")`]),
   ];
   // Month table in A8; grouped tables follow side by side, each 6 columns wide + 1 spacer.
-  requests.push(put(6, 0, ['By Month']), put(7, 0, ['Year', 'Month', 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(8, 0, [monthly]));
+  requests.push(put(6, 0, ['By Month']), put(7, 0, ['Month', 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(8, 0, [monthList]), put(8, 1, [perMonth(null)]), put(8, 2, [perMonth('Before Tax')]), put(8, 3, [perMonth('VAT')]), put(8, 4, [perMonth('After Tax')]), put(8, 5, [perMonth('Outstanding Due')]));
   sections.forEach((sec, i) => {
     const c = 8 + i * 7;
     requests.push(put(6, c, [sec.label]), put(7, c, [sec.label.replace('By ', ''), 'Invoices', 'Before Tax', 'VAT', 'After Tax', 'Outstanding Due']), put(8, c, [sec.formula]));
   });
   const hdr = (r: number, c0: number, c1: number) => ({ repeatCell: { range: { sheetId: sid, startRowIndex: r, endRowIndex: r + 1, startColumnIndex: c0, endColumnIndex: c1 }, cell: { userEnteredFormat: { backgroundColor: theme.ink, textFormat: { bold: true, foregroundColor: theme.paper } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.bold,userEnteredFormat.textFormat.foregroundColor' } });
-  requests.push(hdr(0, 0, 14), hdr(1, 0, 14), hdr(3, 0, 8), hdr(7, 0, 7));
+  requests.push(hdr(0, 0, 14), hdr(1, 0, 14), hdr(3, 0, 8), hdr(7, 0, 6));
   sections.forEach((_, i) => requests.push(hdr(7, 8 + i * 7, 14 + i * 7)));
   requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 4, endRowIndex: 5, startColumnIndex: 0, endColumnIndex: 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money }, textFormat: { bold: true }, backgroundColor: theme.total } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.textFormat.bold,userEnteredFormat.backgroundColor' } });
-  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 8, endRowIndex: 400, startColumnIndex: 3, endColumnIndex: 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } });
+  requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 8, endRowIndex: 400, startColumnIndex: 2, endColumnIndex: 6 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } });
   sections.forEach((_, i) => requests.push({ repeatCell: { range: { sheetId: sid, startRowIndex: 8, endRowIndex: 400, startColumnIndex: 10 + i * 7, endColumnIndex: 14 + i * 7 }, cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: money } } }, fields: 'userEnteredFormat.numberFormat' } }));
   for (let c = 0; c < 56; c++) requests.push({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: c, endIndex: c + 1 }, properties: { pixelSize: c >= 8 && (c - 8) % 7 === 0 ? 190 : c < 8 ? 150 : 130 }, fields: 'pixelSize' } });
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
