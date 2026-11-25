@@ -17,6 +17,7 @@ delete from employees where name like '[TEST]%';
 delete from wholesale_expenses where notes like '[TEST]%';
 delete from vault_documents where name like '[TEST]%';
 delete from shop_entries where notes like '[TEST]%';
+delete from shop_products where name like '[TEST]%';
 commit;
 -- check (should all be 0 after cleanup):
 select (select count(*) from shop_entries where notes like '[TEST]%') shop_entries,

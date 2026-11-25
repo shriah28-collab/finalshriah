@@ -73,7 +73,7 @@ export const GhostInput = forwardRef<HTMLInputElement, Props>(function GhostInpu
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="search"
-        className={cn("w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground", className)}
+        className={cn("w-full min-w-0 !border-0 !bg-transparent !shadow-none !outline-none !ring-0 placeholder:text-muted-foreground", className)}
       />
       {ghost && focused && (
         <div aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center overflow-hidden whitespace-pre" style={font}>
