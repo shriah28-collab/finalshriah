@@ -1436,6 +1436,7 @@ export type Database = {
           report_revision: number
           spreadsheet_id: string | null
           spreadsheet_title: string | null
+          extra_reports: string[]
           stock_inventory_enabled: boolean
           sync_create: boolean
           sync_delete: boolean
@@ -1463,6 +1464,7 @@ export type Database = {
           report_revision?: number
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
+          extra_reports?: string[]
           stock_inventory_enabled?: boolean
           sync_create?: boolean
           sync_delete?: boolean
@@ -1490,6 +1492,7 @@ export type Database = {
           report_revision?: number
           spreadsheet_id?: string | null
           spreadsheet_title?: string | null
+          extra_reports?: string[]
           stock_inventory_enabled?: boolean
           sync_create?: boolean
           sync_delete?: boolean
@@ -9787,6 +9790,10 @@ export type Database = {
       }
       find_login_email: { Args: { _identifier: string }; Returns: string }
       gs_claim: { Args: { _lease: string }; Returns: Json }
+      gs_claim_extra_report: {
+        Args: { _lease: string; _user?: string }
+        Returns: Json
+      }
       gs_claim_shop_report: {
         Args: { _lease: string; _user: string }
         Returns: Json
@@ -9804,6 +9811,7 @@ export type Database = {
         Args: { _action: string; _job?: number; _user: string }
         Returns: undefined
       }
+      gs_dispatch_extra_report: { Args: never; Returns: undefined }
       gs_dispatch_shop_report: { Args: never; Returns: undefined }
       gs_dispatch_stock_inventory: { Args: never; Returns: undefined }
       gs_dispatch_wholesale_summary: { Args: never; Returns: undefined }
@@ -9823,6 +9831,8 @@ export type Database = {
         Returns: undefined
       }
       gs_queue_shop_report: { Args: { _user: string }; Returns: undefined }
+      gs_extra_snapshot: { Args: { _key: string }; Returns: Json }
+      gs_queue_extra_report: { Args: { _key: string; _user: string }; Returns: undefined }
       gs_queue_stock_inventory: { Args: { _user: string }; Returns: undefined }
       gs_queue_wholesale_summary: {
         Args: { _operation?: string; _record?: string; _user: string }

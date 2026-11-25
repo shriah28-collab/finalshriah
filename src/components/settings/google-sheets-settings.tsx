@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, CircleAlert, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown } from 'lucide-react';
+import { CheckCircle2, CircleAlert, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown, Receipt, Wallet, CalendarCheck, CalendarRange, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,8 +13,9 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
-import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync } from '@/lib/google-sheets-sync.functions';
+import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync } from '@/lib/google-sheets-sync.functions';
 import type { SyncStatus } from '@/lib/google-sheets-sync';
+import { EXTRA_REPORTS, type ExtraKey } from '@/lib/google-sheets-extra-reports';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { GoogleSheetsErrorLog } from './google-sheets-error-log';
@@ -24,6 +25,7 @@ const jobTitle = (job: { worksheet_name?: string | null; record_id: string; sour
   job.worksheet_name === 'Wholesale Invoice Summary' ? 'Customer Statements'
   : job.worksheet_name === 'Wholesale Stock Inventory' ? 'Stock Inventory'
   : job.record_id === 'shop-daily-report' ? 'Shop Daily Report'
+  : job.record_id.startsWith('extra-report-') ? (EXTRA_REPORTS.find(r => r.key === job.record_id.slice(13))?.title ?? job.worksheet_name ?? job.source_table)
   : job.source_table.replaceAll('_', ' ');
 
 function Card({ children, className }: { children?: ReactNode; className?: string }) {
@@ -63,7 +65,7 @@ export function GoogleSheetsSettings() {
   const { user } = useAuth(), confirm = useConfirm(), qc = useQueryClient();
   const { general } = useGlobalPreferences();
   const get = useServerFn(getSheetsOverview), connectAccount = useServerFn(connectSheetsServiceAccount), choose = useServerFn(chooseSheetsSpreadsheet), action = useServerFn(sheetsSyncAction), test = useServerFn(testSheetsConnection);
-  const enableReport = useServerFn(enableShopReportSync), enableWholesale = useServerFn(enableWholesaleSummarySync), enableInventory = useServerFn(enableStockInventorySync);
+  const enableReport = useServerFn(enableShopReportSync), enableWholesale = useServerFn(enableWholesaleSummarySync), enableInventory = useServerFn(enableStockInventorySync), setExtra = useServerFn(setExtraReportSync);
   const [logOpen, setLogOpen] = useState(false), [historyOpen, setHistoryOpen] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [status, setStatus] = useState('all'), [page, setPage] = useState(0);
@@ -164,6 +166,22 @@ export function GoogleSheetsSettings() {
         <ReportCard icon={<Boxes className="h-4 w-4" />} title="Stock Inventory" text="Wholesale product stock and purchase value in one overview." enabled={!!target?.stock_inventory_enabled} disabled={!reportOn} hint="Turn on Shop Daily Report first." busy={busy || needsAttention}
           onEnable={async () => { if (await confirm({ title: 'Turn on Stock Inventory?', description: 'Wholesale product stock and purchase value will be added to your spreadsheet.', confirmText: 'Turn on', tone: 'safe' })) run(() => enableInventory(), 'Stock Inventory queued'); }}
           onRefresh={() => run(() => enableInventory(), 'Refresh queued')} />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        {([
+          ['purchase_tax', <Receipt key="a" className="h-4 w-4" />, 'Every purchase invoice with supplier, shop, before-tax, VAT, after-tax, paid and outstanding due.'],
+          ['daily_closing', <CalendarCheck key="b" className="h-4 w-4" />, 'Each daily closing: cash, expected vs counted, difference and the shop + Wholesale distribution.'],
+          ['monthly_summary', <CalendarRange key="c" className="h-4 w-4" />, 'Month by month, shop by shop: sales by type, purchase, expense, withdraw and net.'],
+          ['employee_statements', <Users key="d" className="h-4 w-4" />, 'Money given to and received from every employee, with notes.'],
+          ['my_wallet', <Wallet key="e" className="h-4 w-4" />, 'Employee wallet deposits and expenses by category and status.'],
+          ['company_txn', <Building2 key="f" className="h-4 w-4" />, 'Company income and expense transactions by category.'],
+        ] as [ExtraKey, ReactNode, string][]).map(([key, icon, text]) => {
+          const spec = EXTRA_REPORTS.find(r => r.key === key)!;
+          return <ReportCard key={key} icon={icon} title={spec.title} text={text} enabled={(target?.extra_reports ?? []).includes(key)} disabled={!reportOn} hint="Turn on Shop Daily Report first." busy={busy || needsAttention}
+            onEnable={async () => { if (await confirm({ title: `Turn on ${spec.title}?`, description: `A "${spec.sheetTitle}" tab will be created in your spreadsheet and kept updated automatically. Existing tabs are never overwritten.`, confirmText: 'Turn on', tone: 'safe' })) run(() => setExtra({ data: { key, enabled: true } }), `${spec.title} queued`); }}
+            onRefresh={() => run(() => setExtra({ data: { key, enabled: true } }), 'Refresh queued')} />;
+        })}
       </div>
     </Card>}
 

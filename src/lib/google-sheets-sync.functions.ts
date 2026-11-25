@@ -180,3 +180,25 @@ export const enableStockInventorySync = createServerFn({ method: 'POST' }).middl
   if (queued.error) throw queued.error;
   return { ok: true };
 });
+
+const extraKeys = z.enum(['purchase_tax', 'daily_closing', 'monthly_summary', 'employee_statements', 'my_wallet', 'company_txn']);
+/** Turns one additional report worksheet on or off. Turning off only stops updates; the Google worksheet and ERP records are kept. */
+export const setExtraReportSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ key: extraKeys, enabled: z.boolean() }).strict().parse(input)).handler(async ({ context, data }) => {
+  await requireAdmin(context.supabase, context.userId);
+  const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+  const target = await admin.from('gs_sync_targets').select('*').eq('user_id', context.userId).single();
+  if (target.error) throw target.error;
+  if (!target.data.spreadsheet_id || target.data.reconnect_required) throw new Error('Verify the existing Google spreadsheet connection first.');
+  if (!target.data.report_only) throw new Error('Report worksheets use the existing focused report integration.');
+  const current = target.data.extra_reports ?? [];
+  const next = data.enabled ? Array.from(new Set([...current, data.key])) : current.filter(k => k !== data.key);
+  if (data.enabled) { const { verifySheetsWrite } = await import('./google-sheets-sync.server'); await verifySheetsWrite(context.userId, target.data.spreadsheet_id); }
+  const changed = await admin.from('gs_sync_targets').update({ extra_reports: next }).eq('user_id', context.userId).or(`lease_until.is.null,lease_until.lt.${new Date().toISOString()}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch is running. Try again shortly.');
+  if (data.enabled) {
+    const queued = await admin.rpc('gs_queue_extra_report', { _user: context.userId, _key: data.key });
+    if (queued.error) throw queued.error;
+  }
+  return { ok: true };
+});

@@ -87,7 +87,9 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
   if (inventory.error) throw inventory.error;
   const wholesale = inventory.data ? inventory : await db.rpc('gs_claim_wholesale_summary', { _lease: lease, ...(reportUser ? { _user: reportUser } : {}) });
   if (wholesale.error) throw wholesale.error;
-  const claim = wholesale.data ? wholesale : reportUser ? await db.rpc('gs_claim_shop_report', { _lease: lease, _user: reportUser }) : await db.rpc('gs_claim', { _lease: lease });
+  const extra = wholesale.data ? wholesale : await db.rpc('gs_claim_extra_report', { _lease: lease, ...(reportUser ? { _user: reportUser } : {}) });
+  if (extra.error) throw extra.error;
+  const claim = extra.data ? extra : reportUser ? await db.rpc('gs_claim_shop_report', { _lease: lease, _user: reportUser }) : await db.rpc('gs_claim', { _lease: lease });
   if (claim.error) throw claim.error;
   if (!claim.data) return { processed: 0, state: 'idle' };
   const { target, source, jobs, backfill } = claim.data as unknown as { target: SyncTarget; source: SyncSource | null; jobs: SyncJob[]; backfill: boolean };
@@ -98,6 +100,20 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
   }
   try {
     if (!source || !target.spreadsheet_id) throw new SheetsError('Missing spreadsheet or worksheet configuration.', 400);
+    const extraSpec = (await import('./google-sheets-extra-reports')).EXTRA_BY_TITLE[source.title];
+    if (extraSpec) {
+      const snapshot = await db.rpc('gs_extra_snapshot', { _key: extraSpec.key });
+      if (snapshot.error) throw snapshot.error;
+      const { writeExtraReport } = await import('./google-sheets-extra-reports.server');
+      const result = await writeExtraReport(target.user_id, target.spreadsheet_id, extraSpec, snapshot.data as unknown as import('./google-sheets-extra-reports').ExtraRow[]);
+      const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: source.title });
+      if (finished.error) throw finished.error;
+      for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary', 'gs_dispatch_stock_inventory', 'gs_dispatch_extra_report'] as const) {
+        const wake = await db.rpc(name);
+        if (wake.error) console.error('Report follow-up wake failed; durable job retained', wake.error.message);
+      }
+      return { processed: jobs.length, state: 'successful', ...result };
+    }
     if (source.title === 'Wholesale Stock Inventory') {
       const snapshot = await db.rpc('gs_stock_inventory_snapshot');
       if (snapshot.error) throw snapshot.error;
@@ -105,7 +121,7 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       const result = await writeStockInventory(target.user_id, target.spreadsheet_id, snapshot.data as unknown as import('./google-sheets-stock-inventory').InventoryProduct[]);
       const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: source.title });
       if (finished.error) throw finished.error;
-      for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary', 'gs_dispatch_stock_inventory'] as const) {
+      for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary', 'gs_dispatch_stock_inventory', 'gs_dispatch_extra_report'] as const) {
         const wake = await db.rpc(name);
         if (wake.error) console.error('Inventory follow-up wake failed; durable job retained', wake.error.message);
       }
@@ -118,7 +134,7 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       const result = await writeWholesaleSummary(target.user_id, target.spreadsheet_id, snapshot.data as unknown as import('./google-sheets-wholesale').WholesaleSnapshot);
       const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: source.title });
       if (finished.error) throw finished.error;
-      for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary', 'gs_dispatch_stock_inventory'] as const) {
+      for (const name of ['gs_dispatch_shop_report', 'gs_dispatch_wholesale_summary', 'gs_dispatch_stock_inventory', 'gs_dispatch_extra_report'] as const) {
         const wake = await db.rpc(name);
         if (wake.error) console.error('Summary follow-up wake failed; durable job retained', wake.error.message);
       }
@@ -138,6 +154,8 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       if (wholesaleWake.error) console.error('Wholesale follow-up wake failed; durable job retained', wholesaleWake.error.message);
       const inventoryWake = await db.rpc('gs_dispatch_stock_inventory');
       if (inventoryWake.error) console.error('Inventory follow-up wake failed; durable job retained', inventoryWake.error.message);
+      const extraWake = await db.rpc('gs_dispatch_extra_report');
+      if (extraWake.error) console.error('Report follow-up wake failed; durable job retained', extraWake.error.message);
       return { processed: jobs.length, state: 'successful', ...result };
     }
     const recordsResult = await db.rpc('gs_read_records', { _source: source.table_name, _ids: uniqueRecords(jobs) });
