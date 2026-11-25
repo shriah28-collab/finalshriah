@@ -106,6 +106,11 @@ type ShopCardSummary = {
   lastDate: string | null;
 };
 const DRAFT_KEY = "shop_entry_draft_v1";
+const fmtDay = (iso: string) => {
+  const [y, m, d] = (iso || "").split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return `${d} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]} ${y}`;
+};
 const LAST_SHOP_KEY = "shop_last_shop_v1";
 
 function ShopPage() {
@@ -275,7 +280,7 @@ function ShopPage() {
       if (raw) {
         const d = JSON.parse(raw);
         if (d.kind) setKind(d.kind);
-        if (d.date) setDate(d.date);
+        // date is NOT restored: a new entry always starts on the Working date
         if (d.shopId) setShopId(d.shopId);
         if (d.cashierId) setCashierId(d.cashierId);
         if (d.pos) setPos(d.pos);
@@ -314,6 +319,13 @@ function ShopPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search.detail, entries]);
+
+  // New entries always default to the global Working date (never a stale draft / earlier pick).
+  useEffect(() => {
+    if (editing || editingDlv) return;
+    setDate(workingDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formOpen, workingDate]);
 
   // Auto-save draft
   useEffect(() => {
@@ -614,6 +626,16 @@ function ShopPage() {
     e.preventDefault();
     if (!user) return toast.error("Not signed in");
     if (!shopId) return toast.error("Select a shop");
+    if (!editing && !editingDlv && date !== workingDate) {
+      const ok = await confirm({
+        title: "Different date",
+        description: `Working date is ${fmtDay(workingDate)}, but this entry will be saved on ${fmtDay(date)}. Save on ${fmtDay(date)}?`,
+        confirmText: `Save on ${fmtDay(date)}`,
+        cancelText: "Change date",
+        tone: "warning",
+      });
+      if (!ok) return;
+    }
     if (delivery) return saveDelivery();
     if (!editing && !canKind(kind, shopId)) return showActionError(new Error("Permission denied: you are not allowed to create this entry for this shop"));
 
@@ -1472,7 +1494,22 @@ function ShopPage() {
                   {currentShop?.name ?? "Select a shop"}
                 </p>
               </div>
+              <span
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  date === workingDate
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                {fmtDay(date)}
+              </span>
             </div>
+            {!editing && !editingDlv && date !== workingDate && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-[12px] font-medium text-amber-800 dark:text-amber-200">
+                <span className="min-w-0">Entry date is {fmtDay(date)} — Working date is {fmtDay(workingDate)}</span>
+                <button type="button" onClick={() => setDate(workingDate)} className="shrink-0 rounded-full border border-amber-600/50 bg-background px-2.5 py-1 text-[11px] font-semibold">Use {fmtDay(workingDate)}</button>
+              </div>
+            )}
           </div>
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-4 pt-4">
@@ -1481,7 +1518,7 @@ function ShopPage() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label className="text-xs">Date</Label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1" />
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`mt-1 ${date !== workingDate && !editing && !editingDlv ? "border-amber-500 ring-1 ring-amber-500/50" : ""}`} />
             </div>
             <div>
               <Label className="text-xs">Shop</Label>
