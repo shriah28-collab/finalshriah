@@ -320,7 +320,8 @@ export async function didYouMean(text: string, shops: string[], cashiers: string
   const words = subject(text).split(" ").filter((w) => w.length >= 3);
   if (!words.length) return [];
   const cands: Array<{ label: string; match: string }> = [
-    ...shops.map((n) => ({ label: `Today ${n} Sale`, match: n })),
+    ...shops.map((n) => ({ label: `Today ${n} Sale`, match: `${n} sale sales` })),
+    ...shops.map((n) => ({ label: `Today ${n} Expense`, match: `${n} expense expenses` })),
     ...cashiers.map((n) => ({ label: n, match: n })),
     ...employees.map((n) => ({ label: n, match: n })),
     ...parties.map((n) => ({ label: n, match: n })),
@@ -332,7 +333,7 @@ export async function didYouMean(text: string, shops: string[], cashiers: string
     if (lw === lc) return 4;
     if (lw.length >= 4 && (lc.startsWith(lw) || (lc.length >= 4 && lw.startsWith(lc)))) return 3;
     if (lw[0] === lc[0] && lw.length >= 5 && soundKey(lw) === soundKey(lc)) return 3;
-    return lev(lw, lc) <= Math.max(1, Math.floor(Math.min(lw.length, lc.length) / 4)) && lw[0] === lc[0] ? 2 : 0;
+    return lev(lw, lc) <= (Math.min(lw.length, lc.length) >= 6 ? 2 : 1) && lw[0] === lc[0] ? 2 : 0;
   };
   const scored: Array<[number, string]> = [];
   for (const c of cands) {
