@@ -70,7 +70,7 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
     const have = existing.find(x => x.spec?.columnIndex === col);
     let x = k * 212 + 6, anchor = 0; while (anchor < widths.length - 1 && x >= widths[anchor]!) { x -= widths[anchor]!; anchor++; }
     const position = { overlayPosition: { anchorCell: { sheetId: sid, rowIndex: 3, columnIndex: anchor }, offsetXPixels: x, offsetYPixels: 8, widthPixels: 204, heightPixels: 80 } };
-    if (have) { requests.push({ updateSlicerSpec: { slicerId: have.slicerId, spec: { dataRange }, fields: 'dataRange' } }, { updateEmbeddedObjectPosition: { objectId: have.slicerId, newPosition: position, fields: 'overlayPosition' } }); continue; }
+    if (have) { requests.push({ updateSlicerSpec: { slicerId: have.slicerId, spec: { dataRange }, fields: 'dataRange' } }, { updateEmbeddedObjectPosition: { objectId: have.slicerId, newPosition: position, fields: 'anchorCell,offsetXPixels,offsetYPixels,widthPixels,heightPixels' } }); continue; }
     requests.push({ addSlicer: { slicer: { spec: { dataRange, columnIndex: col, title: spec.headers[col], applyToPivotTables: false }, position } } });
   }
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
