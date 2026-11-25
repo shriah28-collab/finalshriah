@@ -124,7 +124,12 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   if (spec.key === 'purchase_tax') {
     await writePurchaseTaxSummary(user, id, spec, rows.map(r => r.values));
     // The report builder is an add-on: a problem there is logged, it never fails the register sync.
-    try { await (await import('./google-sheets-purchase-tax-report.server')).writePurchaseTaxReport(user, id, spec, rows.map(r => r.values), ptMeta ?? null); } catch (e) { console.error('Purchase Tax Report sheet failed', e instanceof Error ? e.message : e); }
+    try { await (await import('./google-sheets-purchase-tax-report.server')).writePurchaseTaxReport(user, id, spec, rows.map(r => r.values), ptMeta ?? null); } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error('Purchase Tax Report sheet failed', msg);
+      // Leave a visible note on the owned report sheet so a problem is never silent.
+      try { await sheetsCall(user, `/v4/spreadsheets/${id}/values:batchUpdate`, { valueInputOption: 'RAW', data: [{ range: "'Purchase Tax Report'!A1", values: [[`Report builder sync problem: ${msg.slice(0, 500)}`]] }] }); } catch { /* sheet may not exist yet */ }
+    }
   }
   return { verified: true, report: spec.key, records: shown, sheetId: sid };
 }
