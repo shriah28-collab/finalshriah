@@ -172,13 +172,22 @@ function AppLayout() {
 
   // Memoize derived nav groups so they don't recompute on every keystroke /
   // unrelated state change. Recomputes only when role/page access changes.
-  const { BOTTOM, GROUPS } = useMemo(() => {
+  const { BOTTOM, GROUPS, DESKTOP_GROUPS } = useMemo(() => {
     const hasAccess = (key?: PageKey) => !key || access.hasPage(key);
     const B = BOTTOM_NAV.filter((it) => hasAccess(pageKeyFromPath(it.to) ?? undefined));
     const G = NAV_GROUPS
       .map((g) => ({ ...g, items: g.items.filter((it) => (!it.adminOnly || access.isAdmin) && hasAccess(it.pageKey)) }))
       .filter((g) => g.items.length > 0);
-    return { BOTTOM: B, GROUPS: G };
+    // Phones have Home / Shop / Wholesale / Reports in the bottom bar; desktop has no bottom bar,
+    // so the desktop sidebar gets them as its first group.
+    const mainItems: NavItem[] = [
+      { to: "/summary",     label: "Home",      icon: Home,         pageKey: pageKeyFromPath("/summary") ?? undefined },
+      { to: "/shop",        label: "Shop",      icon: Store,        pageKey: pageKeyFromPath("/shop") ?? undefined },
+      { to: "/store-admin", label: "Wholesale", icon: Globe,        pageKey: pageKeyFromPath("/store-admin") ?? undefined },
+      { to: "/reports",     label: "Reports",   icon: FileBarChart, pageKey: "reports" },
+    ].filter((it) => hasAccess(it.pageKey));
+    const D = mainItems.length ? [{ title: "Main", items: mainItems } as NavGroup, ...G] : G;
+    return { BOTTOM: B, GROUPS: G, DESKTOP_GROUPS: D };
   }, [access.hasPage, access.isAdmin]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
@@ -364,7 +373,7 @@ function AppLayout() {
         </button>
 
         <nav className="flex-1 space-y-4 overflow-y-auto pr-1">
-          {GROUPS.map((group, gi) => {
+          {DESKTOP_GROUPS.map((group, gi) => {
             const open = !group.collapsible || wsOpen || group.items.some(isItemActive);
             return (
               <div key={group.title + gi}>
