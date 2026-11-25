@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 import { b64uEncode, encryptPayload } from './web-push.server';
 
 describe('web push encryption', () => {
