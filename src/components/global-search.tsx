@@ -519,6 +519,7 @@ export function GlobalSearch({
         const { data } = await supabase.from("shop_products")
           .select("id, name, name_bn, name_ar, item_code, barcode, price, stock")
           .eq("is_deleted", false)
+          .neq("is_active", false)
           .or(`name.ilike.${like},name_bn.ilike.${like},name_ar.ilike.${like},item_code.ilike.${like},barcode.ilike.${like},search_keywords.ilike.${like}`)
           .order("name").limit(LIMIT);
         return (data ?? []).map((r: any): Hit => ({

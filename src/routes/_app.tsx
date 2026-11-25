@@ -154,6 +154,22 @@ function AppLayout() {
     return () => window.removeEventListener("lovable:open-ai-copilot", open);
   }, []);
 
+  // Phone keyboard: hide the floating bottom menu while a text box has focus.
+  useEffect(() => {
+    const isText = (el: EventTarget | null) => {
+      const e = el as HTMLElement | null;
+      if (!e || !e.tagName) return false;
+      if (e.tagName === "TEXTAREA" || e.isContentEditable) return true;
+      if (e.tagName !== "INPUT") return false;
+      return !["checkbox", "radio", "button", "submit", "file", "range", "color", "reset", "image"].includes((e as HTMLInputElement).type);
+    };
+    const on = (e: FocusEvent) => { if (isText(e.target)) document.documentElement.classList.add("kbd-open"); };
+    const off = () => { setTimeout(() => { if (!isText(document.activeElement)) document.documentElement.classList.remove("kbd-open"); }, 60); };
+    document.addEventListener("focusin", on);
+    document.addEventListener("focusout", off);
+    return () => { document.removeEventListener("focusin", on); document.removeEventListener("focusout", off); document.documentElement.classList.remove("kbd-open"); };
+  }, []);
+
   // Memoize derived nav groups so they don't recompute on every keystroke /
   // unrelated state change. Recomputes only when role/page access changes.
   const { BOTTOM, GROUPS } = useMemo(() => {
@@ -474,7 +490,7 @@ function AppLayout() {
       <OfflineManager />
 
       {/* Bottom nav — mobile (glassmorphism). */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pointer-events-none md:hidden">
+      <nav data-bottom-nav className="fixed inset-x-0 bottom-0 z-20 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pointer-events-none md:hidden">
         <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-2xl border border-border/60 bg-background px-2 py-1.5 shadow-sm">
           {(BOTTOM.length ? BOTTOM : []).map((item) => {
             const active = pathname.startsWith(item.to);

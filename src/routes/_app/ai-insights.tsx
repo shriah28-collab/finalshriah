@@ -19,7 +19,8 @@ import {
   resolveQuickRange, type DateQuickRange, type EntryDraft,
 } from "@/lib/ai-insights-intent";
 import { buildSuggestionPool, rankSuggestions } from "@/lib/search-suggestions";
-import { buildDictionary, completeWord, normalizeQuery, suggestCorrection } from "@/lib/erp-dictionary";
+import { GhostInput } from "@/components/ai-ghost-input";
+import { buildDictionary, normalizeQuery, suggestCorrection } from "@/lib/erp-dictionary";
 import { detectCompareIntent, runCompare, type CompareResult } from "@/lib/ai-compare";
 import { runMagicSearch, type MagicSearchResult } from "@/lib/magic-search";
 import { MagicSearchCard } from "@/components/magic-search-card";
@@ -241,22 +242,6 @@ function AiInsightsPage() {
     const fallback = rankSuggestions(trimmed, pool, 7);
     return Array.from(new Set([...primary, ...fallback])).slice(0, 7);
   }, [debouncedInput, pool]);
-
-  // Inline completion of the word being typed (Chrome address-bar style).
-  const ghost = useMemo(() => {
-    if (!input || /\s$/.test(input)) return "";
-    const m = input.match(/([A-Za-z][A-Za-z0-9]*)$/);
-    if (!m) return "";
-    const full = completeWord(m[1]);
-    if (!full) return "";
-    const rest = full.slice(m[1].length);
-    return full.toLowerCase().startsWith(m[1].toLowerCase()) ? rest : "";
-  }, [input, shops, employees]);
-  function acceptGhost() {
-    if (!ghost) return;
-    setInput((cur) => cur + ghost);
-    requestAnimationFrame(() => inputRef.current?.focus());
-  }
 
   const quickEntry = useMemo(() => (focused ? parseNameAmount(input) : null), [focused, input, shopRefs, cashierRefs, employees]);
   const pageSuggestions = useMemo(
@@ -849,49 +834,23 @@ function AiInsightsPage() {
         <form
           onSubmit={(e) => { e.preventDefault(); run(input); }}
           className={cn(
-            "group relative flex items-center gap-2 rounded-2xl border bg-background p-1.5 pl-3 shadow-sm transition-all",
+            "group relative flex items-center gap-2 rounded-2xl border bg-background p-2 pl-3 shadow-sm transition-all",
             focused
               ? "border-primary/50 ring-2 ring-primary/20 shadow-[0_0_40px_-8px_hsl(var(--primary)/0.35)]"
               : "border-border/60",
           )}
         >
           <Search className={cn("h-4 w-4 shrink-0 transition-colors", focused ? "text-primary" : "text-muted-foreground")} />
-          <div className="relative flex min-w-0 flex-1 items-center">
-            {ghost && focused && (
-              <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre px-3 text-sm">
-                <span className="invisible">{input}</span>
-                <span className="text-muted-foreground/60">{ghost}</span>
-              </div>
-            )}
-            <Input
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setTimeout(() => setFocused(false), 150)}
-              onKeyDown={(e) => {
-                if (!ghost) return;
-                const el = e.currentTarget;
-                const atEnd = el.selectionStart === input.length && el.selectionEnd === input.length;
-                if ((e.key === "Tab" || e.key === "ArrowRight") && atEnd && !e.shiftKey) { e.preventDefault(); acceptGhost(); }
-              }}
-              placeholder={currentPlaceholder}
-              autoComplete="off"
-              autoCapitalize="off"
-              className="h-10 flex-1 border-0 bg-transparent text-sm shadow-none transition-all focus-visible:ring-0"
-            />
-            {ghost && focused && (
-              <button
-                type="button"
-                onMouseDown={(e) => { e.preventDefault(); acceptGhost(); }}
-                onTouchStart={(e) => { e.preventDefault(); acceptGhost(); }}
-                className="absolute right-1 rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
-                aria-label="Accept suggestion"
-              >
-                Tab ↹
-              </button>
-            )}
-          </div>
+          <GhostInput
+            ref={inputRef}
+            value={input}
+            onChange={setInput}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setTimeout(() => setFocused(false), 150)}
+            placeholder={currentPlaceholder}
+            className="h-12 px-3 text-base"
+            deps={[shops, employees]}
+          />
           {input && (
             <button
               type="button"

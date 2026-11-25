@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { GhostInput } from "@/components/ai-ghost-input";
 import { AiUsagePanel } from "@/components/ai-usage-panel";
 import { AI_GUIDE } from "@/lib/ai-guide";
 import { AI_PAGES } from "@/lib/ai-pages";
@@ -49,6 +50,12 @@ function AiCenter() {
   const tabs = TABS.filter(([, , , adminOnly]) => !adminOnly || access.isAdmin);
   const shortcuts = notes.filter((n) => / = /.test(n.note));
   const pagesOpen = useMemo(() => AI_PAGES.filter((p) => { const k = pageKeyFromPath(p.to); return access.isAdmin || !k || access.hasPage(k); }), [access.isAdmin, access.hasPage]);
+  const hints = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (t.length < 2) return [];
+    const all = [...QUICK, ...AI_GUIDE.flatMap((g) => g.examples)];
+    return Array.from(new Set(all.filter((e) => e.toLowerCase().includes(t)))).slice(0, 5);
+  }, [q]);
   const f = find.trim().toLowerCase();
   const guide = useMemo(() => AI_GUIDE.map((g) => ({ ...g, examples: f ? g.examples.filter((e) => e.toLowerCase().includes(f) || g.page.toLowerCase().includes(f)) : g.examples })).filter((g) => g.examples.length), [f]);
   const pageList = useMemo(() => pagesOpen.filter((p) => !f || p.label.toLowerCase().includes(f) || p.keywords.toLowerCase().includes(f)), [pagesOpen, f]);
@@ -84,7 +91,7 @@ function AiCenter() {
 
       <div className="mb-3 flex gap-1.5 overflow-x-auto rounded-2xl bg-muted/50 p-1">
         {tabs.map(([k, l, Icon]) => (
-          <button key={k} onClick={() => setTab(k)} className={cn("flex min-w-[64px] flex-1 shrink-0 flex-col items-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-semibold", tab === k ? "bg-background text-primary shadow-sm" : "text-muted-foreground")}>
+          <button key={k} onClick={() => setTab(k)} className={cn("flex min-w-[72px] flex-1 shrink-0 flex-col items-center gap-0.5 whitespace-nowrap rounded-xl px-2 py-2 text-[11px] font-semibold", tab === k ? "bg-background text-primary shadow-sm" : "text-muted-foreground")}>
             <Icon className="h-4 w-4" />{l}
           </button>
         ))}
@@ -94,10 +101,21 @@ function AiCenter() {
         <div className="space-y-3">
           <Card className="space-y-2 p-3.5">
             <p className="text-sm font-semibold">Ask anything</p>
-            <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }} className="flex gap-2">
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Today Azzouz Total Sale" autoComplete="off" className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-base" />
-              <Button type="submit" className="h-11 w-11 shrink-0 p-0" disabled={!q.trim()} aria-label="Ask"><Send className="h-4 w-4" /></Button>
+            <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }} className="flex items-center gap-2 rounded-2xl border border-input bg-background p-1.5 pl-3 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/20">
+              <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <GhostInput value={q} onChange={setQ} placeholder="Today Azzouz Total Sale" className="h-14 px-1 text-lg" />
+              {q && <button type="button" onClick={() => setQ("")} aria-label="Clear" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground"><X className="h-4 w-4" /></button>}
+              <Button type="submit" className="h-12 w-12 shrink-0 rounded-xl p-0" disabled={!q.trim()} aria-label="Ask"><Send className="h-5 w-5" /></Button>
             </form>
+            {hints.length > 0 && (
+              <div className="space-y-1">
+                {hints.map((h) => (
+                  <button key={h} type="button" onClick={() => ask(h)} className="flex w-full items-center gap-2 rounded-xl border border-border bg-background px-3 py-2.5 text-left text-[14px] active:bg-muted">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{h}</span><ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5 pt-1">
               {QUICK.map((e) => <button key={e} onClick={() => ask(e)} className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[12px] font-medium text-primary">{e}</button>)}
             </div>
@@ -110,7 +128,7 @@ function AiCenter() {
           <Card className="space-y-2 p-3.5 text-[12.5px] text-muted-foreground">
             <p className="text-sm font-semibold text-foreground">How it works</p>
             <p>• Type in English, Bengali or Arabic. Spelling mistakes are fixed automatically.</p>
-            <p>• Start a word and press <b>Tab</b> (or tap “Tab ↹”) to finish it: Azz → Azzouz, Wi → Withdraw.</p>
+            <p>• Start a word and <b>tap the grey word</b> to finish it (on a keyboard: Tab or →): Azz → Azzouz, Wi → Withdraw.</p>
             <p>• Type a page name to open it: “Settings Backup”, “Daily Closing”.</p>
             <p>• Wrong answer? Tap “Wrong answer?” under it and teach the AI.</p>
           </Card>

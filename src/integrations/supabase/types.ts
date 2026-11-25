@@ -6706,6 +6706,7 @@ export type Database = {
       }
       shop_products: {
         Row: {
+          is_active: boolean
           barcode: string | null
           category_id: string | null
           category_ids: string[]
@@ -6739,6 +6740,7 @@ export type Database = {
           warehouse_item_id: string | null
         }
         Insert: {
+          is_active?: boolean
           barcode?: string | null
           category_id?: string | null
           category_ids?: string[]
@@ -6772,6 +6774,7 @@ export type Database = {
           warehouse_item_id?: string | null
         }
         Update: {
+          is_active?: boolean
           barcode?: string | null
           category_id?: string | null
           category_ids?: string[]
@@ -9520,6 +9523,7 @@ export type Database = {
       }
       shop_products_safe: {
         Row: {
+          is_active: boolean | null
           barcode: string | null
           category_id: string | null
           category_ids: string[] | null

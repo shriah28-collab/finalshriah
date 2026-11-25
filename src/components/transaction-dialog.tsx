@@ -330,6 +330,7 @@ export function TransactionDialog({
         .from("shop_products_safe")
         .select("id,name,price,purchase_price,stock,image_url,tax_rate,barcode,item_code")
         .eq("is_deleted", false)
+        .neq("is_active", false)
         .order("name")
         .range(from, to);
       if (error) throw error;
@@ -352,6 +353,7 @@ export function TransactionDialog({
         .from("shop_products_safe")
         .select("id,name,price,purchase_price,stock,image_url,tax_rate,barcode,item_code")
         .eq("is_deleted", false)
+        .neq("is_active", false)
         .or(`name.ilike.${pattern},barcode.ilike.${pattern},item_code.ilike.${pattern}`)
         .order("name")
         .limit(60);

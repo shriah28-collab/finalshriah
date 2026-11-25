@@ -119,6 +119,8 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [stockFilter, setStockFilter] = useState<"all" | "in" | "low" | "zero" | "negative">("all");
+  // Inactive products are hidden from the default list and search until "Inactive" or "All" is chosen.
+  const [statusFilter, setStatusFilter] = useState<"active" | "inactive" | "all">("active");
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 300);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
@@ -196,6 +198,9 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
     return list
       .filter((p) => {
         if (activeCategoryId && !productInCategory(p, activeCategoryId)) return false;
+        const act = (p as any).is_active !== false;
+        if (statusFilter === "active" && !act) return false;
+        if (statusFilter === "inactive" && act) return false;
         const st = Number(p.stock ?? 0);
         const min = Number(p.min_stock ?? 0);
         if (stockFilter === "in") return st > 0 && !(min > 0 && st <= min);
@@ -208,7 +213,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       .filter((x) => !q || x.score > 0)
       .sort((a, b) => (b.score - a.score) || (a.i - b.i))
       .map((x) => x.p);
-  }, [products.data, catMap, debouncedQuery, activeCategoryId, stockFilter]);
+  }, [products.data, catMap, debouncedQuery, activeCategoryId, stockFilter, statusFilter]);
 
   const openNewProductFromSearch = useCallback(() => {
     const name = query.trim();
@@ -232,7 +237,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   // Reset progressive window when filters/search change
   useEffect(() => {
     setVisibleCount(30);
-  }, [debouncedQuery, stockFilter, activeCategoryId]);
+  }, [debouncedQuery, stockFilter, activeCategoryId, statusFilter]);
 
   const totalCount = filtered.length;
   const hasMore = visibleCount < totalCount;
@@ -342,6 +347,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
         category_id: p.category_id || (Array.isArray(p.category_ids) && p.category_ids[0]) || null,
         category_ids: Array.isArray(p.category_ids) ? p.category_ids.filter(Boolean) : (p.category_id ? [p.category_id] : []),
         is_visible: p.is_visible ?? true,
+        is_active: (p as any).is_active ?? true,
         is_featured: p.is_featured ?? false,
         show_stock: p.show_stock ?? true,
         sort_order: Number(p.sort_order ?? 0),
@@ -428,8 +434,13 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   const allIds = filtered.map((p) => p.id);
   const allSelected = selectMode && allIds.length > 0 && allIds.every((id) => selected.has(id));
 
-  const counts = (() => {
+  const statusCounts = (() => {
     const list = products.data ?? [];
+    const inactive = list.filter((p) => (p as any).is_active === false).length;
+    return { active: list.length - inactive, inactive, all: list.length };
+  })();
+  const counts = (() => {
+    const list = (products.data ?? []).filter((p) => statusFilter === "all" || ((p as any).is_active !== false) === (statusFilter === "active"));
     let inS = 0, low = 0, zero = 0, neg = 0;
     for (const p of list) {
       const st = Number(p.stock ?? 0);
@@ -581,6 +592,20 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
         </div>
       )}
 
+      <div className="mb-1.5 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {([["active", "Active", statusCounts.active], ["inactive", "Inactive", statusCounts.inactive], ["all", "All products", statusCounts.all]] as const).map(([k, l, n]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setStatusFilter(k)}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+              statusFilter === k ? "border-foreground bg-foreground text-background" : "border-border bg-background hover:bg-muted"
+            }`}
+          >
+            {l} <span className="opacity-70">({n})</span>
+          </button>
+        ))}
+      </div>
       <div className="mb-2 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {filterChips.map((c) => (
           <button
@@ -811,6 +836,9 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
 
               <Field label="Description"><Textarea rows={2} value={editing.description ?? ""} onChange={e => setEditing({ ...editing, description: e.target.value })} /></Field>
 
+              <div className="grid grid-cols-2 gap-2">
+                <ToggleRow label="Active (shown in search)" value={(editing as any).is_active ?? true} onChange={(v) => setEditing({ ...editing, is_active: v } as any)} />
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <ToggleRow label="Website visible" value={editing.is_visible ?? true} onChange={(v) => setEditing({ ...editing, is_visible: v })} />
                 <ToggleRow label="Featured" value={editing.is_featured ?? false} onChange={(v) => setEditing({ ...editing, is_featured: v })} />
@@ -947,6 +975,7 @@ const ProductCard = memo(function ProductCard({
                 <span className="inline-flex items-center rounded-full bg-amber-500 px-1.5 py-0 text-[9px] font-semibold text-white">Low</span>
               )}
               {!p.is_visible && <span className="inline-flex items-center rounded-full border border-border bg-background px-1.5 py-0 text-[9px] font-semibold text-muted-foreground">Hidden</span>}
+              {(p as any).is_active === false && <span className="inline-flex items-center rounded-full border border-rose-500/40 bg-rose-500/10 px-1.5 py-0 text-[9px] font-semibold text-rose-600">Inactive</span>}
             </span>
             {p.is_featured && <span className="inline-flex items-center rounded-full bg-amber-500 px-1.5 py-0 text-[9px] font-semibold text-white">★</span>}
           </div>

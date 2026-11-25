@@ -100,6 +100,16 @@ export function DocumentDialog({ bare, tabs, open, onOpenChange, doc, data, onSa
       if (doc) {
         const { error } = await sb.from("vault_documents").update(payload).eq("id", doc.id);
         if (error) throw error;
+        if (file) {
+          // New attachment chosen while editing: keep the old file in history, make this the current one.
+          const up = await uploadVaultFile(file, `docs/${doc.id}`);
+          const { error: vErr } = await sb.rpc("vault_add_version", {
+            _doc: doc.id, _file_path: up?.path ?? null, _file_name: up?.name ?? null, _mime: up?.mime ?? null,
+            _issue: payload.issue_date, _expiry: payload.expiry_date, _cost: null, _notes: null,
+            _label: "Replaced file", _kind: "upload", _create_txn: false, _txn_method: null,
+          });
+          if (vErr) throw vErr;
+        }
       } else {
         const { data: row, error } = await sb.from("vault_documents").insert(payload).select("id").single();
         if (error) throw error;
@@ -156,7 +166,7 @@ export function DocumentDialog({ bare, tabs, open, onOpenChange, doc, data, onSa
           </div>
           <Field label="Tags (comma separated)"><Input value={f.tags} onChange={(e) => set("tags", e.target.value)} placeholder="government, 2026" /></Field>
           <Field label="Notes"><Textarea rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-          {!doc && <Field label="File"><FilePick file={file} onFile={setFile} /></Field>}
+          <Field label={doc ? "Attachment file" : "File"}><FilePick file={file} onFile={setFile} label={doc ? "Replace attachment (optional) — PDF or image" : "Attach file (PDF or image)"} />{doc && <p className="mt-1 text-[11px] text-muted-foreground">The old file stays in the document's version history.</p>}</Field>
 
           <Field label="Reminders before expiry">
             <div className="flex flex-wrap gap-1.5">
