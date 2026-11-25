@@ -23,7 +23,7 @@ export const ALL_PAGES: { key: PageKey; label: string }[] = [
   { key: "shop",             label: "Shop" },
   { key: "reports",          label: "Reports" },
   { key: "daily-closing",    label: "Daily Closing" },
-  { key: "ai-insights",      label: "Ask AI" },
+  { key: "ai-insights",      label: "ShRiAh AI (Ask AI)" },
   { key: "employees",        label: "Employees" },
   { key: "company-transactions", label: "Company Transactions" },
   { key: "settings",         label: "Settings" },

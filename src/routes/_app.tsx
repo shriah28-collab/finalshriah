@@ -92,7 +92,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/sales-return",  label: "Sales Return",  icon: Undo2,    pageKey: "sales-return" },
       { to: "/my-expenses",   label: "Wallet",        icon: ArrowUpCircle, pageKey: "my-expenses" },
       { to: "/price-compare", label: "Price Compare", icon: TrendingUp,    pageKey: "price-compare" },
-      { to: "/ai-center",     label: "ShRiAh AI",     icon: Sparkles,      pageKey: "ai-insights" },
+      { to: "/ai-insights",   label: "ShRiAh AI",     icon: Sparkles,      pageKey: "ai-insights" },
     ],
   },
   {

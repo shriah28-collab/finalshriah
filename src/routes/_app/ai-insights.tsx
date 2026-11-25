@@ -20,6 +20,7 @@ import {
 } from "@/lib/ai-insights-intent";
 import { buildSuggestionPool, rankSuggestions } from "@/lib/search-suggestions";
 import { GhostInput } from "@/components/ai-ghost-input";
+import { AiHubPanel, type HubTab } from "@/components/ai-hub";
 import { buildDictionary, normalizeQuery, suggestCorrection } from "@/lib/erp-dictionary";
 import { detectCompareIntent, runCompare, type CompareResult } from "@/lib/ai-compare";
 import { runMagicSearch, type MagicSearchResult } from "@/lib/magic-search";
@@ -49,7 +50,7 @@ import { pageKeyFromPath } from "@/lib/page-access";
 export const Route = createFileRoute("/_app/ai-insights")({
   component: AiInsightsPage,
   validateSearch: (s: Record<string, unknown>) =>
-    z.object({ q: z.string().optional() }).parse(s),
+    z.object({ q: z.string().optional(), tab: z.enum(["ask", "guide", "pages", "memory", "recent", "credit"]).optional() }).parse(s),
 });
 
 type Bubble =
@@ -124,6 +125,7 @@ function AiInsightsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = Route.useSearch();
+  const [view, setView] = useState<"ask" | HubTab>((search.tab as any) ?? "ask");
   const access = useUserAccess();
   const [input, setInput] = useState("");
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -291,6 +293,7 @@ function AiInsightsPage() {
   }
 
   async function run(rawQ: string) {
+    setView("ask");
     const original = applyAliases(rawQ.trim(), aiNotes);
     if (!original) return;
     pushRecent(rawQ.trim());
@@ -740,7 +743,7 @@ function AiInsightsPage() {
                   <p className="text-sm font-semibold">I could not understand that</p>
                   <p className="text-[12px] text-muted-foreground">Nothing in the app looks close to “{b.query}”. Try a shop name with Sale or Expense (for example “Azzouz sale today”), or see examples of what you can ask.</p>
                 </>)}
-                <div className="mt-2.5 flex justify-end"><Button size="sm" variant="outline" onClick={() => navigate({ to: "/ai-center" as any })}>What to ask</Button></div>
+                <div className="mt-2.5 flex justify-end"><Button size="sm" variant="outline" onClick={() => setView("guide")}>What to ask</Button></div>
               </Card>
             );
           }
@@ -790,13 +793,13 @@ function AiInsightsPage() {
   };
 
   if (!access.loading && !access.isAdmin) {
-    return <div className="p-6 text-center text-sm text-muted-foreground">Ask AI is for admins only.</div>;
+    return <div className="p-6 text-center text-sm text-muted-foreground">ShRiAh AI is for admins only.</div>;
   }
 
   return (
     <div className="mobile-page-stack mx-auto max-w-3xl">
-      <AiUsagePanel />
-      <AiAnalysisCard />
+      {view === "ask" && <AiUsagePanel />}
+      {view === "ask" && <AiAnalysisCard />}
       {/* === AI SEARCH BAR (normal document flow) === */}
       <div className="-mx-3 mb-4 px-3 pb-3 pt-2 md:-mx-6 md:px-6">
 
@@ -809,18 +812,11 @@ function AiInsightsPage() {
               <Sparkles className="h-3.5 w-3.5" />
             </div>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary/80">Ask AI</p>
-              <h1 className="font-display text-base font-bold leading-none">Ask AI</h1>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary/80">Assistant</p>
+              <h1 className="font-display text-base font-bold leading-none">ShRiAh AI</h1>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => navigate({ to: "/ai-center" })}
-            className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15"
-          >
-            <History className="h-3 w-3" />
-            ShRiAh AI
-          </button>
           <button
             onClick={() => setFiltersOpen((v) => !v)}
              className="flex items-center gap-1 rounded-full border border-border/60 bg-background px-2.5 py-1 text-[10px] font-medium text-foreground/70 hover:bg-muted"
@@ -829,6 +825,22 @@ function AiInsightsPage() {
             {QUICK_RANGES.find((r) => r.id === quick)?.label ?? "Range"}
           </button>
           </div>
+        </div>
+
+        <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {([["ask", "Ask"], ["guide", "What to ask"], ["pages", "Pages"], ["memory", "Teach"], ["recent", "Recent"], ["credit", "Credit"]] as Array<["ask" | HubTab, string]>).map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setView(k)}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
+                view === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground/80 hover:bg-muted",
+              )}
+            >
+              {l}
+            </button>
+          ))}
         </div>
 
         <form
@@ -1002,8 +1014,10 @@ function AiInsightsPage() {
         )}
       </div>
 
+      {view !== "ask" && <AiHubPanel tab={view} onAsk={(q) => run(q)} />}
+
       {/* === EMPTY-STATE SUGGESTION CHIPS === */}
-      {bubbles.length === 0 && (
+      {view === "ask" && bubbles.length === 0 && (
         <div className="mb-4 space-y-4 animate-fade-in">
           <Card className="relative overflow-hidden border-primary/20 bg-gradient-to-br from-primary/10 via-background to-background p-4">
             <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl" />
@@ -1038,7 +1052,7 @@ function AiInsightsPage() {
       )}
 
       {/* === BUBBLES === */}
-      <div className="space-y-3">
+      <div className={cn("space-y-3", view !== "ask" && "hidden")}>
         {bubbles.map((b) => {
           if (b.kind === "user") return renderBubble(b);
           const by = byMap[b.id] ?? "free";

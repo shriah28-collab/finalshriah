@@ -67,6 +67,8 @@ export const GhostInput = forwardRef<HTMLInputElement, Props>(function GhostInpu
         onClick={() => { if (ghost && focused) accept(); }}
         onFocus={() => { setFocused(true); onFocus?.(); }}
         onBlur={() => { setTimeout(() => setFocused(false), 150); onBlur?.(); }}
+        onMouseDown={takeOnTap}
+        onTouchStart={takeOnTap}
         onKeyDown={(e) => {
           if (!ghost) return;
           const el = e.currentTarget;
