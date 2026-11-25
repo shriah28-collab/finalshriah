@@ -240,17 +240,6 @@ function ReportsPage() {
       </div>
       <div className="flex flex-wrap gap-2">
         <button
-          onClick={() => setTab("warehouse")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
-            tab === "warehouse"
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border bg-background text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Warehouse className="h-3 w-3" /> Warehouse Report
-        </button>
-        <button
           onClick={() => setTab("wholesale")}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
@@ -382,17 +371,6 @@ function ReportsPage() {
           to={gTo}
           inRange={inRange}
           shopName={shopName}
-          openRecord={openRecord}
-        />
-      )}
-      {gTab === "warehouse" && (
-        <WarehouseReport
-          wh={wh}
-          parties={parties}
-          from={gFrom}
-          to={gTo}
-          inRange={inRange}
-          partyName={partyName}
           openRecord={openRecord}
         />
       )}
