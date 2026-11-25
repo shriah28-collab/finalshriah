@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.gs_extra_title(_key text) RETURNS text LANGUAG
 SELECT CASE _key WHEN 'purchase_tax' THEN 'Purchase Tax VAT' WHEN 'daily_closing' THEN 'Daily Closing Report' WHEN 'monthly_summary' THEN 'Monthly Summary' WHEN 'employee_statements' THEN 'Employee Statements' WHEN 'my_wallet' THEN 'Wallet Transactions' WHEN 'company_txn' THEN 'Company Transactions' WHEN 'shop_delivery' THEN 'Shop Deliveries' END;
 $$;
 CREATE OR REPLACE FUNCTION public.gs_extra_source(_key text) RETURNS text LANGUAGE sql IMMUTABLE SET search_path=public AS $$
-SELECT CASE _key WHEN 'purchase_tax' THEN 'pt_entries' WHEN 'daily_closing' THEN 'daily_closings' WHEN 'monthly_summary' THEN 'shop_entries' WHEN 'employee_statements' THEN 'employee_entries' WHEN 'my_wallet' THEN 'employee_expenses' WHEN 'company_txn' THEN 'company_transactions' WHEN 'shop_delivery' THEN 'shop_deliveries' END;
+SELECT CASE _key WHEN 'purchase_tax' THEN 'pt_entries' WHEN 'daily_closing' THEN 'daily_closings' WHEN 'monthly_summary' THEN 'shop_entries' WHEN 'employee_statements' THEN 'employee_entries' WHEN 'my_wallet' THEN 'employee_expenses' WHEN 'company_txn' THEN 'company_transactions' WHEN 'shop_delivery' THEN 'shops' END; -- shop_deliveries is not a registered gs_sync_sources table (FK), so its jobs use 'shops'
 $$;
 
 DO $$ BEGIN
