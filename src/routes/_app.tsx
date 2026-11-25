@@ -76,40 +76,36 @@ type NavItem = {
   search?: Record<string, string>;
 };
 
-type NavGroup = { title: string; items: NavItem[] };
+type NavGroup = { title: string; items: NavItem[]; collapsible?: boolean };
 
 // Minimal sidebar — only the essential workspaces. All other features remain
 // accessible from inside their related pages (Shop and WholeSale).
 const NAV_GROUPS: NavGroup[] = [
   {
-    title: "Main",
+    title: "",
     items: [
-      { to: "/summary",       label: "Home",       icon: Home,        pageKey: pageKeyFromPath("/summary") ?? undefined },
-      { to: "/shop",          label: "Shop",       icon: Store,       pageKey: pageKeyFromPath("/shop") ?? undefined },
-      { to: "/daily-report",  label: "Daily Report", icon: FileBarChart, pageKey: "daily-report" },
-      { to: "/store-admin",   label: "Wholesale",  icon: Globe,       pageKey: pageKeyFromPath("/store-admin") ?? undefined },
-      { to: "/reports",       label: "Reports",    icon: FileBarChart, pageKey: "reports" },
-      { to: "/sales-return",  label: "Sales Return",  icon: Undo2,    pageKey: "sales-return" },
-      { to: "/my-expenses",   label: "Wallet",        icon: ArrowUpCircle, pageKey: "my-expenses" },
-      { to: "/price-compare", label: "Price Compare", icon: TrendingUp,    pageKey: "price-compare" },
-      { to: "/ai-insights",   label: "ShRiAh AI",     icon: Sparkles,      pageKey: "ai-insights" },
+      { to: "/ai-insights",        label: "ShRiAh AI",               icon: Sparkles,      pageKey: "ai-insights" },
+      { to: "/purchase-tax",       label: "Purchase Tax Management", icon: Receipt,       pageKey: "purchase-tax" },
+      { to: "/price-compare",      label: "Price Compare",           icon: TrendingUp,    pageKey: "price-compare" },
+      { to: "/company-vault",      label: "Company Vault",           icon: FolderLock,    pageKey: "company-vault" },
+      { to: "/company-transactions", label: "Company Transactions",  icon: Building2,     pageKey: "company-transactions" },
+      { to: "/employees",          label: "Employees",               icon: Users,         pageKey: "employees" },
+      { to: "/daily-closing",      label: "Daily Closing",           icon: CalendarCheck, pageKey: "daily-closing" },
     ],
   },
   {
     title: "Workspace",
+    collapsible: true,
     items: [
-      { to: "/purchase-tax", label: "Purchase Tax Management", icon: Receipt, pageKey: "purchase-tax" },
-      { to: "/shop-management", label: "Shop Management", icon: Store, adminOnly: true },
-      { to: "/company-vault",     label: "Company Vault",     icon: FolderLock,    pageKey: "company-vault" },
-      { to: "/daily-closing",     label: "Daily Closing",     icon: CalendarCheck, pageKey: "daily-closing" },
-      { to: "/monthly-snapshot",  label: "Monthly Snapshot",  icon: CalendarRange, pageKey: "reports" },
-      { to: "/profit-summary",    label: "Profit Summary",    icon: TrendingUp,    pageKey: "reports" },
-
-      { to: "/company-transactions", label: "Company Transactions", icon: Building2, pageKey: "company-transactions" },
-      { to: "/monthly-closing",   label: "Monthly Closing",   icon: Lock,          pageKey: "reports" },
-      { to: "/employees",         label: "Employees",         icon: Users,         pageKey: "employees" },
-      
-      { to: "/settings",          label: "Settings",          icon: Settings,      pageKey: "settings" },
+      { to: "/monthly-snapshot",   label: "Monthly Snapshot",        icon: CalendarRange, pageKey: "reports" },
+      { to: "/profit-summary",     label: "Profit Summary",          icon: TrendingUp,    pageKey: "reports" },
+      { to: "/monthly-closing",    label: "Monthly Closing",         icon: Lock,          pageKey: "reports" },
+    ],
+  },
+  {
+    title: "",
+    items: [
+      { to: "/settings",           label: "Settings",                icon: Settings,      pageKey: "settings" },
     ],
   },
 ];
@@ -169,6 +165,8 @@ function AppLayout() {
     document.addEventListener("focusout", off);
     return () => { document.removeEventListener("focusin", on); document.removeEventListener("focusout", off); document.documentElement.classList.remove("kbd-open"); };
   }, []);
+
+  const [wsOpen, setWsOpen] = useState(false);
 
   // Memoize derived nav groups so they don't recompute on every keystroke /
   // unrelated state change. Recomputes only when role/page access changes.
@@ -279,16 +277,25 @@ function AppLayout() {
       </div>
 
       <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [-webkit-overflow-scrolling:touch]">
-        {GROUPS.map((group, gi) => (
-          <div key={group.title} className={cn(gi > 0 && "mt-5")}>
-            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
-              {group.title}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map(renderDrawerItem)}
+        {GROUPS.map((group, gi) => {
+          const open = !group.collapsible || wsOpen || group.items.some(isItemActive);
+          return (
+            <div key={group.title + gi} className={cn(gi > 0 && "mt-2")}>
+              {group.collapsible && (
+                <button
+                  type="button"
+                  onClick={() => setWsOpen((v) => !v)}
+                  aria-expanded={open}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-foreground hover:bg-muted/60"
+                >
+                  <span className="min-w-0 flex-1 truncate">{group.title}</span>
+                  <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-90")} />
+                </button>
+              )}
+              {open && <div className={cn("space-y-0.5", group.collapsible && "mt-0.5 border-l border-border/60 pl-2 ml-3")}>{group.items.map(renderDrawerItem)}</div>}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="border-t border-border/50 px-5 py-4 space-y-3">
@@ -352,18 +359,25 @@ function AppLayout() {
         </button>
 
         <nav className="flex-1 space-y-4 overflow-y-auto pr-1">
-          {GROUPS.map((group) => (
-            <div key={group.title}>
-              {!sidebarCollapsed && (
-                <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
-                  {group.title}
-                </p>
-              )}
-              <div className="space-y-0.5">
-                {group.items.map(renderDesktopItem)}
+          {GROUPS.map((group, gi) => {
+            const open = !group.collapsible || wsOpen || group.items.some(isItemActive);
+            return (
+              <div key={group.title + gi}>
+                {group.collapsible && !sidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => setWsOpen((v) => !v)}
+                    aria-expanded={open}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-foreground hover:bg-muted/60"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{group.title}</span>
+                    <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-90")} />
+                  </button>
+                )}
+                {(open || sidebarCollapsed) && <div className={cn("space-y-0.5", group.collapsible && !sidebarCollapsed && "mt-0.5 ml-3 border-l border-border/60 pl-2")}>{group.items.map(renderDesktopItem)}</div>}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
 
         {!sidebarCollapsed && (

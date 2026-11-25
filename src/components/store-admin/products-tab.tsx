@@ -476,8 +476,15 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   };
   const onPressEnd = () => { if (pressTimer) clearTimeout(pressTimer); };
 
+  // Inactive products are hidden by default, but a search that only matches inactive ones must not
+  // look like "nothing found" — otherwise the same product gets entered twice.
+  const inactiveHits = useMemo(() => {
+    const q = debouncedQuery.trim().toLowerCase();
+    if (!q || statusFilter !== "active") return [] as Product[];
+    return (products.data ?? []).filter((p) => (p as any).is_active === false && [p.name, p.name_bn, p.name_ar, p.item_code, p.barcode].some((v) => (v ?? "").toString().toLowerCase().includes(q)));
+  }, [products.data, debouncedQuery, statusFilter]);
   const noMatch =
-    !products.isLoading && debouncedQuery.trim().length > 0 && filtered.length === 0;
+    !products.isLoading && debouncedQuery.trim().length > 0 && filtered.length === 0 && inactiveHits.length === 0;
 
   return (
     <div>
@@ -572,6 +579,12 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
             </button>
           </p>
         )}
+        {inactiveHits.length > 0 && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-rose-500/30 bg-rose-500/5 px-2.5 py-1.5 text-[12px] text-rose-700 dark:text-rose-300">
+            <span>{inactiveHits.length} inactive match{inactiveHits.length > 1 ? "es" : ""}: {inactiveHits.slice(0, 2).map((p) => p.name).join(", ")}{inactiveHits.length > 2 ? "…" : ""}</span>
+            <button type="button" onClick={() => setStatusFilter("inactive")} className="rounded-full border border-rose-500/40 bg-background px-2.5 py-0.5 font-semibold">Show</button>
+          </p>
+        )}
       </div>
 
 
@@ -592,26 +605,25 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
         </div>
       )}
 
-      <div className="mb-1.5 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {([["active", "Active", statusCounts.active], ["inactive", "Inactive", statusCounts.inactive], ["all", "All products", statusCounts.all]] as const).map(([k, l, n]) => (
+      <div className="mb-2 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {([["active", "Active", statusCounts.active], ["inactive", "Inactive", statusCounts.inactive]] as const).map(([k, l, n]) => (
           <button
             key={k}
             type="button"
             onClick={() => setStatusFilter(k)}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+            className={`shrink-0 rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${
               statusFilter === k ? "border-foreground bg-foreground text-background" : "border-border bg-background hover:bg-muted"
             }`}
           >
             {l} <span className="opacity-70">({n})</span>
           </button>
         ))}
-      </div>
-      <div className="mb-2 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {filterChips.map((c) => (
+        <span className="mx-0.5 w-px shrink-0 self-stretch bg-border" aria-hidden />
+        {filterChips.filter((c) => c.key !== "all").map((c) => (
           <button
             key={c.key}
             type="button"
-            onClick={() => setStockFilter(c.key)}
+            onClick={() => setStockFilter(stockFilter === c.key ? "all" : c.key)}
             className={`shrink-0 rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
               stockFilter === c.key
                 ? "border-primary bg-primary text-primary-foreground"
@@ -744,7 +756,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
                               : <span className="text-[10px] text-muted-foreground">No img</span>}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold">{p.name}</p>
+                            <p className="truncate text-sm font-semibold">{p.name}{(p as any).is_active === false && <span className="ml-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-1.5 text-[9px] font-semibold text-rose-600">Inactive</span>}</p>
                             <p className="truncate text-[11px] text-muted-foreground">
                               {p.item_code ? `#${p.item_code}` : "No barcode"} • Stock: {Number(p.stock ?? 0)}
                             </p>
