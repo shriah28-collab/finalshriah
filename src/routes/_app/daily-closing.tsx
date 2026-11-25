@@ -51,8 +51,8 @@ type CardKey =
   | "expected" | "actual" | "difference" | "distribution";
 
 // Distribution targets = the shops defined in Shop Management (never a hard-coded list) + the
-// non-shop "Warehouse" bucket for wholesale purchases.
-const WAREHOUSE_TARGET = "Warehouse";
+// non-shop "Wholesale" bucket for wholesale purchases (formerly labelled "Warehouse").
+const WAREHOUSE_TARGET = "Wholesale";
 type DistRow = { name: string; amount: number };
 
 function fmt(n: number) {
@@ -142,7 +142,7 @@ function DailyClosingPage() {
     queryKey: ["shops_for_closing"],
     queryFn: async () => (await supabase.from("shops").select("id,name,status").eq("is_deleted", false)).data ?? [],
   });
-  // Active shops from Shop Management (archived shops can't receive new distribution) + Warehouse.
+  // Active shops from Shop Management (archived shops can't receive new distribution) + Wholesale.
   const distTargets = useMemo<string[]>(
     () => [
       ...sortShops((shopList as any[]).filter((s) => s.status !== "archived")).map((s: any) => String(s.name)),
@@ -219,13 +219,15 @@ function DailyClosingPage() {
       setNotes(existingClosing.notes ?? "");
       const saved = Array.isArray(existingClosing.distribution) ? existingClosing.distribution : [];
       const rows = distTargets.map((n) => {
-        const row = saved.find((r: any) => (r?.name ?? "").toLowerCase() === n.toLowerCase());
+        const lc = n.toLowerCase();
+        // Older closings saved this bucket under the name "Warehouse".
+        const row = saved.find((r: any) => { const rn = (r?.name ?? "").toLowerCase(); return rn === lc || (lc === "wholesale" && rn === "warehouse"); });
         return { name: n, amount: Number(row?.amount) || 0 };
       });
       // Keep any saved amount for a name that is no longer a target (e.g. a since-archived shop) so totals stay faithful.
       for (const r of saved as any[]) {
         const nm = String(r?.name ?? "");
-        if (nm && Number(r?.amount) > 0 && !rows.some((x) => x.name.toLowerCase() === nm.toLowerCase())) rows.push({ name: nm, amount: Number(r.amount) });
+        if (nm && Number(r?.amount) > 0 && nm.toLowerCase() !== "warehouse" && !rows.some((x) => x.name.toLowerCase() === nm.toLowerCase())) rows.push({ name: nm, amount: Number(r.amount) });
       }
       setDistribution(rows);
     } else {
@@ -1279,7 +1281,7 @@ function CardDetailSheet(props: {
           .map((e) => ({
             ...e,
             _amount: Number(e.payment_status === "cash" ? e.amount : e.paid_amount || 0),
-            _label: `Warehouse · ${e.party_name ?? "—"}`,
+            _label: `Wholesale · ${e.party_name ?? "—"}`,
           })),
       ];
     if (k === "expense")
