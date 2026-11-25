@@ -1,6 +1,5 @@
 import { jsPDF } from "jspdf";
 import autoTable, { type CellHookData, type RowInput } from "jspdf-autotable";
-import fontAsset from "@/assets/purchase-tax-amiri.asset.json";
 import type { SharedSeller } from "@/lib/invoice-shared-settings";
 import { sellerAddress } from "@/lib/invoice-shared-settings";
 import { summarizeStatement, statementMoney as money, type LedgerStatementRow } from "./ledger-statement-data";
@@ -15,7 +14,7 @@ const PRINT = { ink: "#182D2A", green: "#205D4C", muted: "#52615D", line: "#CBD5
 export type LedgerPdfInput = { rows: LedgerStatementRow[]; from: string; to: string; shop: string; supplier: string; purchaser?: string; search?: string; shopId?: string; supplierId?: string; seller?: Partial<SharedSeller> | null; generatedAt?: Date; shops?: ReportShop[] };
 let fontPromise: Promise<string> | undefined;
 async function fontData() {
-  fontPromise ??= fetch(fontAsset.url).then(async r => {
+  fontPromise ??= fetch("/fonts/purchase-tax-amiri.ttf").then(async r => {
     if (!r.ok) throw new Error("The report font could not be loaded. Please retry.");
     const bytes = new Uint8Array(await r.arrayBuffer());
     let binary = ""; for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
