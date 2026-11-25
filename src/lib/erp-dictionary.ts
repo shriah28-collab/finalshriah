@@ -84,7 +84,7 @@ let _display = new Map<string, string>();
 const COMPLETE_FIRST = [
   "withdraw","expense","purchase","sale","salary","report","summary","delivery","wholesale","yesterday","today","employee","supplier",
   "closing","stock","profit","balance","invoice","payment","customer","cashier","settings","vault","activity","compare","cheapest","price","tax",
-  "month","week","received","given","cash","bank","opening","history","returns","orders","employees","products","documents","backup","low stock",
+  "month","week","received","given","cash","bank","opening","history","returns","orders","employees","products","documents","backup","daily","monthly","wallet","low","stock count","transactions","company","vat",
 ];
 
 /** Inline completion (like a browser address bar): "azz" → "Azzouz", "wi" → "withdraw". */
@@ -93,7 +93,7 @@ export function completeWord(prefix: string): string | null {
   const low = (prefix || "").toLowerCase();
   if (low.length < 2 || !/^[a-z][a-z0-9]*$/.test(low)) return null;
   for (const w of _prio) if (w.length > low.length && w.startsWith(low)) return _display.get(w) ?? w;
-  if (low.length >= 3) {
+  {
     let best: string | null = null;
     for (const w of _dictArr) if (w.length > low.length && w.startsWith(low) && /^[a-z]+$/.test(w) && (!best || w.length < best.length)) best = w;
     return best;

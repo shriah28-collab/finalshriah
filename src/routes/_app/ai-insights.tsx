@@ -834,7 +834,7 @@ function AiInsightsPage() {
             className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary hover:bg-primary/15"
           >
             <History className="h-3 w-3" />
-            AI Center
+            ShRiAh AI
           </button>
           <button
             onClick={() => setFiltersOpen((v) => !v)}

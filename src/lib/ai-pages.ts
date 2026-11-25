@@ -57,7 +57,7 @@ export const AI_PAGES: AiPage[] = [
   { id: "website-banners", label: "Website Banners", to: "/website-banners", keywords: "banner slider ads" },
   { id: "banner-ads", label: "Banner Ads", to: "/banner-ads", keywords: "ads popup banner" },
   { id: "rules", label: "Rules By Ahsan", to: "/rules-by-ahsan", keywords: "roles permissions access users rules" },
-  { id: "ai-center", label: "AI Center", to: "/ai-center", keywords: "ai recent memory guide credit train" },
+  { id: "ai-center", label: "ShRiAh AI", to: "/ai-center", keywords: "ai center shriah ai assistant recent memory guide credit train teach" },
   { id: "ask-ai", label: "Ask AI", to: "/ai-insights", keywords: "ai assistant" },
   { id: "settings", label: "Settings", to: "/settings", keywords: "preferences" },
   ...SETTINGS.map(([key, label, kw]): AiPage => ({ id: `settings-${key}`, label: `Settings › ${label}`, to: "/settings", search: { section: key }, keywords: `settings ${kw}` })),
