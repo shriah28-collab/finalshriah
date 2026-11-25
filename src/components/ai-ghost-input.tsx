@@ -57,6 +57,8 @@ export const GhostInput = forwardRef<HTMLInputElement, Props>(function GhostInpu
     setTimeout(park, 60); // after the browser places the caret where the finger tapped
     setTimeout(park, 200);
   }
+  // While a grey suggestion is showing, a tap anywhere in the box takes it (no cursor jump into the word).
+  const takeOnTap = (e: React.SyntheticEvent) => { if (ghost && focused) { e.preventDefault(); accept(); } };
 
   return (
     <div className="relative flex min-w-0 flex-1 items-center">
