@@ -280,7 +280,7 @@ function AppLayout() {
 
       <div
         className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-2 [-webkit-overflow-scrolling:touch]"
-        style={{ ["--row" as any]: `clamp(36px, calc((100dvh - 250px) / ${GROUPS.reduce((n, g) => n + (g.collapsible ? 1 + (wsOpen || g.items.some(isItemActive) ? g.items.length : 0) : g.items.length), 0) + 0.6}), 54px)` }}
+        style={{ ["--row" as any]: `clamp(32px, calc((100dvh - 275px) / ${GROUPS.reduce((n, g) => n + (g.collapsible ? 1 + (wsOpen || g.items.some(isItemActive) ? g.items.length : 0) : g.items.length), 0) + 0.6}), 54px)` }}
       >
         {GROUPS.map((group, gi) => {
           const open = !group.collapsible || wsOpen || group.items.some(isItemActive);
