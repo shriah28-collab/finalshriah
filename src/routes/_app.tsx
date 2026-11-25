@@ -221,7 +221,7 @@ function AppLayout() {
         search={item.search as any}
         onClick={() => setDrawerOpen(false)}
         className={cn(
-          "group flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors",
+          "group flex h-[var(--row,52px)] items-center gap-3 rounded-2xl px-3 transition-colors",
           active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted/60"
         )}
       >
@@ -276,7 +276,10 @@ function AppLayout() {
         </div>
       </div>
 
-      <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [-webkit-overflow-scrolling:touch]">
+      <div
+        className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-2 [-webkit-overflow-scrolling:touch]"
+        style={{ ["--row" as any]: `clamp(36px, calc((100dvh - 250px) / ${GROUPS.reduce((n, g) => n + (g.collapsible ? 1 + (wsOpen || g.items.some(isItemActive) ? g.items.length : 0) : g.items.length), 0) + 0.6}), 54px)` }}
+      >
         {GROUPS.map((group, gi) => {
           const open = !group.collapsible || wsOpen || group.items.some(isItemActive);
           return (
@@ -286,7 +289,7 @@ function AppLayout() {
                   type="button"
                   onClick={() => setWsOpen((v) => !v)}
                   aria-expanded={open}
-                  className="flex w-full items-center gap-2 rounded-2xl px-3 py-3.5 text-left text-[15px] font-semibold text-foreground hover:bg-muted/60"
+                  className="flex h-[var(--row,52px)] w-full items-center gap-2 rounded-2xl px-3 text-left text-[15px] font-semibold text-foreground hover:bg-muted/60"
                 >
                   <span className="min-w-0 flex-1 truncate">{group.title}</span>
                   <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-90")} />
