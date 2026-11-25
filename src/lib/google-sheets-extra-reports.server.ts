@@ -5,7 +5,7 @@ const theme = { ink: { red: .08, green: .16, blue: .22 }, paper: { red: 1, green
 const cell = (v: string | number) => ({ userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v } });
 const update = (sheetId: number, rowIndex: number, columnIndex: number, rows: (string | number)[][]) => ({ updateCells: { start: { sheetId, rowIndex, columnIndex }, rows: rows.map(r => ({ values: r.map(cell) })), fields: 'userEnteredValue' } });
 type Values = { values?: (string | number)[][] };
-type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; basicFilter?: Record<string, unknown>; conditionalFormats?: unknown[]; slicers?: { slicerId: number; spec?: { columnIndex?: number; title?: string } }[] };
+type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; basicFilter?: Record<string, unknown>; conditionalFormats?: unknown[]; slicers?: { slicerId: number; spec?: { columnIndex?: number; title?: string; dataRange?: { startRowIndex?: number; endRowIndex?: number; startColumnIndex?: number; endColumnIndex?: number } } }[] };
 const HEADER_ROW = 6; // zero-based; data starts on sheet row 8
 
 /**
@@ -81,10 +81,14 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
     let x = k * 212 + 6, anchor = 0; while (anchor < widths.length - 1 && x >= widths[anchor]!) { x -= widths[anchor]!; anchor++; }
     return { col, position: { overlayPosition: { anchorCell: { sheetId: sid, rowIndex: 3, columnIndex: anchor }, offsetXPixels: x, offsetYPixels: 8, widthPixels: 204, heightPixels: 80 } } };
   });
-  // First refresh every kept slicer to the new data range, only then add new ones (Google rejects slicers whose row ranges partly overlap).
-  for (const { col, position } of positions) {
-    const have = existing.find(x => reusable(x) && x.spec?.columnIndex === col);
-    if (have) requests.push({ updateSlicerSpec: { slicerId: have.slicerId, spec: { dataRange }, fields: 'dataRange' } }, { updateEmbeddedObjectPosition: { objectId: have.slicerId, newPosition: position, fields: 'anchorCell,offsetXPixels,offsetYPixels,widthPixels,heightPixels' } });
+  // Kept slicers must always share one identical data range (Google rejects partial overlaps). When the range changed, park every
+  // kept slicer on its own disjoint spare row at the bottom of the grid first, then move them all onto the new range one by one.
+  const kept = positions.map(p => ({ ...p, have: existing.find(x => reusable(x) && x.spec?.columnIndex === p.col) })).filter(p => p.have);
+  const same = kept.every(p => { const r = p.have!.spec?.dataRange; return r?.startRowIndex === dataRange.startRowIndex && r?.endRowIndex === dataRange.endRowIndex && (r?.startColumnIndex ?? 0) === 0 && r?.endColumnIndex === dataRange.endColumnIndex; });
+  if (!same) kept.forEach((p, i) => requests.push({ updateSlicerSpec: { slicerId: p.have!.slicerId, spec: { dataRange: { sheetId: sid, startRowIndex: Math.max(grid.rowCount, needed) - 2 - i, endRowIndex: Math.max(grid.rowCount, needed) - 1 - i, startColumnIndex: 0, endColumnIndex: userEnd } }, fields: 'dataRange' } }));
+  for (const p of kept) {
+    if (!same) requests.push({ updateSlicerSpec: { slicerId: p.have!.slicerId, spec: { dataRange }, fields: 'dataRange' } });
+    requests.push({ updateEmbeddedObjectPosition: { objectId: p.have!.slicerId, newPosition: p.position, fields: 'anchorCell,offsetXPixels,offsetYPixels,widthPixels,heightPixels' } });
   }
   for (const { col, position } of positions) {
     if (existing.some(x => reusable(x) && x.spec?.columnIndex === col)) continue;
