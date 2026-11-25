@@ -1,4 +1,4 @@
-import type { ReportRow } from './google-sheets-shop-report';
+import { SHOP_REPORT_COLS, type ReportRow } from './google-sheets-shop-report';
 
 /** Stable helper-row slots make retries and group deletion idempotent. */
 export function shopReportDelta(existing: (string | number)[][], rows: ReportRow[]) {
@@ -12,7 +12,7 @@ export function shopReportDelta(existing: (string | number)[][], rows: ReportRow
     const next = desired.get(key);
     if (!next || seen.has(key)) {
       free.push(i);
-      if (old.some(value => value !== '')) changes.set(i, Array<string>(15).fill(''));
+      if (old.some(value => value !== '')) changes.set(i, Array<string>(SHOP_REPORT_COLS + 3).fill(''));
     } else {
       seen.add(key);
       if (next.some((value, col) => String(value) !== String(old[col] ?? ''))) changes.set(i, next);

@@ -149,7 +149,10 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       const snapshot = await db.rpc('gs_shop_report_snapshot');
       if (snapshot.error) throw snapshot.error;
       const { writeShopDailyReport } = await import('./google-sheets-shop-report.server');
-      const result = await writeShopDailyReport(target.user_id, target.spreadsheet_id, snapshot.data as unknown as import('./google-sheets-shop-report').ShopReportSnapshot);
+      const shopSnap = snapshot.data as unknown as import('./google-sheets-shop-report').ShopReportSnapshot;
+      const shopMonth = (target as { month_filter?: string | null }).month_filter;
+      if (shopMonth) { shopSnap.entries = shopSnap.entries.filter(e => String(e.txn_date ?? '').startsWith(shopMonth)); shopSnap.deliveries = (shopSnap.deliveries ?? []).filter(d => String(d.entry_date ?? '').startsWith(shopMonth)); }
+      const result = await writeShopDailyReport(target.user_id, target.spreadsheet_id, shopSnap);
       const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: 'Shop Daily Report' });
       if (finished.error) throw finished.error;
       const wake = await db.rpc('gs_dispatch_shop_report');

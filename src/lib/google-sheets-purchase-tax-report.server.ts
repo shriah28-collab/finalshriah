@@ -14,7 +14,7 @@ export const CTRL_TITLE = 'Report Controls', CTRL_KEY = 'shriah_extra_purchase_t
 const CTRL_REF = `'${CTRL_TITLE}'!`;
 /** Settings live on the controls sheet: every reference into its A:G panel is prefixed with the sheet name. */
 const ctl = (f: string) => f.replace(/(\$[A-G]\$\d+)(:\$[A-G]\$\d+)?/g, m => CTRL_REF + m);
-type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; conditionalFormats?: unknown[] };
+type Sheet = { properties: { sheetId: number; title: string; hidden?: boolean; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; conditionalFormats?: unknown[] };
 export type PtMeta = { shops?: Record<string, string>[]; seller?: Record<string, string> } | null;
 
 const INK = { red: .08, green: .16, blue: .22 }, WHITE = { red: 1, green: 1, blue: 1 }, GREEN = { red: .84, green: .94, blue: .88 }, INPUT = { red: 1, green: .95, blue: .7 }, GREY = { red: .45, green: .5, blue: .55 };
@@ -57,7 +57,9 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
   };
   ctrl = await ensure(ctrl, CTRL_TITLE, CTRL_KEY);
   sheet = await ensure(sheet, REPORT_TITLE, REPORT_KEY);
-  const summ = await ensure(owned(SUMM_KEY), SUMM_TITLE, SUMM_KEY);
+  // The owner removed the summary / statement tabs: delete the ones this app owns (once; later syncs find nothing).
+  const obsolete = [SUMM_KEY, 'shriah_extra_purchase_tax_summary_v1', 'shriah_extra_purchase_tax_statement_v1'].map(k => owned(k)).filter((x): x is Sheet => !!x);
+  const summ = obsolete[0] ?? sheet;
   const ssid = summ.properties.sheetId;
   const csid = ctrl.properties.sheetId;
   const sid = sheet.properties.sheetId;
@@ -213,34 +215,16 @@ export async function writePurchaseTaxReport(user: string, id: string, spec: Ext
     R.rule(DR + 1, ROWS, 8, 40, `=OR(LEFT($I${DR + 2},1)="Σ",LEFT($I${DR + 2},1)="★")`, { backgroundColor: GREEN, textFormat: { bold: true } }),
     R.hide(0, 8), R.width(8, 40, 135), R.hide(40, 55),
   ];
-  // Summary sheet: KPI strip + the four summary tables; headers appear only when their table has data.
-  const summRequests: Record<string, unknown>[] = [
-    ...S.base(summ),
-    S.cells(0, 8, [[titleLine.replace('Purchase VAT Ledger', 'Purchase VAT Summary').replace('دفتر ضريبة المشتريات', 'ملخص ضريبة المشتريات')]]), S.cells(3, 8, [[periodLine]]),
-    S.cells(5, 8, [[ifData('$I$7', 'Transactions', 'عدد المعاملات'), ifData('$I$7', 'Before Tax', 'قبل الضريبة'), ifData('$I$7', 'Input VAT', 'ضريبة المدخلات'), ifData('$I$7', 'After Tax', 'بعد الضريبة'), ifData('$I$7', 'Recoverable VAT', 'القابلة للاسترداد'), ifData('$I$7', 'Non-recoverable VAT', 'غير القابلة للاسترداد'), ifData('$I$7', 'Paid', 'المدفوع'), ifData('$I$7', 'Outstanding', 'المستحق')]]),
-    S.cells(6, 8, [[finBlock]]),
-    S.cells(8, 8, [[ifData('I11', 'Supplier-wise Summary', 'ملخص الموردين')]]), S.cells(8, 15, [[ifData('P11', 'VAT Treatment Summary', 'ملخص المعاملة الضريبية')]]), S.cells(8, 21, [[ifData('V11', 'Payment Summary', 'ملخص المدفوعات')]]), S.cells(8, 27, [[ifData('AB11', 'Input VAT Reconciliation', 'تسوية ضريبة المدخلات')]]),
-    S.cells(9, 8, [[['Supplier', 'المورد', 'I11'], ['Invoices', 'الفواتير', 'I11'], ['Before Tax', 'قبل الضريبة', 'I11'], ['VAT', 'الضريبة', 'I11'], ['After Tax', 'بعد الضريبة', 'I11'], ['Due', 'المستحق', 'I11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    S.cells(9, 15, [[['VAT Treatment', 'المعاملة الضريبية', 'P11'], ['Invoices', 'الفواتير', 'P11'], ['Before Tax', 'قبل الضريبة', 'P11'], ['VAT', 'الضريبة', 'P11'], ['After Tax', 'بعد الضريبة', 'P11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    S.cells(9, 21, [[['Payment Status', 'حالة الدفع', 'V11'], ['Invoices', 'الفواتير', 'V11'], ['After Tax', 'بعد الضريبة', 'V11'], ['Paid', 'المدفوع', 'V11'], ['Due', 'المستحق', 'V11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    S.cells(9, 27, [[['Item', 'البند', 'AB11'], ['Amount', 'المبلغ', 'AB11']].map(([en, ar, c]) => ifData(c!, en!, ar!))]),
-    S.cells(10, 8, [[supplierBlock]]), S.cells(10, 15, [[treatBlock]]), S.cells(10, 21, [[payBlock]]), S.cells(10, 27, [[reconBlock]]),
-    S.cells(22, 8, [[footerLine]]),
-    ...lookups(S),
-    S.fmt(0, 1, 8, 40, { textFormat: { bold: true, fontSize: 14 } }, 'textFormat'), S.fmt(3, 4, 8, 40, { textFormat: { bold: true } }, 'textFormat'),
-    S.fmt(6, 7, 8, 16, { numberFormat: NUM }, 'numberFormat'), S.fmt(6, 7, 8, 9, { numberFormat: INT }, 'numberFormat'),
-    ...BLOCKS.flatMap(([a, b]) => [S.fmt(8, 9, a, b, { textFormat: { bold: true, fontSize: 11 } }, 'textFormat'), S.fmt(10, 22, a, b, { numberFormat: NUM }, 'numberFormat')]),
-    S.fmt(10, 22, 9, 10, { numberFormat: INT }, 'numberFormat'), S.fmt(10, 22, 16, 17, { numberFormat: INT }, 'numberFormat'), S.fmt(10, 22, 22, 23, { numberFormat: INT }, 'numberFormat'),
-    S.fmt(22, 23, 8, 20, { textFormat: { italic: true, foregroundColor: GREY } }, 'textFormat'),
-    S.rule(5, 6, 8, 16, '=I6<>""', { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } }),
-    S.rule(6, 7, 8, 16, '=I7<>""', { backgroundColor: GREEN, textFormat: { bold: true } }),
-    ...BLOCKS.map(([a, b]) => S.rule(9, 10, a, b, `=${colLetter(a)}10<>""`, { backgroundColor: INK, textFormat: { bold: true, foregroundColor: WHITE } })),
-    S.hide(0, 8), S.width(8, 40, 135), S.hide(40, 55),
+  const registerSheet = sheets.find(s => s.properties.title === spec.sheetTitle);
+  const cleanupRequests: Record<string, unknown>[] = [
+    ...obsolete.map(o => ({ deleteSheet: { sheetId: o.properties.sheetId } })),
+    // The report is a live formula over the register, so the register tab stays but is hidden.
+    ...(registerSheet && !registerSheet.properties.hidden ? [{ updateSheetProperties: { properties: { sheetId: registerSheet.properties.sheetId, hidden: true }, fields: 'hidden' } }] : []),
   ];
-  const requests = [...ctrlRequests, ...reportRequests, ...summRequests];
+  const requests = [...ctrlRequests, ...reportRequests, ...cleanupRequests];
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
   // readback: the first rows of every formula block must not be an error value
-  const chk = await sheetsCall(user, `${path}/values:batchGet?ranges=${encodeURIComponent(`'${SUMM_TITLE}'!I1:P7`)}&ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I9:N12`)}&valueRenderOption=UNFORMATTED_VALUE`);
+  const chk = await sheetsCall(user, `${path}/values:batchGet?ranges=${encodeURIComponent(`'${REPORT_TITLE}'!I9:N12`)}&valueRenderOption=UNFORMATTED_VALUE`);
   const bad = JSON.stringify(chk['valueRanges'] ?? []).match(/#(REF!|ERROR!|VALUE!|N\/A|DIV\/0!|NAME\?)/);
   if (bad) throw new SheetsError(`${REPORT_TITLE} formulas failed readback (${bad[0]}).`, 502);
 }

@@ -122,18 +122,12 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
     if (Math.abs(Number(totalValues[spec.totals[i]!] ?? 0) - exp) > 0.01) throw new SheetsError(`${spec.title} Grand Total does not match the ERP records.`, 502);
   });
   if (spec.key === 'purchase_tax') {
-    await writePurchaseTaxSummary(user, id, spec, rows.map(r => r.values));
     // The report builder is an add-on: a problem there is logged, it never fails the register sync.
     try { await (await import('./google-sheets-purchase-tax-report.server')).writePurchaseTaxReport(user, id, spec, rows.map(r => r.values), ptMeta ?? null); } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error('Purchase Tax Report sheet failed', msg);
       // Leave a visible note on the owned report sheet so a problem is never silent.
       try { await sheetsCall(user, `/v4/spreadsheets/${id}/values:batchUpdate`, { valueInputOption: 'RAW', data: [{ range: "'Report Controls'!A2", values: [[`Report builder sync problem: ${msg.slice(0, 500)}`]] }] }); } catch { /* sheet may not exist yet */ }
-    }
-    try { await (await import('./google-sheets-purchase-tax-statement.server')).writePurchaseTaxStatement(user, id, spec, rows.map(r => r.values), ptMeta ?? null); } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error('Purchase VAT Statement sheet failed', msg);
-      try { await sheetsCall(user, `/v4/spreadsheets/${id}/values:batchUpdate`, { valueInputOption: 'RAW', data: [{ range: "'Purchase VAT Statement'!A6", values: [[`Statement sync problem: ${msg.slice(0, 400)}`]] }] }); } catch { /* sheet may not exist yet */ }
     }
   }
   return { verified: true, report: spec.key, records: shown, sheetId: sid };

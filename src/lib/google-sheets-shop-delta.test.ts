@@ -11,10 +11,10 @@ describe('incremental Shop report delivery', () => {
     const plan = shopReportDelta(old, changed);
     expect(plan.changes).toHaveLength(1); expect(plan.changes[0]?.row).toBe(1); expect(plan.changes[0]?.values[5]).toBe(30);
   });
-  it('clears a removed group without deleting unrelated rows', () => { expect(shopReportDelta(old, []).changes).toEqual([{ row: 1, values: Array<string>(15).fill('') }]); });
+  it('clears a removed group without deleting unrelated rows', () => { expect(shopReportDelta(old, []).changes).toEqual([{ row: 1, values: Array<string>(SHOP_REPORT_HEADERS.length + 3).fill('') }]); });
   it('reuses deleted group slots and removes duplicate keys', () => {
     const plan = shopReportDelta([...old, old[1] ?? []], rows);
-    expect(plan.changes).toEqual([{ row: 2, values: Array<string>(15).fill('') }]);
+    expect(plan.changes).toEqual([{ row: 2, values: Array<string>(SHOP_REPORT_HEADERS.length + 3).fill('') }]);
     const replacement = groupShopReport({ ...snapshot, entries: [{ id: 'e', shop_id: 's', cashier_id: 'c', txn_date: '2026-11-22', entry_type: 'sale', cash_sale: 10 }] });
     expect(shopReportDelta(old, replacement).changes).toHaveLength(1);
     expect(shopReportDelta(old, replacement).changes[0]?.row).toBe(1);
