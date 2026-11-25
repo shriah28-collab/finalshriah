@@ -133,7 +133,7 @@ export function correctToken(tok: string): string {
   for (const w of _dictArr) {
     if (Math.abs(w.length - low.length) > 2) continue;
     const d = lev(low, w);
-    if (d <= 1 || (low.length >= 5 && d === 2)) {
+    if (d <= 1 || (low.length >= 7 && d === 2)) {
       if (!best || d < best.d || (d === best.d && w.length > best.word.length)) {
         best = { word: w, d };
       }
