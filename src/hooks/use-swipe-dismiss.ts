@@ -75,7 +75,6 @@ export function useSwipeDismiss(opts: SwipeDismissOptions = {}) {
     let mode: "idle" | "pending" | "drag" | "ignore" = "idle";
 
     const onInput = (e: Event) => {
-      if (!e.isTrusted) return;
       const t = e.target as HTMLElement | null;
       if (t && t.closest && t.closest(NO_DIRTY)) return;
       DIRTY.set(el, true);
