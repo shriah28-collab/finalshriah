@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, CircleAlert, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown, Receipt, Wallet, CalendarCheck, CalendarRange, Building2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown, Receipt, Wallet, CalendarCheck, CalendarRange, Building2, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -172,6 +172,7 @@ export function GoogleSheetsSettings() {
         ['employee_statements', <Users key="d" className="h-4 w-4" />, 'Money given to and received from every employee.'],
         ['my_wallet', <Wallet key="e" className="h-4 w-4" />, 'Employee wallet deposits and expenses by category.'],
         ['company_txn', <Building2 key="f" className="h-4 w-4" />, 'Company income and expense transactions.'],
+        ['shop_delivery', <Truck key="g" className="h-4 w-4" />, 'Deliveries per delivery man: date, shop, count and amount.'],
       ] as [ExtraKey, ReactNode, string][]).map(([key, icon, text]) => {
         const spec = EXTRA_REPORTS.find(r => r.key === key)!;
         const on = (target?.extra_reports ?? []).includes(key);

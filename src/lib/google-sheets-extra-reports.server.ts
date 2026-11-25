@@ -5,7 +5,7 @@ const theme = { ink: { red: .08, green: .16, blue: .22 }, paper: { red: 1, green
 const cell = (v: string | number) => ({ userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v } });
 const update = (sheetId: number, rowIndex: number, columnIndex: number, rows: (string | number)[][]) => ({ updateCells: { start: { sheetId, rowIndex, columnIndex }, rows: rows.map(r => ({ values: r.map(cell) })), fields: 'userEnteredValue' } });
 type Values = { values?: (string | number)[][] };
-type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; basicFilter?: Record<string, unknown>; conditionalFormats?: unknown[] };
+type Sheet = { properties: { sheetId: number; title: string; gridProperties: { rowCount: number; columnCount: number } }; developerMetadata?: { metadataKey: string; metadataValue: string }[]; basicFilter?: Record<string, unknown>; conditionalFormats?: unknown[]; slicers?: { slicerId: number; spec?: { columnIndex?: number } }[] };
 const HEADER_ROW = 6; // zero-based; data starts on sheet row 8
 
 /**
@@ -16,7 +16,7 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   const rows = extraRows(spec, raw), shown = rows.length, n = spec.headers.length, idCol = n + 1; // one blank spacer column, then hidden ERP ids
   const first = HEADER_ROW + 1, lastData = HEADER_ROW + shown, totalRow = HEADER_ROW + 1 + Math.max(shown, 1); // zero-based; one spare row when empty so SUBTOTAL never references itself
   const path = `/v4/spreadsheets/${id}`, q = `'${spec.sheetTitle}'`, needed = totalRow + 12, cols = idCol + 1;
-  const meta = await sheetsCall(user, `${path}?fields=sheets(properties,developerMetadata,basicFilter,conditionalFormats)`);
+  const meta = await sheetsCall(user, `${path}?fields=sheets(properties,developerMetadata,basicFilter,conditionalFormats,slicers)`);
   const sheets = (meta['sheets'] ?? []) as Sheet[];
   let sheet = sheets.find(s => s.developerMetadata?.some(m => m.metadataKey === spec.metadataKey && m.metadataValue === user));
   if (!sheet) {
@@ -49,6 +49,8 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   for (const [a, b] of [[0, 2], [HEADER_ROW, HEADER_ROW + 1]]) requests.push({ repeatCell: { range: range(a, b), cell: { userEnteredFormat: { backgroundColor: theme.ink, textFormat: { bold: true, foregroundColor: theme.paper } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.bold,userEnteredFormat.textFormat.foregroundColor' } });
   requests.push({ repeatCell: { range: range(totalRow, totalRow + 1), cell: { userEnteredFormat: { backgroundColor: theme.total, textFormat: { bold: true } } }, fields: 'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.bold' } });
   for (const c of spec.money) requests.push({ repeatCell: { range: range(first, totalRow + 1, c, c + 1), cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '"SAR "#,##0.00;[Red]-"SAR "#,##0.00' }, horizontalAlignment: 'RIGHT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
+  for (const c of spec.counts ?? []) requests.push({ repeatCell: { range: range(first, totalRow + 1, c, c + 1), cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '#,##0;[Red]-#,##0' }, horizontalAlignment: 'RIGHT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
+  for (const c of spec.dates ?? []) requests.push({ repeatCell: { range: range(first, totalRow, c, c + 1), cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' }, horizontalAlignment: 'LEFT' } }, fields: 'userEnteredFormat.numberFormat,userEnteredFormat.horizontalAlignment' } });
   const border = { style: 'SOLID', color: theme.border };
   requests.push({ updateBorders: { range: range(HEADER_ROW, totalRow + 1), top: border, bottom: border, left: border, right: border, innerHorizontal: border, innerVertical: border } });
   requests.push({ updateSheetProperties: { properties: { sheetId: sid, gridProperties: { frozenRowCount: HEADER_ROW + 1, hideGridlines: true } }, fields: 'gridProperties.frozenRowCount,gridProperties.hideGridlines' } });
@@ -59,6 +61,17 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
   requests.push({ addConditionalFormatRule: { index: 0, rule: { ranges: [range(first, Math.max(lastData + 1, first))], booleanRule: { condition: { type: 'CUSTOM_FORMULA', values: [{ userEnteredValue: '=ISEVEN(ROW())' }] }, format: { backgroundColor: theme.stripe } } } } });
   // A fresh basic filter (no criteria) over the header + data keeps native filtering and removes stale criteria.
   requests.push({ setBasicFilter: { filter: { range: range(HEADER_ROW, Math.max(lastData + 1, first + 1)) } } });
+  // Slicer filter buttons above the table (selections are kept; only the data range is refreshed).
+  const widths = spec.widths.map((base, i) => Math.max(base, spec.headers[i]!.length * 9 + 44));
+  const dataRange = { sheetId: sid, startRowIndex: HEADER_ROW, endRowIndex: totalRow, startColumnIndex: 0, endColumnIndex: n };
+  const existing = sheet.slicers ?? [];
+  for (const old of existing) if (!spec.slicers.includes(old.spec?.columnIndex ?? -1)) requests.push({ deleteEmbeddedObject: { objectId: old.slicerId } });
+  for (const [k, col] of spec.slicers.entries()) {
+    const have = existing.find(x => x.spec?.columnIndex === col);
+    if (have) { requests.push({ updateSlicerSpec: { slicerId: have.slicerId, spec: { dataRange }, fields: 'dataRange' } }); continue; }
+    let x = k * 172 + 6, anchor = 0; while (anchor < widths.length - 1 && x >= widths[anchor]!) { x -= widths[anchor]!; anchor++; }
+    requests.push({ addSlicer: { slicer: { spec: { dataRange, columnIndex: col, title: spec.headers[col], applyToPivotTables: false }, position: { overlayPosition: { anchorCell: { sheetId: sid, rowIndex: 3, columnIndex: anchor }, offsetXPixels: x, offsetYPixels: 8, widthPixels: 164, heightPixels: 80 } } } } });
+  }
   await sheetsCall(user, `${path}:batchUpdate`, { requests });
 
   // Readback gate: ids, order and values must equal the ERP snapshot; totals must equal the ERP sums; no formula errors.
@@ -71,13 +84,19 @@ export async function writeExtraReport(user: string, id: string, spec: ExtraSpec
     if (ids[i] !== r.id) throw new SheetsError(`${spec.title} Google readback order/IDs differ from the ERP snapshot.`, 502);
     for (const [c, v] of r.values.entries()) {
       const g = got[c] ?? '';
-      const same = spec.money.includes(c) ? Math.abs(Number(g || 0) - Number(v)) < 0.005 : String(g) === String(v);
+      const numeric = spec.money.includes(c) || (spec.counts ?? []).includes(c) || ((spec.dates ?? []).includes(c) && v !== '');
+      const same = numeric ? Math.abs(Number(g || 0) - Number(v)) < 0.005 : String(g) === String(v);
       if (!same) throw new SheetsError(`${spec.title} Google readback differs from the ERP snapshot (row ${i + 1}, ${spec.headers[c]}).`, 502);
     }
   }
   if (shown && ids.filter(Boolean).length !== shown) throw new SheetsError(`${spec.title} Google readback row count differs from the ERP snapshot.`, 502);
   const totalValues = visible[totalRow - first] ?? [];
-  expectedTotals(spec, rows).forEach((exp, i) => {
+  // SUBTOTAL ignores rows hidden by the user's header filters / slicers, so compare against the visible rows only.
+  const gridMeta = await sheetsCall(user, `${path}?ranges=${q}!A${first + 1}:A${totalRow + 1}&includeGridData=true&fields=sheets(data(startRow,rowMetadata.hiddenByFilter))`);
+  const blocks = (gridMeta['sheets'] as { data?: { startRow?: number; rowMetadata?: { hiddenByFilter?: boolean }[] }[] }[] | undefined)?.[0]?.data ?? [];
+  const hidden = new Set<number>();
+  for (const block of blocks) for (const [i, row] of (block.rowMetadata ?? []).entries()) if (row.hiddenByFilter) hidden.add((block.startRow ?? first) + i);
+  expectedTotals(spec, rows.filter((_, i) => !hidden.has(first + i))).forEach((exp, i) => {
     if (Math.abs(Number(totalValues[spec.totals[i]!] ?? 0) - exp) > 0.01) throw new SheetsError(`${spec.title} Grand Total does not match the ERP records.`, 502);
   });
   return { verified: true, report: spec.key, records: shown, sheetId: sid };

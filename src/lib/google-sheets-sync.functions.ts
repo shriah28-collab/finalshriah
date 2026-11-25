@@ -181,7 +181,7 @@ export const enableStockInventorySync = createServerFn({ method: 'POST' }).middl
   return { ok: true };
 });
 
-const extraKeys = z.enum(['purchase_tax', 'daily_closing', 'monthly_summary', 'employee_statements', 'my_wallet', 'company_txn']);
+const extraKeys = z.enum(['purchase_tax', 'daily_closing', 'monthly_summary', 'employee_statements', 'my_wallet', 'company_txn', 'shop_delivery']);
 /** Turns one additional report worksheet on or off. Turning off only stops updates; the Google worksheet and ERP records are kept. */
 export const setExtraReportSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ key: extraKeys, enabled: z.boolean() }).strict().parse(input)).handler(async ({ context, data }) => {
   await requireAdmin(context.supabase, context.userId);
