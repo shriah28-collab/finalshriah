@@ -202,3 +202,14 @@ export const setExtraReportSync = createServerFn({ method: 'POST' }).middleware(
   }
   return { ok: true };
 });
+
+/** Stops updates for Customer Statements or Stock Inventory. Tabs and ERP records are never deleted. */
+export const setLegacyReportSync = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ which: z.enum(['wholesale', 'stock']), enabled: z.literal(false) }).strict().parse(input)).handler(async ({ context, data }) => {
+  await requireAdmin(context.supabase, context.userId);
+  const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+  const patch = data.which === 'wholesale' ? { wholesale_summary_enabled: false } : { stock_inventory_enabled: false };
+  const changed = await admin.from('gs_sync_targets').update(patch).eq('user_id', context.userId).or(`lease_until.is.null,lease_until.lt.${new Date().toISOString()}`).select('user_id');
+  if (changed.error) throw changed.error;
+  if (!changed.data.length) throw new Error('A synchronization batch is running. Try again shortly.');
+  return { ok: true };
+});
