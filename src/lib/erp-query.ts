@@ -1,7 +1,6 @@
 // Magic Search ERP query engine. Detects metric, scopes (shop / cashier /
 // employee / party), and report mode. Pure functions only.
 
-import { SHOP_ORDER } from "./shop-order";
 import { bnToEn } from "./bn-normalize";
 
 export type ErpMetric =
@@ -93,8 +92,8 @@ export function parseErpIntent(input: string, entities: ErpEntities = {}): ErpIn
 
   // Shop scope
   let scope: ErpScope = "all";
-  // Shops come from the database; the built-in list is only a fallback.
-  const shopPool = entities.shops?.length ? entities.shops : SHOP_ORDER;
+  // Shops come ONLY from the database (Shop Management) — no built-in names.
+  const shopPool = entities.shops ?? [];
   for (const name of [...shopPool, "Warehouse"]) {
     const re = new RegExp(`\\b${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
     const m = low.match(re);

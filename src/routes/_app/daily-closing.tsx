@@ -50,7 +50,9 @@ type CardKey =
   | "expense" | "employee" | "received" | "given"
   | "expected" | "actual" | "difference" | "distribution";
 
-const DIST_TARGETS = ["Azzouz", "Nujum", "Aklas", "Khaled", "Warehouse"] as const;
+// Distribution targets = the shops defined in Shop Management (never a hard-coded list) + the
+// non-shop "Warehouse" bucket for wholesale purchases.
+const WAREHOUSE_TARGET = "Warehouse";
 type DistRow = { name: string; amount: number };
 
 function fmt(n: number) {
@@ -71,9 +73,7 @@ function DailyClosingPage() {
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<any | null>(null);
   const [cardDetail, setCardDetail] = useState<CardKey | null>(null);
-  const [distribution, setDistribution] = useState<DistRow[]>(
-    DIST_TARGETS.map((n) => ({ name: n, amount: 0 })),
-  );
+  const [distribution, setDistribution] = useState<DistRow[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
   const { user } = useAuth();
 
@@ -140,8 +140,16 @@ function DailyClosingPage() {
 
   const { data: shopList = [] } = useQuery<any[]>({
     queryKey: ["shops_for_closing"],
-    queryFn: async () => (await supabase.from("shops").select("id,name").eq("is_deleted", false)).data ?? [],
+    queryFn: async () => (await supabase.from("shops").select("id,name,status").eq("is_deleted", false)).data ?? [],
   });
+  // Active shops from Shop Management (archived shops can't receive new distribution) + Warehouse.
+  const distTargets = useMemo<string[]>(
+    () => [
+      ...sortShops((shopList as any[]).filter((s) => s.status !== "archived")).map((s: any) => String(s.name)),
+      WAREHOUSE_TARGET,
+    ],
+    [shopList],
+  );
   const shopName = (id: string | null | undefined) =>
     (shopList.find((s) => s.id === id) as any)?.name ?? "—";
 
@@ -186,11 +194,11 @@ function DailyClosingPage() {
       const name = shopName(e.shop_id) ?? "—";
       byShop.set(name, (byShop.get(name) || 0) + Number(e.purchase_amount || 0));
     }
-    return DIST_TARGETS.map((n) => ({
+    return distTargets.map((n) => ({
       name: n,
       amount: Math.floor(byShop.get(n) || 0),
     }));
-  }, [tomorrowPurchases, shopList]);
+  }, [tomorrowPurchases, shopList, distTargets]);
 
   // hydrate form from existing / suggested opening
   useEffect(() => {
@@ -210,12 +218,16 @@ function DailyClosingPage() {
       setDistLocked(true);
       setNotes(existingClosing.notes ?? "");
       const saved = Array.isArray(existingClosing.distribution) ? existingClosing.distribution : [];
-      setDistribution(
-        DIST_TARGETS.map((n) => {
-          const row = saved.find((r: any) => (r?.name ?? "").toLowerCase() === n.toLowerCase());
-          return { name: n, amount: Number(row?.amount) || 0 };
-        }),
-      );
+      const rows = distTargets.map((n) => {
+        const row = saved.find((r: any) => (r?.name ?? "").toLowerCase() === n.toLowerCase());
+        return { name: n, amount: Number(row?.amount) || 0 };
+      });
+      // Keep any saved amount for a name that is no longer a target (e.g. a since-archived shop) so totals stay faithful.
+      for (const r of saved as any[]) {
+        const nm = String(r?.name ?? "");
+        if (nm && Number(r?.amount) > 0 && !rows.some((x) => x.name.toLowerCase() === nm.toLowerCase())) rows.push({ name: nm, amount: Number(r.amount) });
+      }
+      setDistribution(rows);
     } else {
       setHolders([{ id: newHolderId(), name: "Main Drawer", amount: 0 }]);
       setOpeningOverride("");
@@ -224,7 +236,7 @@ function DailyClosingPage() {
       setNotes("");
       setDistribution(autoDistribution);
     }
-  }, [existingClosing?.id, prevClosing?.id, autoDistribution]);
+  }, [existingClosing?.id, prevClosing?.id, autoDistribution, distTargets]);
 
   // ---- derived ----
   const suggestedOpening = Number(prevClosing?.counted_cash ?? 0);

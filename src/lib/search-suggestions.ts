@@ -32,7 +32,7 @@ const WHY_PHRASES = [
   "Weekly summary",
 ];
 
-const SHOP_PHRASES = ["azzouz", "nujum", "aklas", "khaled", "warehouse"];
+// Shop names come from Shop Management (passed into buildSuggestionPool) — never hard-coded.
 const CASHIER_PHRASES = ["anwer", "imran", "sajib", "saiful"];
 
 // Cartesian templates used as the static suggestion bank.
@@ -42,14 +42,6 @@ const BASE_TEMPLATES: string[] = (() => {
     for (const ty of TYPE_PHRASES) {
       out.push(`${t} ${ty}`);
       out.push(`${ty} ${t}`);
-    }
-  }
-  for (const sh of SHOP_PHRASES) {
-    for (const ty of TYPE_PHRASES) out.push(`${sh} ${ty}`);
-    for (const t of TIME_PHRASES) {
-      out.push(`${t} ${sh} cash sale`);
-      out.push(`${t} ${sh} purchase`);
-      out.push(`${t} ${sh} expense`);
     }
   }
   for (const c of CASHIER_PHRASES) {
@@ -74,8 +66,18 @@ const PARTY_SUFFIXES = [
   "due", "purchase", "cash buy", "credit buy", "monthly purchase", "payment", "this month",
 ];
 
-export function buildSuggestionPool(parties: string[], cashiers: string[] = [], employees: string[] = []): string[] {
+export function buildSuggestionPool(parties: string[], cashiers: string[] = [], employees: string[] = [], shops: string[] = []): string[] {
   const pool: string[] = [...BASE_TEMPLATES];
+  for (const raw of [...shops, "warehouse"]) {
+    const sh = raw.trim().toLowerCase();
+    if (!sh) continue;
+    for (const ty of TYPE_PHRASES) pool.push(`${sh} ${ty}`);
+    for (const t of TIME_PHRASES) {
+      pool.push(`${t} ${sh} cash sale`);
+      pool.push(`${t} ${sh} purchase`);
+      pool.push(`${t} ${sh} expense`);
+    }
+  }
   for (const p of parties) {
     const name = p.trim();
     if (!name) continue;

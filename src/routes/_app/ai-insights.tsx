@@ -203,19 +203,18 @@ function AiInsightsPage() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [bubbles, loading]);
 
-  const pool = useMemo(
-    () => buildSuggestionPool(parties, cashiers, employees),
-    [parties, cashiers, employees],
-  );
-
   // Debounced suggestions — rank against the NORMALIZED input so typos still surface results
   const [shopRefs, setShopRefs] = useState<Array<{ id: string; name: string }>>([]);
+  const pool = useMemo(
+    () => buildSuggestionPool(parties, cashiers, employees, shopRefs.map((s) => s.name)),
+    [parties, cashiers, employees, shopRefs],
+  );
   const [aiNotes, setAiNotes] = useState<Array<{ id: string; note: string }>>([]);
   const [byMap, setByMap] = useState<Record<string, "free" | "claude">>({});
   useEffect(() => {
     (async () => {
       const [sh, nt] = await Promise.all([
-        supabase.from("shops").select("id,name"),
+        supabase.from("shops").select("id,name").eq("is_deleted", false),
         (supabase as any).from("ai_memory").select("id,note").order("created_at"),
       ]);
       setShopRefs((sh.data ?? []) as any);
