@@ -70,10 +70,11 @@ const SheetContent = React.forwardRef<
 >(({ side = "right", className, children, ...props }, ref) => {
   // Pull-down-to-close on phones for bottom / right panels (left = navigation drawer, top = banners).
   const swipeRef = useSwipeDismiss({ disabled: side === "left" || side === "top" });
+  const merged = React.useMemo(() => mergeRefs(ref, swipeRef), [ref, swipeRef]);
   return (
   <SheetPortal>
     <SheetOverlay />
-    <SheetPrimitive.Content ref={mergeRefs(ref, swipeRef)} className={cn(sheetVariants({ side }), className)} {...props}>
+    <SheetPrimitive.Content ref={merged} className={cn(sheetVariants({ side }), className)} {...props}>
       <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>

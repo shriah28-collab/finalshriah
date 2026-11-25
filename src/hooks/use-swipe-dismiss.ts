@@ -39,6 +39,9 @@ function scrolledAncestor(from: HTMLElement | null, root: HTMLElement) {
   return false;
 }
 
+// Dirty flag survives ref re-attachments (React may call a callback ref again on re-render).
+const DIRTY = new WeakMap<HTMLElement, boolean>();
+
 export type SwipeDismissOptions = {
   /** Called to actually close. Defaults to dispatching Escape (Radix dialogs/sheets). */
   onClose?: () => void;
@@ -68,7 +71,6 @@ export function useSwipeDismiss(opts: SwipeDismissOptions = {}) {
     cleanup.current = null;
     if (!el) return;
 
-    let dirty = false;
     let sy = 0, sx = 0, st = 0, dy = 0;
     let mode: "idle" | "pending" | "drag" | "ignore" = "idle";
 
@@ -76,7 +78,7 @@ export function useSwipeDismiss(opts: SwipeDismissOptions = {}) {
       if (!e.isTrusted) return;
       const t = e.target as HTMLElement | null;
       if (t && t.closest && t.closest(NO_DIRTY)) return;
-      dirty = true;
+      DIRTY.set(el, true);
     };
     const setY = (v: number, anim: boolean) => {
       el.style.transition = anim ? "transform 180ms ease-out, opacity 180ms ease-out" : "none";
@@ -141,7 +143,7 @@ export function useSwipeDismiss(opts: SwipeDismissOptions = {}) {
       const dt = Math.max(1, performance.now() - st);
       const fast = dy > 50 && dy / dt > CLOSE_VELOCITY;
       if (dy < CLOSE_DIST && !fast) { reset(); return; }
-      if (dirty && optsRef.current.confirmDirty !== false && confirmRef.current) {
+      if (DIRTY.get(el) && optsRef.current.confirmDirty !== false && confirmRef.current) {
         reset();
         const ok = await confirmRef.current({
           title: "Close without saving?",
