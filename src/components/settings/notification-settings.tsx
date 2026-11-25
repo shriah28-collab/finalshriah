@@ -7,6 +7,7 @@ import { useOrderNotifications } from '@/hooks/use-order-notifications';
 import { showActionError } from '@/lib/permission-warning';
 import { PreferenceSwitch } from './preference-controls';
 import { toast } from 'sonner';
+import { PushEntrySettings } from './push-entry-settings';
 
 export function NotificationSettings() {
   const preferences = useGlobalPreferences();
@@ -15,6 +16,7 @@ export function NotificationSettings() {
   const change = async (field: 'enabled' | 'push' | 'transaction', value: boolean) => { setBusy(true); try { await preferences.updateUser({ ...preferences.user, notifications: { ...preferences.user.notifications, [field]: value } }); toast.success('Notification preference saved'); } catch (error) { showActionError(error); } finally { setBusy(false); } };
   return <div className="space-y-6"><div><PreferenceSwitch label="Enable notifications" checked={preferences.user.notifications.enabled} onChange={value => change('enabled', value)} disabled={busy} /><PreferenceSwitch label="Transaction alerts" checked={preferences.user.notifications.transaction} onChange={value => change('transaction', value)} disabled={busy} /></div>
     <div className="flex flex-wrap items-center gap-3"><Badge variant="secondary">Browser: {orders.permission}</Badge></div>
+    <PushEntrySettings />
     <div className="border-t border-border pt-5"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Order notifications <Badge variant="secondary">{orders.unread} unread</Badge></h3><div className="flex gap-1"><Button variant="ghost" size="icon" title="Mark all as read" aria-label="Mark all as read" onClick={orders.markAllRead}><CheckCheck className="h-4 w-4" /></Button><Button variant="ghost" size="icon" title="Clear device notification history" aria-label="Clear device notification history" onClick={orders.clear}><Trash2 className="h-4 w-4" /></Button></div></div>
       <div className="divide-y divide-border">{orders.notifications.slice(0, 25).map(notification => <div key={notification.id} className="flex justify-between gap-3 py-3"><div><p className="text-sm font-medium">Order #{notification.orderNumber} · {notification.customer}</p><p className="text-xs text-muted-foreground">Transaction · {notification.read ? 'Read' : 'Unread'}</p></div><Button size="sm" variant="ghost" disabled={notification.read} onClick={() => orders.markRead(notification.id)}>Mark read</Button></div>)}</div>{!orders.notifications.length && <p className="py-4 text-sm text-muted-foreground">No order notifications on this device.</p>}
     </div>
