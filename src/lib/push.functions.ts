@@ -116,3 +116,28 @@ export const sendTestPush = createServerFn({ method: 'POST' }).middleware([requi
   const { deliver } = await import('./push.server');
   return deliver(db, [context.userId], { title: 'ShRiAh ERP · Test', body: 'Push notifications are working.', url: '/', tag: 'erp-test' });
 });
+
+/** The Android app reports its Firebase token here (one phone token belongs to one signed-in user at a time). */
+export const registerNativeToken = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => z.object({ token: z.string().min(20).max(400), platform: z.string().max(20).optional(), userAgent: z.string().max(300).optional() }).parse(d)).handler(async ({ context, data }) => {
+  const db = await serviceDb();
+  const del = await db.from('notification_tokens').delete().eq('token', data.token);
+  if (del.error) throw del.error;
+  const roles = await db.from('user_roles').select('role').eq('user_id', context.userId);
+  const role = (roles.data ?? []).some(r => r.role === 'super_admin' || r.role === 'admin') ? 'admin' : ((roles.data ?? [])[0]?.role as string | undefined) ?? 'staff';
+  const ins = await db.from('notification_tokens').insert({ user_id: context.userId, token: data.token, role, platform: data.platform ?? 'android', user_agent: data.userAgent ?? null });
+  if (ins.error) throw ins.error;
+  return { ok: true };
+});
+
+export const removeNativeToken = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => z.object({ token: z.string().max(400) }).parse(d)).handler(async ({ context, data }) => {
+  const db = await serviceDb();
+  await db.from('notification_tokens').delete().eq('user_id', context.userId).eq('token', data.token);
+  return { ok: true };
+});
+
+export const nativePushStatus = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async () => {
+  const { readFirebaseAccount } = await import('./fcm.server');
+  const db = await serviceDb();
+  const c = await db.from('notification_tokens').select('id', { count: 'exact', head: true });
+  return { configured: !!readFirebaseAccount(), phones: c.count ?? 0 };
+});

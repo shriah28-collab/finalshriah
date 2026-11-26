@@ -1,0 +1,54 @@
+import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
+import { useServerFn } from "@tanstack/react-start";
+import { useAuth } from "@/hooks/use-auth";
+import { registerNativeToken } from "@/lib/push.functions";
+
+/**
+ * Android app only: asks for notification permission, gets this phone's Firebase token and gives it to the server.
+ * Nothing happens in a normal browser. While the app is open the alert is shown as a normal system notification.
+ */
+export function NativePushRegistrar() {
+  const { user } = useAuth();
+  const register = useServerFn(registerNativeToken);
+
+  useEffect(() => {
+    if (!user?.id || !Capacitor.isNativePlatform()) return;
+    let cancelled = false;
+    const handles: Array<{ remove: () => Promise<void> }> = [];
+    (async () => {
+      try {
+        const { PushNotifications } = await import("@capacitor/push-notifications");
+        const { LocalNotifications } = await import("@capacitor/local-notifications");
+        await PushNotifications.createChannel({ id: "erp-alerts", name: "ShRiAh alerts", importance: 5, visibility: 1, vibration: true }).catch(() => {});
+        let perm = await PushNotifications.checkPermissions();
+        if (perm.receive === "prompt" || perm.receive === "prompt-with-rationale") perm = await PushNotifications.requestPermissions();
+        if (perm.receive !== "granted" || cancelled) return;
+        handles.push(await PushNotifications.addListener("registration", t => {
+          void register({ data: { token: t.value, platform: "android", userAgent: navigator.userAgent.slice(0, 280) } }).catch(() => {});
+        }));
+        handles.push(await PushNotifications.addListener("registrationError", e => console.warn("[NativePush] registration error", e)));
+        // App is open: Android does not show a banner by itself, so show one.
+        handles.push(await PushNotifications.addListener("pushNotificationReceived", async n => {
+          try {
+            await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2_000_000_000), title: n.title ?? "ShRiAh ERP", body: n.body ?? "", channelId: "erp-alerts", extra: n.data }] });
+          } catch { /* ignore */ }
+        }));
+        handles.push(await PushNotifications.addListener("pushNotificationActionPerformed", a => {
+          const url = (a.notification.data as { url?: string } | undefined)?.url;
+          if (url && url.startsWith("/")) window.location.assign(url);
+        }));
+        handles.push(await LocalNotifications.addListener("localNotificationActionPerformed", a => {
+          const url = (a.notification.extra as { url?: string } | undefined)?.url;
+          if (url && url.startsWith("/")) window.location.assign(url);
+        }));
+        await PushNotifications.register();
+      } catch (e) {
+        console.warn("[NativePush] setup failed", e);
+      }
+    })();
+    return () => { cancelled = true; handles.forEach(h => { void h.remove().catch(() => {}); }); };
+  }, [user?.id, register]);
+
+  return null;
+}

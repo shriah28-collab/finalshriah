@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateVapidKeys, sendWebPush, type VapidKeys } from './web-push.server';
+import { sendFcm } from './fcm.server';
 
 export type LooseDb = SupabaseClient;
 export const VAPID_SUBJECT = 'mailto:sh.ri.ah28@gmail.com';
@@ -24,19 +25,36 @@ export async function adminUserIds(db: LooseDb): Promise<string[]> {
 
 export type PushMessage = { title: string; body: string; url?: string; tag?: string };
 
-/** Sends to every device of the given users. Dead subscriptions (404/410) are removed. */
+/** Sends to every device of the given users: the Android app (Firebase) and any browser. Dead devices are removed. */
 export async function deliver(db: LooseDb, userIds: string[], message: PushMessage): Promise<{ sent: number; failed: number }> {
   if (!userIds.length) return { sent: 0, failed: 0 };
+  let sent = 0; let failed = 0;
+  const tag = message.tag ?? `erp-${Date.now()}`;
+
+  // 1) The Android app
+  const tokens = await db.from('notification_tokens').select('id,token').in('user_id', userIds);
+  const deadTokens: string[] = [];
+  if (!tokens.error) {
+    await Promise.all((tokens.data ?? []).map(async t => {
+      const r = await sendFcm(t.token as string, { title: message.title, body: message.body, url: message.url, tag });
+      if (r.ok) sent++; else { failed++; if (r.gone) deadTokens.push(t.id as string); }
+    }));
+    if (deadTokens.length) await db.from('notification_tokens').delete().in('id', deadTokens);
+  }
+
+  // 2) Browsers (only if someone turned it on there)
   const subs = await db.from('push_subscriptions').select('id,endpoint,p256dh,auth').in('user_id', userIds);
   if (subs.error) throw subs.error;
-  const keys = await getVapid(db);
-  const payload = { data: { title: message.title, body: message.body, url: message.url ?? '/', tag: message.tag ?? `erp-${Date.now()}` } };
-  let sent = 0; let failed = 0; const gone: number[] = [];
-  await Promise.all((subs.data ?? []).map(async s => {
-    const r = await sendWebPush({ endpoint: s.endpoint as string, p256dh: s.p256dh as string, auth: s.auth as string }, payload, keys, VAPID_SUBJECT);
-    if (r.ok) sent++; else { failed++; if (r.gone) gone.push(s.id as number); }
-  }));
-  if (gone.length) await db.from('push_subscriptions').delete().in('id', gone);
+  if ((subs.data ?? []).length) {
+    const keys = await getVapid(db);
+    const payload = { data: { title: message.title, body: message.body, url: message.url ?? '/', tag } };
+    const gone: number[] = [];
+    await Promise.all((subs.data ?? []).map(async s => {
+      const r = await sendWebPush({ endpoint: s.endpoint as string, p256dh: s.p256dh as string, auth: s.auth as string }, payload, keys, VAPID_SUBJECT);
+      if (r.ok) sent++; else { failed++; if (r.gone) gone.push(s.id as number); }
+    }));
+    if (gone.length) await db.from('push_subscriptions').delete().in('id', gone);
+  }
   return { sent, failed };
 }
 

@@ -1,6 +1,7 @@
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { LocationPermissionGate } from "@/components/location-permission-gate";
+import { NativePushRegistrar } from "@/components/native-push-registrar";
 import { BrandLogo } from "@/components/brand-logo";
 import { KeyboardAssist } from "@/components/keyboard-assist";
 import { PullToRefresh } from "@/components/pull-to-refresh";
@@ -354,6 +355,7 @@ function AppLayout() {
     <OrderNotificationsProvider>
     <div className="min-h-screen bg-background text-foreground">
       <LocationPermissionGate />
+      <NativePushRegistrar />
       <PullToRefresh />
       <KeyboardAssist />
       {/* Desktop sidebar */}
