@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { Bell, BellOff, Send } from 'lucide-react';
@@ -61,7 +62,10 @@ export function PushAlertsPanel() {
     } catch { setState(null); }
   }, [load]);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { const h = () => { void refresh(); }; window.addEventListener('native-push-registered', h); return () => window.removeEventListener('native-push-registered', h); }, [refresh]);
   if (!state) return null;
+  const native = Capacitor.isNativePlatform();
+  const on = native ? state.myPhones > 0 : thisDevice;
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed'); } finally { setBusy(false); } };
   const turnOn = () => run(async () => {
@@ -94,16 +98,18 @@ export function PushAlertsPanel() {
   return <div className="space-y-4">
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="flex items-center gap-3">
-        <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', thisDevice ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground')}>{thisDevice ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}</div>
-        <div className="min-w-0 flex-1"><p className="font-semibold">{thisDevice ? tr('Push is on for this device', 'এই ডিভাইসে চালু আছে') : tr('Push is off for this device', 'এই ডিভাইসে বন্ধ আছে')}</p>{state.isAdmin && <p className="text-xs text-muted-foreground">{tr(`${state.totalDevices} device(s) receiving push`, `মোট ${state.totalDevices}টি ডিভাইসে Push যাচ্ছে`)}</p>}</div>
-        {thisDevice && <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" />}
+        <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', on ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground')}>{on ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}</div>
+        <div className="min-w-0 flex-1"><p className="font-semibold">{on ? tr('Push is on for this device', 'এই ডিভাইসে চালু আছে') : tr('Push is off for this device', 'এই ডিভাইসে বন্ধ আছে')}</p>{state.isAdmin && <p className="text-xs text-muted-foreground">{tr(`${state.totalDevices} device(s) receiving push`, `মোট ${state.totalDevices}টি ডিভাইসে Push যাচ্ছে`)}</p>}</div>
+        {on && <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" />}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {thisDevice ? <Button variant="outline" disabled={busy} onClick={turnOff}>{tr('Turn off here', 'এই ডিভাইসে বন্ধ')}</Button> : <Button disabled={busy || denied} onClick={turnOn}>{tr('Turn on here', 'এই ডিভাইসে চালু করো')}</Button>}
-        <Button variant="secondary" disabled={busy || !thisDevice} onClick={sendTest}><Send className="h-4 w-4" />{tr('Send test', 'টেস্ট পাঠাও')}</Button>
+      <div className={cn('grid gap-2', native && on ? 'grid-cols-1' : 'grid-cols-2')}>
+        {native
+          ? (!on && <Button disabled={busy} onClick={() => window.dispatchEvent(new Event('native-push-retry'))}>{tr('Turn on here', 'এই ফোনে চালু করো')}</Button>)
+          : (thisDevice ? <Button variant="outline" disabled={busy} onClick={turnOff}>{tr('Turn off here', 'এই ডিভাইসে বন্ধ')}</Button> : <Button disabled={busy || denied} onClick={turnOn}>{tr('Turn on here', 'এই ডিভাইসে চালু করো')}</Button>)}
+        <Button variant="secondary" disabled={busy || !on} onClick={sendTest}><Send className="h-4 w-4" />{tr('Send test', 'টেস্ট পাঠাও')}</Button>
       </div>
       {app && state.isAdmin && !('hidden' in app) && <p className={cn('text-xs', app.state === 'ready' ? 'text-muted-foreground' : 'text-destructive')}>{app.state === 'ready' ? tr(`Phone app push ready · ${app.phones} phone(s)`, `ফোন অ্যাপ Push তৈরি · ${app.phones}টা ফোন`) : app.state === 'missing' ? tr('Phone app push: key not added', 'ফোন অ্যাপ Push: চাবি বসানো নেই') : tr('Phone app push: Firebase key rejected', 'ফোন অ্যাপ Push: Firebase চাবি কাজ করছে না')}</p>}
-      {denied && <p className="text-xs text-destructive">{tr('Notifications are blocked in the browser. Allow them in site settings.', 'ব্রাউজারে Notification ব্লক করা আছে — সাইট সেটিংস থেকে Allow করো।')}</p>}
+      {denied && !native && <p className="text-xs text-destructive">{tr('Notifications are blocked in the browser. Allow them in site settings.', 'ব্রাউজারে Notification ব্লক করা আছে — সাইট সেটিংস থেকে Allow করো।')}</p>}
     </div>
 
     {state.isAdmin && g ? <>

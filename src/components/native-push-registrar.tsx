@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
@@ -11,6 +12,12 @@ import { registerNativeToken } from "@/lib/push.functions";
 export function NativePushRegistrar() {
   const { user } = useAuth();
   const register = useServerFn(registerNativeToken);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const again = () => setAttempt(n => n + 1);
+    window.addEventListener("native-push-retry", again);
+    return () => window.removeEventListener("native-push-retry", again);
+  }, []);
 
   useEffect(() => {
     if (!user?.id || !Capacitor.isNativePlatform()) return;
@@ -23,11 +30,14 @@ export function NativePushRegistrar() {
         await PushNotifications.createChannel({ id: "erp-alerts", name: "ShRiAh alerts", importance: 5, visibility: 1, vibration: true }).catch(() => {});
         let perm = await PushNotifications.checkPermissions();
         if (perm.receive === "prompt" || perm.receive === "prompt-with-rationale") perm = await PushNotifications.requestPermissions();
-        if (perm.receive !== "granted" || cancelled) return;
+        if (perm.receive !== "granted") { if (attempt > 0) toast.error("Notifications are blocked. Allow them in the phone's app settings."); return; }
+        if (cancelled) return;
         handles.push(await PushNotifications.addListener("registration", t => {
-          void register({ data: { token: t.value, platform: "android", userAgent: navigator.userAgent.slice(0, 280) } }).catch(() => {});
+          void register({ data: { token: t.value, platform: "android", userAgent: navigator.userAgent.slice(0, 280) } })
+            .then(() => { if (attempt > 0) toast.success("Phone is ready for push"); window.dispatchEvent(new Event("native-push-registered")); })
+            .catch(() => { if (attempt > 0) toast.error("Could not save this phone"); });
         }));
-        handles.push(await PushNotifications.addListener("registrationError", e => console.warn("[NativePush] registration error", e)));
+        handles.push(await PushNotifications.addListener("registrationError", e => { console.warn("[NativePush] registration error", e); if (attempt > 0) toast.error("Phone push setup failed. Install the latest app version."); }));
         // App is open: Android does not show a banner by itself, so show one.
         handles.push(await PushNotifications.addListener("pushNotificationReceived", async n => {
           try {
@@ -45,10 +55,11 @@ export function NativePushRegistrar() {
         await PushNotifications.register();
       } catch (e) {
         console.warn("[NativePush] setup failed", e);
+        if (attempt > 0) toast.error("This app version cannot receive push. Install the latest app.");
       }
     })();
     return () => { cancelled = true; handles.forEach(h => { void h.remove().catch(() => {}); }); };
-  }, [user?.id, register]);
+  }, [user?.id, register, attempt]);
 
   return null;
 }

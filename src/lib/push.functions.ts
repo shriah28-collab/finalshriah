@@ -34,12 +34,13 @@ export const getPushState = createServerFn({ method: 'POST' }).middleware([requi
   const isAdmin = await roleOf(ctx);
   const db = await serviceDb();
   const { getVapid } = await import('./push.server');
-  const [keys, mine, mineAccess] = await Promise.all([
+  const [keys, mine, mineAccess, phones] = await Promise.all([
     getVapid(db),
     db.from('push_subscriptions').select('endpoint').eq('user_id', ctx.userId),
     db.from('push_user_access').select('access,prefs').eq('user_id', ctx.userId).maybeSingle(),
+    db.from('notification_tokens').select('id', { count: 'exact', head: true }).eq('user_id', ctx.userId),
   ]);
-  const base = { publicKey: keys.publicKey, isAdmin, myEndpoints: (mine.data ?? []).map(r => r.endpoint as string), granted: isAdmin ? allOn() : clean(mineAccess.data?.access), prefs: clean(mineAccess.data?.prefs) };
+  const base = { publicKey: keys.publicKey, myPhones: phones.count ?? 0, isAdmin, myEndpoints: (mine.data ?? []).map(r => r.endpoint as string), granted: isAdmin ? allOn() : clean(mineAccess.data?.access), prefs: clean(mineAccess.data?.prefs) };
   if (!isAdmin) return { ...base, global: null, totalDevices: 0 };
   const [settings, all] = await Promise.all([
     db.from('push_settings').select('enabled,notify_self,rules').eq('id', 1).maybeSingle(),
