@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Bell, BellOff, ChevronLeft, ChevronRight, Send } from 'lucide-react';
+import { Bell, BellOff, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { getPushState, subscribePush, unsubscribePush, savePushSettings, saveMyPushPrefs, sendTestPush, listPushUsers, savePushUserAccess, nativePushStatus } from '@/lib/push.functions';
 import { PUSH_ACTIONS, PUSH_MODULES, pushRuleOn, type PushRules } from '@/lib/push-modules';
@@ -25,27 +26,27 @@ async function currentRegistration() {
 
 const ACTION_LABEL: Record<string, [string, string]> = { Created: ['New', 'নতুন'], Edited: ['Edit', 'এডিট'], Deleted: ['Delete', 'ডিলিট'], Restored: ['Restore', 'ফেরত'] };
 
-/** Alert types list; tap one to switch its New / Edit / Delete / Restore alerts. `visible` hides what the viewer cannot use. */
+/** Pick an alert type from a dropdown, then switch its New / Edit / Delete / Restore alerts right below it. `visible` hides what the viewer cannot use. */
 function RuleBrowser({ value, onChange, onModule, disabled, visible }: { value: (m: string, a: string) => boolean; onChange: (m: string, a: string, v: boolean) => void; onModule: (m: string, actions: string[], v: boolean) => void; disabled: boolean; visible?: (m: string, a: string) => boolean }) {
   const tr = useTr(); const bn = useIsBn();
   const [open, setOpen] = useState<string | null>(null);
   const acts = (m: string) => PUSH_ACTIONS.map(a => a.key as string).filter(a => !visible || visible(m, a));
   const rows = PUSH_MODULES.filter(m => acts(m.label).length > 0);
-  const nameOf = (label: string) => { const m = PUSH_MODULES.find(x => x.label === label); return bn ? m?.bn ?? label : label; };
   const short = (a: string) => tr(...ACTION_LABEL[a]!);
+  const summary = (label: string) => { const list = acts(label); const on = list.filter(a => value(label, a)); return on.length === 0 ? tr('Off', 'বন্ধ') : on.length === list.length && on.length > 1 ? tr('All', 'সব') : on.map(short).join(' · '); };
   if (!rows.length) return <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground">{tr('No alerts have been given to you yet.', 'আপনাকে এখনো কোনো অ্যালার্ট দেওয়া হয়নি।')}</p>;
-  const current = open && rows.some(r => r.label === open) ? open : null;
-  if (current) {
-    const list = acts(current);
-    return <div className="space-y-4">
-      <div className="flex items-center gap-3"><button type="button" aria-label={tr('Back', 'পেছনে')} onClick={() => setOpen(null)} className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card"><ChevronLeft className="h-5 w-5" /></button><h3 className="text-xl font-bold">{nameOf(current)}</h3></div>
-      <div className="overflow-hidden rounded-2xl bg-card shadow-sm">{list.map((a, i) => <div key={a} className={cn('flex min-h-16 items-center justify-between px-4', i > 0 && 'border-t border-border')}><span className="text-base">{short(a)}</span><Switch checked={value(current, a)} disabled={disabled} onCheckedChange={v => onChange(current, a, v)} aria-label={`${current} ${a}`} /></div>)}</div>
-      <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={disabled} onClick={() => onModule(current, list, true)}>{tr('All on', 'সব চালু')}</Button><Button variant="outline" disabled={disabled} className="text-muted-foreground" onClick={() => onModule(current, list, false)}>{tr('All off', 'সব বন্ধ')}</Button></div>
-    </div>;
-  }
-  return <div className="space-y-2">
-    <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Alert types', 'অ্যালার্ট টাইপ')}</p>
-    <div className="overflow-hidden rounded-2xl bg-card shadow-sm">{rows.map((m, i) => { const on = acts(m.label).filter(a => value(m.label, a)); const sum = on.length === 0 ? tr('Off', 'বন্ধ') : on.length === acts(m.label).length && on.length > 1 ? tr('All', 'সব') : on.map(short).join(' · '); return <button key={m.label} type="button" onClick={() => setOpen(m.label)} className={cn('flex min-h-[60px] w-full items-center gap-3 px-4 text-left', i > 0 && 'border-t border-border')}><span className="flex-1 text-base font-medium">{bn ? m.bn : m.label}</span><span className="text-[13px] text-muted-foreground">{sum}</span><ChevronRight className="h-[18px] w-[18px] text-muted-foreground/60" /></button>; })}</div>
+  const current = open && rows.some(r => r.label === open) ? open : rows[0]!.label;
+  const list = acts(current);
+  return <div className="space-y-3">
+    <div className="space-y-2 rounded-2xl bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Alert type', 'অ্যালার্ট টাইপ')}</p>
+      <Select value={current} onValueChange={setOpen}>
+        <SelectTrigger className="h-12 w-full text-base"><SelectValue /></SelectTrigger>
+        <SelectContent>{rows.map(m => <SelectItem key={m.label} value={m.label} className="py-3 text-base"><span className="flex w-full items-center justify-between gap-6"><span>{bn ? m.bn : m.label}</span><span className="text-xs text-muted-foreground">{summary(m.label)}</span></span></SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+    <div className="overflow-hidden rounded-2xl bg-card shadow-sm">{list.map((a, i) => <div key={a} className={cn('flex min-h-14 items-center justify-between px-4', i > 0 && 'border-t border-border')}><span className="text-base">{short(a)}</span><Switch checked={value(current, a)} disabled={disabled} onCheckedChange={v => onChange(current, a, v)} aria-label={`${current} ${a}`} /></div>)}</div>
+    <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={disabled} onClick={() => onModule(current, list, true)}>{tr('All on', 'সব চালু')}</Button><Button variant="outline" disabled={disabled} className="text-muted-foreground" onClick={() => onModule(current, list, false)}>{tr('All off', 'সব বন্ধ')}</Button></div>
   </div>;
 }
 
@@ -146,7 +147,7 @@ export function PushUsersPanel() {
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { void list().then(r => { setUsers(r.users as PushUser[]); }).catch(() => undefined).finally(() => setLoaded(true)); }, [list]);
-  const user = useMemo(() => users.find(u => u.id === userId), [users, userId]);
+  const user = useMemo(() => users.find(u => u.id === userId) ?? users[0], [users, userId]);
   const apply = async (access: PushRules) => {
     if (!user) return;
     setBusy(true);
@@ -155,11 +156,17 @@ export function PushUsersPanel() {
   if (!loaded) return <p role="status" className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('Loading users…', 'ইউজার লোড হচ্ছে…')}</p>;
   if (!users.length) return <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('There are no non-admin users yet. Admins always receive every enabled alert.', 'এখনো কোনো সাধারণ ইউজার নেই। Admin সবসময় সব চালু অ্যালার্ট পায়।')}</p>;
   const count = (u: PushUser) => PUSH_MODULES.reduce((n, m) => n + PUSH_ACTIONS.filter(a => u.access[m.label]?.[a.key] === true).length, 0);
-  if (!user) return <div className="overflow-hidden rounded-2xl bg-card shadow-sm">{users.map((u, idx) => { const c = count(u); return <button key={u.id} type="button" onClick={() => setUserId(u.id)} className={cn('flex min-h-[72px] w-full items-center gap-3.5 px-4 text-left', idx > 0 && 'border-t border-border')}><span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-[17px] font-bold text-primary">{u.name.slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-base font-semibold">{u.name}</span><span className="block text-[13px] capitalize text-muted-foreground">{u.role.replace(/_/g, ' ')}</span></span><span className="text-sm font-semibold text-primary">{c ? tr(`${c} alerts`, `${c}টা অ্যালার্ট`) : tr('None', 'নেই')}</span><ChevronRight className="h-[18px] w-[18px] text-muted-foreground/60" /></button>; })}</div>;
+  if (!user) return null;
   const access = user.access;
   const setMany = (m: string, as: string[], v: boolean): PushRules => ({ ...access, [m]: { ...(access[m] ?? {}), ...Object.fromEntries(as.map(a => [a, v])) } });
-  return <div className="space-y-4">
-    <div className="flex items-center gap-3"><button type="button" aria-label={tr('Back', 'পেছনে')} onClick={() => setUserId('')} className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card"><ChevronLeft className="h-5 w-5" /></button><h3 className="truncate text-xl font-bold">{user.name}</h3></div>
-    <RuleBrowser value={(m, a) => access[m]?.[a] === true} onChange={(m, a, v) => apply({ ...access, [m]: { ...(access[m] ?? {}), [a]: v } })} onModule={(m, as, v) => apply(setMany(m, as, v))} disabled={busy} />
+  return <div className="space-y-3">
+    <div className="space-y-2 rounded-2xl bg-card p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Person', 'ইউজার')}</p>
+      <Select value={user.id} onValueChange={setUserId}>
+        <SelectTrigger className="h-12 w-full text-base"><SelectValue /></SelectTrigger>
+        <SelectContent>{users.map(u => { const c = count(u); return <SelectItem key={u.id} value={u.id} className="py-3 text-base"><span className="flex w-full items-center justify-between gap-6"><span>{u.name}</span><span className="text-xs text-muted-foreground">{c ? tr(`${c} alerts`, `${c}টা অ্যালার্ট`) : tr('None', 'নেই')}</span></span></SelectItem>; })}</SelectContent>
+      </Select>
+    </div>
+    <RuleBrowser key={user.id} value={(m, a) => access[m]?.[a] === true} onChange={(m, a, v) => apply({ ...access, [m]: { ...(access[m] ?? {}), [a]: v } })} onModule={(m, as, v) => apply(setMany(m, as, v))} disabled={busy} />
   </div>;
 }
