@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { getPushState, subscribePush, unsubscribePush, savePushSettings, saveMyPushPrefs, sendTestPush, listPushUsers, savePushUserAccess } from '@/lib/push.functions';
+import { getPushState, subscribePush, unsubscribePush, savePushSettings, saveMyPushPrefs, sendTestPush, listPushUsers, savePushUserAccess, nativePushStatus } from '@/lib/push.functions';
 import { PUSH_ACTIONS, PUSH_MODULES, pushRuleOn, type PushRules } from '@/lib/push-modules';
 import { useTr, useIsBn } from '@/lib/use-tr';
 import { PreferenceSwitch } from './preference-controls';
@@ -40,7 +40,9 @@ function Matrix({ value, onChange, disabled, visible, bulk }: { value: (m: strin
 /** The viewer's own device + their own alerts (admins also set which alerts exist at all). */
 export function PushAlertsPanel() {
   const tr = useTr();
-  const load = useServerFn(getPushState), subscribe = useServerFn(subscribePush), unsubscribe = useServerFn(unsubscribePush), saveGlobal = useServerFn(savePushSettings), saveMine = useServerFn(saveMyPushPrefs), test = useServerFn(sendTestPush);
+  const load = useServerFn(getPushState), subscribe = useServerFn(subscribePush), unsubscribe = useServerFn(unsubscribePush), saveGlobal = useServerFn(savePushSettings), saveMine = useServerFn(saveMyPushPrefs), test = useServerFn(sendTestPush), appStatus = useServerFn(nativePushStatus);
+  const [app, setApp] = useState<{ state: 'missing' | 'ready' | 'rejected'; phones: number; detail?: string } | null>(null);
+  useEffect(() => { void appStatus().then(setApp).catch(() => undefined); }, [appStatus]);
   const [state, setState] = useState<PushState | null>(null);
   const [denied, setDenied] = useState(false);
   const [thisDevice, setThisDevice] = useState(false);
@@ -100,6 +102,7 @@ export function PushAlertsPanel() {
         {thisDevice ? <Button variant="outline" disabled={busy} onClick={turnOff}>{tr('Turn off here', 'এই ডিভাইসে বন্ধ')}</Button> : <Button disabled={busy || denied} onClick={turnOn}>{tr('Turn on here', 'এই ডিভাইসে চালু করো')}</Button>}
         <Button variant="secondary" disabled={busy || !thisDevice} onClick={sendTest}><Send className="h-4 w-4" />{tr('Send test', 'টেস্ট পাঠাও')}</Button>
       </div>
+      {app && state.isAdmin && !('hidden' in app) && <p className={cn('text-xs', app.state === 'ready' ? 'text-muted-foreground' : 'text-destructive')}>{app.state === 'ready' ? tr(`Phone app push ready · ${app.phones} phone(s)`, `ফোন অ্যাপ Push তৈরি · ${app.phones}টা ফোন`) : app.state === 'missing' ? tr('Phone app push: key not added', 'ফোন অ্যাপ Push: চাবি বসানো নেই') : tr('Phone app push: Firebase key rejected', 'ফোন অ্যাপ Push: Firebase চাবি কাজ করছে না')}</p>}
       {denied && <p className="text-xs text-destructive">{tr('Notifications are blocked in the browser. Allow them in site settings.', 'ব্রাউজারে Notification ব্লক করা আছে — সাইট সেটিংস থেকে Allow করো।')}</p>}
     </div>
 

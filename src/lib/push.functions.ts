@@ -135,9 +135,15 @@ export const removeNativeToken = createServerFn({ method: 'POST' }).middleware([
   return { ok: true };
 });
 
-export const nativePushStatus = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async () => {
-  const { readFirebaseAccount } = await import('./fcm.server');
+export const nativePushStatus = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  if (!(await roleOf(context as unknown as Ctx))) return { state: 'missing' as const, phones: 0, hidden: true };
+  const { readFirebaseAccount, sendFcm } = await import('./fcm.server');
   const db = await serviceDb();
   const c = await db.from('notification_tokens').select('id', { count: 'exact', head: true });
-  return { configured: !!readFirebaseAccount(), phones: c.count ?? 0 };
+  const phones = c.count ?? 0;
+  if (!readFirebaseAccount()) return { state: 'missing' as const, phones };
+  // A made-up token: Google answers "bad token" (400/404) when our Firebase sign-in is fine, 401/403 when it is not.
+  const r = await sendFcm('x'.repeat(60) + ':' + 'y'.repeat(100), { title: 'check', body: 'check' });
+  const state = r.ok || /^(400|404)/.test(r.error ?? '') ? 'ready' as const : 'rejected' as const;
+  return { state, phones, detail: state === 'ready' ? undefined : (r.error ?? '').slice(0, 160) };
 });
