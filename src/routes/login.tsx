@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { supabase } from "@/integrations/supabase/client";
 import { erpPasswordLogin } from "@/lib/login.functions";
+import { requestPasswordReset } from "@/lib/password.functions";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,15 @@ function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const loginFn = useServerFn(erpPasswordLogin);
+  const resetFn = useServerFn(requestPasswordReset);
+  const forgot = async () => {
+    const id = identifier.trim();
+    if (!id) { toast.error("Enter your account first"); return; }
+    setBusy(true);
+    try { await resetFn({ data: { identifier: id } }); toast.success("If the account exists, a reset link was sent to its email."); }
+    catch { toast.error("Could not send. Try again."); }
+    finally { setBusy(false); }
+  };
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem(REMEMBER_KEY) : null;
@@ -135,6 +145,7 @@ function LoginPage() {
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Please wait…" : "Sign in"}
           </Button>
+          <button type="button" onClick={forgot} disabled={busy} className="block min-h-11 w-full text-center text-sm font-medium text-primary disabled:opacity-50">Forgot password?</button>
         </form>
 
         <div className="mt-8 space-y-2 border-t border-border/60 pt-5 text-center">

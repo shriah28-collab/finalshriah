@@ -1,12 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { RefreshCw, LogOut, Smartphone } from 'lucide-react';
+import { useState } from 'react';
+import { RefreshCw, LogOut, Smartphone, KeyRound } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useUserAccess } from '@/hooks/use-user-access';
 import { getLoginSecurity, forceLogoutUser } from '@/lib/settings-admin.functions';
+import { changeMyPassword, adminSetPassword } from '@/lib/password.functions';
 
 const when = (v?: string | null) => { if (!v) return 'Never'; const d = new Date(v); return Number.isFinite(d.getTime()) ? d.toLocaleString() : '—'; };
 const device = (ua?: string | null) => {
@@ -16,7 +19,42 @@ const device = (ua?: string | null) => {
   return `${br} on ${os}`;
 };
 
+function MyPassword() {
+  const change = useServerFn(changeMyPassword);
+  const [cur, setCur] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (pw.length < 6) return toast.error('At least 6 characters');
+    if (pw !== pw2) return toast.error('Passwords do not match');
+    setBusy(true);
+    try { await change({ data: { current: cur, password: pw } }); toast.success('Password changed'); setCur(''); setPw(''); setPw2(''); }
+    catch (e: any) { toast.error(e?.message ?? 'Failed'); } finally { setBusy(false); }
+  };
+  return <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <p className="flex items-center gap-2 text-sm font-semibold"><KeyRound className="h-4 w-4" />Change my password</p>
+    <Input type="password" name="cur-pw" autoComplete="current-password" placeholder="Current password" className="h-12 text-base" value={cur} onChange={e => setCur(e.target.value)} />
+    <Input type="password" name="new-pw" autoComplete="new-password" placeholder="New password" className="h-12 text-base" value={pw} onChange={e => setPw(e.target.value)} />
+    <Input type="password" name="new-pw2" autoComplete="new-password" placeholder="Repeat new password" className="h-12 text-base" value={pw2} onChange={e => setPw2(e.target.value)} />
+    <Button className="h-12 w-full" disabled={busy || !cur || !pw} onClick={go}>Change password</Button>
+  </div>;
+}
+
+function SetPassword({ userId, onDone }: { userId: string; onDone: () => void }) {
+  const setFn = useServerFn(adminSetPassword);
+  const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (pw.length < 6) return toast.error('At least 6 characters');
+    setBusy(true);
+    try { await setFn({ data: { userId, password: pw } }); toast.success('Password saved'); setPw(''); onDone(); }
+    catch (e: any) { toast.error(e?.message ?? 'Failed'); } finally { setBusy(false); }
+  };
+  return <div className="flex gap-2 pt-1">
+    <Input type="password" name={`set-pw-${userId}`} autoComplete="new-password" placeholder="New password" className="h-11 text-base" value={pw} onChange={e => setPw(e.target.value)} />
+    <Button className="h-11" disabled={busy || pw.length < 6} onClick={go}>Save</Button>
+  </div>;
+}
+
 export function LoginSecuritySettings() {
+  const [setFor, setSetFor] = useState<string | null>(null);
   const access = useUserAccess();
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -31,6 +69,7 @@ export function LoginSecuritySettings() {
   };
   const users = query.data?.users ?? [];
   return <div className="space-y-4">
+    <MyPassword />
     <div className="flex items-center justify-between gap-3"><p className="text-xs text-muted-foreground">{users.length} accounts</p><Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />Refresh</Button></div>
     {query.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
     {query.isError && <p role="alert" className="text-sm text-destructive">Could not load login information.</p>}
@@ -40,9 +79,11 @@ export function LoginSecuritySettings() {
         <div className="flex shrink-0 items-center gap-2">
           {u.banned && <Badge variant="destructive">Blocked</Badge>}
           <Badge variant="secondary">{u.sessions} active</Badge>
+          {access.isSuperAdmin && <Button size="sm" variant="outline" onClick={() => setSetFor(setFor === u.user_id ? null : u.user_id)}><KeyRound className="h-4 w-4" />Password</Button>}
           {access.isSuperAdmin && u.user_id !== query.data?.me && u.sessions > 0 && <Button size="sm" variant="outline" onClick={() => logout(u)}><LogOut className="h-4 w-4" />Sign out</Button>}
         </div>
       </div>
+      {setFor === u.user_id && <SetPassword userId={u.user_id} onDone={() => setSetFor(null)} />}
       <p className="text-xs text-muted-foreground">Last login: {when(u.last_sign_in_at)}</p>
       {u.sessions > 0 && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Smartphone className="h-3 w-3" />{device(u.last_agent)}{u.last_ip ? ` · ${u.last_ip}` : ''}</p>}
       {u.failed_logins > 0 && <p className="text-xs text-warning">Failed password attempts: {u.failed_logins}{u.last_failed_at ? ` (last ${when(u.last_failed_at)})` : ''}</p>}
