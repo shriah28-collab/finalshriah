@@ -12,6 +12,7 @@ export const PUSH_MODULES = [
   { label: 'Sales Return', bn: 'সেলস রিটার্ন' },
   { label: 'Wholesale Expense', bn: 'হোলসেল খরচ' },
   { label: 'Website Order', bn: 'ওয়েবসাইট অর্ডার' },
+  { label: 'Wholesale Purchase', bn: 'হোলসেল পারচেজ' },
 ] as const;
 export const PUSH_ACTIONS = [
   { key: 'Created', bn: 'নতুন' },
