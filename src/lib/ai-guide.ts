@@ -24,5 +24,8 @@ export const AI_GUIDE: GuideSection[] = [
   { page: "Company Transactions", to: "/company-transactions", examples: ["Company transactions this month", "Company balance"] },
   { page: "Activity", to: "/activity", examples: ["Recent changes", "Who edited today", "Activity today"] },
   { page: "Price history", to: "/price-compare", examples: ["Pepsi price history", "Pepsi price last 3 months", "which supplier raised prices", "prices that went down", "price changes this month", "পেপসির দামের ইতিহাস"] },
+  { page: "Push notifications", to: "/settings", examples: ["Is push notification on", "Why didn't I get a notification for shop entry deleted", "Who gets push for wholesale invoice", "When was the last push sent", "How many devices have push enabled", "পুশ নোটিফিকেশন কেন আসছে না", "لماذا لا تصلني إشعارات"] },
+  { page: "Google Sheet sync", to: "/settings", examples: ["Google sheet sync result", "Why is google sheet not updating", "When did the google sheet last sync", "Which email should I share the sheet with", "Which reports go to google sheet", "গুগল শিট সিঙ্ক হয়েছে কি", "متى آخر مزامنة لجوجل شيت"] },
+  { page: "Deleted & Changed Log", to: "/settings", examples: ["Who deleted shop entry", "When was the invoice deleted", "How many entries were deleted today", "What was changed today", "Deleted entry still in google sheet", "কে ডিলিট করেছে"] },
   { page: "AI memory", to: "/ai-insights", examples: ["remember: Jashim means Imran", "what do you remember", "forget all"] },
 ];

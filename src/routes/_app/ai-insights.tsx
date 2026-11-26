@@ -38,6 +38,8 @@ import { z } from "zod";
 import { parseCashierEntry, findCashier, type CashierRef } from "@/lib/ai-cashier-entry";
 import { AI_PAGES, exactPage, suggestPages } from "@/lib/ai-pages";
 import { aiInterpretCommand } from "@/lib/ai.functions";
+import { opsIntent, buildOpsCard } from "@/lib/ai-ops";
+import { aiOpsFacts } from "@/lib/ai-ops.functions";
 import { routeKeyword, routeEntity, didYouMean, type AnswerCard } from "@/lib/ai-answers";
 import { extraRoute, splitQuestions, answerVatByMonth, answerOverdue, answerShopRank, answerWhy, pairIntent } from "@/lib/ai-extra";
 import { AiEntryCard } from "@/components/ai-entry-card";
@@ -385,6 +387,20 @@ function AiInsightsPage() {
       }
       setBubbles((b) => [...b, { id: uid(), kind: "entry", query: text, draft: ce.draft }]);
       setHistory((h) => [pushHistory({ query: text, summary: `Draft: ${ce.draft.type} ${SAR(ce.draft.amount)} · ${ce.draft.cashier}` }), ...h]);
+      return;
+    }
+
+    const opsQ = opsIntent(original);
+    if (opsQ) {
+      setLoading(true);
+      try {
+        const facts = await aiOpsFacts({ data: { topic: opsQ.topic } });
+        const card = buildOpsCard(opsQ, facts) as AnswerCard;
+        setBubbles((b) => [...b, { id: uid(), kind: "answer", query: text, card }]);
+        setHistory((h) => [pushHistory({ query: text, summary: card.title }), ...h]);
+      } catch {
+        setBubbles((b) => [...b, { id: uid(), kind: "empty", query: text, reason: "Could not read that information right now. Please try again." }]);
+      } finally { setLoading(false); }
       return;
     }
 

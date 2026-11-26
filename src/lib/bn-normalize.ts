@@ -6,6 +6,9 @@ const DIGITS: Record<string, string> = { "০": "0", "১": "1", "২": "2", "�
 
 // Two-word phrases first, then single words. Suffixes like "ের/র/টা/টি" are removed before matching.
 export const PHRASES: Array<[string, string]> = [
+  // Ops words: push notification, Google Sheet, deleted/changed log
+  ["পুশ নোটিফিকেশন", "push notification"], ["পুশ নটিফিকেশন", "push notification"], ["গুগল শিট", "google sheet"], ["গুগল সিট", "google sheet"], ["ডিলিট লগ", "deleted log"], ["এডিট লগ", "changed log"],
+  ["إشعارات الدفع", "push notification"], ["إشعارات", "notification"], ["إشعار", "notification"], ["جوجل شيت", "google sheet"], ["قوقل شيت", "google sheet"], ["جدول جوجل", "google sheet"], ["سجل الحذف", "deleted log"], ["سجل التغييرات", "changed log"], ["المزامنة", "sync"], ["مزامنة", "sync"],
   ["النسخ الاحتياطي", "settings backup"], ["ব্যাকআপ সেটিংস", "settings backup"], ["ব্যাকআপ", "backup"], ["রিসাইকেল বিন", "recycle bin"],
   ["এই মাসে", "this month"], ["গত মাসে", "last month"], ["এই সপ্তাহে", "this week"], ["গত সপ্তাহে", "last week"], ["মেয়াদ শেষ", "expired"], ["কে এডিট", "who edited"], ["কে ডিলিট", "who deleted"], ["রিসেন্ট পরিবর্তন", "recent changes"], ["আজকের পরিবর্তন", "recent changes"],
   ["آخر التغييرات", "recent changes"], ["من عدل", "who edited"], ["من حذف", "who deleted"], ["وثائق منتهية", "documents expired"], ["الوثائق التي تنتهي", "documents expiring"], ["وثائق تنتهي", "documents expiring"],
@@ -23,6 +26,10 @@ export const PHRASES: Array<[string, string]> = [
   ["إجمالي المبيعات", "total sale"], ["اجمالي المبيعات", "total sale"], ["مبيعات نقدية", "cash sale"], ["بيع نقدي", "cash sale"],
 ];
 export const WORDS: Record<string, string> = {
+  "নোটিফিকেশন": "notification", "নটিফিকেশন": "notification", "নোটিফিকেশনে": "notification", "পুশ": "push", "গুগল": "google", "শিট": "sheet", "সিট": "sheet", "সিঙ্ক": "sync", "সিংক": "sync",
+  "কেন": "why", "কখন": "when", "কারা": "who", "ডিলিট": "deleted", "মুছে": "deleted", "মুছেছে": "deleted", "মুছেছেন": "deleted", "এডিট": "edited", "লগ": "log", "চালু": "on", "বন্ধ": "off", "অন": "on", "অফ": "off",
+  "ফেল": "failed", "ব্যর্থ": "failed", "ডিভাইস": "device", "ইমেইল": "email", "মেইল": "email", "কিভাবে": "how to", "কীভাবে": "how to",
+  "لماذا": "why", "ليش": "why", "متى": "when", "حذف": "deleted", "تعديل": "edited", "فشل": "failed", "جهاز": "device", "البريد": "email",
   "ইতিহাস": "history", "বাড়ল": "increased", "বেড়েছে": "increased", "বাড়িয়েছে": "increased", "বাড়ছে": "increased", "বাড়লো": "increased", "বৃদ্ধি": "increased",
   "কমল": "decreased", "কমেছে": "decreased", "কমিয়েছে": "decreased", "কমছে": "decreased", "কমলো": "decreased", "হ্রাস": "decreased",
   "বদলেছে": "changed", "বদল": "changed", "পরিবর্তন": "changed", "বদলাইছে": "changed",
