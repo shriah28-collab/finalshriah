@@ -132,7 +132,7 @@ export function PushUsersPanel() {
     setBusy(true);
     try { await save({ data: { userId: user.id, access } }); setUsers(us => us.map(u => u.id === user.id ? { ...u, access } : u)); toast.success(tr('Saved', 'সেভ হয়েছে')); } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed'); } finally { setBusy(false); }
   };
-  if (!loaded) return null;
+  if (!loaded) return <p role="status" className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('Loading users…', 'ইউজার লোড হচ্ছে…')}</p>;
   if (!users.length) return <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('There are no non-admin users yet. Admins always receive every enabled alert.', 'এখনো কোনো সাধারণ ইউজার নেই। Admin সবসময় সব চালু অ্যালার্ট পায়।')}</p>;
   const access = user?.access ?? {};
   return <div className="space-y-4">
