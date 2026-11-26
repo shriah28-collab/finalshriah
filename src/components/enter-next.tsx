@@ -42,7 +42,13 @@ export function EnterNext() {
         return;
       }
       const submits = Array.from(box.querySelectorAll<HTMLButtonElement>("button[type=submit]:not([disabled])")).filter(usable);
-      const buttons = submits.length ? submits : Array.from(box.querySelectorAll<HTMLButtonElement>(PRIMARY)).filter(usable);
+      let buttons = submits.length ? submits : Array.from(box.querySelectorAll<HTMLButtonElement>(PRIMARY)).filter(usable);
+      if (!buttons.length) {
+        // Fallback: the last real action button (skip Cancel / Close / Back / Delete and the corner X)
+        buttons = Array.from(box.querySelectorAll<HTMLButtonElement>("button:not([disabled])")).filter(
+          (b) => usable(b) && !b.classList.contains("absolute") && !b.classList.contains("bg-destructive") && !/^(cancel|close|back|no|delete|remove)\b/i.test(b.innerText.trim()) && b.innerText.trim().length > 0 && !b.matches("[role=combobox],[role=tab],[role=checkbox],[role=switch]"),
+        );
+      }
       const go = buttons[buttons.length - 1];
       if (go) { e.preventDefault(); go.click(); }
     };
