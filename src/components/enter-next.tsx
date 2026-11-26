@@ -38,7 +38,8 @@ export function EnterNext() {
         if (next instanceof HTMLInputElement && /^(text|number|tel|email|url|password|)$/.test(next.type)) { try { next.select(); } catch { /* ignore */ } }
         return;
       }
-      const buttons = Array.from(box.querySelectorAll<HTMLButtonElement>(PRIMARY)).filter(usable);
+      const submits = Array.from(box.querySelectorAll<HTMLButtonElement>("button[type=submit]:not([disabled])")).filter(usable);
+      const buttons = submits.length ? submits : Array.from(box.querySelectorAll<HTMLButtonElement>(PRIMARY)).filter(usable);
       const go = buttons[buttons.length - 1];
       if (go) { e.preventDefault(); go.click(); }
     };
