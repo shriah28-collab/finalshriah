@@ -10,6 +10,13 @@ async function requireAdmin(db: SupabaseClient<Database>, userId: string) {
   const result = await db.from('user_roles').select('role').eq('user_id', userId);
   if (result.error || !result.data.some(row => row.role === 'admin' || row.role === 'super_admin')) throw new Error('Administrator access required for full ERP exports.');
 }
+type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['supabaseAdmin'];
+/** Remember a Google file so it can be switched to later with one tap. */
+async function rememberFile(admin: Admin, userId: string, id: string | null | undefined, title: string | null | undefined, month: string | null | undefined) {
+  if (!id) return;
+  try { await (admin as unknown as SupabaseClient).from('gs_month_files').upsert({ user_id: userId, spreadsheet_id: id, title: title ?? null, month: month ?? null }, { onConflict: 'user_id,spreadsheet_id' }); }
+  catch (error) { console.error('Could not remember Google file', error instanceof Error ? error.message : 'unknown'); }
+}
 const filters = z.object({ module: z.string().optional(), status: z.enum(['pending','processing','successful','failed']).optional(), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), page: z.number().int().min(0).max(100000).default(0) });
 export const getSheetsOverview = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((data: unknown) => filters.parse(data)).handler(async ({ context, data }): Promise<SyncOverview> => {
   const roles = await context.supabase.from('user_roles').select('role').eq('user_id',context.userId);
@@ -88,6 +95,8 @@ export const switchSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   const changed = await admin.from('gs_sync_targets').update({spreadsheet_id:id,spreadsheet_title:metadata.title,month_filter:data.month ?? null,prev_spreadsheet_id:t.spreadsheet_id,prev_spreadsheet_title:t.spreadsheet_title,prev_month_filter:t.month_filter,reconnect_required:false,lease_id:null,lease_until:null,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
   if (changed.error) throw changed.error;
   if (!changed.data.length) throw new Error('A synchronization batch is running. Try again in a minute.');
+  await rememberFile(admin,context.userId,t.spreadsheet_id,t.spreadsheet_title,t.month_filter);
+  await rememberFile(admin,context.userId,id,metadata.title,data.month ?? null);
   const out = await requeueAll(admin,context.userId,t);
   return {id,title:metadata.title,queued:out.queued,failed:out.failed};
 });
@@ -120,8 +129,21 @@ export const revertSheetsSpreadsheet = createServerFn({method:'POST'}).middlewar
   const changed = await admin.from('gs_sync_targets').update({spreadsheet_id:t.prev_spreadsheet_id,spreadsheet_title:metadata.title,month_filter:t.prev_month_filter,prev_spreadsheet_id:t.spreadsheet_id,prev_spreadsheet_title:t.spreadsheet_title,prev_month_filter:t.month_filter,reconnect_required:false,lease_id:null,lease_until:null,next_attempt_at:now}).eq('user_id',context.userId).or(`lease_until.is.null,lease_until.lt.${now}`).select('user_id');
   if (changed.error) throw changed.error;
   if (!changed.data.length) throw new Error('A synchronization batch is running. Try again in a minute.');
+  await rememberFile(admin,context.userId,t.spreadsheet_id,t.spreadsheet_title,t.month_filter);
+  await rememberFile(admin,context.userId,t.prev_spreadsheet_id,metadata.title,t.prev_month_filter);
   const out = await requeueAll(admin,context.userId,t);
   return {title:metadata.title,queued:out.queued,failed:out.failed};
+});
+
+/** Every Google file used so far (newest month first), so switching months needs no pasted link. */
+export const listMonthFiles = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
+  await requireAdmin(context.supabase,context.userId);
+  const {supabaseAdmin:admin} = await import('@/integrations/supabase/client.server');
+  const target = await admin.from('gs_sync_targets').select('spreadsheet_id,spreadsheet_title,month_filter').eq('user_id',context.userId).maybeSingle();
+  if (target.data?.spreadsheet_id) await rememberFile(admin,context.userId,target.data.spreadsheet_id,target.data.spreadsheet_title,target.data.month_filter);
+  const rows = await (admin as unknown as SupabaseClient).from('gs_month_files').select('spreadsheet_id,title,month,created_at').eq('user_id',context.userId).order('month',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(60);
+  if (rows.error) throw rows.error;
+  return {currentId:target.data?.spreadsheet_id ?? null,files:(rows.data ?? []) as Array<{spreadsheet_id:string;title:string|null;month:string|null;created_at:string}>};
 });
 
 /** Turn the month filter on / off for the current file. */

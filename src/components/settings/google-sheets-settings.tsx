@@ -13,7 +13,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { formatPresentationDate } from '@/lib/global-preferences';
 import { showActionError } from '@/lib/permission-warning';
-import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, switchSheetsSpreadsheet, revertSheetsSpreadsheet, setMonthFilter, listChangeLog, purgeChangeLog, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync, setLegacyReportSync } from '@/lib/google-sheets-sync.functions';
+import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet, switchSheetsSpreadsheet, revertSheetsSpreadsheet, listMonthFiles, setMonthFilter, listChangeLog, purgeChangeLog, sheetsSyncAction, testSheetsConnection, enableShopReportSync, enableWholesaleSummarySync, enableStockInventorySync, setExtraReportSync, setLegacyReportSync } from '@/lib/google-sheets-sync.functions';
 import type { SyncStatus } from '@/lib/google-sheets-sync';
 import { EXTRA_REPORTS, type ExtraKey } from '@/lib/google-sheets-extra-reports';
 import { toast } from 'sonner';
@@ -108,6 +108,8 @@ export function GoogleSheetsSettings() {
     enabled: !!user, retry: false, refetchInterval: 60000,
   });
   const data = query.data, target = data?.target;
+  const filesFn = useServerFn(listMonthFiles);
+  const filesQuery = useQuery({ queryKey: ['gs-month-files', user?.id, target?.spreadsheet_id], queryFn: () => filesFn(), enabled: !!user && !!data?.allowed && !!target?.spreadsheet_id, retry: false });
   const logQuery = useQuery({ queryKey: ['gs-change-log', user?.id], queryFn: () => logList({ data: { limit: 30 } }), enabled: !!user && !!data?.allowed, retry: false, refetchInterval: 60000 });
   const refreshLog = () => qc.invalidateQueries({ queryKey: ['gs-change-log', user?.id] });
   const refresh = () => qc.invalidateQueries({ queryKey: ['google-sheets-sync', user?.id] });
@@ -301,6 +303,19 @@ export function GoogleSheetsSettings() {
     {hasSheet && <Card className="space-y-3 p-5">
       <div><h3 className="text-[15px] font-semibold">{tr('Monthly file', 'মাসের ফাইল')}</h3>
         <p className="text-xs text-muted-foreground">{tr('Create a Google Sheet for the new month and switch to it by link. The old file stays as it is. The report sheets will get only the selected month.', 'নতুন মাসের জন্য Google Sheet বানিয়ে লিংক দিয়ে সেটাতে যাও। পুরোনো ফাইল যেমন আছে তেমনই থাকবে। রিপোর্ট শিটগুলোতে শুধু সিলেক্ট করা মাসের ডাটা যাবে।')}</p></div>
+      {(filesQuery.data?.files.length ?? 0) > 0 && <div className="space-y-2">
+        <p className="text-[13px] font-semibold">{tr('Your month files (tap to switch)', 'তোমার মাসের ফাইলগুলো (ট্যাপ করে বদলাও)')}</p>
+        <ul className="divide-y divide-border rounded-xl border border-border">
+          {filesQuery.data!.files.map(f => { const current = f.spreadsheet_id === filesQuery.data!.currentId; return <li key={f.spreadsheet_id} className="flex items-center gap-3 px-3 py-2.5">
+            <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-medium">{f.title ?? f.spreadsheet_id}</p><p className="text-[11px] text-muted-foreground">{f.month ?? tr('All months', 'সব মাস')}</p></div>
+            {current ? <span className="rounded-full bg-success/15 px-2.5 py-1 text-[11px] font-semibold text-success">{tr('Current', 'এখন চলছে')}</span>
+              : <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+                if (!await confirm({ title: tr(`Switch to "${f.title ?? 'this file'}"?`, `"${f.title ?? 'এই ফাইলে'}" যাবে?`), description: tr(`From now on ${f.month ?? 'all'} data goes to this file. The current file stays unchanged.`, `এখন থেকে ${f.month ?? 'সব মাসের'} ডাটা এই ফাইলে যাবে। বর্তমান ফাইল অপরিবর্তিত থাকবে।`), confirmText: tr('Switch', 'বদলাও'), tone: 'warning' })) return;
+                run(async () => { const r = await switchFile({ data: { id: f.spreadsheet_id, month: f.month ?? null } }); if (r.failed.length) throw new Error('Some reports could not be queued: ' + r.failed.join(', ')); await qc.invalidateQueries({ queryKey: ['gs-month-files'] }); }, tr('File switched. It is being filled.', 'ফাইল বদলানো হয়েছে, ভরা শুরু হয়েছে'));
+              }}>{tr('Switch', 'বদলাও')}</Button>}
+          </li>; })}
+        </ul>
+      </div>}
       <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
         <p className="text-[13px] font-semibold">{tr('Create the new month file for me', 'আমার জন্য নতুন মাসের ফাইল বানাও')}</p>
         <p className="text-xs text-muted-foreground">{tr('Name: ', 'নাম: ')}<b>{swMonth ? monthFileTitle(swMonth) : '—'}</b>{tr('. It is shared with your Google email as Editor and the old file stays unchanged.', '। ফাইলটা তোমার Google মেইলে Editor হিসেবে শেয়ার হবে, পুরোনো ফাইল যেমন আছে তেমন থাকবে।')}</p>
