@@ -175,7 +175,6 @@ function SettingsPage() {
       <div className="min-w-0 space-y-6">
         <section aria-label={item?.label} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
           <div className="flex items-center gap-2 px-5 pt-5 sm:px-6">
-            <Button type="button" variant="ghost" size="icon" className="-ml-2 h-10 w-10 shrink-0 rounded-full lg:hidden" aria-label="Back to settings" onClick={goBack}><ChevronLeft className="h-6 w-6" /></Button>
             <h2 className="font-display text-2xl font-bold tracking-tight">{item?.label}</h2>
           </div>
           <div className="px-5 py-5 sm:px-6 sm:py-6">

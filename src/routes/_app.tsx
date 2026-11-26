@@ -174,6 +174,16 @@ function AppLayout() {
     return () => window.removeEventListener("lovable:open-ai-copilot", open);
   }, []);
 
+  // Phone Back button: if this page is the only history entry (app opened here), put the home page
+  // underneath so Back goes home instead of closing the app.
+  useEffect(() => {
+    const home = access.primaryRoute;
+    if (typeof window === "undefined" || !home || window.history.length > 1) return;
+    const here = window.location.pathname + window.location.search;
+    if (window.location.pathname === home) return;
+    try { window.history.replaceState(null, "", home); window.history.pushState(window.history.state, "", here); } catch { /* ignore */ }
+  }, [access.primaryRoute]);
+
   // Phone keyboard: hide the floating bottom menu while a text box has focus.
   useEffect(() => {
     const isText = (el: EventTarget | null) => {
