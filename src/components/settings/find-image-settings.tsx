@@ -135,6 +135,7 @@ function Detail({ p, onBack, onSaved, run, busy, saveProv }: {
   saveProv: ReturnType<typeof useServerFn<typeof saveImageProvider>>;
 }) {
   const tr = useTr();
+  const confirm = useConfirm();
   const prov = p.provider as Provider;
   const testFn = useServerFn(testImageProvider);
   const [replace, setReplace] = useState(!p.hasKey);
@@ -163,9 +164,11 @@ function Detail({ p, onBack, onSaved, run, busy, saveProv }: {
 
     <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-5">
       <div><p className="text-[13px] text-muted-foreground">{tr('Credits left', 'ক্রেডিট বাকি')}</p>
-        <p className="mt-1 text-4xl font-bold tracking-tight text-primary">{!p.needsKey ? tr('Free', 'ফ্রি') : p.balance != null ? p.balance.toLocaleString() : '—'}</p></div>
+        <p className="mt-1 text-4xl font-bold tracking-tight text-primary">{!p.needsKey ? tr('Free', 'ফ্রি') : p.balance != null ? p.balance.toLocaleString() : '—'}</p>
+        {p.needsKey && p.balance != null && <p className="mt-0.5 text-xs text-muted-foreground">{tr(`≈ ${p.balance.toLocaleString()} more searches`, `≈ আরো ${p.balance.toLocaleString()}টা সার্চ`)}</p>}</div>
       <div className="border-l border-border pl-3"><p className="text-[13px] text-muted-foreground">{tr('Used this month', 'এই মাসে ব্যবহার')}</p>
-        <p className="mt-1 text-4xl font-bold tracking-tight">{p.usedThisMonth.toLocaleString()}</p></div>
+        <p className="mt-1 text-4xl font-bold tracking-tight">{p.usedThisMonth.toLocaleString()}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{tr('searches', 'সার্চ')}</p></div>
     </div>
 
     {p.needsKey && <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
@@ -174,11 +177,15 @@ function Detail({ p, onBack, onSaved, run, busy, saveProv }: {
         {replace
           ? <div className="flex gap-2">
               <Input id="fi-key" type="password" name={`image-key-${prov}`} autoComplete="new-password" data-1p-ignore data-lpignore="true" className="h-12 text-base" value={key} onChange={e => setKey(e.target.value)} placeholder={tr('Paste key', 'কি পেস্ট করো')} />
-              <Button className="h-12" disabled={!key.trim() || busy === prov} onClick={() => run(prov, async () => { await saveProv({ data: { provider: prov, apiKey: key } }); setKey(''); setReplace(false); }, tr('Saved', 'সেভ হয়েছে'))}>{tr('Save', 'সেভ')}</Button>
+              <Button className="h-12" disabled={!key.trim() || busy === prov} onClick={async () => {
+                if (p.hasKey && !(await confirm({ title: tr('Update the key?', 'কি আপডেট করবে?'), description: tr('The old key stays until this is saved.', 'সেভ না হওয়া পর্যন্ত আগেরটাই থাকবে।'), confirmText: tr('Update', 'আপডেট'), tone: 'warning' }))) return;
+                await run(prov, async () => { await saveProv({ data: { provider: prov, apiKey: key } }); setKey(''); setReplace(false); }, tr('Saved', 'সেভ হয়েছে'));
+              }}>{tr('Save', 'সেভ')}</Button>
+              {p.hasKey && <Button variant="outline" className="h-12" onClick={() => { setKey(''); setReplace(false); }}>{tr('Cancel', 'বাদ')}</Button>}
             </div>
           : <div className="flex gap-2">
               <Input id="fi-key" readOnly className="h-12 bg-muted/40 text-base" value={`•••• ${p.keyTail ?? ''}`} />
-              <Button variant="outline" className="h-12" onClick={() => setReplace(true)}>{tr('Replace', 'বদলাও')}</Button>
+              <Button variant="outline" className="h-12" onClick={() => setReplace(true)}>{tr('Update', 'আপডেট')}</Button>
             </div>}
         {KEY_URL[prov] && <a href={KEY_URL[prov]} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-primary">{tr('Get a key', 'কি নাও')}<ExternalLink className="h-3.5 w-3.5" /></a>}
       </div>

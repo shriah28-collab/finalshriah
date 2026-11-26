@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, ChevronDown, Settings2, ImageIcon } from "lucide-react";
+import { Coins, ChevronDown, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { aiStatus } from "@/lib/ai.functions";
-import { serperAccount } from "@/lib/find-product-image.functions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,7 +34,6 @@ export function AiUsagePanel() {
       return (data ?? []) as any[];
     },
   });
-  const serper = useQuery({ queryKey: ["serper_account"], enabled: access.isAdmin, refetchInterval: 120_000, queryFn: () => serperAccount() });
   const status = useQuery({ queryKey: ["ai_status"], enabled: access.isAdmin, queryFn: () => aiStatus() });
 
   const stats = useMemo(() => {
@@ -88,19 +86,6 @@ export function AiUsagePanel() {
       {stats.loadedUsd > 0 && (
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", pct < 15 ? "bg-red-500" : pct < 40 ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${pct}%` }} /></div>
       )}
-      <div className="mt-2 flex items-center gap-2 border-t pt-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600"><ImageIcon className="h-4 w-4" /></span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Image search credit (Serper · Google)</p>
-          {!serper.data ? <p className="text-sm text-muted-foreground">Loading…</p>
-            : !serper.data.configured ? <p className="text-xs text-red-600">Not connected (SERPER_API_KEY missing in Cloudflare)</p>
-            : serper.data.balance == null ? <p className="text-xs text-red-600">{serper.data.error ?? "Could not read the balance"}</p>
-            : <>
-                <p className="text-sm font-bold">{serper.data.balance.toLocaleString()} credits left <span className="text-[11px] font-normal text-muted-foreground">· about {serper.data.balance.toLocaleString()} Find Image searches</span></p>
-                <p className="text-[10px] text-muted-foreground">1 search = 1 credit and shows up to 6 pictures. If the first search finds too little, the AI retries once (2 credits), so roughly {Math.floor(serper.data.balance / 2).toLocaleString()}–{serper.data.balance.toLocaleString()} searches.</p>
-              </>}
-        </div>
-      </div>
       {open && (
         <div className="mt-3 space-y-3 text-xs">
           {status.data && !status.data.claude && (
