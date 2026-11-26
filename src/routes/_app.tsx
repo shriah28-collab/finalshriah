@@ -174,14 +174,16 @@ function AppLayout() {
     return () => window.removeEventListener("lovable:open-ai-copilot", open);
   }, []);
 
-  // Phone Back button: if this page is the only history entry (app opened here), put the home page
-  // underneath so Back goes home instead of closing the app.
+  // Phone Back button / edge swipe: keep a home entry under the first page so Back goes home
+  // instead of closing the app.
   useEffect(() => {
     const home = access.primaryRoute;
-    if (typeof window === "undefined" || !home || window.history.length > 1) return;
-    const here = window.location.pathname + window.location.search;
+    if (typeof window === "undefined" || !home) return;
+    const st = window.history.state as { __base?: number } | null;
+    if (st?.__base) return;
+    const here = window.location.pathname + window.location.search + window.location.hash;
     if (window.location.pathname === home) return;
-    try { window.history.replaceState(null, "", home); window.history.pushState(window.history.state, "", here); } catch { /* ignore */ }
+    try { window.history.replaceState({ __base: 1 }, "", home); window.history.pushState(st, "", here); } catch { /* ignore */ }
   }, [access.primaryRoute]);
 
   // Phone keyboard: hide the floating bottom menu while a text box has focus.
