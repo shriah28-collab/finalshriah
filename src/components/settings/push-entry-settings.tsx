@@ -59,22 +59,23 @@ export function PushAlertsPanel() {
   const [denied, setDenied] = useState(false);
   const [thisDevice, setThisDevice] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const s = await load();
-      setState(s);
+      setState(s); setFailed(false);
       if (supported()) {
         setDenied(Notification.permission === 'denied');
         const reg = await navigator.serviceWorker.getRegistration('/');
         const sub = await reg?.pushManager.getSubscription();
         setThisDevice(!!sub && s.myEndpoints.includes(sub.endpoint));
       }
-    } catch { setState(null); }
+    } catch { setState(null); setFailed(true); }
   }, [load]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { const h = () => { void refresh(); }; window.addEventListener('native-push-registered', h); return () => window.removeEventListener('native-push-registered', h); }, [refresh]);
-  if (!state) return null;
+  if (!state) return failed ? null : <div aria-busy="true" className="space-y-4"><div className="h-[140px] animate-pulse rounded-2xl bg-card shadow-sm" /><div className="h-[120px] animate-pulse rounded-2xl bg-card shadow-sm" /><div className="h-[360px] animate-pulse rounded-2xl bg-card shadow-sm" /></div>;
   const native = Capacitor.isNativePlatform();
   const on = native ? state.myPhones > 0 : thisDevice;
 
