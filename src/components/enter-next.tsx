@@ -17,6 +17,7 @@ const usable = (el: HTMLElement) => {
 export function EnterNext() {
   useEffect(() => {
     if (typeof document === "undefined") return;
+    let lastSubmit = 0;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
@@ -50,7 +51,13 @@ export function EnterNext() {
         );
       }
       const go = buttons[buttons.length - 1];
-      if (go) { e.preventDefault(); go.click(); }
+      if (go) {
+        e.preventDefault();
+        // Guard against a fast double Enter saving the same record twice
+        if (e.repeat || Date.now() - lastSubmit < 1200) return;
+        lastSubmit = Date.now();
+        go.click();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
