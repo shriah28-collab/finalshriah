@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Bell, BellOff, Send } from 'lucide-react';
+import { Bell, BellOff, ChevronDown, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { getPushState, subscribePush, unsubscribePush, savePushSettings, saveMyPushPrefs, sendTestPush, listPushUsers, savePushUserAccess, nativePushStatus } from '@/lib/push.functions';
 import { PUSH_ACTIONS, PUSH_MODULES, pushRuleOn, type PushRules } from '@/lib/push-modules';
@@ -26,27 +26,53 @@ async function currentRegistration() {
 
 const ACTION_LABEL: Record<string, [string, string]> = { Created: ['New', 'নতুন'], Edited: ['Edit', 'এডিট'], Deleted: ['Delete', 'ডিলিট'], Restored: ['Restore', 'ফেরত'] };
 
-/** Pick an alert type from a dropdown, then switch its New / Edit / Delete / Restore alerts right below it. `visible` hides what the viewer cannot use. */
-function RuleBrowser({ value, onChange, onModule, disabled, visible }: { value: (m: string, a: string) => boolean; onChange: (m: string, a: string, v: boolean) => void; onModule: (m: string, actions: string[], v: boolean) => void; disabled: boolean; visible?: (m: string, a: string) => boolean }) {
+type Change = [module: string, action: string, on: boolean];
+const applyChanges = (rules: PushRules, changes: Change[]): PushRules => { const out: PushRules = { ...rules }; for (const [m, a, v] of changes) out[m] = { ...(out[m] ?? {}), [a]: v }; return out; };
+const ALL = '*';
+
+/** A dropdown button: tap, pick from the list (a tick marks what is chosen). `multi` keeps the list open so several can be ticked. */
+function PickList({ label, text, children }: { label: string; text: string; children: ReactNode }) {
+  return <div className="space-y-1.5">
+    <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><button type="button" className="flex h-12 w-full items-center justify-between rounded-xl border border-border bg-card px-4 text-left text-base shadow-sm"><span className="truncate">{text}</span><ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" /></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-[60vh] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  </div>;
+}
+const keepOpen = (e: Event) => e.preventDefault();
+
+/** Alert type dropdown (with All) + an Alerts dropdown (All / New / Edit / Delete / Restore). Ticking saves straight away. */
+function RuleBrowser({ value, onApply, disabled, visible }: { value: (m: string, a: string) => boolean; onApply: (changes: Change[]) => void; disabled: boolean; visible?: (m: string, a: string) => boolean }) {
   const tr = useTr(); const bn = useIsBn();
-  const [open, setOpen] = useState<string | null>(null);
+  const [typeSel, setTypeSel] = useState<string>(ALL);
   const acts = (m: string) => PUSH_ACTIONS.map(a => a.key as string).filter(a => !visible || visible(m, a));
   const rows = PUSH_MODULES.filter(m => acts(m.label).length > 0);
+  const nameOf = (label: string) => { const m = PUSH_MODULES.find(x => x.label === label); return bn ? m?.bn ?? label : label; };
   const short = (a: string) => tr(...ACTION_LABEL[a]!);
-  const summary = (label: string) => { const list = acts(label); const on = list.filter(a => value(label, a)); return on.length === 0 ? tr('Off', 'বন্ধ') : on.length === list.length && on.length > 1 ? tr('All', 'সব') : on.map(short).join(' · '); };
   if (!rows.length) return <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground">{tr('No alerts have been given to you yet.', 'আপনাকে এখনো কোনো অ্যালার্ট দেওয়া হয়নি।')}</p>;
-  const current = open && rows.some(r => r.label === open) ? open : rows[0]!.label;
-  const list = acts(current);
+  const sel = typeSel !== ALL && rows.some(r => r.label === typeSel) ? typeSel : ALL;
+  const targets = sel === ALL ? rows.map(r => r.label) : [sel];
+  const actionList = PUSH_ACTIONS.map(a => a.key as string).filter(a => targets.some(m => acts(m).includes(a)));
+  const cells = (a: string) => targets.filter(m => acts(m).includes(a));
+  const isOn = (a: string) => cells(a).every(m => value(m, a));
+  const allOn = actionList.every(isOn);
+  const setAction = (a: string, v: boolean) => onApply(cells(a).map(m => [m, a, v] as Change));
+  const setEvery = (v: boolean) => onApply(actionList.flatMap(a => cells(a).map(m => [m, a, v] as Change)));
+  const onNames = actionList.filter(isOn);
+  const actionText = allOn ? tr('All', 'সব') : onNames.length ? onNames.map(short).join(' · ') : tr('Off', 'বন্ধ');
   return <div className="space-y-3">
-    <div className="space-y-2 rounded-2xl bg-card p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Alert type', 'অ্যালার্ট টাইপ')}</p>
-      <Select value={current} onValueChange={setOpen}>
-        <SelectTrigger className="h-12 w-full text-base"><SelectValue /></SelectTrigger>
-        <SelectContent>{rows.map(m => <SelectItem key={m.label} value={m.label} className="py-3 text-base"><span className="flex w-full items-center justify-between gap-6"><span>{bn ? m.bn : m.label}</span><span className="text-xs text-muted-foreground">{summary(m.label)}</span></span></SelectItem>)}</SelectContent>
-      </Select>
-    </div>
-    <div className="overflow-hidden rounded-2xl bg-card shadow-sm">{list.map((a, i) => <div key={a} className={cn('flex min-h-14 items-center justify-between px-4', i > 0 && 'border-t border-border')}><span className="text-base">{short(a)}</span><Switch checked={value(current, a)} disabled={disabled} onCheckedChange={v => onChange(current, a, v)} aria-label={`${current} ${a}`} /></div>)}</div>
-    <div className="grid grid-cols-2 gap-2"><Button variant="outline" disabled={disabled} onClick={() => onModule(current, list, true)}>{tr('All on', 'সব চালু')}</Button><Button variant="outline" disabled={disabled} className="text-muted-foreground" onClick={() => onModule(current, list, false)}>{tr('All off', 'সব বন্ধ')}</Button></div>
+    <PickList label={tr('Alert type', 'অ্যালার্ট টাইপ')} text={sel === ALL ? tr('All types', 'সব টাইপ') : nameOf(sel)}>
+      <DropdownMenuRadioGroup value={sel} onValueChange={setTypeSel}>
+        <DropdownMenuRadioItem value={ALL} className="py-3 text-base">{tr('All types', 'সব টাইপ')}</DropdownMenuRadioItem>
+        {rows.map(m => <DropdownMenuRadioItem key={m.label} value={m.label} className="py-3 text-base">{bn ? m.bn : m.label}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </PickList>
+    <PickList label={tr('Alerts', 'অ্যালার্ট')} text={actionText}>
+      <DropdownMenuCheckboxItem checked={allOn} disabled={disabled} onSelect={keepOpen} onCheckedChange={v => setEvery(!!v)} className="py-3 text-base font-semibold">{tr('All', 'সব')}</DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
+      {actionList.map(a => <DropdownMenuCheckboxItem key={a} checked={isOn(a)} disabled={disabled} onSelect={keepOpen} onCheckedChange={v => setAction(a, !!v)} className="py-3 text-base">{short(a)}</DropdownMenuCheckboxItem>)}
+    </PickList>
   </div>;
 }
 
@@ -106,8 +132,6 @@ export function PushAlertsPanel() {
   const g = state.global;
   const saveGlobalNext = (next: { enabled: boolean; notifySelf: boolean; rules: PushRules }) => run(async () => { await saveGlobal({ data: next }); setState({ ...state, global: next }); toast.success(tr('Saved', 'সেভ হয়েছে')); });
   const saveMineNext = (prefs: PushRules) => run(async () => { await saveMine({ data: { prefs } }); setState({ ...state, prefs }); toast.success(tr('Saved', 'সেভ হয়েছে')); });
-  const setMany = (rules: PushRules, m: string, as: string[], v: boolean): PushRules => ({ ...rules, [m]: { ...(rules[m] ?? {}), ...Object.fromEntries(as.map(a => [a, v])) } });
-  const setIn = (rules: PushRules, m: string, a: string, v: boolean): PushRules => ({ ...rules, [m]: { ...(rules[m] ?? {}), [a]: v } });
 
   return <div className="space-y-4">
     <div className="space-y-3 rounded-2xl bg-card p-4 shadow-sm">
@@ -131,9 +155,9 @@ export function PushAlertsPanel() {
         <PreferenceSwitch label={tr('Alerts on', 'অ্যালার্ট চালু')} checked={g.enabled} onChange={v => saveGlobalNext({ ...g, enabled: v })} disabled={busy} />
         <PreferenceSwitch label={tr('My own actions', 'আমার নিজের কাজ')} checked={g.notifySelf} onChange={v => saveGlobalNext({ ...g, notifySelf: v })} disabled={busy} />
       </div>
-      <RuleBrowser value={(m, a) => pushRuleOn(g.rules, m, a)} onChange={(m, a, v) => saveGlobalNext({ ...g, rules: setIn(g.rules, m, a, v) })} onModule={(m, as, v) => saveGlobalNext({ ...g, rules: setMany(g.rules, m, as, v) })} disabled={busy || !g.enabled} />
+      <RuleBrowser value={(m, a) => pushRuleOn(g.rules, m, a)} onApply={changes => saveGlobalNext({ ...g, rules: applyChanges(g.rules, changes) })} disabled={busy || !g.enabled} />
     </> : <>
-      <RuleBrowser value={(m, a) => state.prefs[m]?.[a] !== false} onChange={(m, a, v) => saveMineNext(setIn(state.prefs, m, a, v))} onModule={(m, as, v) => saveMineNext(setMany(state.prefs, m, as, v))} disabled={busy} visible={(m, a) => state.granted[m]?.[a] === true} />
+      <RuleBrowser value={(m, a) => state.prefs[m]?.[a] !== false} onApply={changes => saveMineNext(applyChanges(state.prefs, changes))} disabled={busy} visible={(m, a) => state.granted[m]?.[a] === true} />
     </>}
   </div>;
 }
@@ -143,30 +167,31 @@ export function PushUsersPanel() {
   const tr = useTr();
   const list = useServerFn(listPushUsers), save = useServerFn(savePushUserAccess);
   const [users, setUsers] = useState<PushUser[]>([]);
-  const [userId, setUserId] = useState('');
+  const [who, setWho] = useState<string>(ALL);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { void list().then(r => { setUsers(r.users as PushUser[]); }).catch(() => undefined).finally(() => setLoaded(true)); }, [list]);
-  const user = useMemo(() => users.find(u => u.id === userId) ?? users[0], [users, userId]);
-  const apply = async (access: PushRules) => {
-    if (!user) return;
+  const targets = useMemo(() => (who === ALL ? users : users.filter(u => u.id === who)), [users, who]);
+  const apply = async (changes: Change[]) => {
+    if (!targets.length) return;
     setBusy(true);
-    try { await save({ data: { userId: user.id, access } }); setUsers(us => us.map(u => u.id === user.id ? { ...u, access } : u)); toast.success(tr('Saved', 'সেভ হয়েছে')); } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed'); } finally { setBusy(false); }
+    try {
+      const next = targets.map(u => ({ id: u.id, access: applyChanges(u.access, changes) }));
+      await Promise.all(next.map(n => save({ data: { userId: n.id, access: n.access } })));
+      setUsers(us => us.map(u => next.find(n => n.id === u.id) ? { ...u, access: next.find(n => n.id === u.id)!.access } : u));
+      toast.success(tr('Saved', 'সেভ হয়েছে'));
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed'); } finally { setBusy(false); }
   };
   if (!loaded) return <p role="status" className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('Loading users…', 'ইউজার লোড হচ্ছে…')}</p>;
   if (!users.length) return <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('There are no non-admin users yet. Admins always receive every enabled alert.', 'এখনো কোনো সাধারণ ইউজার নেই। Admin সবসময় সব চালু অ্যালার্ট পায়।')}</p>;
-  const count = (u: PushUser) => PUSH_MODULES.reduce((n, m) => n + PUSH_ACTIONS.filter(a => u.access[m.label]?.[a.key] === true).length, 0);
-  if (!user) return null;
-  const access = user.access;
-  const setMany = (m: string, as: string[], v: boolean): PushRules => ({ ...access, [m]: { ...(access[m] ?? {}), ...Object.fromEntries(as.map(a => [a, v])) } });
+  const current = who === ALL || users.some(u => u.id === who) ? who : ALL;
   return <div className="space-y-3">
-    <div className="space-y-2 rounded-2xl bg-card p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Person', 'ইউজার')}</p>
-      <Select value={user.id} onValueChange={setUserId}>
-        <SelectTrigger className="h-12 w-full text-base"><SelectValue /></SelectTrigger>
-        <SelectContent>{users.map(u => { const c = count(u); return <SelectItem key={u.id} value={u.id} className="py-3 text-base"><span className="flex w-full items-center justify-between gap-6"><span>{u.name}</span><span className="text-xs text-muted-foreground">{c ? tr(`${c} alerts`, `${c}টা অ্যালার্ট`) : tr('None', 'নেই')}</span></span></SelectItem>; })}</SelectContent>
-      </Select>
-    </div>
-    <RuleBrowser key={user.id} value={(m, a) => access[m]?.[a] === true} onChange={(m, a, v) => apply({ ...access, [m]: { ...(access[m] ?? {}), [a]: v } })} onModule={(m, as, v) => apply(setMany(m, as, v))} disabled={busy} />
+    <PickList label={tr('Person', 'ইউজার')} text={current === ALL ? tr('All people', 'সব ইউজার') : users.find(u => u.id === current)?.name ?? ''}>
+      <DropdownMenuRadioGroup value={current} onValueChange={setWho}>
+        <DropdownMenuRadioItem value={ALL} className="py-3 text-base">{tr('All people', 'সব ইউজার')}</DropdownMenuRadioItem>
+        {users.map(u => <DropdownMenuRadioItem key={u.id} value={u.id} className="py-3 text-base">{u.name}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </PickList>
+    <RuleBrowser key={current} value={(m, a) => targets.length > 0 && targets.every(u => u.access[m]?.[a] === true)} onApply={changes => { void apply(changes); }} disabled={busy} />
   </div>;
 }
