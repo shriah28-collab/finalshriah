@@ -48,7 +48,7 @@ const keepOpen = (e: Event) => e.preventDefault();
 /** Alert names on the left, an Action dropdown on the right of each. "All" on top ticks / unticks everything. */
 function RuleBrowser({ value, onApply, disabled, visible }: { value: (m: string, a: string) => boolean; onApply: (changes: Change[]) => void; disabled: boolean; visible?: (m: string, a: string) => boolean }) {
   const tr = useTr(); const bn = useIsBn();
-  const acts = (m: string) => PUSH_ACTIONS.map(a => a.key as string).filter(a => !visible || visible(m, a));
+  const acts = (m: string) => PUSH_ACTIONS.map(a => a.key as string).filter(a => (!visible || visible(m, a)) && (PUSH_MODULES.find(x => x.label === m)?.only?.includes(a) ?? true));
   const rows = PUSH_MODULES.filter(m => acts(m.label).length > 0);
   const short = (a: string) => tr(...ACTION_LABEL[a]!);
   if (!rows.length) return <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground">{tr('No alerts have been given to you yet.', 'আপনাকে এখনো কোনো অ্যালার্ট দেওয়া হয়নি।')}</p>;

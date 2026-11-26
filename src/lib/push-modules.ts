@@ -1,5 +1,6 @@
 // Entry types that can send a push notification (labels match the DB function push_module_label).
-export const PUSH_MODULES = [
+type PushModule = { label: string; bn: string; only?: readonly string[] };
+export const PUSH_MODULES: readonly PushModule[] = [
   { label: 'Shop Entry', bn: 'শপ এন্ট্রি' },
   { label: 'Shop Delivery', bn: 'শপ ডেলিভারি' },
   { label: 'Purchase Tax', bn: 'পারচেজ ট্যাক্স' },
@@ -13,7 +14,15 @@ export const PUSH_MODULES = [
   { label: 'Wholesale Expense', bn: 'হোলসেল খরচ' },
   { label: 'Website Order', bn: 'ওয়েবসাইট অর্ডার' },
   { label: 'Wholesale Purchase', bn: 'হোলসেল পারচেজ' },
-] as const;
+  // Smart alerts: one kind of message each, OFF until selected.
+  { label: 'Old Entry Change', bn: 'পুরনো এন্ট্রি বদল', only: ['Created'] },
+  { label: 'Closing Pending', bn: 'ক্লোজিং বাকি', only: ['Created'] },
+  { label: 'Document Expiry', bn: 'ডকুমেন্ট মেয়াদ', only: ['Created'] },
+  { label: 'Daily Summary', bn: 'রাতের সারাংশ', only: ['Created'] },
+  { label: 'No Entry', bn: 'এন্ট্রি নেই', only: ['Created'] },
+  { label: 'Sheet Sync Failed', bn: 'শিট সিঙ্ক ফেইল', only: ['Created'] },
+  { label: 'New Device', bn: 'নতুন ডিভাইস', only: ['Created'] },
+];
 export const PUSH_ACTIONS = [
   { key: 'Created', bn: 'নতুন' },
   { key: 'Edited', bn: 'এডিট' },
@@ -22,4 +31,4 @@ export const PUSH_ACTIONS = [
 ] as const;
 export type PushRules = Record<string, Record<string, boolean>>;
 // Same default the database uses: only new entries notify until Settings say otherwise.
-export const pushRuleOn = (rules: PushRules, module: string, action: string): boolean => rules[module]?.[action] ?? action === 'Created';
+export const pushRuleOn = (rules: PushRules, module: string, action: string): boolean => rules[module]?.[action] ?? (action === 'Created' && !PUSH_MODULES.find(m => m.label === module)?.only);
