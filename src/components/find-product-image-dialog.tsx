@@ -29,6 +29,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
   const [shown, setShown] = useState(6);
   const [next, setNext] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [allOff, setAllOff] = useState(false);
   const [bigOnly, setBigOnly] = useState(false);
 
   // One search at a time; the same request is never sent twice while one is running.
@@ -50,8 +51,9 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
       const list: Suggestion[] = res?.suggestions ?? [];
       setItems(list);
       setNext(res?.next ?? null);
+      setAllOff(!!res?.allOff);
       setNote(res?.from === "library" ? "Pictures you saved before — no credit used." : res?.from === "cache" ? "Saved earlier — no credit used." : (res?.note ?? ""));
-      if (!list.length) toast.message(`No images found. Try a different keyword.${res?.note ? ` (${res.note})` : ""}`);
+      if (!list.length && !res?.allOff) toast.message(`No images found. Try a different keyword.${res?.note ? ` (${res.note})` : ""}`);
     } catch (e: any) {
       toast.error(e?.message ?? "Search failed");
     } finally {
@@ -70,6 +72,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
       setPicking(null);
       setNext(null);
       setNote("");
+      setAllOff(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -165,7 +168,9 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
         {!loading && items.length === 0 && (
           <div className="flex flex-col items-center gap-2 pt-6 pb-2 text-center text-muted-foreground">
             <X className="h-6 w-6 opacity-50" />
-            <p className="text-xs">Type a keyword and tap search.</p>
+            {allOff
+              ? <p className="text-sm font-medium text-foreground">All APIs are off, so no results.<span className="mt-1 block text-xs font-normal text-muted-foreground">Turn one on in Settings → Find Image.</span></p>
+              : <p className="text-xs">Type a keyword and tap search.</p>}
           </div>
         )}
 

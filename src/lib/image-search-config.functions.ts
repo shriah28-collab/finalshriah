@@ -97,17 +97,17 @@ export const refreshImageBalances = createServerFn({ method: "POST" })
 /** One small real search (uses 1 credit) so the person knows the key works. */
 export const testImageProvider = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ provider: providerEnum }).parse(i))
+  .inputValidator((i) => z.object({ provider: providerEnum, query: z.string().max(200).optional() }).parse(i))
   .handler(async ({ data, context }) => {
     await requireAdmin(context.supabase as any, context.userId);
     const s = await srv();
     const row = (await s.loadProviders()).find((r) => r.provider === data.provider);
     if (!row) throw new Error("Unknown source");
-    if ((row.provider === "serper" || row.provider === "serpapi" || row.provider === "brave") && !row.api_key) return { ok: false, count: 0, message: "Paste the API key first." };
-    const res = await s.searchImages({ text: "pepsi can", provider: data.provider, userId: context.userId, force: true });
+    if ((row.provider === "serper" || row.provider === "serpapi" || row.provider === "brave") && !row.api_key) return { ok: false, count: 0, message: "Add the key first.", pictures: [] as Array<{ thumbnail: string; title: string }> };
+    const res = await s.searchImages({ text: data.query?.trim() || "pepsi can", provider: data.provider, userId: context.userId, force: true });
     const rows = await s.loadProviders();
     const after = rows.find((r) => r.provider === data.provider);
-    return { ok: res.suggestions.length > 0 && res.used === data.provider, count: res.suggestions.length, message: res.note || (res.suggestions.length ? "Working." : "No pictures returned."), balance: after?.balance ?? null };
+    return { ok: res.suggestions.length > 0 && res.used === data.provider, count: res.suggestions.length, message: res.note || (res.suggestions.length ? "Working." : "No pictures returned."), balance: after?.balance ?? null, pictures: res.suggestions.slice(0, 6).map((x) => ({ thumbnail: x.thumbnail, title: x.title })) };
   });
 
 export const clearImageCache = createServerFn({ method: "POST" })

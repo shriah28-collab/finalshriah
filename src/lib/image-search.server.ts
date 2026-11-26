@@ -239,6 +239,7 @@ export type SearchResult = {
   used: ProviderName | null;
   next: ProviderName | null; // the next source the person may try by hand
   note: string;
+  allOff?: boolean;
 };
 const inflight = new Map<string, Promise<SearchResult>>();
 
@@ -274,6 +275,10 @@ async function run(text: string, key: string, input: { barcode?: string; provide
   } else {
     const c = input.force ? null : await fromCache(key, settings.cache_days);
     if (c) { seen = c.results; firstFrom = "cache"; firstProvider = (c.provider as ProviderName) ?? null; }
+  }
+
+  if (!manual && !rows.some((r) => r.enabled)) {
+    return { suggestions: seen.slice(0, 20), from: seen.length ? "library" : "none", used: null, next: null, allOff: true, note: "All search sources are off, so no new results. Turn one on in Settings → Find Image." };
   }
 
   const q = await smartQuery(text, input.userId);

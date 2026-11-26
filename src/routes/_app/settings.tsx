@@ -176,7 +176,7 @@ function SettingsPage() {
       {/* Content card */}
       <div className="min-w-0 space-y-6">
         <section aria-label={item?.label} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          {(active === 'notifications' || active === 'google-sheets') ? <div className="px-5 pt-5 sm:px-6">
+          {(active === 'notifications' || active === 'google-sheets' || active === 'find-image') ? <div className="px-5 pt-5 sm:px-6">
             <h2 className="font-display text-2xl font-bold tracking-tight">{item?.label}</h2>
           </div> : <div className="flex items-start gap-4 border-b border-border px-5 py-5 sm:px-6">
             <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl lg:hidden" aria-label="Back to settings" onClick={goBack}><ChevronLeft className="h-5 w-5" /></Button>
