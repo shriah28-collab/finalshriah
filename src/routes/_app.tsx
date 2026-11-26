@@ -56,8 +56,6 @@ function iconTone(key: string): string {
 // Lazy-load heavy chrome — neither blocks first paint, both ship their own chunk.
 const GlobalSearch = lazy(() => import("@/components/global-search").then(m => ({ default: m.GlobalSearch })));
 const GlobalAiButton = lazy(() => import("@/components/global-ai-button").then(m => ({ default: m.GlobalAiButton })));
-const PageGuideLazy = lazy(() => import("@/components/page-guide").then((m) => ({ default: m.PageGuideButton })));
-const PageGuideButton = () => <Suspense fallback={null}><PageGuideLazy /></Suspense>;
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -492,7 +490,6 @@ function AppLayout() {
           </button>
         )}
         <div className="ms-auto flex items-center gap-2">
-          <PageGuideButton />
           <WorkingDatePill />
           <GlobalRefreshButton />
           <NotificationBell />
@@ -531,7 +528,6 @@ function AppLayout() {
           </Link>
 
           <div className="flex items-center justify-end gap-0.5">
-            <PageGuideButton />
             {canAi && (
               <button
                 type="button"
