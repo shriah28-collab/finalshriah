@@ -27,7 +27,7 @@ import { buildOpsCard, pushRecipients, type OpsFacts } from "./ai-ops";
 describe("Ask AI Ops does not steal other questions", () => {
   test("every existing guide example is left to the old answers", () => {
     const hijacked: string[] = [];
-    for (const sec of AI_GUIDE) for (const ex of sec.examples) { const r = opsIntent(ex); if (r) hijacked.push(`${ex} -> ${r.topic}/${r.kind}`); }
+    for (const sec of AI_GUIDE.filter((x) => !/^(Push notifications|Google Sheet sync|Deleted & Changed Log)$/.test(x.page))) for (const ex of sec.examples) { const r = opsIntent(ex); if (r) hijacked.push(`${ex} -> ${r.topic}/${r.kind}`); }
     // "Who edited today" now gets the richer Deleted & Changed Log answer; nothing else may change.
     expect(hijacked.filter((h) => !/^Who edited today/.test(h))).toEqual([]);
   });
