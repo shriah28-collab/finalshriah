@@ -6,7 +6,6 @@ import { BrandLogo } from "@/components/brand-logo";
 import { AppSplash } from "@/components/app-splash";
 import { KeyboardAssist } from "@/components/keyboard-assist";
 import { PullToRefresh } from "@/components/pull-to-refresh";
-import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -57,6 +56,8 @@ function iconTone(key: string): string {
 // Lazy-load heavy chrome — neither blocks first paint, both ship their own chunk.
 const GlobalSearch = lazy(() => import("@/components/global-search").then(m => ({ default: m.GlobalSearch })));
 const GlobalAiButton = lazy(() => import("@/components/global-ai-button").then(m => ({ default: m.GlobalAiButton })));
+const PageGuideLazy = lazy(() => import("@/components/page-guide").then((m) => ({ default: m.PageGuideButton })));
+const PageGuideButton = () => <Suspense fallback={null}><PageGuideLazy /></Suspense>;
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
