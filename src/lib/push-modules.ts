@@ -11,6 +11,7 @@ export const PUSH_MODULES = [
   { label: 'Customer Payment', bn: 'কাস্টমার পেমেন্ট' },
   { label: 'Sales Return', bn: 'সেলস রিটার্ন' },
   { label: 'Wholesale Expense', bn: 'হোলসেল খরচ' },
+  { label: 'Website Order', bn: 'ওয়েবসাইট অর্ডার' },
 ] as const;
 export const PUSH_ACTIONS = [
   { key: 'Created', bn: 'নতুন' },
