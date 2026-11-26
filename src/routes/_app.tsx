@@ -186,6 +186,19 @@ function AppLayout() {
     try { window.history.replaceState({ __base: 1 }, "", home); window.history.pushState(st, "", here); } catch { /* ignore */ }
   }, [access.primaryRoute]);
 
+  // Called by the Android app's Back button / swipe. "handled" = we navigated, otherwise the app may close.
+  useEffect(() => {
+    const w = window as any;
+    w.__erpBack = () => {
+      const st = window.history.state as { __overlayId?: number } | null;
+      if (st && typeof st.__overlayId === "number") { window.history.back(); return "handled"; }
+      if (window.location.pathname === access.primaryRoute) return "exit";
+      if (window.history.length > 1) { window.history.back(); return "handled"; }
+      void nav({ to: access.primaryRoute as any }); return "handled";
+    };
+    return () => { delete w.__erpBack; };
+  }, [access.primaryRoute, nav]);
+
   // Phone keyboard: hide the floating bottom menu while a text box has focus.
   useEffect(() => {
     const isText = (el: EventTarget | null) => {
