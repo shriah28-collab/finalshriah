@@ -1,6 +1,9 @@
 name: Build Android APK
 on:
   workflow_dispatch:
+  push:
+    branches: [cloudflare-migration]
+    paths: ['.github/workflows/build-apk.yml']
 jobs:
   apk:
     runs-on: ubuntu-latest
