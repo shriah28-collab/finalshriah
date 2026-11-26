@@ -26,10 +26,16 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
   const [items, setItems] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
+  const [shown, setShown] = useState(6);
+  const [next, setNext] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [bigOnly, setBigOnly] = useState(false);
 
-  const runSearch = async (q?: string) => {
+  // One search at a time; the same request is never sent twice while one is running.
+  const runSearch = async (q?: string, provider?: string) => {
+    if (loading) return;
     setLoading(true);
-    setItems([]);
+    if (!provider) { setItems([]); setShown(6); }
     try {
       const res: any = await search({
         data: {
@@ -38,11 +44,14 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
           barcode: barcode ?? undefined,
           brand: brand ?? undefined,
           itemCode: itemCode ?? undefined,
-          limit: 6,
+          provider: provider as any,
         },
       });
-      setItems(res?.suggestions ?? []);
-      if (!res?.suggestions?.length) toast.message(`No images found. Try a different keyword.${(res as any)?.report ? ` (${(res as any).report})` : ""}`);
+      const list: Suggestion[] = res?.suggestions ?? [];
+      setItems(list);
+      setNext(res?.next ?? null);
+      setNote(res?.from === "library" ? "Pictures you saved before — no credit used." : res?.from === "cache" ? "Saved earlier — no credit used." : (res?.note ?? ""));
+      if (!list.length) toast.message(`No images found. Try a different keyword.${res?.note ? ` (${res.note})` : ""}`);
     } catch (e: any) {
       toast.error(e?.message ?? "Search failed");
     } finally {
@@ -59,6 +68,8 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
     } else {
       setItems([]);
       setPicking(null);
+      setNext(null);
+      setNote("");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -66,7 +77,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
   const handlePick = async (s: Suggestion) => {
     setPicking(s.image);
     try {
-      const res: any = await save({ data: { url: s.image } });
+      const res: any = await save({ data: { url: s.image, queryText: query.trim() || undefined, title: s.title || undefined } });
       onPicked(res.url);
       toast.success("Image attached");
       onOpenChange(false);
@@ -76,6 +87,9 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
       setPicking(null);
     }
   };
+
+  const visible = bigOnly ? items.filter((x) => (x.width ?? 0) >= 500 || !x.width) : items;
+  const nextLabel: Record<string, string> = { serper: "Serper (Google)", serpapi: "SerpApi (Google)", brave: "Brave", duckduckgo: "DuckDuckGo", bing: "Bing" };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -110,7 +124,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
 
         {!loading && items.length > 0 && (
           <div className="grid grid-cols-2 gap-2 pt-3">
-            {items.map((s) => (
+            {visible.slice(0, shown).map((s) => (
               <button
                 key={s.image}
                 type="button"
@@ -130,6 +144,22 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
               </button>
             ))}
           </div>
+        )}
+
+        {!loading && items.length > 0 && (
+          <div className="space-y-2 pt-3">
+            {visible.length > shown && <Button variant="outline" size="sm" className="w-full" onClick={() => setShown((n) => n + 6)}>Show more ({visible.length - shown})</Button>}
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><input type="checkbox" checked={bigOnly} onChange={(e) => { setBigOnly(e.target.checked); setShown(6); }} />Large pictures only</label>
+              {note && <span className="truncate text-[10px] text-muted-foreground">{note}</span>}
+            </div>
+          </div>
+        )}
+
+        {!loading && next && (
+          <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => runSearch(query, next)}>
+            Not right? Try {nextLabel[next] ?? next} <span className="ml-1 text-[10px] text-muted-foreground">(uses 1 more search)</span>
+          </Button>
         )}
 
         {!loading && items.length === 0 && (
