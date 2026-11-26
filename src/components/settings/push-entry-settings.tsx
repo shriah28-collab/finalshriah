@@ -57,10 +57,10 @@ function RuleBrowser({ value, onApply, disabled, visible }: { value: (m: string,
   const toggleAll = () => onApply(everyCell.map(([m, a]) => [m, a, !allSelected] as Change));
   return <div className="overflow-hidden rounded-2xl bg-card shadow-sm">
     <div className="flex items-center justify-between px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><span>{tr('Alert', 'অ্যালার্ট')}</span><span className="w-36">{tr('Action', 'অ্যাকশন')}</span></div>
-    <button type="button" disabled={disabled} onClick={toggleAll} className="flex min-h-14 w-full items-center justify-between border-b border-border px-4 text-left disabled:opacity-60">
+    <div role="button" tabIndex={0} aria-disabled={disabled} onClick={() => { if (!disabled) toggleAll(); }} onKeyDown={e => { if (!disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleAll(); } }} className={cn('flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 border-b border-border px-4', disabled && 'opacity-60')}>
       <span className="text-base font-semibold">{tr('All', 'সব')}</span>
       <span className={cn('flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors', allSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-transparent')} aria-checked={allSelected} role="checkbox" aria-label={tr('Select all', 'সব সিলেক্ট')}><Check className="h-4 w-4" /></span>
-    </button>
+    </div>
     {rows.map((m, i) => {
       const list = acts(m.label);
       const on = list.filter(a => value(m.label, a));
