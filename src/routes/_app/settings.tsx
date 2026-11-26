@@ -148,21 +148,19 @@ function SettingsPage() {
         {query && <Button size="icon" variant="ghost" className="absolute right-0 top-1 h-10 w-10" aria-label="Clear settings search" title="Clear search" onClick={() => setQuery('')}><X className="h-4 w-4" /></Button>}
       </div>
       {filtered.map(group => <section key={group.label}>
-        <h2 className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{group.label}</h2>
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">{group.items.map(entry => <button key={entry.key} type="button" onClick={() => select(entry.key)}
-          className="flex w-full items-center gap-3 border-b border-border/60 px-3.5 py-3 text-left last:border-b-0 active:bg-muted/60">
-          <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', TONES[SETTING_TONE[entry.key]])}><entry.icon className="h-[18px] w-[18px]" /></span>
-          <span className="min-w-0 flex-1"><span className={cn('block truncate text-[15px] font-semibold', entry.key === 'delete' && 'text-destructive')}>{entry.label}</span>
-            <span className="block truncate text-xs text-muted-foreground">{SETTINGS_DESCRIPTIONS[entry.key]}</span></span>
+        <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted-foreground">{group.label}</h2>
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">{group.items.map(entry => <button key={entry.key} type="button" onClick={() => select(entry.key)}
+          className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-4 text-left last:border-b-0 active:bg-muted/60">
+          <span className="min-w-0 flex-1"><span className={cn('block truncate text-base font-semibold', entry.key === 'delete' && 'text-destructive')}>{entry.label}</span></span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" /></button>)}</div>
       </section>)}
       {!filtered.length && <p className="px-2 py-3 text-sm text-muted-foreground">No matching settings.</p>}
       <section>
-        <h2 className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">Workspace & account</h2>
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <Link to="/shop-management" className="flex items-center gap-3 border-b border-border/60 px-3.5 py-3 active:bg-muted/60"><span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', TONES.violet)}><Store className="h-[18px] w-[18px]" /></span><span className="flex-1 text-[15px] font-semibold">Shop Management</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
-          <Link to="/rules-by-ahsan" className="flex items-center gap-3 border-b border-border/60 px-3.5 py-3 active:bg-muted/60"><span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', TONES.sky)}><BookOpen className="h-[18px] w-[18px]" /></span><span className="flex-1 text-[15px] font-semibold">Rules By Ahsan</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
-          <button type="button" onClick={signOut} className="flex w-full items-center gap-3 px-3.5 py-3 text-left active:bg-muted/60"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-muted-foreground"><LogOut className="h-[18px] w-[18px]" /></span><span className="flex-1 text-[15px] font-semibold text-muted-foreground">Sign out</span></button>
+        <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted-foreground">Workspace & account</h2>
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <Link to="/shop-management" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Shop Management</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
+          <Link to="/rules-by-ahsan" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Rules By Ahsan</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
+          <button type="button" onClick={signOut} className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-muted/60"><span className="flex-1 text-base font-semibold text-muted-foreground">Sign out</span></button>
         </div>
       </section>
     </div>
@@ -175,15 +173,11 @@ function SettingsPage() {
 
       {/* Content card */}
       <div className="min-w-0 space-y-6">
-        <section aria-label={item?.label} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          {(active === 'notifications' || active === 'google-sheets' || active === 'find-image') ? <div className="px-5 pt-5 sm:px-6">
+        <section aria-label={item?.label} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="flex items-center gap-2 px-5 pt-5 sm:px-6">
+            <Button type="button" variant="ghost" size="icon" className="-ml-2 h-10 w-10 shrink-0 rounded-full lg:hidden" aria-label="Back to settings" onClick={goBack}><ChevronLeft className="h-6 w-6" /></Button>
             <h2 className="font-display text-2xl font-bold tracking-tight">{item?.label}</h2>
-          </div> : <div className="flex items-start gap-4 border-b border-border px-5 py-5 sm:px-6">
-            <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl lg:hidden" aria-label="Back to settings" onClick={goBack}><ChevronLeft className="h-5 w-5" /></Button>
-            {item && <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', active === 'delete' ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary')}><item.icon className="h-5 w-5" /></span>}
-            <div className="min-w-0"><h2 className="font-display text-lg font-semibold leading-tight">{item?.label}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{SETTINGS_DESCRIPTIONS[active]}</p></div>
-          </div>}
+          </div>
           <div className="px-5 py-5 sm:px-6 sm:py-6">
             {preferences.loading ? <p role="status" className="text-sm text-muted-foreground">Loading saved preferences…</p> : preferences.error ? <p role="alert" className="text-destructive">Preferences could not be loaded. Reload before changing settings.</p> : <Suspense fallback={<LazyFallback />}>
               {active === 'general' && <GeneralSettings onDirty={setDirty} />}

@@ -32,12 +32,12 @@ export function GeneralSettings({ onDirty }: { onDirty: (dirty: boolean) => void
     catch (error) { showActionError(error); } finally { setBusy(false); }
   }} className="space-y-6">
     {!access.isAdmin && <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">Global defaults are read-only. Administrator access is required to save changes.</p>}
-    <section className="space-y-4"><h3 className="text-sm font-semibold">Workspace</h3>
+    <section className="space-y-4"><h3 className="text-base font-bold">Workspace</h3>
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="space-y-2 "><Label htmlFor="app-display-name">Application display name</Label><Input id="app-display-name" maxLength={60} required value={draft.displayName} disabled={disabled} onChange={event => change('displayName', event.target.value)} /></div>
       <div className=""><PreferenceSelect label="Default landing page after login" value={draft.landingPage} options={ALL_PAGES.map(page => ({ value: page.key, label: page.label }))} onChange={value => change('landingPage', value)} disabled={disabled} /></div>
     </div></section>
-    <section className="space-y-4 border-t border-border pt-6"><div><h3 className="text-sm font-semibold">Regional format</h3><p className="mt-1 text-xs text-muted-foreground">How dates, times, numbers and money are shown across the app.</p></div>
+    <section className="space-y-4 pt-2"><div><h3 className="text-base font-bold">Regional format</h3><p className="mt-1 text-xs text-muted-foreground">How dates, times, numbers and money are shown across the app.</p></div>
     <div className="grid gap-5 sm:grid-cols-2">
       <PreferenceSelect label="Default language" value={draft.language} options={[{ value: 'en', label: 'English' }, { value: 'bn', label: 'বাংলা' }, { value: 'ar', label: 'العربية' }]} onChange={value => change('language', value)} disabled={disabled} />
       <PreferenceSelect label="Display timezone" value={draft.timezone} options={['Asia/Riyadh', 'Asia/Dhaka', 'UTC', 'Europe/London', 'America/New_York'].map(value => ({ value, label: value }))} onChange={value => change('timezone', value)} disabled={disabled} />
