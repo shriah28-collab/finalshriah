@@ -9,7 +9,7 @@ import { PullToRefresh } from "@/components/pull-to-refresh";
 import { PageGuideButton } from "@/components/page-guide";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard, Store, FileBarChart, Settings, Wallet,
   Menu, X, ChevronRight, ChevronLeft, Sparkles, Users, ShieldCheck, LogOut, HardDriveDownload,
@@ -124,6 +124,8 @@ function AppLayout() {
   useLocationTracking(user?.id);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerOpenRef = useRef(false);
+  drawerOpenRef.current = drawerOpen;
   const [searchOpen, setSearchOpen] = useState(false);
   const preferences = useGlobalPreferences();
   const sidebarCollapsed = preferences.user.appearance.sidebarCollapsed;
@@ -133,19 +135,21 @@ function AppLayout() {
   const t = useT();
   const access = useUserAccess();
 
-  // Swipe right from the left edge (phones) opens the sidebar drawer.
+  // Swipe right from the left edge (phones) opens the sidebar drawer; swipe left closes it.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    let start: { x: number; y: number; t: number } | null = null;
+    let start: { x: number; y: number; t: number; close?: boolean } | null = null;
     const EDGE = 56;
     const onStart = (e: TouchEvent) => {
       const p = e.touches[0];
+      if (drawerOpenRef.current && e.touches.length === 1 && p && window.innerWidth < 768) { start = { x: p.clientX, y: p.clientY, t: Date.now(), close: true }; return; }
       start = e.touches.length === 1 && p && p.clientX <= EDGE && window.innerWidth < 768 && document.documentElement.dir !== "rtl" ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
     };
     const onEnd = (e: TouchEvent) => {
       const s0 = start; start = null;
       const p = e.changedTouches[0];
       if (!s0 || !p) return;
+      if (s0.close) { if (s0.x - p.clientX >= 60 && Math.abs(p.clientY - s0.y) <= 45 && Date.now() - s0.t <= 800) setDrawerOpen(false); return; }
       if (p.clientX - s0.x >= 60 && Math.abs(p.clientY - s0.y) <= 45 && Date.now() - s0.t <= 800) setDrawerOpen(true);
     };
     document.addEventListener("touchstart", onStart, { passive: true });
