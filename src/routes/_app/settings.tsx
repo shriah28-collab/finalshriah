@@ -174,12 +174,14 @@ function SettingsPage() {
       {/* Content card */}
       <div className="min-w-0 space-y-6">
         <section aria-label={item?.label} className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div className="flex items-start gap-4 border-b border-border px-5 py-5 sm:px-6">
+          {(active === 'notifications' || active === 'google-sheets') ? <div className="px-5 pt-5 sm:px-6">
+            <h2 className="font-display text-2xl font-bold tracking-tight">{item?.label}</h2>
+          </div> : <div className="flex items-start gap-4 border-b border-border px-5 py-5 sm:px-6">
             <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl lg:hidden" aria-label="Back to settings" onClick={goBack}><ChevronLeft className="h-5 w-5" /></Button>
             {item && <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', active === 'delete' ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary')}><item.icon className="h-5 w-5" /></span>}
             <div className="min-w-0"><h2 className="font-display text-lg font-semibold leading-tight">{item?.label}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{SETTINGS_DESCRIPTIONS[active]}</p></div>
-          </div>
+          </div>}
           <div className="px-5 py-5 sm:px-6 sm:py-6">
             {preferences.loading ? <p role="status" className="text-sm text-muted-foreground">Loading saved preferences…</p> : preferences.error ? <p role="alert" className="text-destructive">Preferences could not be loaded. Reload before changing settings.</p> : <Suspense fallback={<LazyFallback />}>
               {active === 'general' && <GeneralSettings onDirty={setDirty} />}
