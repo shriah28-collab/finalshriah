@@ -20,7 +20,10 @@ export function EnterNext() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
-      if (!t || t.tagName !== "INPUT") return;
+      if (!t) return;
+      // Short note boxes (1-2 rows) behave like a line: Enter moves on / submits, Shift+Enter makes a new line.
+      const shortNote = t.tagName === "TEXTAREA" && (t as HTMLTextAreaElement).rows <= 2;
+      if (t.tagName !== "INPUT" && !shortNote) return;
       const input = t as HTMLInputElement;
       if (["checkbox", "radio", "button", "submit", "file", "range", "reset", "search"].includes(input.type)) return;
       if (input.readOnly || input.disabled || input.dataset.noEnterNext !== undefined) return;
