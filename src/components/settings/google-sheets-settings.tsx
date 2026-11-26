@@ -17,6 +17,7 @@ import { getSheetsOverview, connectSheetsServiceAccount, chooseSheetsSpreadsheet
 import type { SyncStatus } from '@/lib/google-sheets-sync';
 import { EXTRA_REPORTS, type ExtraKey } from '@/lib/google-sheets-extra-reports';
 import { toast } from 'sonner';
+import { monthFileTitle } from '@/lib/month-file-title';
 import { cn } from '@/lib/utils';
 import { GoogleSheetsErrorLog } from './google-sheets-error-log';
 import { useTr } from '@/lib/use-tr';
@@ -298,6 +299,17 @@ export function GoogleSheetsSettings() {
     {hasSheet && <Card className="space-y-3 p-5">
       <div><h3 className="text-[15px] font-semibold">{tr('Monthly file', 'মাসের ফাইল')}</h3>
         <p className="text-xs text-muted-foreground">{tr('Create a Google Sheet for the new month and switch to it by link. The old file stays as it is. The report sheets will get only the selected month.', 'নতুন মাসের জন্য Google Sheet বানিয়ে লিংক দিয়ে সেটাতে যাও। পুরোনো ফাইল যেমন আছে তেমনই থাকবে। রিপোর্ট শিটগুলোতে শুধু সিলেক্ট করা মাসের ডাটা যাবে।')}</p></div>
+      <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+        <p className="text-[13px] font-semibold">{tr('Create the new month file for me', 'আমার জন্য নতুন মাসের ফাইল বানাও')}</p>
+        <p className="text-xs text-muted-foreground">{tr('Name: ', 'নাম: ')}<b>{swMonth ? monthFileTitle(swMonth) : '—'}</b>{tr('. It is shared with your Google email as Editor and the old file stays unchanged.', '। ফাইলটা তোমার Google মেইলে Editor হিসেবে শেয়ার হবে, পুরোনো ফাইল যেমন আছে তেমন থাকবে।')}</p>
+        <Input type="email" value={swEmail || target?.account_email || ''} onChange={e => setSwEmail(e.target.value)} placeholder="you@gmail.com" aria-label={tr('Your Google email', 'তোমার Google মেইল')} />
+        <Button disabled={busy || !swMonth || !(swEmail || target?.account_email || '').trim()} onClick={async () => {
+          const title = monthFileTitle(swMonth); const mail = (swEmail || target?.account_email || '').trim();
+          if (!await confirm({ title: tr(`Create "${title}"?`, `"${title}" বানাবে?`), description: tr(`A new Google Sheet is created and shared with ${mail}. From now on ${swMonth} data goes to it. The old file stays unchanged.`, `নতুন Google Sheet বানিয়ে ${mail} মেইলে শেয়ার হবে। এখন থেকে ${swMonth} মাসের ডাটা ওটাতে যাবে। পুরোনো ফাইল অপরিবর্তিত থাকবে।`), confirmText: tr('Create file', 'ফাইল বানাও'), tone: 'warning' })) return;
+          run(async () => { const r = await switchFile({ data: { title, email: mail, month: swMonth } }); if (r.failed.length) throw new Error('Some reports could not be queued: ' + r.failed.join(', ')); }, tr('New month file created and shared with you. It is being filled.', 'নতুন মাসের ফাইল বানিয়ে তোমার সাথে শেয়ার করা হয়েছে, ভরা শুরু হয়েছে'));
+        }}><FileSpreadsheet className="h-4 w-4" />{tr('Create month file', 'মাসের ফাইল বানাও')}</Button>
+      </div>
+      <p className="text-center text-[11px] text-muted-foreground">{tr('or use a sheet you made yourself', 'অথবা নিজের বানানো শিট ব্যবহার করো')}</p>
       <div className="space-y-1"><Label htmlFor="sw-link">{tr('New month Google Sheet link', 'নতুন মাসের Google Sheet link')}</Label><Input id="sw-link" value={swLink} onChange={e => setSwLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
       <div className="space-y-1"><Label htmlFor="sw-month">{tr('Month of data (Saudi time)', 'কোন মাসের ডাটা (Saudi)')}</Label><Input id="sw-month" type="month" value={swMonth} onChange={e => setSwMonth(e.target.value)} className="max-w-[12rem]" /></div>
       <Button disabled={busy || !swMonth || !swLink.trim()} onClick={async () => {
