@@ -43,10 +43,10 @@ export const getPushState = createServerFn({ method: 'POST' }).middleware([requi
   const base = { publicKey: keys.publicKey, myPhones: phones.count ?? 0, isAdmin, myEndpoints: (mine.data ?? []).map(r => r.endpoint as string), granted: isAdmin ? allOn() : clean(mineAccess.data?.access), prefs: clean(mineAccess.data?.prefs) };
   if (!isAdmin) return { ...base, global: null, totalDevices: 0 };
   const [settings, all] = await Promise.all([
-    db.from('push_settings').select('enabled,notify_self,rules').eq('id', 1).maybeSingle(),
+    db.from('push_settings').select('enabled,notify_self,rules,alert_times').eq('id', 1).maybeSingle(),
     db.from('push_subscriptions').select('id', { count: 'exact', head: true }),
   ]);
-  return { ...base, global: { enabled: settings.data?.enabled !== false, notifySelf: settings.data?.notify_self === true, rules: (settings.data?.rules ?? {}) as PushRules }, totalDevices: all.count ?? 0 };
+  return { ...base, global: { enabled: settings.data?.enabled !== false, notifySelf: settings.data?.notify_self === true, rules: (settings.data?.rules ?? {}) as PushRules, times: (settings.data?.alert_times ?? {}) as Record<string, string> }, totalDevices: all.count ?? 0 };
 });
 
 const sub = z.object({ endpoint: z.string().url().max(1000).startsWith('https://'), p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40), userAgent: z.string().max(300).optional() });
@@ -68,6 +68,16 @@ const rulesSchema = z.record(z.string().max(40), z.record(z.string().max(20), z.
 export const savePushSettings = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => z.object({ enabled: z.boolean(), notifySelf: z.boolean(), rules: rulesSchema }).parse(d)).handler(async ({ context, data }) => {
   const db = await adminDb(context as unknown as Ctx);
   const r = await db.from('push_settings').update({ enabled: data.enabled, notify_self: data.notifySelf, rules: clean(data.rules), updated_at: new Date().toISOString() }).eq('id', 1);
+  if (r.error) throw r.error;
+  return { ok: true };
+});
+
+export const ALERT_TIME_KEYS = ['Closing Pending', 'Daily Summary', 'Document Expiry', 'No Entry'] as const;
+export const savePushAlertTimes = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => z.object({ times: z.record(z.string().max(40), z.string().regex(/^(\d{2}:\d{2})?$/)) }).parse(d)).handler(async ({ context, data }) => {
+  const db = await adminDb(context as unknown as Ctx);
+  const times: Record<string, string> = {};
+  for (const k of ALERT_TIME_KEYS) { const v = data.times[k]; if (v !== undefined && (v === '' || (/^([01]\d|2[0-3]):[0-5]\d$/.test(v)))) times[k] = v; }
+  const r = await db.from('push_settings').update({ alert_times: times, alert_last: {}, updated_at: new Date().toISOString() }).eq('id', 1);
   if (r.error) throw r.error;
   return { ok: true };
 });
@@ -121,6 +131,11 @@ export const sendTestPush = createServerFn({ method: 'POST' }).middleware([requi
 /** The Android app reports its Firebase token here (one phone token belongs to one signed-in user at a time). */
 export const registerNativeToken = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => z.object({ token: z.string().min(20).max(400), platform: z.string().max(20).optional(), userAgent: z.string().max(300).optional() }).parse(d)).handler(async ({ context, data }) => {
   const db = await serviceDb();
+  const existing = await db.from('notification_tokens').select('id,user_id').eq('token', data.token).maybeSingle();
+  if (existing.data && existing.data.user_id === context.userId) {
+    await db.from('notification_tokens').update({ updated_at: new Date().toISOString() }).eq('id', existing.data.id);
+    return { ok: true };
+  }
   const del = await db.from('notification_tokens').delete().eq('token', data.token);
   if (del.error) throw del.error;
   const roles = await db.from('user_roles').select('role').eq('user_id', context.userId);

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { getPushState, subscribePush, unsubscribePush, savePushSettings, saveMyPushPrefs, sendTestPush, listPushUsers, savePushUserAccess, nativePushStatus } from '@/lib/push.functions';
+import { getPushState, subscribePush, unsubscribePush, savePushSettings, savePushAlertTimes, saveMyPushPrefs, sendTestPush, listPushUsers, savePushUserAccess, nativePushStatus } from '@/lib/push.functions';
 import { PUSH_ACTIONS, PUSH_MODULES, pushRuleOn, type PushRules } from '@/lib/push-modules';
 import { useTr, useIsBn } from '@/lib/use-tr';
 import { PreferenceSwitch } from './preference-controls';
@@ -84,7 +84,7 @@ function RuleBrowser({ value, onApply, disabled, visible }: { value: (m: string,
 /** The viewer's own device + their own alerts (admins also set which alerts exist at all). */
 export function PushAlertsPanel() {
   const tr = useTr();
-  const load = useServerFn(getPushState), subscribe = useServerFn(subscribePush), unsubscribe = useServerFn(unsubscribePush), saveGlobal = useServerFn(savePushSettings), saveMine = useServerFn(saveMyPushPrefs), test = useServerFn(sendTestPush), appStatus = useServerFn(nativePushStatus);
+  const load = useServerFn(getPushState), subscribe = useServerFn(subscribePush), unsubscribe = useServerFn(unsubscribePush), saveGlobal = useServerFn(savePushSettings), saveTimes = useServerFn(savePushAlertTimes), saveMine = useServerFn(saveMyPushPrefs), test = useServerFn(sendTestPush), appStatus = useServerFn(nativePushStatus);
   const [app, setApp] = useState<{ state: 'missing' | 'ready' | 'rejected'; phones: number; detail?: string } | null>(null);
   useEffect(() => { void appStatus().then(setApp).catch(() => undefined); }, [appStatus]);
   const [state, setState] = useState<PushState | null>(null);
@@ -135,7 +135,8 @@ export function PushAlertsPanel() {
   });
 
   const g = state.global;
-  const saveGlobalNext = (next: { enabled: boolean; notifySelf: boolean; rules: PushRules }) => run(async () => { await saveGlobal({ data: next }); setState({ ...state, global: next }); toast.success(tr('Saved', 'সেভ হয়েছে')); });
+  const saveGlobalNext = (next: { enabled: boolean; notifySelf: boolean; rules: PushRules }) => run(async () => { await saveGlobal({ data: next }); setState({ ...state, global: { ...state.global!, ...next } }); toast.success(tr('Saved', 'সেভ হয়েছে')); });
+  const saveTimesNext = (times: Record<string, string>) => run(async () => { await saveTimes({ data: { times } }); setState({ ...state, global: { ...state.global!, times } }); toast.success(tr('Saved', 'সেভ হয়েছে')); });
   const saveMineNext = (prefs: PushRules) => run(async () => { await saveMine({ data: { prefs } }); setState({ ...state, prefs }); toast.success(tr('Saved', 'সেভ হয়েছে')); });
 
   return <div className="space-y-4">
@@ -161,6 +162,16 @@ export function PushAlertsPanel() {
         <PreferenceSwitch label={tr('My own actions', 'আমার নিজের কাজ')} checked={g.notifySelf} onChange={v => saveGlobalNext({ ...g, notifySelf: v })} disabled={busy} />
       </div>
       <RuleBrowser value={(m, a) => pushRuleOn(g.rules, m, a)} onApply={changes => saveGlobalNext({ ...g, rules: applyChanges(g.rules, changes) })} disabled={busy || !g.enabled} />
+      <div className="overflow-hidden rounded-2xl bg-card shadow-sm">
+        <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tr('Alert time (Saudi time)', 'অ্যালার্টের সময় (সৌদি সময়)')}</p>
+        {([['Closing Pending', 'Closing Pending', 'ক্লোজিং বাকি', '23:00'], ['Daily Summary', 'Daily Summary', 'রাতের সারাংশ', '22:30'], ['Document Expiry', 'Document Expiry', 'ডকুমেন্ট মেয়াদ', '08:00'], ['No Entry', 'No Entry', 'এন্ট্রি নেই', '14:00']] as const).map(([key, en, bnl, def]) => {
+          const val = g.times?.[key] ?? def;
+          return <div key={key} className="flex min-h-14 items-center justify-between gap-3 border-t border-border/60 px-4">
+            <span className="min-w-0 flex-1 truncate text-base font-medium">{tr(en, bnl)}</span>
+            <input type="time" aria-label={tr(en, bnl)} disabled={busy} defaultValue={val} onBlur={e => { const v = e.target.value; if (v && v !== val) saveTimesNext({ ...(g.times ?? {}), [key]: v }); }} className="h-11 w-32 rounded-2xl border border-border bg-background px-3 text-center text-base" />
+          </div>;
+        })}
+      </div>
     </> : <>
       <RuleBrowser value={(m, a) => state.prefs[m]?.[a] !== false} onApply={changes => saveMineNext(applyChanges(state.prefs, changes))} disabled={busy} visible={(m, a) => state.granted[m]?.[a] === true} />
     </>}
