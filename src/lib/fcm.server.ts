@@ -53,7 +53,7 @@ export async function sendFcm(token: string, msg: { title: string; body: string;
         token,
         notification: { title: msg.title, body: msg.body },
         data: { url: msg.url ?? '/', tag: msg.tag ?? '' },
-        android: { priority: 'HIGH', notification: { channel_id: 'erp-alerts', tag: msg.tag || undefined, sound: 'default' } },
+        android: { priority: 'HIGH', notification: { icon: 'ic_stat_notify', color: '#1F6F78', channel_id: 'erp-alerts', tag: msg.tag || undefined, sound: 'default' } },
       } }),
       signal: AbortSignal.timeout(15000),
     });

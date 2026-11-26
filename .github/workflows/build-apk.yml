@@ -28,3 +28,4 @@ jobs:
           retention-days: 14
 # icon refresh 2026-11-26
 # rebuild: native back handler
+# rebuild: notification small icon

@@ -13,7 +13,9 @@ const config: CapacitorConfig = {
       releaseType: "APK",
     },
   },
-  plugins: {},
+  plugins: {
+    LocalNotifications: { smallIcon: "ic_stat_notify", iconColor: "#1F6F78" },
+  },
 };
 
 export default config;
