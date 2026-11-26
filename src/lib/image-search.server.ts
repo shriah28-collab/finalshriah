@@ -43,11 +43,12 @@ export function isUsable(r: ProviderRow): boolean {
   return r.enabled && (!NEEDS_KEY[r.provider] || !!r.api_key) && !limitReached(r);
 }
 
-async function recordUse(r: ProviderRow, patch: { balance?: number | null; error?: string | null } = {}) {
+async function recordUse(r: ProviderRow, patch: { balance?: number | null; spent?: number; error?: string | null } = {}) {
   const month = riyadhMonth();
   const used = (r.used_month === month ? r.used_count : 0) + 1;
   const upd: Record<string, unknown> = { used_month: month, used_count: used, last_error: patch.error ?? null, updated_at: new Date().toISOString() };
   if (patch.balance != null) { upd.balance = patch.balance; upd.balance_at = new Date().toISOString(); }
+  else if (patch.spent && r.balance != null) { upd.balance = Math.max(0, r.balance - patch.spent); upd.balance_at = new Date().toISOString(); }
   await db.from("image_search_providers").update(upd).eq("provider", r.provider);
 }
 async function recordError(r: ProviderRow, msg: string) {
@@ -71,7 +72,7 @@ export function relevant(query: string, text: string): boolean {
 }
 
 // ---------- the sources ----------
-type Call = { items: Suggestion[]; balance?: number | null };
+type Call = { items: Suggestion[]; balance?: number | null; spent?: number };
 
 async function serperCall(key: string, q: string, n: number): Promise<Call> {
   const res = await fetch("https://google.serper.dev/images", {
@@ -84,7 +85,8 @@ async function serperCall(key: string, q: string, n: number): Promise<Call> {
   const items = ((j?.images ?? []) as any[])
     .filter((r) => r?.imageUrl && /^https?:\/\//.test(r.imageUrl) && (Number(r.imageWidth) || 400) >= 300 && (Number(r.imageHeight) || 400) >= 300)
     .map((r) => ({ thumbnail: String(r.thumbnailUrl || r.imageUrl), image: String(r.imageUrl), title: String(r.title ?? ""), source: "Google (Serper)", width: r.imageWidth, height: r.imageHeight }));
-  return { items, balance: Number.isFinite(credits) ? credits : undefined };
+  // Serper's "credits" field is what THIS search cost, not what is left.
+  return { items, spent: Number.isFinite(credits) && credits > 0 ? credits : 1 };
 }
 
 async function serpapiCall(key: string, q: string, n: number): Promise<Call> {
@@ -285,7 +287,7 @@ async function run(text: string, key: string, input: { barcode?: string; provide
     try {
       const call = await callProvider(r, q, settings.results_per_search);
       const good = call.items.filter((x) => x.thumbnail && x.image && (input.force || relevant(text, `${x.title} ${x.source} ${x.image}`)) && !seen.some((y) => y.image === x.image));
-      await recordUse(r, { balance: call.balance });
+      await recordUse(r, { balance: call.balance, spent: call.spent });
       if (good.length) { seen = [...seen, ...good]; used = r.provider; }
       else notes.push(`${PROVIDER_LABEL[r.provider]} found no good picture.`);
       if (seen.length >= MIN_GOOD) break;

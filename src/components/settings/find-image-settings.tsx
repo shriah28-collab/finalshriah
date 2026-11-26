@@ -77,7 +77,7 @@ export function FindImageSettings() {
           <p className="text-xs text-muted-foreground">{help.text} {help.url && <a className="inline-flex items-center gap-0.5 font-medium text-primary" href={help.url} target="_blank" rel="noreferrer">Get a key <ExternalLink className="h-3 w-3" /></a>}</p>
 
           {p.needsKey && <div className="flex gap-2">
-            <Input type="password" autoComplete="off" value={keys[prov] ?? ''} onChange={e => setKeys(k => ({ ...k, [prov]: e.target.value }))} placeholder={p.hasKey ? 'Paste a new key to replace' : 'Paste API key'} />
+            <Input type="password" name={`image-key-${prov}`} autoComplete="new-password" data-1p-ignore data-lpignore="true" value={keys[prov] ?? ''} onChange={e => setKeys(k => ({ ...k, [prov]: e.target.value }))} placeholder={p.hasKey ? 'Paste a new key to replace' : 'Paste API key'} />
             <Button size="sm" disabled={!keys[prov]?.trim() || busy === prov} onClick={() => run(prov, async () => { await saveProv({ data: { provider: prov, apiKey: keys[prov] } }); setKeys(k => ({ ...k, [prov]: '' })); }, tr('Key saved', 'কি সেভ হয়েছে'))}>{tr('Save key', 'কি সেভ')}</Button>
             {p.hasKey && <Button size="icon" variant="outline" className="h-9 w-9 shrink-0" aria-label="Remove key" disabled={busy === prov} onClick={() => run(prov, () => saveProv({ data: { provider: prov, clearKey: true } }), tr('Key removed', 'কি মুছেছে'))}><Trash2 className="h-4 w-4" /></Button>}
           </div>}
