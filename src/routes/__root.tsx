@@ -15,6 +15,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
+import { EnterNext } from "@/components/enter-next";
 import { FeatureHintHost } from "@/components/feature-hint";
 import { ConfirmProvider } from "@/hooks/use-confirm";
 import { InvoiceHostsBridge } from "@/components/invoice-hosts-bridge";
@@ -159,6 +160,7 @@ function RootComponent() {
               <Outlet />
               <InvoiceHostsBridge />
               <Toaster richColors position="top-right" />
+              <EnterNext />
               <FeatureHintHost />
             </ConfirmProvider>
             </I18nProvider>
