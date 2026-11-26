@@ -124,3 +124,11 @@ DO $$ DECLARE t text; BEGIN
   CREATE TRIGGER gs_push_from_log AFTER INSERT ON public.gs_change_log FOR EACH ROW EXECUTE FUNCTION public.gs_push_from_log();
  END IF;
 END $$;
+
+-- Per-user control: admin grants which entry alerts each non-admin user may receive (access);
+-- the user can then switch off any granted alert for themselves (prefs). Admins always have every alert.
+CREATE TABLE IF NOT EXISTS public.push_user_access (
+ user_id uuid PRIMARY KEY, access jsonb NOT NULL DEFAULT '{}'::jsonb, prefs jsonb NOT NULL DEFAULT '{}'::jsonb, updated_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.push_user_access ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.push_user_access FROM PUBLIC,anon,authenticated;
+GRANT ALL ON public.push_user_access TO service_role;

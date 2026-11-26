@@ -131,6 +131,26 @@ function AppLayout() {
   const t = useT();
   const access = useUserAccess();
 
+  // Swipe right from the left edge (phones) opens the sidebar drawer.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let start: { x: number; y: number; t: number } | null = null;
+    const EDGE = 56;
+    const onStart = (e: TouchEvent) => {
+      const p = e.touches[0];
+      start = e.touches.length === 1 && p && p.clientX <= EDGE && window.innerWidth < 768 && document.documentElement.dir !== "rtl" ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
+    };
+    const onEnd = (e: TouchEvent) => {
+      const s0 = start; start = null;
+      const p = e.changedTouches[0];
+      if (!s0 || !p) return;
+      if (p.clientX - s0.x >= 60 && Math.abs(p.clientY - s0.y) <= 45 && Date.now() - s0.t <= 800) setDrawerOpen(true);
+    };
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    return () => { document.removeEventListener("touchstart", onStart); document.removeEventListener("touchend", onEnd); };
+  }, []);
+
   const handleSignOut = useCallback(async () => {
     try {
       setDrawerOpen(false);

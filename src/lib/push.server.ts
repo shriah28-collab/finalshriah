@@ -19,7 +19,7 @@ export async function getVapid(db: LooseDb): Promise<VapidKeys> {
 export async function adminUserIds(db: LooseDb): Promise<string[]> {
   const r = await db.from('user_roles').select('user_id').in('role', ['admin', 'super_admin']);
   if (r.error) throw r.error;
-  return [...new Set((r.data ?? []).map(x => x.user_id as string))];
+  return [...new Set<string>((r.data ?? []).map(x => x.user_id as string))];
 }
 
 export type PushMessage = { title: string; body: string; url?: string; tag?: string };
@@ -38,4 +38,20 @@ export async function deliver(db: LooseDb, userIds: string[], message: PushMessa
   }));
   if (gone.length) await db.from('push_subscriptions').delete().in('id', gone);
   return { sent, failed };
+}
+
+type Matrix = Record<string, Record<string, boolean>>;
+
+/** Who gets this alert: every admin, plus users the admin granted it to; minus anyone who switched it off for themselves. */
+export async function recipientsFor(db: LooseDb, admins: string[], module: string, action: string, actor: string | null, notifySelf: boolean): Promise<string[]> {
+  const rows = await db.from('push_user_access').select('user_id,access,prefs');
+  if (rows.error) throw rows.error;
+  const ids = new Set<string>(admins);
+  const off = new Set<string>();
+  for (const r of rows.data ?? []) {
+    const uid = r.user_id as string;
+    if (((r.access ?? {}) as Matrix)[module]?.[action] === true) ids.add(uid);
+    if (((r.prefs ?? {}) as Matrix)[module]?.[action] === false) off.add(uid);
+  }
+  return [...ids].filter(id => !off.has(id) && (notifySelf || !actor || id !== actor));
 }

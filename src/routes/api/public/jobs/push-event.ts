@@ -15,7 +15,7 @@ export const Route = createFileRoute('/api/public/jobs/push-event')({
     const ok = await db.rpc('push_consume_ticket', { _token: parsed.data.ticket });
     if (ok.error) return new Response('Delivery authorization unavailable', { status: 503 });
     if (!ok.data) return new Response('Unauthorized', { status: 401 });
-    const { adminUserIds, deliver } = await import('@/lib/push.server');
+    const { adminUserIds, deliver, recipientsFor } = await import('@/lib/push.server');
     const settings = await db.from('push_settings').select('enabled,notify_self').eq('id', 1).maybeSingle();
     const notifySelf = settings.data?.notify_self === true;
     const admins = await adminUserIds(db);
@@ -24,10 +24,10 @@ export const Route = createFileRoute('/api/public/jobs/push-event')({
     for (let round = 0; round < 5; round++) {
       const claimed = await db.rpc('push_claim_outbox', { _limit: 20 });
       if (claimed.error) throw claimed.error;
-      const rows = (claimed.data ?? []) as { id: number; title: string; body: string; url: string; actor: string | null }[];
+      const rows = (claimed.data ?? []) as { id: number; module: string; action: string; title: string; body: string; url: string; actor: string | null }[];
       if (!rows.length) break;
       for (const row of rows) {
-        const to = notifySelf || !row.actor ? admins : admins.filter(id => id !== row.actor);
+        const to = await recipientsFor(db, admins, row.module, row.action, row.actor, notifySelf);
         await deliver(db, to, { title: row.title, body: row.body, url: row.url, tag: `erp-${row.id}` });
         total++;
       }
