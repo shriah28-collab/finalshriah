@@ -14,7 +14,7 @@ type Admin = Awaited<typeof import('@/integrations/supabase/client.server')>['su
 /** Remember a Google file so it can be switched to later with one tap. */
 async function rememberFile(admin: Admin, userId: string, id: string | null | undefined, title: string | null | undefined, month: string | null | undefined) {
   if (!id) return;
-  try { await (admin as unknown as SupabaseClient).from('gs_month_files').upsert({ user_id: userId, spreadsheet_id: id, title: title ?? null, month: month ?? null }, { onConflict: 'user_id,spreadsheet_id' }); }
+  try { const r = await (admin as unknown as SupabaseClient).from('gs_month_files').upsert({ user_id: userId, spreadsheet_id: id, title: title ?? null, month: month ?? null }, { onConflict: 'user_id,spreadsheet_id' }); if (r.error) console.error('rememberFile failed', r.error.message); }
   catch (error) { console.error('Could not remember Google file', error instanceof Error ? error.message : 'unknown'); }
 }
 const filters = z.object({ module: z.string().optional(), status: z.enum(['pending','processing','successful','failed']).optional(), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), page: z.number().int().min(0).max(100000).default(0) });
