@@ -66,6 +66,22 @@ function resolveRange(q: string): { range: DateRange; from: string | null; to: s
   const lower = " " + q.toLowerCase() + " ";
   const has = (re: RegExp) => { const m = lower.match(re); if (m) matched.push(m[0].trim()); return !!m; };
 
+  // Relative phrases that need their own dates ("day before yesterday", "last 7 days", "3 days ago", "this year").
+  {
+    const d0 = (n: number) => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+    let m: RegExpMatchArray | null; let f: Date | null = null, t: Date | null = null;
+    if ((m = lower.match(/\bday\s+before\s+yesterday\b/))) { f = t = d0(-2); }
+    else if ((m = lower.match(/\b(\d{1,3})\s+days?\s+ago\b/))) { f = t = d0(-Number(m[1])); }
+    else if ((m = lower.match(/\b(?:last|past)\s+(\d{1,3})\s+days?\b/))) { f = d0(-(Number(m[1]) - 1)); t = d0(0); }
+    else if ((m = lower.match(/\b(?:last|past)\s+(\d{1,2})\s+weeks?\b/))) { f = d0(-(Number(m[1]) * 7 - 1)); t = d0(0); }
+    else if ((m = lower.match(/\b(?:last|past)\s+(\d{1,2})\s+months?\b/))) { f = new Date(today.getFullYear(), today.getMonth() - Number(m[1]), today.getDate() + 1); t = d0(0); }
+    else if ((m = lower.match(/\bpast\s+(week|7\s*days)\b/))) { f = d0(-6); t = d0(0); }
+    else if ((m = lower.match(/\bpast\s+month\b/))) { f = d0(-29); t = d0(0); }
+    else if ((m = lower.match(/\bthis\s+year\b/))) { f = new Date(today.getFullYear(), 0, 1); t = d0(0); }
+    else if ((m = lower.match(/\blast\s+year\b/))) { f = new Date(today.getFullYear() - 1, 0, 1); t = new Date(today.getFullYear() - 1, 11, 31); }
+    if (m && f && t) return { range: null, from: ymd(f), to: ymd(t), matched: [m[0].trim()] };
+  }
+
   if (has(/\btoday\b/)) range = "today";
   else if (has(/\byesterday\b/)) range = "yesterday";
   else if (has(/\blast\s*week\b/)) range = "last_week";

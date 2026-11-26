@@ -37,6 +37,7 @@ const COMMANDS = [
 
 // Common supplier / brand / product words that must never be spell-corrected into another word.
 const PROTECTED_NAMES = [
+  "actual","expected","counted","tell","now","hey","bro","pls","give","show","dekhao","bolo","ache","koto","ago","taken","took","out","days","weeks","months","past","spending","spent","spend","earnings","withdrawn","bought","buying","drawer","counted","should","suppliers","paid","advance","advances","expenditure","bikri","kharcha","till","register","loss","profit","before","position","collected","collection","sell","sells","selling","revenue","turnover",
   "bin","nadec","savola","sadafco","jarir","indomie","lipton","basmati","tide","pepsi","cola","coca","almarai","nadec","danone","nestle","maggi","dettol","persil","ariel","fairy","rice","sugar","flour","oil","milk","tea","juice","water","tuna","tissue","noodles",
   "log","logs","vault","document","documents","docs","expiry","expiring","expired","license","licence","iqama","passport","inventory","count","activity","theme","reorder","finishing","staff","employees","backup","recycle","expensive","offer","deal","deals","tax","vat","zatca","ledger","company","companies","gross","net","paid","unpaid","verify","verified","reject","rejected","entries","entry","audit","history","tex","brand","category","barcode","offer","offers","market","record","records","export","excel","pdf","share","whatsapp","cheap","cheapest","before","after","settings","changes","change","changed","orders","order","recent","online","edited","deleted","added","updated","created","logins","login","users","user","roles","role","pages","page","items","units","unit","quantity","qty","discount","discounts","refund","refunds","returns","return","returned","damaged","expired","arrived","pending","approved","cancelled","canceled","completed","delivered","shipped","customers","suppliers","vendors","vendor","accounts","account","branch","branches","bills","bill","receipt","receipts","voucher","vouchers",
 ];
@@ -245,6 +246,11 @@ export function normalizeQuery(raw: string): string {
     if (!tok) continue;
     // If pure number, keep
     if (/^\d+(\.\d+)?$/.test(tok)) { out.push(tok); continue; }
+    // A single slip ("withdarw", "paymnet") is repaired before the word is treated as glued words.
+    if (tok.length >= 6 && /^[a-zA-Z]+$/.test(tok) && !ensureDict().has(tok.toLowerCase())) {
+      const fixed = correctToken(tok);
+      if (fixed !== tok && fixed !== tok.toLowerCase() && ensureDict().has(fixed.toLowerCase()) && lev(tok.toLowerCase(), fixed.toLowerCase()) <= 1) { out.push(fixed); continue; }
+    }
     // Try dictionary split for glued words first
     const parts = splitGlued(tok);
     for (const p of parts) out.push(correctToken(p));

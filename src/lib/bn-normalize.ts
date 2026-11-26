@@ -6,6 +6,8 @@ const DIGITS: Record<string, string> = { "০": "0", "১": "1", "২": "2", "�
 
 // Two-word phrases first, then single words. Suffixes like "ের/র/টা/টি" are removed before matching.
 export const PHRASES: Array<[string, string]> = [
+  ["গত 7 দিন", "last 7 days"], ["গত 30 দিন", "last 30 days"], ["গত 15 দিন", "last 15 days"], ["পরশু", "day before yesterday"], ["এই বছর", "this year"], ["গত বছর", "last year"],
+  ["آخر 7 أيام", "last 7 days"], ["آخر 30 يوم", "last 30 days"], ["أول أمس", "day before yesterday"], ["هذه السنة", "this year"], ["هذا العام", "this year"], ["السنة الماضية", "last year"], ["نقدي مبيعات", "cash sale"],
   // Ops words: push notification, Google Sheet, deleted/changed log
   ["পুশ নোটিফিকেশন", "push notification"], ["পুশ নটিফিকেশন", "push notification"], ["গুগল শিট", "google sheet"], ["গুগল সিট", "google sheet"], ["ডিলিট লগ", "deleted log"], ["এডিট লগ", "changed log"],
   ["إشعارات الدفع", "push notification"], ["إشعارات", "notification"], ["إشعار", "notification"], ["جوجل شيت", "google sheet"], ["قوقل شيت", "google sheet"], ["جدول جوجل", "google sheet"], ["سجل الحذف", "deleted log"], ["سجل التغييرات", "changed log"], ["المزامنة", "sync"], ["مزامنة", "sync"],
