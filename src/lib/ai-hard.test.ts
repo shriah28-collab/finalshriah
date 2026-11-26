@@ -87,3 +87,26 @@ describe("typos in the shop questions", () => {
     expect(bad.length).toBe(0);
   });
 });
+
+// Round 2: Bengali and Arabic wording, mixed with English shop names.
+const MX: Array<[ErpMetric, string[]]> = [
+  ["total_sale", ["মোট বিক্রি", "বিক্রি কত", "বিক্রয় কত হয়েছে", "মোট বিক্রয়", "إجمالي المبيعات", "كم المبيعات"]],
+  ["cash_sale", ["ক্যাশ বিক্রি", "নগদ বিক্রি", "ক্যাশ সেল", "مبيعات نقدية", "بيع نقدي"]],
+  ["bank_sale", ["ব্যাংক বিক্রি", "ব্যাংক সেল", "مبيعات بنك"]], ["pos_sale", ["পস বিক্রি", "পস সেল", "مبيعات pos"]],
+  ["expense", ["খরচ", "মোট খরচ", "কত খরচ হয়েছে", "এক্সপেন্স", "مصروفات", "المصاريف"]],
+  ["withdraw", ["উত্তোলন", "উইথড্র", "মালিকের উত্তোলন", "سحب"]],
+  ["total_purchase", ["মোট ক্রয়", "মোট কেনা", "কেনাকাটা", "ক্রয়", "مشتريات", "إجمالي المشتريات"]],
+  ["daily_closing", ["ডেইলি ক্লোজিং", "الإغلاق اليومي"]],
+];
+const DX: Array<[string, string | null]> = [["আজ", "today"], ["আজকে", "today"], ["গতকাল", "yesterday"], ["এই সপ্তাহে", "this_week"], ["গত সপ্তাহে", "last_week"], ["এই মাসে", "this_month"], ["গত মাসে", "last_month"], ["গত 7 দিন", "*"], ["পরশু", "*"], ["اليوم", "today"], ["أمس", "yesterday"], ["هذا الأسبوع", "this_week"], ["الشهر الماضي", "last_month"], ["هذا الشهر", "this_month"]];
+describe("Bengali and Arabic shop questions", () => {
+  test("every phrase x date x shop", () => {
+    const bad: string[] = []; let n = 0;
+    for (const [m, ps] of MX) for (const p of ps) for (const [d, r] of DX) for (const shop of shops) {
+      const q = pick([`${d} ${shop} ${p}`, `${shop} ${p} ${d}`, `${shop} ${d} ${p}`]); n++;
+      if (!QOK(q, m, shop, r)) bad.push(`${q} => ${m}`);
+    }
+    console.log("bn/ar questions:", n, "bad:", bad.length, bad.slice(0, 25).join(" | "));
+    expect(bad.length).toBe(0);
+  });
+});

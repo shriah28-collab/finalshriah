@@ -77,12 +77,15 @@ import { useUserAccess } from "@/hooks/use-user-access";
 import { showActionError } from "@/lib/permission-warning";
 
 export const Route = createFileRoute("/_app/shop")({
-  validateSearch: (s: Record<string, unknown>): { edit?: string; detail?: string; highlight?: string; date?: string; shop?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { edit?: string; detail?: string; highlight?: string; date?: string; shop?: string; from?: string; to?: string; type?: string } => ({
     edit: typeof s.edit === "string" ? s.edit : undefined,
     detail: typeof s.detail === "string" ? s.detail : undefined,
     highlight: typeof s.highlight === "string" ? s.highlight : undefined,
     date: typeof s.date === "string" ? s.date : undefined,
     shop: typeof s.shop === "string" ? s.shop : undefined,
+    from: typeof s.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.from) ? s.from : undefined,
+    to: typeof s.to === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.to) ? s.to : undefined,
+    type: typeof s.type === "string" ? s.type : undefined,
   }),
   component: ShopPage,
 });
@@ -166,6 +169,21 @@ function ShopPage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+
+  // "Open Entries" from Ask AI: same dates, shop (name or id) and entry type as the answer.
+  useEffect(() => {
+    if (search.from || search.to) {
+      setDateRange("custom");
+      setCustomFrom(search.from ?? search.to ?? "");
+      setCustomTo(search.to ?? search.from ?? "");
+    }
+    if (search.type && ["pos_sale", "cash_sale", "bank_sale", "credit_sale", "purchase", "expense", "withdraw"].includes(search.type)) setActiveFilters([search.type as any]);
+  }, [search.from, search.to, search.type]);
+  useEffect(() => {
+    if (!search.shop || !shops.length) return;
+    const hit = shops.find((x) => x.id === search.shop) ?? shops.find((x) => x.name.toLowerCase() === search.shop!.toLowerCase());
+    if (hit) setShopFilter(hit.id);
+  }, [search.shop, shops]);
   const { data: cashiers = [] } = useQuery<Cashier[]>({
     queryKey: ["cashiers", "all"],
     queryFn: async () => ((await (supabase as any).from("cashiers").select("*").eq("is_deleted", false).order("name")).data ?? []) as Cashier[],

@@ -10,26 +10,25 @@ import { AiShareModal } from "@/components/ai-share-modal";
 import { SAR } from "@/lib/format";
 
 function shareCaption(label: string, value: number, scope: string, range: string, query: string) {
-  return `*AI Copilot*\n${label}: ${SAR(value)}\n${scope} · ${range}\nQuery: "${query}"\n— Manager AhsAN · ShRiAh Group`;
+  return `*ShRiAh AI*\n${label}: ${SAR(value)}\n${scope} · ${range}\nQuery: "${query}"\n— Manager AhsAN · ShRiAh Group`;
 }
 
-function deepLinkFromMetric(r: MetricResult): Record<string, string> {
+const ISO = /\d{4}-\d{2}-\d{2}/g;
+/** Where "Open Entries" goes: the real entries list (Shop page) with the same shop, dates and entry type. */
+function entriesSearch(r: { dateLabel: string; intent: { scope?: string | null }; entries?: BreakdownEntry[] }, type?: string): Record<string, string> {
   const params: Record<string, string> = {};
   const scope = r.intent.scope;
   if (scope && scope !== "all" && scope !== "warehouse") params.shop = scope;
-  const m: string = r.metric as string;
-  if (["cash_sale", "pos_sale", "bank_sale", "credit_sale", "total_sale"].includes(m)) {
-    params.source = "shop";
-  } else if (m === "expense") params.source = "expense";
-  else if (m === "withdraw") params.source = "withdraw";
-  else if (m === "cash_buy" || m === "credit_buy" || m === "total_purchase") params.source = "purchase";
-  if (r.entries && r.entries.length > 0) {
+  const isos = (r.dateLabel || "").match(ISO);
+  if (isos?.length) { params.from = isos[0]; params.to = isos[isos.length - 1]; }
+  else if (r.entries?.length) {
     const dates = r.entries.map((e) => e.date).filter((d): d is string => !!d).sort();
-    if (dates[0]) params.from = dates[0];
-    if (dates[dates.length - 1]) params.to = dates[dates.length - 1];
+    if (dates[0]) { params.from = dates[0]; params.to = dates[dates.length - 1]; }
   }
+  if (type) params.type = type;
   return params;
 }
+
 
 
 function ActionRow({ onInfo, onShare, onOpen, infoOpen }: { onInfo: () => void; onShare: () => void; onOpen?: () => void; infoOpen: boolean }) {
@@ -89,23 +88,22 @@ export function ErpMetricCard({
       // best-effort: open employees list
       navigate({ to: "/employees" });
     } else {
-      navigate({ to: "/summary" });
+      navigate({ to: "/shop" });
     }
   };
 
   const handleOpenSource = () => {
-    const params = deepLinkFromMetric(r);
-    if (r.intent.scope === "warehouse") {
-      navigate({ to: "/summary" });
-    } else {
-      navigate({ to: "/summary", search: params as any });
-    }
+    const m = r.metric as string;
+    if (m === "employee_given" || m === "employee_received") { navigate({ to: "/employees" }); return; }
+    if (r.intent.scope === "warehouse") { navigate({ to: "/store-admin" }); return; }
+    const type = ["cash_sale", "pos_sale", "bank_sale", "credit_sale"].includes(m) ? m : m === "expense" ? "expense" : m === "withdraw" ? "withdraw" : ["cash_buy", "credit_buy", "total_purchase"].includes(m) ? "purchase" : undefined;
+    navigate({ to: "/shop", search: entriesSearch(r, type) as any });
   };
 
   return (
     <div className="m-2 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background p-3.5 shadow-sm">
       <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary/80">
-        <Sparkles className="h-3 w-3" /> AI Copilot
+        <Sparkles className="h-3 w-3" /> ShRiAh AI
       </div>
       <button
         type="button"
@@ -203,20 +201,14 @@ export function ErpReportCard({
     setShareOpen(true);
   };
   const handleOpenSource = () => {
-    const scope = r.intent.scope;
-    const params: Record<string, string> = {};
-    if (scope && scope !== "all" && scope !== "warehouse") params.shop = scope;
-    if (scope === "warehouse") {
-      navigate({ to: "/summary" });
-    } else {
-      navigate({ to: "/summary", search: params as any });
-    }
+    if (r.intent.scope === "warehouse") { navigate({ to: "/store-admin" }); return; }
+    navigate({ to: "/shop", search: entriesSearch(r) as any });
   };
 
   return (
     <div className="m-2 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background p-3.5 shadow-sm">
       <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary/80">
-        <TrendingUp className="h-3 w-3" /> AI Copilot · Report
+        <TrendingUp className="h-3 w-3" /> ShRiAh AI · Report
       </div>
       <button
         type="button"
@@ -260,8 +252,8 @@ export function ErpReportCard({
       </div>
       <AiShareModal
         open={shareOpen} onOpenChange={setShareOpen}
-        dataUrl={shareUrl} filename="copilot-report.png"
-        caption={`*AI Copilot Report*\n${r.scopeLabel} · ${r.dateLabel}\nQuery: "${query}"\n— Manager AhsAN · ShRiAh Group`}
+        dataUrl={shareUrl} filename="shriah-ai-report.png"
+        caption={`*ShRiAh AI Report*\n${r.scopeLabel} · ${r.dateLabel}\nQuery: "${query}"\n— Manager AhsAN · ShRiAh Group`}
       />
     </div>
   );
