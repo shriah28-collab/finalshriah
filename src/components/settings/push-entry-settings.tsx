@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Capacitor } from '@capacitor/core';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
-import { Bell, BellOff, ChevronDown, Send } from 'lucide-react';
+import { Bell, BellOff, Check, ChevronDown, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -30,49 +30,54 @@ type Change = [module: string, action: string, on: boolean];
 const applyChanges = (rules: PushRules, changes: Change[]): PushRules => { const out: PushRules = { ...rules }; for (const [m, a, v] of changes) out[m] = { ...(out[m] ?? {}), [a]: v }; return out; };
 const ALL = '*';
 
-/** A dropdown button: tap, pick from the list (a tick marks what is chosen). `multi` keeps the list open so several can be ticked. */
+const MENU = 'rounded-2xl border-border/70 p-1.5 shadow-xl';
+const ITEM = 'rounded-xl py-2.5 text-[15px]';
+
+/** A dropdown button: tap, pick from the list (a tick marks what is chosen). */
 function PickList({ label, text, children }: { label: string; text: string; children: ReactNode }) {
   return <div className="space-y-1.5">
     <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><button type="button" className="flex h-12 w-full items-center justify-between rounded-xl border border-border bg-card px-4 text-left text-base shadow-sm"><span className="truncate">{text}</span><ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" /></button></DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[60vh] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto">{children}</DropdownMenuContent>
+      <DropdownMenuTrigger asChild><button type="button" className="flex h-12 w-full items-center justify-between rounded-2xl border border-border bg-card px-4 text-left text-base shadow-sm"><span className="truncate">{text}</span><ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground" /></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className={cn(MENU, 'max-h-[60vh] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto')}>{children}</DropdownMenuContent>
     </DropdownMenu>
   </div>;
 }
 const keepOpen = (e: Event) => e.preventDefault();
 
-/** Alert type dropdown (with All) + an Alerts dropdown (All / New / Edit / Delete / Restore). Ticking saves straight away. */
+/** Alert names on the left, an Action dropdown on the right of each. "All" on top ticks / unticks everything. */
 function RuleBrowser({ value, onApply, disabled, visible }: { value: (m: string, a: string) => boolean; onApply: (changes: Change[]) => void; disabled: boolean; visible?: (m: string, a: string) => boolean }) {
   const tr = useTr(); const bn = useIsBn();
-  const [typeSel, setTypeSel] = useState<string>(ALL);
   const acts = (m: string) => PUSH_ACTIONS.map(a => a.key as string).filter(a => !visible || visible(m, a));
   const rows = PUSH_MODULES.filter(m => acts(m.label).length > 0);
-  const nameOf = (label: string) => { const m = PUSH_MODULES.find(x => x.label === label); return bn ? m?.bn ?? label : label; };
   const short = (a: string) => tr(...ACTION_LABEL[a]!);
   if (!rows.length) return <p className="rounded-2xl bg-card p-4 text-sm text-muted-foreground">{tr('No alerts have been given to you yet.', 'আপনাকে এখনো কোনো অ্যালার্ট দেওয়া হয়নি।')}</p>;
-  const sel = typeSel !== ALL && rows.some(r => r.label === typeSel) ? typeSel : ALL;
-  const targets = sel === ALL ? rows.map(r => r.label) : [sel];
-  const actionList = PUSH_ACTIONS.map(a => a.key as string).filter(a => targets.some(m => acts(m).includes(a)));
-  const cells = (a: string) => targets.filter(m => acts(m).includes(a));
-  const isOn = (a: string) => cells(a).every(m => value(m, a));
-  const allOn = actionList.every(isOn);
-  const setAction = (a: string, v: boolean) => onApply(cells(a).map(m => [m, a, v] as Change));
-  const setEvery = (v: boolean) => onApply(actionList.flatMap(a => cells(a).map(m => [m, a, v] as Change)));
-  const onNames = actionList.filter(isOn);
-  const actionText = allOn ? tr('All', 'সব') : onNames.length ? onNames.map(short).join(' · ') : tr('Off', 'বন্ধ');
-  return <div className="space-y-3">
-    <PickList label={tr('Alert type', 'অ্যালার্ট টাইপ')} text={sel === ALL ? tr('All types', 'সব টাইপ') : nameOf(sel)}>
-      <DropdownMenuRadioGroup value={sel} onValueChange={setTypeSel}>
-        <DropdownMenuRadioItem value={ALL} className="py-3 text-base">{tr('All types', 'সব টাইপ')}</DropdownMenuRadioItem>
-        {rows.map(m => <DropdownMenuRadioItem key={m.label} value={m.label} className="py-3 text-base">{bn ? m.bn : m.label}</DropdownMenuRadioItem>)}
-      </DropdownMenuRadioGroup>
-    </PickList>
-    <PickList label={tr('Alerts', 'অ্যালার্ট')} text={actionText}>
-      <DropdownMenuCheckboxItem checked={allOn} disabled={disabled} onSelect={keepOpen} onCheckedChange={v => setEvery(!!v)} className="py-3 text-base font-semibold">{tr('All', 'সব')}</DropdownMenuCheckboxItem>
-      <DropdownMenuSeparator />
-      {actionList.map(a => <DropdownMenuCheckboxItem key={a} checked={isOn(a)} disabled={disabled} onSelect={keepOpen} onCheckedChange={v => setAction(a, !!v)} className="py-3 text-base">{short(a)}</DropdownMenuCheckboxItem>)}
-    </PickList>
+  const everyCell: Change[] = rows.flatMap(r => acts(r.label).map(a => [r.label, a, true] as Change));
+  const allSelected = everyCell.every(([m, a]) => value(m, a));
+  const toggleAll = () => onApply(everyCell.map(([m, a]) => [m, a, !allSelected] as Change));
+  return <div className="overflow-hidden rounded-2xl bg-card shadow-sm">
+    <div className="flex items-center justify-between px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><span>{tr('Alert', 'অ্যালার্ট')}</span><span className="w-36">{tr('Action', 'অ্যাকশন')}</span></div>
+    <button type="button" disabled={disabled} onClick={toggleAll} className="flex min-h-14 w-full items-center justify-between border-b border-border px-4 text-left disabled:opacity-60">
+      <span className="text-base font-semibold">{tr('All', 'সব')}</span>
+      <span className={cn('flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors', allSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-transparent')} aria-checked={allSelected} role="checkbox" aria-label={tr('Select all', 'সব সিলেক্ট')}><Check className="h-4 w-4" /></span>
+    </button>
+    {rows.map((m, i) => {
+      const list = acts(m.label);
+      const on = list.filter(a => value(m.label, a));
+      const allOn = on.length === list.length;
+      const text = allOn && list.length > 1 ? tr('All', 'সব') : on.length ? on.map(short).join(' · ') : tr('Off', 'বন্ধ');
+      return <div key={m.label} className={cn('flex min-h-[60px] items-center justify-between gap-3 px-4', i > 0 && 'border-t border-border')}>
+        <span className="min-w-0 flex-1 truncate text-base font-medium">{bn ? m.bn : m.label}</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><button type="button" disabled={disabled} className={cn('flex h-10 w-36 items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium disabled:opacity-60', !on.length && 'text-muted-foreground')}><span className="truncate">{text}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /></button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className={cn(MENU, 'w-52')}>
+            <DropdownMenuCheckboxItem checked={allOn} onSelect={keepOpen} onCheckedChange={v => onApply(list.map(a => [m.label, a, !!v] as Change))} className={cn(ITEM, 'font-semibold')}>{tr('All', 'সব')}</DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
+            {list.map(a => <DropdownMenuCheckboxItem key={a} checked={value(m.label, a)} onSelect={keepOpen} onCheckedChange={v => onApply([[m.label, a, !!v]])} className={ITEM}>{short(a)}</DropdownMenuCheckboxItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>;
+    })}
   </div>;
 }
 
@@ -167,11 +172,12 @@ export function PushUsersPanel() {
   const tr = useTr();
   const list = useServerFn(listPushUsers), save = useServerFn(savePushUserAccess);
   const [users, setUsers] = useState<PushUser[]>([]);
-  const [who, setWho] = useState<string>(ALL);
+  const [who, setWho] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { void list().then(r => { setUsers(r.users as PushUser[]); }).catch(() => undefined).finally(() => setLoaded(true)); }, [list]);
-  const targets = useMemo(() => (who === ALL ? users : users.filter(u => u.id === who)), [users, who]);
+  const current = who === ALL || users.some(u => u.id === who) ? who : (users[0]?.id ?? ALL);
+  const targets = useMemo(() => (current === ALL ? users : users.filter(u => u.id === current)), [users, current]);
   const apply = async (changes: Change[]) => {
     if (!targets.length) return;
     setBusy(true);
@@ -184,14 +190,13 @@ export function PushUsersPanel() {
   };
   if (!loaded) return <p role="status" className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('Loading users…', 'ইউজার লোড হচ্ছে…')}</p>;
   if (!users.length) return <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">{tr('There are no non-admin users yet. Admins always receive every enabled alert.', 'এখনো কোনো সাধারণ ইউজার নেই। Admin সবসময় সব চালু অ্যালার্ট পায়।')}</p>;
-  const current = who === ALL || users.some(u => u.id === who) ? who : ALL;
   return <div className="space-y-3">
     <PickList label={tr('Person', 'ইউজার')} text={current === ALL ? tr('All people', 'সব ইউজার') : users.find(u => u.id === current)?.name ?? ''}>
       <DropdownMenuRadioGroup value={current} onValueChange={setWho}>
-        <DropdownMenuRadioItem value={ALL} className="py-3 text-base">{tr('All people', 'সব ইউজার')}</DropdownMenuRadioItem>
-        {users.map(u => <DropdownMenuRadioItem key={u.id} value={u.id} className="py-3 text-base">{u.name}</DropdownMenuRadioItem>)}
+        <DropdownMenuRadioItem value={ALL} className={ITEM}>{tr('All people', 'সব ইউজার')}</DropdownMenuRadioItem>
+        {users.map(u => <DropdownMenuRadioItem key={u.id} value={u.id} className={ITEM}>{u.name}</DropdownMenuRadioItem>)}
       </DropdownMenuRadioGroup>
     </PickList>
-    <RuleBrowser key={current} value={(m, a) => targets.length > 0 && targets.every(u => u.access[m]?.[a] === true)} onApply={changes => { void apply(changes); }} disabled={busy} />
+    <RuleBrowser value={(m, a) => targets.length > 0 && targets.every(u => u.access[m]?.[a] === true)} onApply={changes => { void apply(changes); }} disabled={busy} />
   </div>;
 }
