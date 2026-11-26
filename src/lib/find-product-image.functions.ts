@@ -164,7 +164,7 @@ async function serperSearch(query: string, limit: number): Promise<Suggestion[]>
   const res = await fetch("https://google.serper.dev/images", {
     method: "POST",
     headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-    body: JSON.stringify({ q: query, num: Math.min(30, limit * 4), gl: "sa", hl: "en" }),
+    body: JSON.stringify({ q: query, num: 10, gl: "sa", hl: "en" }),
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`serper http ${res.status}`);
@@ -326,4 +326,22 @@ export const saveRemoteProductImage = createServerFn({ method: "POST" })
     if (upErr) throw new Error(upErr.message);
     const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
     return { url: pub.publicUrl };
+  });
+
+
+/** Remaining Serper (Google Images) credits, for the ShRiAh AI credit panel. */
+export const serperAccount = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const key = process.env.SERPER_API_KEY;
+    if (!key) return { configured: false as const, balance: null as number | null, error: null as string | null };
+    try {
+      const res = await fetch("https://google.serper.dev/account", { headers: { "X-API-KEY": key }, signal: AbortSignal.timeout(6000) });
+      if (!res.ok) return { configured: true as const, balance: null, error: `Serper answered ${res.status}` };
+      const j: any = await res.json().catch(() => null);
+      const b = Number(j?.balance);
+      return { configured: true as const, balance: Number.isFinite(b) ? b : null, error: Number.isFinite(b) ? null : "Balance not returned" };
+    } catch (e: any) {
+      return { configured: true as const, balance: null, error: String(e?.message ?? e).slice(0, 120) };
+    }
   });
