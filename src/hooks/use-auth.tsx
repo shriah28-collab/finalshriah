@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { clearBoot } from "@/lib/boot-cache";
 
 type Ctx = {
   user: User | null;
@@ -53,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (typeof window !== 'undefined' && session?.user.id) {
             try { localStorage.removeItem(`erp_order_notifications_v1:${session.user.id}`); } catch {}
           }
+          clearBoot(session?.user.id);
           void import('@/lib/offline-cache').then((m) => m.clearQueryCache()).catch(() => {});
           await supabase.auth.signOut();
         },

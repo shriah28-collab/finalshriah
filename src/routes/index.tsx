@@ -1,6 +1,7 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { AppSplash } from "@/components/app-splash";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -16,7 +17,7 @@ function RoleBasedHome() {
   const access = useUserAccess();
 
   if (authLoading) {
-    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Restoring session…</div>;
+    return <AppSplash />;
   }
 
   if (!user) {
@@ -24,7 +25,7 @@ function RoleBasedHome() {
   }
 
   if (access.loading) {
-    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading workspace…</div>;
+    return <AppSplash />;
   }
 
   return <Navigate to={access.primaryRoute as any} replace />;

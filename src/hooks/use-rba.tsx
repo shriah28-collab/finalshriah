@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { readBoot, writeBoot } from "@/lib/boot-cache";
 
 export type RbaAssignment = { id: string; roleId: string; roleName: string; allShops: boolean; keys: Set<string>; shopIds: string[]; cashierIds: string[]; scope: "specific" | "all_view" | "hide" };
 /** Current user's Rules By Ahsan state. `enabled` = Rules By Ahsan controls this user. */
@@ -36,9 +37,12 @@ export function useRbaSelf() {
     refetchOnMount: true,
     refetchOnWindowFocus: true,
     retry: 3,
+    initialData: () => { const raw = readBoot<unknown>("rba", user?.id); return raw === undefined ? undefined : parseAccess(raw); },
+    initialDataUpdatedAt: 0,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("rba_access_of", { _uid: user!.id });
       if (error) throw error;
+      writeBoot("rba", user?.id, data);
       return parseAccess(data);
     },
   });

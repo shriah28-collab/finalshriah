@@ -7,6 +7,7 @@ import { ALL_PAGES } from "@/lib/page-access";
 import { PAGE_VIEW_KEY } from "@/lib/rba/registry";
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 import { permittedLanding } from '@/lib/global-preferences';
+import { readBoot, writeBoot } from '@/lib/boot-cache';
 
 export type UserAccess = {
   roles: string[];
@@ -59,7 +60,11 @@ export function useUserAccess(): UserAccess {
     enabled: !!user,
     staleTime: 5 * 60_000,
     gcTime: 30 * 60_000,
+    // Last known access opens the app at once; the live copy replaces it a moment later.
+    initialData: () => readBoot<Basics>("access", user?.id),
+    initialDataUpdatedAt: 0,
     queryFn: async () => {
+      const out = await (async (): Promise<Basics> => {
       const { data, error } = await (supabase as any).rpc("my_access_basics");
       if (!error && data) {
         return {
@@ -82,6 +87,9 @@ export function useUserAccess(): UserAccess {
         shopIds: (sh.data ?? []).map((x: any) => String(x.shop_id)),
         landingPage: (pr.data?.landing_page as string | null) ?? null,
       };
+      })();
+      writeBoot("access", user?.id, out);
+      return out;
     },
   });
   const roles = basics?.roles ?? [];

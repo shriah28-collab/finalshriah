@@ -3,6 +3,7 @@ import { useLocationTracking } from "@/hooks/use-location-tracking";
 import { LocationPermissionGate } from "@/components/location-permission-gate";
 import { NativePushRegistrar } from "@/components/native-push-registrar";
 import { BrandLogo } from "@/components/brand-logo";
+import { AppSplash } from "@/components/app-splash";
 import { KeyboardAssist } from "@/components/keyboard-assist";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { PageGuideButton } from "@/components/page-guide";
@@ -211,9 +212,9 @@ function AppLayout() {
     return { BOTTOM: B, GROUPS: G, DESKTOP_GROUPS: D };
   }, [access.hasPage, access.isAdmin]);
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
+  if (loading) return <AppSplash />;
   if (!user) return <Navigate to="/login" />;
-  if (access.loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading workspace…</div>;
+  if (access.loading) return <AppSplash />;
 
   const currentKey = pageKeyFromPath(pathname);
   const routeAllowed = !currentKey || access.hasPage(currentKey);
