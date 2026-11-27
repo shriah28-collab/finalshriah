@@ -20,6 +20,19 @@ export type EntryRules = {
   negative_cash: "off" | "warn";
   idle_logout_min: number | null;
   require_pin: boolean;
+  modules: ModuleRules;
+};
+
+export type ModuleRules = {
+  price_compare: { delete_reason: boolean };
+  purchase_tax: { edit_days: number | null; delete_days: number | null; max_amount: number | null; can_report: boolean; can_export: boolean };
+  company_vault: { delete_reason: boolean; delete_needs_approval: boolean; visible_categories: string[] | null };
+};
+
+export const DEFAULT_MODULE_RULES: ModuleRules = {
+  price_compare: { delete_reason: false },
+  purchase_tax: { edit_days: null, delete_days: null, max_amount: null, can_report: true, can_export: true },
+  company_vault: { delete_reason: false, delete_needs_approval: false, visible_categories: null },
 };
 
 export const DEFAULT_ENTRY_RULES: EntryRules = {
@@ -28,6 +41,7 @@ export const DEFAULT_ENTRY_RULES: EntryRules = {
   delete_reason: false, lock_after_closing: false, work_from: null, work_to: null,
   view_cash: true, can_view_reports: true, can_export: true, view_days: null,
   negative_cash: "off", idle_logout_min: null, require_pin: false,
+  modules: DEFAULT_MODULE_RULES,
 };
 
 /** The signed-in user's rules. Admins get no limits. While loading, nothing is hidden. */
@@ -43,7 +57,15 @@ export function useEntryRules() {
   });
   const raw = q.data;
   const isAdminUser = !!raw?.admin;
-  const rules: EntryRules = isAdminUser || !raw ? DEFAULT_ENTRY_RULES : { ...DEFAULT_ENTRY_RULES, ...raw, types: { ...DEFAULT_ENTRY_RULES.types, ...(raw.types ?? {}) } };
+  const rules: EntryRules = isAdminUser || !raw ? DEFAULT_ENTRY_RULES : {
+    ...DEFAULT_ENTRY_RULES, ...raw,
+    types: { ...DEFAULT_ENTRY_RULES.types, ...(raw.types ?? {}) },
+    modules: {
+      price_compare: { ...DEFAULT_MODULE_RULES.price_compare, ...(raw.modules?.price_compare ?? {}) },
+      purchase_tax: { ...DEFAULT_MODULE_RULES.purchase_tax, ...(raw.modules?.purchase_tax ?? {}) },
+      company_vault: { ...DEFAULT_MODULE_RULES.company_vault, ...(raw.modules?.company_vault ?? {}) },
+    },
+  };
   return { rules, isAdminUser, loading: q.isLoading };
 }
 
@@ -88,4 +110,14 @@ export function handleEntryRuleError(err: unknown): boolean {
     },
   });
   return true;
+}
+
+/** Asks for a delete reason when the admin's rule requires it. Throws when the user cancels. */
+export async function requireDeleteReason(table: string, rowId: string, module: "price_compare" | "company_vault"): Promise<void> {
+  const { data } = await (supabase as any).rpc("er_my_rules");
+  if (!data || data.admin || !data.modules?.[module]?.delete_reason) return;
+  const reason = (window.prompt("Why are you deleting this?") ?? "").trim();
+  if (reason.length < 3) throw new Error("Delete cancelled: a reason is required");
+  const { error } = await (supabase as any).rpc("er_log_delete_reason", { _table: table, _row: rowId, _reason: reason });
+  if (error) throw error;
 }

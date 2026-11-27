@@ -1,3 +1,4 @@
+import { requireDeleteReason } from "@/lib/entry-rules";
 // Price Compare — INDEPENDENT module.
 // Uses its own tables: price_compare_products + price_compare_records.
 // No dependency on shop_products, shop_purchases, warehouse, or any existing module.
@@ -141,6 +142,7 @@ export async function updateProduct(id: string, input: Partial<PCProductInput>):
 }
 
 export async function deleteProduct(id: string): Promise<void> {
+  await requireDeleteReason("price_compare_products", id, "price_compare");
   const { error } = await supabase.from("price_compare_products").delete().eq("id", id);
   if (error) throw error;
 }
@@ -214,6 +216,7 @@ export async function updateRecord(id: string, input: Partial<PCRecordInput>): P
 }
 
 export async function deleteRecord(id: string): Promise<void> {
+  await requireDeleteReason("price_compare_records", id, "price_compare");
   const { error } = await supabase.from("price_compare_records").delete().eq("id", id);
   if (error) throw error;
 }

@@ -1,4 +1,5 @@
 import { useUserAccess } from "@/hooks/use-user-access";
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
@@ -169,7 +170,7 @@ function PriceCompareInner() {
       qc.invalidateQueries({ queryKey: ["price-compare", product?.id] });
       qc.invalidateQueries({ queryKey: ["price-compare-suppliers"] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Delete failed");
+      { if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Delete failed"); }
     } finally { setConfirmDelRecord(null); }
   }
 
@@ -183,7 +184,7 @@ function PriceCompareInner() {
       qc.invalidateQueries({ queryKey: ["price-compare"] });
       setPickerOpen(true);
     } catch (e: any) {
-      toast.error(e?.message ?? "Delete failed");
+      { if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Delete failed"); }
     }
   }
 

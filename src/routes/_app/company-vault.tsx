@@ -23,6 +23,7 @@ import {
   type VaultAction, type VaultDoc, type VaultTxn,
 } from "@/lib/vault";
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
+import { requireDeleteReason, handleEntryRuleError } from "@/lib/entry-rules";
 import { ActionDialog, AddVaultDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
 import { DocumentDetailSheet, PreviewOverlay, StatusBadge, downloadVersion, shareVersion } from "@/components/vault/vault-detail";
 import { VaultShareHost, requestVaultShare } from "@/components/vault/vault-share";
@@ -160,8 +161,9 @@ function CompanyVaultPage() {
   }
   async function deleteDoc(doc: VaultDoc) {
     if (!(await confirm({ title: "Move document to Recycle Bin?", description: "An admin can restore it from the Recycle Bin.", confirmText: "Move to Bin", icon: "recycle", tone: "warning" }))) return;
+    try { await requireDeleteReason("vault_documents", doc.id, "company_vault"); } catch (e: any) { toast.warning(e?.message ?? "Cancelled"); return; }
     const { error } = await sb.from("vault_documents").update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id }).eq("id", doc.id);
-    if (error) toast.error(friendlyVaultError(error)); else { toast.success("Moved to Recycle Bin"); setDetailId(null); refresh(); }
+    if (error) { if (!handleEntryRuleError(error)) toast.error(friendlyVaultError(error)); } else { toast.success("Moved to Recycle Bin"); setDetailId(null); refresh(); }
   }
   async function deleteTxn(t: VaultTxn) {
     if (!(await confirm({ title: "Move transaction to Recycle Bin?", description: "An admin can restore it from the Recycle Bin.", confirmText: "Move to Bin", icon: "recycle", tone: "warning" }))) return;

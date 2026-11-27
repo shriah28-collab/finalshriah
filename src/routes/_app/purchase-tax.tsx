@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { prepareUpload } from "@/lib/compress-upload";
 import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } from "react";
@@ -54,7 +55,7 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: "companies", label: "Suppliers", icon: Building2 },
   { key: "ledger", label: "Tax Ledger", icon: BookOpen },
 ];
-const err = (e: any) => toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, ""));
+const err = (e: any) => { if (handleEntryRuleError(e)) return; toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, "")); };
 const TREAT: Record<string, string> = { standard: "Standard", zero: "Zero-rated", exempt: "Exempt", out_of_scope: "Out of scope" };
 const CLASS: Record<string, string> = { domestic: "Domestic", import: "Import", reverse_charge: "Reverse charge" };
 const PAY_TONE: Record<string, string> = { cash: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", bank: "bg-sky-500/10 text-sky-700 dark:text-sky-400", due: "bg-amber-500/15 text-amber-700 dark:text-amber-400", partial: "bg-violet-500/10 text-violet-700 dark:text-violet-400" };
@@ -75,7 +76,8 @@ function PurchaseTaxPage() {
   const [shop, setShop] = useState("");
   const [date, setDate] = useState(riyadhToday());
   const shopId = shop || shops[0]?.id || "";
-  const visibleTabs = TABS.filter((t) => t.key === "daily" || t.key === "ledger" ? true : t.key === "verification" ? access.has("purchase_tax.verify.view") : access.isAdmin);
+  const { rules: erRules } = useEntryRules();
+  const visibleTabs = TABS.filter((t) => t.key === "ledger" ? erRules.modules.purchase_tax.can_report : t.key === "daily" ? true : t.key === "verification" ? access.has("purchase_tax.verify.view") : access.isAdmin);
   const shopName = shops.find((s) => s.id === shopId)?.name ?? "";
 
   if (!access.loading && !access.has("purchase_tax.view")) return (
@@ -1118,6 +1120,7 @@ function PtDayFinalVerification({ shop, shopName, date, locked }: { shop: string
 }
 
 function CompaniesTab() {
+  const { rules: erRulesC } = useEntryRules();
   // Purchase Tax Management is Admin-only: grant the full company key set so the shared
   // directory works without depending on Purchaser Management permissions.
   const keys = useMemo(() => new Set(["companies.create", "companies.edit", "companies.status"]), []);
@@ -1136,7 +1139,8 @@ function CompaniesTab() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" collisionPadding={8} className="w-48">
             <DropdownMenuItem onSelect={() => setImportOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import / Export</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => import("@/components/purchase-tax/supplier-import").then((m) => m.exportSuppliers(companies as any, "xlsx"))}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem>
+            {erRulesC.modules.purchase_tax.can_export && <>
+            <DropdownMenuItem onSelect={() => import("@/components/purchase-tax/supplier-import").then((m) => m.exportSuppliers(companies as any, "xlsx"))}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem></>}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button onClick={() => setAddOpen(true)} aria-label="Add supplier" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>
