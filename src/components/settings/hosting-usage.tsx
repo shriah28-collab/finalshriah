@@ -21,6 +21,10 @@ function Meter({ label, used, limit, text, left }: { label: string; used: number
   </div>;
 }
 
+function Stat({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
+  return <div className="rounded-xl bg-muted/50 px-2 py-2.5"><p className={cn('text-base font-bold', bad && 'text-destructive')}>{value}</p><p className="text-[11px] text-muted-foreground">{label}</p></div>;
+}
+
 function PlanPick({ value, onChange, names }: { value: Plan; onChange: (p: Plan) => void; names: [string, string] }) {
   return <div className="flex rounded-full bg-muted p-0.5 text-xs font-semibold">
     {(['free', 'paid'] as Plan[]).map((p, i) => <button key={p} type="button" onClick={() => onChange(p)}
@@ -70,6 +74,13 @@ export function HostingUsage() {
           {cp === 'free'
             ? <Meter label={tr('Requests today', 'আজকের রিকোয়েস্ট')} used={cf.today} limit={100_000} text={`${cf.today.toLocaleString()} / 100,000`} left={tr(`${Math.max(0, 100_000 - cf.today).toLocaleString()} left today`, `আজ ${Math.max(0, 100_000 - cf.today).toLocaleString()} বাকি`)} />
             : <Meter label={tr('Requests this month', 'এই মাসের রিকোয়েস্ট')} used={cf.month} limit={10_000_000} text={`${cf.month.toLocaleString()} / 10,000,000`} left={tr(`${Math.max(0, 10_000_000 - cf.month).toLocaleString()} included left`, `${Math.max(0, 10_000_000 - cf.month).toLocaleString()} বাকি`)} />}
+          {cf.neurons != null && <Meter label={tr('Workers AI today', 'Workers AI আজ')} used={cf.neurons} limit={10_000} text={`${Math.round(cf.neurons).toLocaleString()} / 10,000`} left={tr(`${Math.max(0, Math.round(10_000 - cf.neurons)).toLocaleString()} neurons left today`, `আজ ${Math.max(0, Math.round(10_000 - cf.neurons)).toLocaleString()} বাকি`)} />}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <Stat label={tr('Errors today', 'আজ এরর')} value={cf.errors == null ? '—' : cf.errors.toLocaleString()} bad={!!cf.errors} />
+            <Stat label={tr('CPU median', 'CPU মিডিয়ান')} value={cf.cpuP50 == null ? '—' : `${cf.cpuP50.toFixed(1)} ms`} />
+            <Stat label={tr('CPU slowest 1%', 'CPU ধীর ১%')} value={cf.cpuP99 == null ? '—' : `${cf.cpuP99.toFixed(1)} ms`} bad={cp === 'free' && (cf.cpuP99 ?? 0) > 10} />
+          </div>
+          {cf.subrequests != null && <p className="text-xs text-muted-foreground">{tr(`Calls to other services today: ${cf.subrequests.toLocaleString()}`, `আজ অন্য সার্ভিসে কল: ${cf.subrequests.toLocaleString()}`)}</p>}
           <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="text-sm text-muted-foreground">{tr('Cost this month', 'এই মাসের খরচ')}</span><span className="text-xl font-bold">{usd(cCost)}</span></div>
         </> : <p className="text-sm text-muted-foreground">{cf?.error
           ? tr(`Cloudflare did not answer: ${cf.error}`, `Cloudflare উত্তর দেয়নি: ${cf.error}`)
