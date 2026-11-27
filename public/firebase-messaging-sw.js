@@ -146,6 +146,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Public customer pages are never touched: a failed load must not send customers into the staff app / login page.
+  if (req.mode === "navigate" && /^\/(store|login|privacy|terms|reset-password|offline|no-access)(\/|$)/.test(url.pathname)) return;
+
   // Page loads: live first, last good copy when there is no connection.
   if (req.mode === "navigate") {
     event.respondWith((async () => {
