@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useTr } from '@/lib/use-tr';
 import { showActionError } from '@/lib/permission-warning';
+import { HostingUsage } from '@/components/settings/hosting-usage';
 import { useConfirm } from '@/hooks/use-confirm';
 import {
   getImageSearchConfig, saveImageProvider, saveImageOrder, saveImageSettings, refreshImageBalances, testImageProvider, clearImageCache,
@@ -121,6 +122,8 @@ export function FindImageSettings() {
         </label>
       </div>
     </div>
+
+    <HostingUsage />
 
     <button type="button" disabled={busy === 'clr'} className="min-h-11 px-1 text-[15px] font-semibold text-destructive disabled:opacity-50"
       onClick={async () => { if (await confirm({ title: tr('Clear saved results?', 'জমা রেজাল্ট মুছবে?'), description: tr('Pictures you attached before are kept.', 'আগে লাগানো ছবি থাকবে।'), confirmText: tr('Clear', 'মোছো'), tone: 'warning' })) run('clr', () => clear(), tr('Cleared', 'মোছা হয়েছে')); }}>
