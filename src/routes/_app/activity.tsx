@@ -18,6 +18,7 @@ import {
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/hooks/use-confirm";
+import { useUserAccess } from "@/hooks/use-user-access";
 import { toast } from "sonner";
 import { addDaysYmd } from "@/lib/riyadh-time";
 
@@ -247,17 +248,31 @@ function ActivityPage() {
   const [activeHistory, setActiveHistory] = useState<HistoryRow | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [deletingIds, setDeletingIds] = useState<Set<string>>(() => new Set());
-  const [retention, setRetention] = useState<RetentionDays>(() => {
-    if (typeof window === "undefined") return 7;
-    const v = Number(localStorage.getItem(RETENTION_KEY));
-    return ([7, 15, 30, 0] as number[]).includes(v) ? (v as RetentionDays) : 7;
-  });
+  const access = useUserAccess();
+  const retQ = useQuery({ queryKey: ["activity-retention"], queryFn: async () => Number((await (supabase as any).rpc("get_activity_retention")).data ?? 0) });
+  const retention = retQ.data ?? 0;
+  const [customDays, setCustomDays] = useState("");
+  const [savingRet, setSavingRet] = useState(false);
   const [clearing, setClearing] = useState(false);
 
-  // Persist retention
-  useEffect(() => {
-    localStorage.setItem(RETENTION_KEY, String(retention));
-  }, [retention]);
+  const applyRetention = async (days: number) => {
+    if (days === retention || savingRet) return;
+    const db = supabase as any;
+    let msg = days === 0 ? "Keep all history forever?" : `Keep history for ${days} days? Older entries will be deleted and cannot be restored.`;
+    if (days > 0) {
+      const pv = await db.rpc("activity_purge_preview", { _days: days });
+      if (pv.error) { toast.error(pv.error.message); return; }
+      msg = `Keep history for ${days} days? ${Number(pv.data ?? 0)} older entries will be deleted now and cannot be restored. After that, older entries are removed automatically every day.`;
+    }
+    if (!(await confirm({ title: "Change history retention?", description: msg, confirmText: "Yes, change", tone: "warning", icon: "warning" }))) return;
+    setSavingRet(true);
+    const r = await db.rpc("set_activity_retention", { _days: days });
+    setSavingRet(false);
+    if (r.error) { toast.error(r.error.message); return; }
+    toast.success(days === 0 ? "History is kept forever" : `Saved. ${Number(r.data ?? 0)} old entries deleted`);
+    await retQ.refetch();
+    void qc.invalidateQueries();
+  };
 
   // Audit history is retained; visiting this page never runs deletion.
 
@@ -478,18 +493,28 @@ function ActivityPage() {
 
       {/* Retention controls */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/40 bg-card/50 p-2.5 text-xs">
-        <span className="text-muted-foreground">History retention: protected · automatic deletion disabled</span>
-        <select
-          value={retention}
-          disabled
-          onChange={(e) => setRetention(Number(e.target.value) as RetentionDays)}
-          className="rounded-lg border border-border/50 bg-background px-2 py-1.5 font-medium"
-        >
-          <option value={7}>7 Days (Default)</option>
-          <option value={15}>15 Days</option>
-          <option value={30}>30 Days</option>
-          <option value={0}>Forever</option>
-        </select>
+        <span className="text-muted-foreground">Keep history for</span>
+        {access.isAdmin ? <>
+          <select
+            value={[0, 7, 15, 30, 60, 90, 180, 365].includes(retention) ? retention : -1}
+            disabled={savingRet}
+            onChange={(e) => { const v = Number(e.target.value); if (v >= 0) void applyRetention(v); }}
+            className="rounded-lg border border-border/50 bg-background px-2 py-1.5 font-medium"
+          >
+            {![0, 7, 15, 30, 60, 90, 180, 365].includes(retention) && <option value={-1}>{retention} days</option>}
+            <option value={0}>Forever</option>
+            <option value={7}>7 days</option>
+            <option value={15}>15 days</option>
+            <option value={30}>30 days</option>
+            <option value={60}>60 days</option>
+            <option value={90}>90 days</option>
+            <option value={180}>180 days</option>
+            <option value={365}>1 year</option>
+          </select>
+          <input inputMode="numeric" aria-label="Custom days" placeholder="Custom days" value={customDays} onChange={(e) => setCustomDays(e.target.value.replace(/\D/g, ""))}
+            className="w-24 rounded-lg border border-border/50 bg-background px-2 py-1.5" />
+          <Button size="sm" variant="outline" className="h-8" disabled={!customDays || savingRet} onClick={() => { void applyRetention(Number(customDays)); setCustomDays(""); }}>Set</Button>
+        </> : <span className="font-medium">{retention === 0 ? "Forever" : `${retention} days`}</span>}
         <div className="ml-auto">
           <Button
             variant="outline"
