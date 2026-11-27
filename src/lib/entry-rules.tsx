@@ -24,13 +24,13 @@ export type EntryRules = {
 };
 
 export type ModuleRules = {
-  price_compare: { delete_reason: boolean };
+  price_compare: { delete_reason: boolean; delete_needs_approval: boolean };
   purchase_tax: { edit_days: number | null; delete_days: number | null; max_amount: number | null; can_report: boolean; can_export: boolean };
   company_vault: { delete_reason: boolean; delete_needs_approval: boolean; visible_categories: string[] | null };
 };
 
 export const DEFAULT_MODULE_RULES: ModuleRules = {
-  price_compare: { delete_reason: false },
+  price_compare: { delete_reason: false, delete_needs_approval: true },
   purchase_tax: { edit_days: null, delete_days: null, max_amount: null, can_report: true, can_export: true },
   company_vault: { delete_reason: false, delete_needs_approval: false, visible_categories: null },
 };

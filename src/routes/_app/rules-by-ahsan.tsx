@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EntryRulesSettings } from "@/components/settings/entry-rules-settings";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -69,12 +70,13 @@ function RulesByAhsanPage() {
         : q.error || !q.data ? <p className="py-8 text-center text-sm text-destructive">Could not load. Please retry.</p>
         : (
           <Tabs defaultValue="users">
-            <TabsList className="grid w-full grid-cols-5"><TabsTrigger value="users">Users</TabsTrigger><TabsTrigger value="roles">Roles</TabsTrigger><TabsTrigger value="matrix">Overview</TabsTrigger><TabsTrigger value="tracking">Tracking</TabsTrigger><TabsTrigger value="log">Activity</TabsTrigger></TabsList>
+            <TabsList className="grid w-full grid-cols-3 h-auto sm:grid-cols-6"><TabsTrigger value="users">Users</TabsTrigger><TabsTrigger value="roles">Roles</TabsTrigger><TabsTrigger value="matrix">Overview</TabsTrigger><TabsTrigger value="tracking">Tracking</TabsTrigger><TabsTrigger value="log">Activity</TabsTrigger><TabsTrigger value="limits">Entry Rules</TabsTrigger></TabsList>
             <TabsContent value="users"><UsersTab data={q.data} refresh={refresh} /></TabsContent>
             <TabsContent value="roles"><RolesTab data={q.data} refresh={refresh} /></TabsContent>
             <TabsContent value="matrix"><MatrixTab data={q.data} /></TabsContent>
             <TabsContent value="tracking"><TrackingTab /></TabsContent>
             <TabsContent value="log"><AuditLogTab /></TabsContent>
+            <TabsContent value="limits"><EntryRulesSettings /></TabsContent>
           </Tabs>
         )}
     </div>

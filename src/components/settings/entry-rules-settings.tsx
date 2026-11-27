@@ -108,8 +108,8 @@ export function EntryRulesSettings() {
   };
   const pickedCats: string[] = m?.visible_categories ?? [];
 
-  return <div className="space-y-6">
-    <p className="text-sm text-muted-foreground">These rules apply to staff accounts only. Admins are never limited. Leave a number empty for no limit. Who can add, edit, delete, download and share on each page is set in Rules By Ahsan.</p>
+  return <div className="space-y-4">
+    <p className="text-sm text-muted-foreground">Limits for staff. Admins are never limited. Empty number = no limit.</p>
 
     {(pending.data?.length ?? 0) > 0 && <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
       <h3 className="text-sm font-semibold">Waiting for your approval ({pending.data!.length})</h3>
@@ -120,12 +120,15 @@ export function EntryRulesSettings() {
       </div>)}
     </section>}
 
-    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-muted/50 p-1 sm:grid-cols-4">
-      {TABS.map(t => <button key={t.key} type="button" onClick={() => setTab(t.key)}
-        className={cn('rounded-lg px-2 py-2 text-sm font-medium transition-colors', tab === t.key ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{t.label}</button>)}
-    </div>
-
-    <div className="space-y-1.5">
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1.5">
+        <Label>Page</Label>
+        <Select value={tab} onValueChange={v => setTab(v as PageTab)}>
+          <SelectTrigger className="h-12 w-full rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>{TABS.map(t => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1.5">
       <Label>Rules for</Label>
       <Select value={scope} onValueChange={setScope}>
         <SelectTrigger className="h-12 w-full rounded-xl"><SelectValue /></SelectTrigger>
@@ -134,24 +137,25 @@ export function EntryRulesSettings() {
           {(users.data ?? []).map(u => <SelectItem key={u.id} value={u.id}>{u.full_name || u.email}{rows.data?.some(r => r.user_id === u.id) ? ' ★' : ''}</SelectItem>)}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">Only people who can open this page are listed.{scope !== 'default' ? (hasOverride ? ' ★ This user has their own rules.' : ' This user follows the default rules. Saving creates their own rules.') : ''}</p>
+      </div>
     </div>
+    {scope !== 'default' && <p className="-mt-3 text-xs text-muted-foreground">{hasOverride ? 'This user has their own rules (★).' : 'This user follows the default rules. Saving creates their own.'}</p>}
 
     {tab === 'shop' && <>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Entry types allowed</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Entry types allowed</h3>
         {TYPES.map(([k, l]) => <PreferenceSwitch key={k} label={l} checked={rules.types[k] !== false} onChange={v => set('types', { ...rules.types, [k]: v })} />)}
       </section>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Edit & delete</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Edit & delete</h3>
         <NumField label="Can edit entries up to" hint="0 = only today's entries" suffix="days old" value={rules.edit_days} onChange={v => set('edit_days', v)} />
         <NumField label="Can delete entries up to" hint="0 = only today's entries" suffix="days old" value={rules.delete_days} onChange={v => set('delete_days', v)} />
         <PreferenceSwitch label="Own entries only" detail="Staff can change only entries they added" checked={rules.own_only} onChange={v => set('own_only', v)} />
         <PreferenceSwitch label="Reason required to delete" checked={rules.delete_reason} onChange={v => set('delete_reason', v)} />
         <PreferenceSwitch label="Lock a date after daily closing" detail="No add / edit / delete on a closed date" checked={rules.lock_after_closing} onChange={v => set('lock_after_closing', v)} />
       </section>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Limits</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Limits</h3>
         <NumField label="Max amount per entry" hint="Above this, staff must ask for admin approval" suffix="SAR" value={rules.max_amount} onChange={v => set('max_amount', v)} />
         <div className="grid grid-cols-2 gap-3 py-4">
           <div className="space-y-1.5"><Label>Work hours from (Saudi time)</Label><Input type="time" className="h-11 rounded-xl" value={rules.work_from ?? ''} onChange={e => set('work_from', e.target.value || null)} /></div>
@@ -159,47 +163,48 @@ export function EntryRulesSettings() {
           <p className="col-span-2 text-sm text-muted-foreground">Entries are blocked outside these hours. Leave empty for any time.</p>
         </div>
       </section>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">What staff can see</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">What staff can see</h3>
         <PreferenceSwitch label="Cash balance" checked={rules.view_cash} onChange={v => set('view_cash', v)} />
         <PreferenceSwitch label="Reports" checked={rules.can_view_reports} onChange={v => set('can_view_reports', v)} />
         <PreferenceSwitch label="Export / download" detail="PDF, Excel and share on the Shop page" checked={rules.can_export} onChange={v => set('can_export', v)} />
         <NumField label="Show only the last" hint="Older entries are hidden from the shop page" suffix="days" value={rules.view_days} onChange={v => set('view_days', v)} />
       </section>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">App security</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">App security</h3>
         <NumField label="Auto sign-out after being idle" suffix="minutes" value={rules.idle_logout_min} onChange={v => set('idle_logout_min', v)} />
         <PreferenceSwitch label="Ask for a PIN when the app opens" detail="Each staff member sets their own PIN on their phone" checked={rules.require_pin} onChange={v => set('require_pin', v)} />
       </section>
     </>}
 
-    {tab === 'price-compare' && <section>
-      <h3 className="pb-1 text-sm font-semibold">Price Compare</h3>
-      <PreferenceSwitch label="Reason required to delete" detail="Applies to products and price records" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} />
+    {tab === 'price-compare' && <section className="rounded-2xl border border-border bg-card px-4 py-3">
+      <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Delete</h3>
+      <PreferenceSwitch label="Admin approval needed to delete" detail="Products and price records. Not deleted until you approve" checked={!!m.delete_needs_approval} onChange={v => setMod({ delete_needs_approval: v })} />
+      <PreferenceSwitch label="Reason required to delete" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} />
     </section>}
 
     {tab === 'purchase-tax' && <>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Edit & delete</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Edit & delete</h3>
         <NumField label="Can edit entries up to" hint="0 = only today's entries. Older ones need admin approval" suffix="days old" value={m.edit_days} onChange={v => setMod({ edit_days: v })} />
         <NumField label="Can delete entries up to" hint="0 = only today's entries. Older ones need admin approval" suffix="days old" value={m.delete_days} onChange={v => setMod({ delete_days: v })} />
         <NumField label="Max amount per entry" hint="Above this, staff must ask for admin approval" suffix="SAR" value={m.max_amount} onChange={v => setMod({ max_amount: v })} />
       </section>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Reports & export</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Reports & export</h3>
         <PreferenceSwitch label="Tax Ledger (report) tab" checked={!!m.can_report} onChange={v => setMod({ can_report: v })} />
         <PreferenceSwitch label="Export" detail="Supplier list download" checked={!!m.can_export} onChange={v => setMod({ can_export: v })} />
       </section>
     </>}
 
     {tab === 'company-vault' && <>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Delete</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Delete</h3>
         <PreferenceSwitch label="Reason required to delete a document" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} />
         <PreferenceSwitch label="Admin approval needed to delete" checked={!!m.delete_needs_approval} onChange={v => setMod({ delete_needs_approval: v })} />
       </section>
-      <section>
-        <h3 className="pb-1 text-sm font-semibold">Document types they can see</h3>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Document types they can see</h3>
         <p className="pb-2 text-sm text-muted-foreground">Leave all unticked to show every type.</p>
         <div className="grid gap-1">
           {(cats.data ?? []).map(c => <label key={c.id} className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-sm">
