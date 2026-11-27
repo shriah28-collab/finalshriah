@@ -651,16 +651,6 @@ function ShopPage() {
     e.preventDefault();
     if (!user) return toast.error("Not signed in");
     if (!shopId) return toast.error("Select a shop");
-    if (!editing && !editingDlv && date !== workingDate) {
-      const ok = await confirm({
-        title: "Different date",
-        description: `Working date is ${fmtDay(workingDate)}, but this entry will be saved on ${fmtDay(date)}. Save on ${fmtDay(date)}?`,
-        confirmText: `Save on ${fmtDay(date)}`,
-        cancelText: "Change date",
-        tone: "warning",
-      });
-      if (!ok) return;
-    }
     if (delivery) return saveDelivery();
     if (!editing && !canKind(kind, shopId)) return showActionError(new Error("Permission denied: you are not allowed to create this entry for this shop"));
 

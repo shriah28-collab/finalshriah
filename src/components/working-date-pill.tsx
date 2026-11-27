@@ -66,7 +66,7 @@ export function WorkingDatePill({ className, compact }: { className?: string; co
           <span>{compact ? String(parseISO(workingDate).getDate()) : chipLabel(workingDate)}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto p-0">
+      <PopoverContent align="start" sideOffset={10} collisionPadding={12} className="w-[min(21rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-border/60 p-0 shadow-xl">
         <div className="border-b border-border/60 px-3 py-2.5">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Working Date
@@ -80,15 +80,15 @@ export function WorkingDatePill({ className, compact }: { className?: string; co
             </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5 border-b border-border/60 px-3 py-2">
-          <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => pick(todayISO())}>
+        <div className="grid grid-cols-3 gap-1.5 border-b border-border/60 px-3 py-2.5">
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-1 text-[11px]" onClick={() => pick(todayISO())}>
             Today
           </Button>
-          <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => pick(yesterdayISO())}>
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-1 text-[11px]" onClick={() => pick(yesterdayISO())}>
             Yesterday
           </Button>
-          <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => pick(lastMonthEndISO())}>
-            Last Month End
+          <Button size="sm" variant="outline" className="h-8 rounded-full px-1 text-[11px]" onClick={() => pick(lastMonthEndISO())}>
+            Month end
           </Button>
         </div>
         <Calendar
@@ -96,7 +96,7 @@ export function WorkingDatePill({ className, compact }: { className?: string; co
           selected={parseISO(workingDate)}
           onSelect={(d) => { if (d) pick(toISO(d)); }}
           initialFocus
-          className={cn("p-3 pointer-events-auto")}
+          className={cn("mx-auto p-3 pointer-events-auto")}
         />
         <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2">
           <span className="text-[10px] text-muted-foreground">
