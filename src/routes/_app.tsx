@@ -5,6 +5,7 @@ import { NativePushRegistrar } from "@/components/native-push-registrar";
 import { BrandLogo } from "@/components/brand-logo";
 import { AppSplash } from "@/components/app-splash";
 import { KeyboardAssist } from "@/components/keyboard-assist";
+import { RulesRuntime } from "@/components/rules-runtime";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { Link, Outlet, useNavigate, useRouter, useRouterState, createFileRoute, Navigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -387,6 +388,7 @@ function AppLayout() {
       <NativePushRegistrar />
       <PullToRefresh />
       <KeyboardAssist />
+      <RulesRuntime />
       {/* Desktop sidebar */}
       <aside
         className={cn(

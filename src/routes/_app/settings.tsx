@@ -25,6 +25,7 @@ import { StorageSettings } from '@/components/settings/storage-settings';
 import { LoginSecuritySettings } from '@/components/settings/login-security-settings';
 import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
 import { FindImageSettings } from '@/components/settings/find-image-settings';
+import { EntryRulesSettings } from '@/components/settings/entry-rules-settings';
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
 export const Route = createFileRoute('/_app/settings')({
@@ -35,12 +36,12 @@ export const Route = createFileRoute('/_app/settings')({
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: SettingsPage,
 });
-type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'security' | 'storage' | 'offline' | 'google-sheets' | 'find-image';
+type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'security' | 'storage' | 'offline' | 'google-sheets' | 'find-image' | 'entry-rules';
 const SETTINGS_GROUPS = [
   { label: 'Application', items: [{ key: 'general', label: 'General Settings', icon: Settings2 }, { key: 'appearance', label: 'Appearance & Display', icon: Palette }] },
   { label: 'Notifications', items: [{ key: 'notifications', label: 'Notification Center', icon: Bell }] },
   { label: 'Data Management', items: [{ key: 'storage', label: 'Storage Usage', icon: HardDrive }, { key: 'backup', label: 'Backup', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
-  { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }, { key: 'security', label: 'Login Security', icon: ShieldCheck }] },
+  { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }, { key: 'security', label: 'Login Security', icon: ShieldCheck }, { key: 'entry-rules', label: 'Entry Rules', icon: ShieldCheck }] },
   { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }, { key: 'google-sheets', label: 'Google Sheets Integration', icon: FileSpreadsheet }, { key: 'find-image', label: 'Find Image', icon: ImageIcon }] },
 ] as const;
 const SETTINGS_DESCRIPTIONS: Record<SettingKey, string> = {
@@ -56,6 +57,7 @@ const SETTINGS_DESCRIPTIONS: Record<SettingKey, string> = {
   offline: 'Control what stays available when the connection drops.',
   'google-sheets': 'Send records to Google Sheets automatically.',
   'find-image': 'Choose which image search sources Find Image uses, their order and credit.',
+  'entry-rules': 'What staff can add, edit, delete and see, plus limits and admin approvals.',
 };
 
 const TONES: Record<string, string> = {
@@ -63,7 +65,7 @@ const TONES: Record<string, string> = {
   amber: 'bg-amber-500/15 text-amber-600 dark:text-amber-300', emerald: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
   rose: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
 };
-const SETTING_TONE: Record<string, string> = {'general': 'violet', 'appearance': 'sky', 'notifications': 'amber', 'storage': 'emerald', 'backup': 'sky', 'recycle': 'violet', 'delete': 'rose', 'audit': 'violet', 'security': 'emerald', 'offline': 'amber', 'google-sheets': 'emerald', 'find-image': 'sky'};
+const SETTING_TONE: Record<string, string> = {'general': 'violet', 'appearance': 'sky', 'notifications': 'amber', 'storage': 'emerald', 'backup': 'sky', 'recycle': 'violet', 'delete': 'rose', 'audit': 'violet', 'security': 'emerald', 'offline': 'amber', 'google-sheets': 'emerald', 'find-image': 'sky', 'entry-rules': 'amber'};
 
 function SettingsPage() {
   const search = Route.useSearch();
@@ -191,6 +193,7 @@ function SettingsPage() {
               {active === 'offline' && <OfflineSettings />}
               {active === 'google-sheets' && <GoogleSheetsSettings />}
               {active === 'find-image' && <FindImageSettings />}
+              {active === 'entry-rules' && <EntryRulesSettings />}
             </Suspense>}
           </div>
         </section>

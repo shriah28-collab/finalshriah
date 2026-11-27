@@ -75,6 +75,7 @@ function shopEntryAmount(e: any): number {
 import { DuplicateWarningDialog, type DuplicateWarningKind } from "@/components/duplicate-warning-dialog";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { showActionError } from "@/lib/permission-warning";
+import { useEntryRules } from "@/lib/entry-rules";
 
 export const Route = createFileRoute("/_app/shop")({
   validateSearch: (s: Record<string, unknown>): { edit?: string; detail?: string; highlight?: string; date?: string; shop?: string; from?: string; to?: string; type?: string } => ({
@@ -193,7 +194,7 @@ function ShopPage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const { data: entries = [] } = useQuery<any[]>({
+  const { data: entriesRaw = [] } = useQuery<any[]>({
     queryKey: ["shop_entries"],
     queryFn: async () =>
       (((await (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }).order("created_at", { ascending: false })).data) ?? []) as any[],
@@ -203,6 +204,12 @@ function ShopPage() {
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
+  const { rules: entryRules } = useEntryRules();
+  const entries = useMemo(() => {
+    if (!entryRules.view_days && entryRules.view_days !== 0) return entriesRaw;
+    const floor = new Date(Date.now() + 3 * 3600e3 - entryRules.view_days * 864e5).toISOString().slice(0, 10);
+    return entriesRaw.filter((e: any) => String(e.txn_date) >= floor);
+  }, [entriesRaw, entryRules.view_days]);
   // Live updates: entries added/edited/deleted by anyone show up without a manual refresh.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -559,7 +566,7 @@ function ShopPage() {
       : await (supabase as any).from("shop_entries").insert({ ...payload, created_by: user.id }).select().single();
 
     setBusy(false);
-    if (res.error) return toast.error(res.error.message);
+    if (res.error) return showActionError(res.error);
     toast.success(editing ? "Updated" : "Saved");
     try { localStorage.setItem(LAST_SHOP_KEY, shopId); } catch {/* noop */}
     const saved = res.data;
@@ -698,10 +705,18 @@ function ShopPage() {
     const existing = (qc.getQueryData<any[]>(["shop_entries"]) || qc.getQueryData<any[]>(["shop_entries", "all"]) || []).find((e: any) => e.id === id);
     const { softDelete } = await import("@/lib/soft-delete");
     // Rules By Ahsan users delete through their own permission (checked by the database).
+    let reason: string | null = null;
+    if (access.rbaActive) {
+      const { data: er } = await (supabase as any).rpc("er_my_rules");
+      if (er && !er.admin && er.delete_reason) {
+        reason = (window.prompt("Why are you deleting this entry?") ?? "").trim();
+        if (reason.length < 3) { toast.warning("Please write a reason (at least 3 letters)"); return; }
+      }
+    }
     const { error } = access.rbaActive
-      ? await (supabase as any).from("shop_entries").update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id }).eq("id", id).eq("is_deleted", false)
+      ? await (supabase as any).from("shop_entries").update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id, ...(reason ? { delete_reason: reason } : {}) }).eq("id", id).eq("is_deleted", false)
       : await softDelete("shop_entries", id);
-    if (error) toast.error(error.message);
+    if (error) showActionError(error);
     else {
       toast.success("Moved to Recycle Bin");
       const apply = (old: any[] = []) => old.filter((e) => e.id !== id);
@@ -1058,6 +1073,7 @@ function ShopPage() {
               <BarChart3 className="h-4 w-4 text-muted-foreground" /> Generate Report
             </DropdownMenuItem>
             <DropdownMenuSeparator className="my-1" />
+            {entryRules.can_export && <>
             <DropdownMenuItem
               onClick={() => downloadShopReportExcel(buildReportInput())}
               className="cursor-pointer rounded-xl px-3 py-2.5 text-sm"
@@ -1085,6 +1101,7 @@ function ShopPage() {
             >
               <Share2 className="h-4 w-4 text-muted-foreground" /> Share Report
             </DropdownMenuItem>
+            </>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -1814,6 +1831,7 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
   active: boolean;
   onToggle: () => void;
 }) {
+  const { rules: entryRules } = useEntryRules();
   const { shop, simple, balance, primary, secondary, cashPosition, expectedBank, cashTot, bankTot, withdrawTot, purchaseTot, expenseTot, lastDate } = summary;
   return (
     <button
@@ -1857,7 +1875,7 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
         </>
       ) : (
         <>
-          <div data-v={cashPosition > 0 ? "pos" : cashPosition < 0 ? "neg" : "zero"} className={cn("sc-cash rounded-xl border px-3 py-2.5", cashPosition >= 0 ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]") }>
+          <div data-v={cashPosition > 0 ? "pos" : cashPosition < 0 ? "neg" : "zero"} className={cn(!entryRules.view_cash && "hidden", "sc-cash rounded-xl border px-3 py-2.5", cashPosition >= 0 ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]") }>
             <div className="flex items-center justify-between">
               <span className="sc-label text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Shop Cash Position</span>
               <span onClick={(e) => e.stopPropagation()}>
@@ -1866,7 +1884,7 @@ const ShopSummaryCard = memo(function ShopSummaryCard({
             </div>
             <SARAmount value={cashPosition} size="xl" showSign className={cn("mt-1", cashPosition >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500")} />
           </div>
-          <div data-v={expectedBank > 0 ? "pos" : expectedBank < 0 ? "neg" : "zero"} className={cn("sc-bank flex items-center justify-between gap-2 rounded-xl border px-3 py-2", expectedBank >= 0 ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-orange-500/30 bg-orange-500/[0.06]") }>
+          <div data-v={expectedBank > 0 ? "pos" : expectedBank < 0 ? "neg" : "zero"} className={cn(!entryRules.view_cash && "hidden", "sc-bank flex items-center justify-between gap-2 rounded-xl border px-3 py-2", expectedBank >= 0 ? "border-teal-500/30 bg-teal-500/[0.06]" : "border-orange-500/30 bg-orange-500/[0.06]") }>
             <div className="min-w-0">
               <div className="flex items-center gap-1">
                 <span className="sc-label text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Expected Bank Balance</span>
