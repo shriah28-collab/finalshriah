@@ -29,9 +29,9 @@ import { TrackingTab } from "@/components/rba/tracking-access";
 export const Route = createFileRoute("/_app/rules-by-ahsan")({
   head: () => ({
     meta: [
-      { title: "Rules By Ahsan — Roles & Permissions" },
+      { title: "Rules & Permission" },
       { name: "description", content: "Create dynamic roles, choose exact permissions and assign them with shop and cashier scope." },
-      { property: "og:title", content: "Rules By Ahsan — Roles & Permissions" },
+      { property: "og:title", content: "Rules & Permission" },
       { property: "og:description", content: "Dynamic roles, permissions and shop/cashier scope." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -59,18 +59,15 @@ function RulesByAhsanPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-3 pb-24">
-      <div className="flex items-center gap-2">
-        <Link to="/settings" className="rounded-full p-2 hover:bg-muted" aria-label="Back"><ArrowLeft className="h-5 w-5" /></Link>
-        <div className="flex-1">
-          <h1 className="font-display text-lg font-semibold leading-tight">Rules By Ahsan</h1>
-          <p className="text-[12px] text-muted-foreground">Who can do what, and in which shop</p>
-        </div>
-      </div>
+      <header className="px-1 pt-1">
+        <h1 className="font-display text-2xl font-semibold tracking-tight">Rules &amp; Permission</h1>
+        <p className="text-sm text-muted-foreground">Who can do what, and in which shop</p>
+      </header>
       {q.isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
         : q.error || !q.data ? <p className="py-8 text-center text-sm text-destructive">Could not load. Please retry.</p>
         : (
           <Tabs defaultValue="users">
-            <TabsList className="grid w-full grid-cols-3 h-auto sm:grid-cols-6"><TabsTrigger value="users">Users</TabsTrigger><TabsTrigger value="roles">Roles</TabsTrigger><TabsTrigger value="matrix">Overview</TabsTrigger><TabsTrigger value="tracking">Tracking</TabsTrigger><TabsTrigger value="log">Activity</TabsTrigger><TabsTrigger value="limits">Entry Rules</TabsTrigger></TabsList>
+            <TabsList className="mb-3 flex h-auto w-full justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><TabsTrigger value="users" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-none transition-all data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">Users</TabsTrigger><TabsTrigger value="roles" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-none transition-all data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">Roles</TabsTrigger><TabsTrigger value="matrix" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-none transition-all data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">Overview</TabsTrigger><TabsTrigger value="tracking" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-none transition-all data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">Tracking</TabsTrigger><TabsTrigger value="log" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-none transition-all data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">Activity</TabsTrigger><TabsTrigger value="limits" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground shadow-none transition-all data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md">Entry Rules</TabsTrigger></TabsList>
             <TabsContent value="users"><UsersTab data={q.data} refresh={refresh} /></TabsContent>
             <TabsContent value="roles"><RolesTab data={q.data} refresh={refresh} /></TabsContent>
             <TabsContent value="matrix"><MatrixTab data={q.data} /></TabsContent>

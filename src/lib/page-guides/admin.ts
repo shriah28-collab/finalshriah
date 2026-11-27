@@ -5,7 +5,7 @@ const simple = (route: string, title: string, overview: string, items: [string, 
   g(route, title, overview, [{ title: "Features", entries: items.map(([name, text]) => ({ name, text })) }]);
 
 export const ADMIN_GUIDES: PageGuide[] = [
-  g("/rules-by-ahsan", "Rules By Ahsan", "Create login users and custom roles, then give each user roles with shop and cashier scope.", [
+  g("/rules-by-ahsan", "Rules & Permission", "Create login users and custom roles, then give each user roles with shop and cashier scope.", [
     { title: "Users", entries: [
       { name: "Create User", text: "Name, mobile, email, username, password (6+ characters), photo and active status." },
       { name: "Search", text: "Search users by name or contact." },
@@ -23,7 +23,7 @@ export const ADMIN_GUIDES: PageGuide[] = [
   ]),
   g("/settings", "Settings", "Global preferences, notifications, protected data management, diagnostics and offline availability.", [
     { title: "Groups", entries: [
-      { name: "Team / Roles & Permissions", text: "Shortcuts to Shop Management and Rules By Ahsan." },
+      { name: "Team / Roles & Permissions", text: "Shortcuts to Shop Management and Rules & Permission." },
       { name: "Backup / Recycle Bin / Activity", text: "Backup Center, restore deleted records and the Activity Log." },
       { name: "Notifications", text: "Push notifications and email recipients." },
       { name: "Security / Logout", text: "Sign out." },

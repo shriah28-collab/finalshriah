@@ -108,7 +108,7 @@ function SettingsPage() {
       <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workspace & account</p>
       <div className="grid gap-1">
         <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/shop-management">Shop Management</Link></Button>
-        <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/rules-by-ahsan">Rules By Ahsan</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/rules-by-ahsan">Rules & Permission</Link></Button>
         <Button variant="ghost" size="sm" className="justify-start text-muted-foreground" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
       </div>
     </div>
@@ -161,7 +161,7 @@ function SettingsPage() {
         <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted-foreground">Workspace & account</h2>
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
           <Link to="/shop-management" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Shop Management</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
-          <Link to="/rules-by-ahsan" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Rules By Ahsan</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
+          <Link to="/rules-by-ahsan" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Rules & Permission</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
           <button type="button" onClick={signOut} className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-muted/60"><span className="flex-1 text-base font-semibold text-muted-foreground">Sign out</span></button>
         </div>
       </section>

@@ -56,7 +56,7 @@ export const AI_PAGES: AiPage[] = [
   { id: "website-settings", label: "Website Settings", to: "/website-settings", keywords: "website store online" },
   { id: "website-banners", label: "Website Banners", to: "/website-banners", keywords: "banner slider ads" },
   { id: "banner-ads", label: "Banner Ads", to: "/banner-ads", keywords: "ads popup banner" },
-  { id: "rules", label: "Rules By Ahsan", to: "/rules-by-ahsan", keywords: "roles permissions access users rules" },
+  { id: "rules", label: "Rules & Permission", to: "/rules-by-ahsan", keywords: "roles permissions access users rules" },
   { id: "ai-center", label: "ShRiAh AI", to: "/ai-insights", keywords: "ai center shriah ai assistant recent memory guide credit train teach" },
   { id: "ask-ai", label: "Ask AI", to: "/ai-insights", keywords: "ai assistant shriah ai" },
   { id: "settings", label: "Settings", to: "/settings", keywords: "preferences" },
