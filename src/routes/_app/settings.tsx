@@ -18,7 +18,6 @@ import { GeneralSettings } from '@/components/settings/general-settings';
 import { AppearanceSettings } from '@/components/settings/appearance-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { BackupSettings } from '@/components/settings/backup-settings';
-import { AuditSettings } from '@/components/settings/monitoring-settings';
 import { OfflineSettings } from '@/components/settings/offline-settings';
 import { DeleteDataSettings } from '@/components/settings/delete-data-settings';
 import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
@@ -26,6 +25,12 @@ import { FindImageSettings } from '@/components/settings/find-image-settings';
 import { useUserAccess } from '@/hooks/use-user-access';
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
+function OpenActivityLog() {
+  const go = useNavigate();
+  useEffect(() => { void go({ to: '/activity', replace: true }); }, [go]);
+  return <p role="status" className="py-8 text-sm text-muted-foreground">Opening…</p>;
+}
+
 export const Route = createFileRoute('/_app/settings')({
   validateSearch: (s: Record<string, unknown>): { section?: string } => ({ section: typeof s.section === 'string' ? s.section : undefined }),
   head: () => ({ meta: [
@@ -39,7 +44,7 @@ const SETTINGS_GROUPS = [
   { label: 'Application', items: [{ key: 'general', label: 'General Settings', icon: Settings2 }, { key: 'appearance', label: 'Appearance & Display', icon: Palette }] },
   { label: 'Notifications', items: [{ key: 'notifications', label: 'Notification Center', icon: Bell }] },
   { label: 'Data Management', items: [{ key: 'backup', label: 'Backup', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
-  { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }] },
+  { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Business Activity Log', icon: ActivityIcon }] },
   { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }, { key: 'google-sheets', label: 'Google Sheets Integration', icon: FileSpreadsheet }, { key: 'find-image', label: 'Find Image & Hosting', icon: ImageIcon }] },
 ] as const;
 const SETTINGS_DESCRIPTIONS: Record<SettingKey, string> = {
@@ -49,7 +54,7 @@ const SETTINGS_DESCRIPTIONS: Record<SettingKey, string> = {
   backup: 'Make a backup of all records and download it.',
   recycle: 'Restore items that were deleted by mistake.',
   delete: 'Permanently remove business data. Handle with care.',
-  audit: 'See who changed what and when.',
+  audit: 'See who added, changed or deleted business entries.',
   offline: 'Control what stays available when the connection drops.',
   'google-sheets': 'Send records to Google Sheets automatically.',
   'find-image': 'Image search sources and credit, Claude usage, and Supabase and Cloudflare space and cost.',
@@ -183,7 +188,7 @@ function SettingsPage() {
               {active === 'backup' && <BackupSettings />}
               {active === 'recycle' && <RecycleBin />}
               {active === 'delete' && <DeleteDataSettings />}
-              {active === 'audit' && <AuditSettings />}
+              {active === 'audit' && <OpenActivityLog />}
               {active === 'offline' && <OfflineSettings />}
               {active === 'google-sheets' && <GoogleSheetsSettings />}
               {active === 'find-image' && <FindImageSettings />}
