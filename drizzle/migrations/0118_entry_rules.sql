@@ -168,3 +168,9 @@ REVOKE ALL ON FUNCTION public.er_decide_approval(uuid,boolean,int) FROM PUBLIC, 
 GRANT EXECUTE ON FUNCTION public.er_my_rules() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.er_request_approval(text,uuid,text,numeric,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.er_decide_approval(uuid,boolean,int) TO authenticated;
+
+-- Table privileges (RLS still limits writes to admins)
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.entry_rules TO authenticated;
+GRANT SELECT ON public.entry_approvals TO authenticated;
+REVOKE ALL ON public.entry_rules FROM anon;
+REVOKE ALL ON public.entry_approvals FROM anon;
