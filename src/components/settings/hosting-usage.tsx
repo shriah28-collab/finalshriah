@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useTr } from '@/lib/use-tr';
@@ -41,7 +41,8 @@ function usePlan(key: string, def: Plan): [Plan, (p: Plan) => void] {
 export function HostingUsage() {
   const tr = useTr();
   const fn = useServerFn(getHostingUsage);
-  const q = useQuery({ queryKey: ['hosting-usage'], queryFn: () => fn(), retry: false });
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['hosting-usage'], queryFn: () => fn(), retry: false, enabled: open });
   const [sp, setSp] = usePlan('hosting-plan-supabase', 'free');
   const [cp, setCp] = usePlan('hosting-plan-cloudflare', 'free');
   const d = q.data;
@@ -54,19 +55,29 @@ export function HostingUsage() {
   const cCost = cf ? (cp === 'free' ? 0 : 5 + Math.max(0, cf.month - 10_000_000) / 1_000_000 * 0.3) : 0;
 
   const card = 'space-y-4 rounded-2xl border border-border bg-card p-4';
+  const sPct = d ? Math.max(d.supabase.dbBytes / (0.5 * GB), d.supabase.fileBytes / GB) : 0;
+  const sWarn = sp === 'free' && sPct >= 0.8;
+  const cWarn = cp === 'free' && !!cf?.connected && (cf.today >= 80_000 || (cf.neurons ?? 0) >= 8_000 || ((cf.errors ?? 0) > 0 && (cf.cpuP99 ?? 0) > 10));
+  const Advice = ({ warn, ok, now }: { warn: boolean; ok: string; now: string }) => <p className={cn('rounded-xl px-3 py-2 text-xs leading-relaxed', warn ? 'bg-destructive/10 font-semibold text-destructive' : 'bg-muted/50 text-muted-foreground')}>{warn ? now : ok}</p>;
   return <div className="space-y-3">
-    <div className="flex items-center justify-between">
-      <p className="ml-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr('Hosting usage', 'হোস্টিং ব্যবহার')}</p>
-      <Button size="icon" variant="outline" className="h-11 w-11 rounded-full" aria-label="Refresh" disabled={q.isFetching} onClick={() => q.refetch()}><RefreshCw className={cn('h-5 w-5', q.isFetching && 'animate-spin')} /></Button>
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex min-h-11 flex-1 items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 text-left">
+        <span className="text-base font-semibold">{tr('Hosting usage', 'হোস্টিং ব্যবহার')}</span>
+        <ChevronDown className={cn('h-5 w-5 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 rounded-full" aria-label="Refresh" disabled={q.isFetching} onClick={() => q.refetch()}><RefreshCw className={cn('h-5 w-5', q.isFetching && 'animate-spin')} /></Button>}
     </div>
-    {q.isLoading && <p className="text-sm text-muted-foreground">{tr('Loading…', 'লোড হচ্ছে…')}</p>}
-    {q.isError && <p className="text-sm text-destructive">{tr('Could not load usage.', 'ব্যবহার লোড হয়নি।')}</p>}
-    {d && <>
+    {open && q.isLoading && <p className="text-sm text-muted-foreground">{tr('Loading…', 'লোড হচ্ছে…')}</p>}
+    {open && q.isError && <p className="text-sm text-destructive">{tr('Could not load usage.', 'ব্যবহার লোড হয়নি।')}</p>}
+    {open && d && <>
       <div className={card}>
         <div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">Supabase</h3><PlanPick value={sp} onChange={setSp} names={['Free', 'Pro']} /></div>
         <Meter label={tr('Database', 'ডাটাবেস')} used={d.supabase.dbBytes} limit={dbLimit} text={`${fmtBytes(d.supabase.dbBytes)} / ${fmtBytes(dbLimit)}`} left={tr(`${fmtBytes(Math.max(0, dbLimit - d.supabase.dbBytes))} left`, `${fmtBytes(Math.max(0, dbLimit - d.supabase.dbBytes))} বাকি`)} />
         <Meter label={tr('Files', 'ফাইল')} used={d.supabase.fileBytes} limit={fileLimit} text={`${fmtBytes(d.supabase.fileBytes)} / ${fmtBytes(fileLimit)}`} left={tr(`${fmtBytes(Math.max(0, fileLimit - d.supabase.fileBytes))} left`, `${fmtBytes(Math.max(0, fileLimit - d.supabase.fileBytes))} বাকি`)} />
         <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="text-sm text-muted-foreground">{tr('Cost this month', 'এই মাসের খরচ')}</span><span className="text-xl font-bold">{usd(sCost)}</span></div>
+        {sp === 'free' && <Advice warn={sWarn}
+          now={tr('Go Pro now: you are close to the free limit.', 'এখনই Pro নাও: ফ্রি লিমিটের কাছাকাছি।')}
+          ok={tr('Free is enough for now. Go Pro when the database passes 400 MB or files pass 800 MB, or when you need automatic daily backups.', 'এখন ফ্রি-ই যথেষ্ট। ডাটাবেস ৪০০ MB বা ফাইল ৮০০ MB পার হলে, অথবা অটো ডেইলি ব্যাকআপ লাগলে Pro নাও।')} />}
       </div>
       <div className={card}>
         <div className="flex items-center justify-between gap-2"><h3 className="text-base font-semibold">Cloudflare</h3><PlanPick value={cp} onChange={setCp} names={['Free', 'Paid']} /></div>
@@ -82,6 +93,9 @@ export function HostingUsage() {
           </div>
           {cf.subrequests != null && <p className="text-xs text-muted-foreground">{tr(`Calls to other services today: ${cf.subrequests.toLocaleString()}`, `আজ অন্য সার্ভিসে কল: ${cf.subrequests.toLocaleString()}`)}</p>}
           <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="text-sm text-muted-foreground">{tr('Cost this month', 'এই মাসের খরচ')}</span><span className="text-xl font-bold">{usd(cCost)}</span></div>
+          {cp === 'free' && <Advice warn={cWarn}
+            now={tr('Go Paid now ($5 a month): limit is close or pages are failing.', 'এখনই Paid নাও (মাসে $5): লিমিট কাছে বা পেজ ফেইল করছে।')}
+            ok={tr('Free is enough for now. Go Paid ($5 a month) when daily requests pass 80,000, Workers AI passes 8,000 a day, or pages start failing with CPU limit errors.', 'এখন ফ্রি-ই যথেষ্ট। দৈনিক রিকোয়েস্ট ৮০,০০০ বা Workers AI ৮,০০০ পার হলে, অথবা CPU লিমিটে পেজ ফেইল করলে Paid নাও (মাসে $5)।')} />}
         </> : <p className="text-sm text-muted-foreground">{cf?.error
           ? tr(`Cloudflare did not answer: ${cf.error}`, `Cloudflare উত্তর দেয়নি: ${cf.error}`)
           : tr('Not connected. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the Cloudflare dashboard to see requests and cost.', 'এখনো কানেক্ট নেই। রিকোয়েস্ট ও খরচ দেখতে Cloudflare ড্যাশবোর্ডে CLOUDFLARE_API_TOKEN ও CLOUDFLARE_ACCOUNT_ID দাও।')}</p>}
