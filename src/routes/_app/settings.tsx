@@ -26,6 +26,7 @@ import { LoginSecuritySettings } from '@/components/settings/login-security-sett
 import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
 import { FindImageSettings } from '@/components/settings/find-image-settings';
 import { EntryRulesSettings } from '@/components/settings/entry-rules-settings';
+import { useUserAccess } from '@/hooks/use-user-access';
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
 export const Route = createFileRoute('/_app/settings')({
@@ -78,9 +79,10 @@ function SettingsPage() {
   const confirm = useConfirm();
   const preferences = useGlobalPreferences();
   const account = useAuth();
+  const { isAdmin: isAdminUser } = useUserAccess();
   const nav = useNavigate();
   useBlocker({ disabled: !dirty, enableBeforeUnload: dirty, shouldBlockFn: async ({ current, next }) => current.pathname === next.pathname ? false : !await confirm({ title: 'Discard unsaved changes?', description: 'Leaving Settings discards your unsaved preferences.', confirmText: 'Discard changes', tone: 'warning', icon: 'warning' }) });
-  const filtered = SETTINGS_GROUPS.map(group => ({ ...group, items: group.items.filter(item => `${group.label} ${item.label}`.toLowerCase().includes(query.toLowerCase())) })).filter(group => group.items.length);
+  const filtered = SETTINGS_GROUPS.map(group => ({ ...group, items: group.items.filter(item => (isAdminUser || item.key !== 'entry-rules') && `${group.label} ${item.label}`.toLowerCase().includes(query.toLowerCase())) })).filter(group => group.items.length);
   const item = SETTINGS_GROUPS.flatMap(group => [...group.items]).find(item => item.key === active);
   useEffect(() => {
     if (!dirty) return;
@@ -193,7 +195,7 @@ function SettingsPage() {
               {active === 'offline' && <OfflineSettings />}
               {active === 'google-sheets' && <GoogleSheetsSettings />}
               {active === 'find-image' && <FindImageSettings />}
-              {active === 'entry-rules' && <EntryRulesSettings />}
+              {active === 'entry-rules' && isAdminUser && <EntryRulesSettings />}
             </Suspense>}
           </div>
         </section>

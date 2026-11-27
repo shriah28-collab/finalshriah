@@ -174,3 +174,24 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.entry_rules TO authenticated;
 GRANT SELECT ON public.entry_approvals TO authenticated;
 REVOKE ALL ON public.entry_rules FROM anon;
 REVOKE ALL ON public.entry_approvals FROM anon;
+
+-- Only people who can open the Shop page are listed in Entry Rules.
+CREATE OR REPLACE FUNCTION public.er_shop_users()
+RETURNS TABLE(id uuid, full_name text, email text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $$
+BEGIN
+  IF NOT public.er_is_admin(auth.uid()) THEN RAISE EXCEPTION 'Only admins' USING ERRCODE='42501'; END IF;
+  RETURN QUERY
+  SELECT p.id, p.full_name, p.email FROM public.profiles p
+  WHERE NOT COALESCE(p.is_disabled,false)
+    AND NOT public.er_is_admin(p.id)
+    AND (
+      CASE WHEN public.rba_controlled(p.id)
+        THEN public.rba_has(p.id,'shop.view')
+        ELSE EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id=p.id AND ur.role::text IN ('manager','cashier','staff'))
+             OR EXISTS (SELECT 1 FROM public.user_page_access a WHERE a.user_id=p.id AND a.page_key='shop')
+      END)
+  ORDER BY p.full_name;
+END $$;
+REVOKE ALL ON FUNCTION public.er_shop_users() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.er_shop_users() TO authenticated;

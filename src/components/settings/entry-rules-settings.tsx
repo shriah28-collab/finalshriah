@@ -34,14 +34,7 @@ export function EntryRulesSettings() {
 
   const users = useQuery({
     queryKey: ['er-users'], enabled: isAdmin,
-    queryFn: async () => {
-      const [{ data: profs }, { data: adm }] = await Promise.all([
-        db.from('profiles').select('id,full_name,email,is_disabled').order('full_name'),
-        db.from('user_roles').select('user_id,role').in('role', ['admin', 'super_admin']),
-      ]);
-      const admins = new Set((adm ?? []).map((r: any) => r.user_id));
-      return ((profs ?? []) as any[]).filter(p => !admins.has(p.id) && !p.is_disabled);
-    },
+    queryFn: async () => ((await db.rpc('er_shop_users')).data ?? []) as { id: string; full_name: string | null; email: string | null }[],
   });
   const rows = useQuery({
     queryKey: ['er-rows'], enabled: isAdmin,
