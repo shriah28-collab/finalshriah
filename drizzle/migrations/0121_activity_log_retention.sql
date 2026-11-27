@@ -5,3 +5,4 @@ INSERT INTO public.activity_retention (id, days) VALUES (1, 0) ON CONFLICT DO NO
 ALTER TABLE public.activity_retention ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.activity_retention FROM anon, authenticated;
 -- functions: get_activity_retention(), activity_purge_preview(int), purge_activity_log(), set_activity_retention(int); cron job 'activity-log-retention' daily 00:30 UTC.
+-- Manual delete (admin only): delete_activity_entries(uuid[]) and delete_all_activity() (applied live as activity_log_manual_delete).

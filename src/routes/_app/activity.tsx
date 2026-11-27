@@ -313,8 +313,30 @@ function ActivityPage() {
     staleTime: 30_000,
   });
 
-  const handleDeleteActivityLogs = async (_ids: string[]) => { toast.warning('Audit history is protected; deletion is unavailable.'); };
-  const handleClearAll = async () => { toast.warning('Audit history is protected; deletion is unavailable.'); };
+  const handleDeleteActivityLogs = async (ids: string[]) => {
+    if (!ids.length) return;
+    if (!access.isAdmin) { toast.warning("Only an admin can delete history."); return; }
+    if (!(await confirm({ title: `Delete ${ids.length} log ${ids.length === 1 ? "entry" : "entries"}?`, description: "This cannot be undone. The business records themselves are not deleted.", confirmText: "Delete", tone: "danger", icon: "warning" }))) return;
+    setDeletingIds(new Set(ids));
+    const r = await (supabase as any).rpc("delete_activity_entries", { _ids: ids });
+    setDeletingIds(new Set());
+    if (r.error) { toast.error(r.error.message); return; }
+    toast.success(`${Number(r.data ?? 0)} deleted`);
+    setSelectedIds(new Set());
+    setActiveHistory(null);
+    await refreshActivityLog();
+  };
+  const handleClearAll = async () => {
+    if (!access.isAdmin) { toast.warning("Only an admin can delete history."); return; }
+    if (!(await confirm({ title: "Delete ALL activity logs?", description: `All ${historyCount} log entries will be deleted. This cannot be undone. The business records themselves are not deleted.`, confirmText: "Delete all", tone: "danger", icon: "warning" }))) return;
+    setClearing(true);
+    const r = await (supabase as any).rpc("delete_all_activity");
+    setClearing(false);
+    if (r.error) { toast.error(r.error.message); return; }
+    toast.success(`${Number(r.data ?? 0)} deleted`);
+    setSelectedIds(new Set());
+    await refreshActivityLog();
+  };
 
   // Lookups
   const { data: profiles = [] } = useQuery<any[]>({
@@ -520,7 +542,7 @@ function ActivityPage() {
             variant="outline"
             size="sm"
             onClick={handleClearAll}
-            disabled
+            disabled={clearing || historyCount === 0}
             className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 className="h-3.5 w-3.5" />
