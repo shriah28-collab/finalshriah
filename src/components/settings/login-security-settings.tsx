@@ -73,10 +73,10 @@ export function LoginSecuritySettings() {
     <div className="flex items-center justify-between gap-3"><p className="text-xs text-muted-foreground">{users.length} accounts</p><Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />Refresh</Button></div>
     {query.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
     {query.isError && <p role="alert" className="text-sm text-destructive">Could not load login information.</p>}
-    <div className="divide-y divide-border border-y border-border">{users.map(u => <div key={u.user_id} className="space-y-1 py-3">
+    <div className="space-y-2">{users.map(u => <div key={u.user_id} className="space-y-1.5 rounded-2xl border border-border bg-card p-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><p className="truncate text-sm font-medium">{u.full_name || u.email}</p><p className="truncate text-xs text-muted-foreground">{u.email}</p></div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {u.banned && <Badge variant="destructive">Blocked</Badge>}
           <Badge variant="secondary">{u.sessions} active</Badge>
           {access.isSuperAdmin && <Button size="sm" variant="outline" onClick={() => setSetFor(setFor === u.user_id ? null : u.user_id)}><KeyRound className="h-4 w-4" />Password</Button>}
@@ -88,6 +88,6 @@ export function LoginSecuritySettings() {
       {u.sessions > 0 && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Smartphone className="h-3 w-3" />{device(u.last_agent)}{u.last_ip ? ` · ${u.last_ip}` : ''}</p>}
       {u.failed_logins > 0 && <p className="text-xs text-warning">Failed password attempts: {u.failed_logins}{u.last_failed_at ? ` (last ${when(u.last_failed_at)})` : ''}</p>}
     </div>)}</div>
-    <p className="text-xs text-muted-foreground">Signing a user out ends their sessions on all devices. They can log in again with their password. To stop a person for good, deactivate them from Employees or Rules By Ahsan.</p>
+    <p className="text-xs text-muted-foreground">Signing a user out ends their sessions on all devices. They can log in again with their password. To stop a person for good, deactivate them from Employees or Rules & Permission.</p>
   </div>;
 }

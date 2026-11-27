@@ -17,7 +17,6 @@ const SETTINGS: Array<[string, string, string]> = [
   ["recycle", "Recycle Bin", "deleted restore trash"],
   ["delete", "Delete All Data", "wipe remove erase reset"],
   ["audit", "Activity & Audit Log", "who changed history log"],
-  ["security", "Login Security", "sessions devices sign out password"],
   ["offline", "Offline Mode", "internet connection cache"],
   ["google-sheets", "Google Sheets Integration", "sheet sync spreadsheet"],
 ];
@@ -56,7 +55,7 @@ export const AI_PAGES: AiPage[] = [
   { id: "website-settings", label: "Website Settings", to: "/website-settings", keywords: "website store online" },
   { id: "website-banners", label: "Website Banners", to: "/website-banners", keywords: "banner slider ads" },
   { id: "banner-ads", label: "Banner Ads", to: "/banner-ads", keywords: "ads popup banner" },
-  { id: "rules", label: "Rules & Permission", to: "/rules-by-ahsan", keywords: "roles permissions access users rules" },
+  { id: "rules", label: "Rules & Permission", to: "/rules-by-ahsan", keywords: "roles permissions access users rules entry limits login security sessions devices sign out password" },
   { id: "ai-center", label: "ShRiAh AI", to: "/ai-insights", keywords: "ai center shriah ai assistant recent memory guide credit train teach" },
   { id: "ask-ai", label: "Ask AI", to: "/ai-insights", keywords: "ai assistant shriah ai" },
   { id: "settings", label: "Settings", to: "/settings", keywords: "preferences" },
