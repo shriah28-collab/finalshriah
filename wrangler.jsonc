@@ -12,6 +12,7 @@
   "ai": { "binding": "AI" },
   "vars": {
     "SUPABASE_URL": "https://zxhdnvvwzaxjeopcpxqx.supabase.co",
+    "CLOUDFLARE_ACCOUNT_ID": "541acf6d4463d5dce3b088fa55f7ef01",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_3T2Ig4MrGwTj40R9BmpRPQ_JBc4DnKZ"
   }
 }
