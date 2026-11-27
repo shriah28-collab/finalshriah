@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useTr } from '@/lib/use-tr';
 import { showActionError } from '@/lib/permission-warning';
+import { AiUsagePanel } from '@/components/ai-usage-panel';
 import { HostingUsage } from '@/components/settings/hosting-usage';
 import { useConfirm } from '@/hooks/use-confirm';
 import {
@@ -121,6 +122,11 @@ export function FindImageSettings() {
           </select>
         </label>
       </div>
+    </div>
+
+    <div className="space-y-2">
+      <Section>{tr('Claude usage', 'Claude ব্যবহার')}</Section>
+      <AiUsagePanel />
     </div>
 
     <HostingUsage />

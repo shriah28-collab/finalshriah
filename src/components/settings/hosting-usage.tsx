@@ -75,6 +75,10 @@ export function HostingUsage() {
           ? tr(`Cloudflare did not answer: ${cf.error}`, `Cloudflare উত্তর দেয়নি: ${cf.error}`)
           : tr('Not connected. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the Cloudflare dashboard to see requests and cost.', 'এখনো কানেক্ট নেই। রিকোয়েস্ট ও খরচ দেখতে Cloudflare ড্যাশবোর্ডে CLOUDFLARE_API_TOKEN ও CLOUDFLARE_ACCOUNT_ID দাও।')}</p>}
       </div>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs font-semibold text-primary">
+        <a href="https://supabase.com/dashboard/org/zcltlzrnnlpojpyombam/billing" target="_blank" rel="noreferrer">Upgrade Supabase ↗</a>
+        <a href="https://dash.cloudflare.com/541acf6d4463d5dce3b088fa55f7ef01/workers/plans" target="_blank" rel="noreferrer">Upgrade Cloudflare ↗</a>
+      </p>
       <p className="px-1 text-xs text-muted-foreground">{tr('Costs are estimates from the public plan prices.', 'খরচ পাবলিক প্ল্যান দামের হিসাবে আনুমানিক।')}</p>
     </>}
   </div>;

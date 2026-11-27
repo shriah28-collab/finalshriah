@@ -44,7 +44,6 @@ import { routeKeyword, routeEntity, didYouMean, type AnswerCard } from "@/lib/ai
 import { extraRoute, splitQuestions, answerVatByMonth, answerOverdue, answerShopRank, answerWhy, pairIntent } from "@/lib/ai-extra";
 import { AiEntryCard } from "@/components/ai-entry-card";
 import { pushRecent } from "@/lib/ai-recent";
-import { AiUsagePanel } from "@/components/ai-usage-panel";
 import { AiAnalysisCard } from "@/components/ai-analysis-card";
 import { VoiceMicButton, VoiceStatusPill } from "@/components/voice-mic-button";
 import { useUserAccess } from "@/hooks/use-user-access";
@@ -844,7 +843,6 @@ function AiInsightsPage() {
 
   return (
     <div className="mobile-page-stack mx-auto max-w-3xl">
-      {view === "ask" && <AiUsagePanel />}
       {view === "ask" && <AiAnalysisCard />}
       {/* === AI SEARCH BAR (normal document flow) === */}
       <div className="-mx-3 mb-4 px-3 pb-3 pt-2 md:-mx-6 md:px-6">

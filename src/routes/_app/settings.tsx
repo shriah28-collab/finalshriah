@@ -21,7 +21,6 @@ import { BackupSettings } from '@/components/settings/backup-settings';
 import { AuditSettings } from '@/components/settings/monitoring-settings';
 import { OfflineSettings } from '@/components/settings/offline-settings';
 import { DeleteDataSettings } from '@/components/settings/delete-data-settings';
-import { StorageSettings } from '@/components/settings/storage-settings';
 import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
 import { FindImageSettings } from '@/components/settings/find-image-settings';
 import { useUserAccess } from '@/hooks/use-user-access';
@@ -35,26 +34,25 @@ export const Route = createFileRoute('/_app/settings')({
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }), component: SettingsPage,
 });
-type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'storage' | 'offline' | 'google-sheets' | 'find-image';
+type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'offline' | 'google-sheets' | 'find-image';
 const SETTINGS_GROUPS = [
   { label: 'Application', items: [{ key: 'general', label: 'General Settings', icon: Settings2 }, { key: 'appearance', label: 'Appearance & Display', icon: Palette }] },
   { label: 'Notifications', items: [{ key: 'notifications', label: 'Notification Center', icon: Bell }] },
-  { label: 'Data Management', items: [{ key: 'storage', label: 'Storage Usage', icon: HardDrive }, { key: 'backup', label: 'Backup', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
+  { label: 'Data Management', items: [{ key: 'backup', label: 'Backup', icon: Download }, { key: 'recycle', label: 'Recycle Bin', icon: Archive }, { key: 'delete', label: 'Delete All Data', icon: Trash2 }] },
   { label: 'Security & Monitoring', items: [{ key: 'audit', label: 'Activity & Audit Log', icon: ActivityIcon }] },
-  { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }, { key: 'google-sheets', label: 'Google Sheets Integration', icon: FileSpreadsheet }, { key: 'find-image', label: 'Find Image', icon: ImageIcon }] },
+  { label: 'Connectivity', items: [{ key: 'offline', label: 'Offline Mode', icon: WifiOff }, { key: 'google-sheets', label: 'Google Sheets Integration', icon: FileSpreadsheet }, { key: 'find-image', label: 'Find Image & Hosting', icon: ImageIcon }] },
 ] as const;
 const SETTINGS_DESCRIPTIONS: Record<SettingKey, string> = {
   general: 'Application name, language, number and currency format, and the page shown after login.',
   appearance: 'Theme, layout density, font size and animation for your own account.',
   notifications: 'Choose how and where you receive alerts and email notices.',
-  storage: 'See how much space the database and uploaded files use.',
   backup: 'Make a backup of all records and download it.',
   recycle: 'Restore items that were deleted by mistake.',
   delete: 'Permanently remove business data. Handle with care.',
   audit: 'See who changed what and when.',
   offline: 'Control what stays available when the connection drops.',
   'google-sheets': 'Send records to Google Sheets automatically.',
-  'find-image': 'Choose which image search sources Find Image uses, their order and credit.',
+  'find-image': 'Image search sources and credit, Claude usage, and Supabase and Cloudflare space and cost.',
 };
 
 const TONES: Record<string, string> = {
@@ -62,7 +60,7 @@ const TONES: Record<string, string> = {
   amber: 'bg-amber-500/15 text-amber-600 dark:text-amber-300', emerald: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
   rose: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
 };
-const SETTING_TONE: Record<string, string> = {'general': 'violet', 'appearance': 'sky', 'notifications': 'amber', 'storage': 'emerald', 'backup': 'sky', 'recycle': 'violet', 'delete': 'rose', 'audit': 'violet', 'offline': 'amber', 'google-sheets': 'emerald', 'find-image': 'sky'};
+const SETTING_TONE: Record<string, string> = {'general': 'violet', 'appearance': 'sky', 'notifications': 'amber', 'backup': 'sky', 'recycle': 'violet', 'delete': 'rose', 'audit': 'violet', 'offline': 'amber', 'google-sheets': 'emerald', 'find-image': 'sky'};
 
 function SettingsPage() {
   const search = Route.useSearch();
@@ -186,7 +184,6 @@ function SettingsPage() {
               {active === 'recycle' && <RecycleBin />}
               {active === 'delete' && <DeleteDataSettings />}
               {active === 'audit' && <AuditSettings />}
-              {active === 'storage' && <StorageSettings />}
               {active === 'offline' && <OfflineSettings />}
               {active === 'google-sheets' && <GoogleSheetsSettings />}
               {active === 'find-image' && <FindImageSettings />}
