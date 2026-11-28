@@ -1,6 +1,4 @@
 import { FeatureHint } from "@/components/feature-hint";
-import { StockValidationSection } from "@/components/wholesale/stock-validation-settings";
-import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { showPermissionWarning } from "@/lib/permission-warning";
@@ -114,7 +112,6 @@ function StoreAdmin() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { isSalesDelivery, isAdmin, can: rbaCan } = useUserAccess();
-  const [moduleSetting, setModuleSetting] = useState<"stock" | null>(null);
   // Rules By Ahsan: each Wholesale tab / menu item has its own permission (always true for old-system users).
   const TAB_KEY: Record<string, string> = {
     dashboard: "wholesale.dashboard.view", sales: "wholesale.sale.view", purchases: "wholesale.purchase.view",
@@ -191,10 +188,6 @@ function StoreAdmin() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-56 rounded-2xl p-1.5">
-        {isAdmin && <>
-          <DropdownMenuItem onSelect={() => setModuleSetting("stock")}><Package className="me-2 h-4 w-4" />Stock Validation</DropdownMenuItem>
-          <DropdownMenuSeparator />
-        </>}
         {menuOk("categories") && (
         <DropdownMenuItem className="cursor-pointer rounded-xl px-3 py-2.5 text-sm" onSelect={() => handleTabChange("categories")}>
           <Tag className="me-2 h-4 w-4" /> Category
@@ -374,9 +367,6 @@ function StoreAdmin() {
 
 
       {importOpen && <Suspense fallback={null}><VyaparImportDialog open={importOpen} onOpenChange={setImportOpen} /></Suspense>}
-      {isAdmin && <ModuleSettingsSheet open={moduleSetting !== null} onOpenChange={(open) => { if (!open) setModuleSetting(null); }} title="Stock Validation">
-        <StockValidationSection />
-      </ModuleSettingsSheet>}
       {reportExportOpen && <Suspense fallback={null}><WholesaleReportExportDialog open={reportExportOpen} onOpenChange={setReportExportOpen} /></Suspense>}
       <TransactionDialog open={saleOpen} onOpenChange={setSaleOpen} kind="sale" initial={saleInitial} />
       <TransactionDialog open={purchaseOpen} onOpenChange={setPurchaseOpen} kind="purchase" />
