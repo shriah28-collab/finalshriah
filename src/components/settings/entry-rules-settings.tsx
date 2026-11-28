@@ -114,7 +114,7 @@ export function EntryRulesSettings() {
     {(pending.data?.length ?? 0) > 0 && <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
       <h3 className="text-sm font-semibold">Waiting for your approval ({pending.data!.length})</h3>
       {pending.data!.map((a: any) => <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5">
-        <div className="min-w-0 text-sm"><p className="font-medium">{a.who} · {a.action} {String(a.entry_type ?? '').replace('_', ' ')}{a.amount ? ` · SAR ${Number(a.amount).toFixed(2)}` : ''}</p>
+        <div className="min-w-0 text-sm"><p className="font-medium">{a.who} · {a.action} {a.entry_type === 'suppliers' ? 'supplier' : String(a.entry_type ?? '').replace('_', ' ')}{a.amount ? ` · SAR ${Number(a.amount).toFixed(2)}` : ''}</p>
           {a.reason && <p className="text-muted-foreground">{a.reason}</p>}</div>
         <div className="flex gap-2"><Button size="sm" onClick={() => decide(a.id, true)}>Approve</Button><Button size="sm" variant="outline" onClick={() => decide(a.id, false)}>Reject</Button></div>
       </div>)}
@@ -196,6 +196,16 @@ export function EntryRulesSettings() {
         <PreferenceSwitch label="Their entries need verification" detail="Off = their entries count as verified straight away, and they can still edit or delete their own" checked={m.needs_verify !== false} onChange={v => setMod({ needs_verify: v })} />
         <PreferenceSwitch label="Tax Ledger (report) tab" checked={!!m.can_report} onChange={v => setMod({ can_report: v })} />
         <PreferenceSwitch label="Export" detail="Supplier list download" checked={!!m.can_export} onChange={v => setMod({ can_export: v })} />
+      </section>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suppliers tab</h3>
+        <PreferenceSwitch label="Can see the Suppliers tab" checked={!!m.sup_view} onChange={v => setMod({ sup_view: v })} />
+        {m.sup_view && <>
+          <PreferenceSwitch label="Add supplier" checked={!!m.sup_add} onChange={v => setMod({ sup_add: v })} />
+          <PreferenceSwitch label="Edit supplier" checked={!!m.sup_edit} onChange={v => setMod({ sup_edit: v })} />
+          <PreferenceSwitch label="Delete (deactivate) supplier" checked={!!m.sup_delete} onChange={v => setMod({ sup_delete: v })} />
+          {(m.sup_add || m.sup_edit || m.sup_delete) && <PreferenceSwitch label="Admin approval needed" detail="Each add / edit / delete waits for you. You approve it on the Suppliers tab or at the top of this page" checked={!!m.sup_needs_approval} onChange={v => setMod({ sup_needs_approval: v })} />}
+        </>}
       </section>
     </>}
 

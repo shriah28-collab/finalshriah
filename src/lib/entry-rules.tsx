@@ -25,13 +25,13 @@ export type EntryRules = {
 
 export type ModuleRules = {
   price_compare: { delete_reason: boolean; delete_needs_approval: boolean };
-  purchase_tax: { edit_days: number | null; delete_days: number | null; max_amount: number | null; can_report: boolean; can_export: boolean; can_cash_in: boolean; needs_verify: boolean };
+  purchase_tax: { edit_days: number | null; delete_days: number | null; max_amount: number | null; can_report: boolean; can_export: boolean; can_cash_in: boolean; needs_verify: boolean; sup_view: boolean; sup_add: boolean; sup_edit: boolean; sup_delete: boolean; sup_needs_approval: boolean };
   company_vault: { delete_reason: boolean; delete_needs_approval: boolean; visible_categories: string[] | null; shop_scope: "all" | "own"; can_add: boolean; can_edit: boolean; can_delete: boolean };
 };
 
 export const DEFAULT_MODULE_RULES: ModuleRules = {
   price_compare: { delete_reason: false, delete_needs_approval: true },
-  purchase_tax: { edit_days: null, delete_days: null, max_amount: null, can_report: true, can_export: true, can_cash_in: true, needs_verify: true },
+  purchase_tax: { edit_days: null, delete_days: null, max_amount: null, can_report: true, can_export: true, can_cash_in: true, needs_verify: true, sup_view: false, sup_add: false, sup_edit: false, sup_delete: false, sup_needs_approval: false },
   company_vault: { delete_reason: false, delete_needs_approval: false, visible_categories: null, shop_scope: "all", can_add: true, can_edit: true, can_delete: true },
 };
 

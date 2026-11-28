@@ -78,7 +78,7 @@ function PurchaseTaxPage() {
   const [date, setDate] = useState(riyadhToday());
   const shopId = shop || shops[0]?.id || "";
   const { rules: erRules } = useEntryRules();
-  const visibleTabs = TABS.filter((t) => t.key === "ledger" ? erRules.modules.purchase_tax.can_report : t.key === "daily" ? true : t.key === "verification" ? access.has("purchase_tax.verify.view") : access.isAdmin);
+  const visibleTabs = TABS.filter((t) => t.key === "ledger" ? erRules.modules.purchase_tax.can_report : t.key === "daily" ? true : t.key === "verification" ? access.has("purchase_tax.verify.view") : (access.isAdmin || erRules.modules.purchase_tax.sup_view === true));
   const shopName = shops.find((s) => s.id === shopId)?.name ?? "";
 
   if (!access.loading && !access.has("purchase_tax.view")) return (
@@ -115,7 +115,7 @@ function PurchaseTaxPage() {
       </div>
       {tab === "daily" && shopId && <DailyTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
       {tab === "verification" && shopId && access.has("purchase_tax.verify.view") && <VerificationTab shopId={shopId} shopName={shopName} date={date} onDate={setDate} />}
-      {tab === "companies" && access.isAdmin && <CompaniesTab />}
+      {tab === "companies" && (access.isAdmin || erRules.modules.purchase_tax.sup_view === true) && <CompaniesTab />}
       {tab === "ledger" && <TaxLedgerTab shops={shops} />}
     </div>
   );
@@ -1130,11 +1130,22 @@ function CompaniesTab() {
   const { rules: erRulesC } = useEntryRules();
   // Purchase Tax Management is Admin-only: grant the full company key set so the shared
   // directory works without depending on Purchaser Management permissions.
-  const keys = useMemo(() => new Set(["companies.create", "companies.edit", "companies.status"]), []);
+  const access = useUserAccess();
+  const pt = erRulesC.modules.purchase_tax;
+  const keys = useMemo(() => {
+    if (access.isAdmin) return new Set(["companies.create", "companies.edit", "companies.status"]);
+    const k = new Set<string>();
+    if (pt.sup_add) k.add("companies.create");
+    if (pt.sup_edit) k.add("companies.edit");
+    if (pt.sup_delete) k.add("companies.status");
+    return k;
+  }, [access.isAdmin, pt.sup_add, pt.sup_edit, pt.sup_delete]);
+  const canAddSup = keys.has("companies.create");
   const { data: companies = [] } = useCompanies();
   const [importOpen, setImportOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  return (
+  return (<>
+    {access.isAdmin && <SupplierApprovals />}
     <CompaniesPanel
       keys={keys}
       hideAdd
@@ -1145,12 +1156,12 @@ function CompaniesTab() {
             <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-full" aria-label="Supplier actions"><MoreVertical className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" collisionPadding={8} className="w-48">
-            <DropdownMenuItem onSelect={() => setImportOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import / Export</DropdownMenuItem>
+            {canAddSup && <DropdownMenuItem onSelect={() => setImportOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import / Export</DropdownMenuItem>}
             {erRulesC.modules.purchase_tax.can_export && <>
             <DropdownMenuItem onSelect={() => import("@/components/purchase-tax/supplier-import").then((m) => m.exportSuppliers(companies as any, "xlsx"))}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem></>}
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button onClick={() => setAddOpen(true)} aria-label="Add supplier" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>
+        {canAddSup && <Button onClick={() => setAddOpen(true)} aria-label="Add supplier" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>}
         {importOpen && <Suspense fallback={null}><SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} /></Suspense>}
         {addOpen && <SupplierFormDialog value="new" onClose={() => setAddOpen(false)} />}
       </>}
@@ -1158,5 +1169,40 @@ function CompaniesTab() {
         <SupplierFormDialog value={v as any} onClose={close} onOpenExisting={(row) => open(row as any)} />
       )}
     />
+  </>);
+}
+
+/** Admin only: supplier add / edit / delete requests from staff, approved or rejected right here. */
+function SupplierApprovals() {
+  const qc = useQueryClient();
+  const { data: rows = [] } = useQuery<any[]>({
+    queryKey: ["pt", "supplier-approvals"], refetchInterval: 20000,
+    queryFn: async () => {
+      const [{ data: a }, { data: p }] = await Promise.all([
+        sb.from("entry_approvals").select("*").eq("status", "pending").eq("entry_type", "suppliers").order("created_at", { ascending: false }),
+        sb.from("profiles").select("id,full_name,email,username"),
+      ]);
+      const names = new Map<string, string>(((p ?? []) as any[]).map((x) => [x.id, x.full_name || x.username || x.email || String(x.id).slice(0, 8)]));
+      return ((a ?? []) as any[]).map((x) => ({ ...x, who: names.get(x.requested_by) ?? String(x.requested_by).slice(0, 8) }));
+    },
+  });
+  if (!rows.length) return null;
+  const decide = async (id: string, ok: boolean) => {
+    const { error } = await sb.rpc("er_decide_approval", { _id: id, _approve: ok, _hours: 24 });
+    if (error) return err(error);
+    toast.success(ok ? "Approved for 24 hours (one use)" : "Rejected");
+    qc.invalidateQueries({ queryKey: ["pt", "supplier-approvals"] });
+  };
+  const label: Record<string, string> = { create: "add a supplier", edit: "edit a supplier", delete: "deactivate a supplier" };
+  return (
+    <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
+      <h3 className="text-sm font-semibold">Waiting for your approval ({rows.length})</h3>
+      {rows.map((a) => (
+        <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5">
+          <p className="min-w-0 text-sm font-medium">{a.who} wants to {label[a.action] ?? a.action}</p>
+          <div className="flex gap-2"><Button size="sm" onClick={() => decide(a.id, true)}>Approve</Button><Button size="sm" variant="outline" onClick={() => decide(a.id, false)}>Reject</Button></div>
+        </div>
+      ))}
+    </section>
   );
 }

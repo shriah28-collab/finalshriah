@@ -1,3 +1,4 @@
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import { useMemo, useState, type ReactNode } from "react";
 import { PickSelect } from "@/components/purchase-tax/pick-select";
 import { useQueryClient } from "@tanstack/react-query";
@@ -49,7 +50,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
     });
     if (!ok) return;
     const { error } = await supplierDb.from("purchaser_companies").update({ is_active: !c.is_active }).eq("id", c.id);
-    if (error) return toast.error(friendlySupplierError(error));
+    if (error) { if (handleEntryRuleError(error)) return; return toast.error(friendlySupplierError(error)); }
     toast.success(c.is_active ? "Company deactivated" : "Company activated");
     qc.invalidateQueries({ queryKey: ["pt", "companies"] });
   }

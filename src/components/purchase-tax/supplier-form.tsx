@@ -1,3 +1,4 @@
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -300,6 +301,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
       : await sb.from("purchaser_companies").update(row).eq("id", c?.id ?? "");
     setSaving(false);
     if (res.error) {
+      if (handleEntryRuleError(res.error)) return;
       const msg = res.error.code === "23505" ? "A supplier with this exact name or short name already exists." : res.error.message;
       return toast.error(msg);
     }
