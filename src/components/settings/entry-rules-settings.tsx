@@ -199,6 +199,23 @@ export function EntryRulesSettings() {
 
     {tab === 'company-vault' && <>
       <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Which shops they can see</h3>
+        <Select value={m.shop_scope === 'own' ? 'own' : 'all'} onValueChange={v => setMod({ shop_scope: v })}>
+          <SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All shops</SelectItem>
+            <SelectItem value="own">Only their own shop</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="pt-2 text-xs text-muted-foreground">"Own shop" hides other shops' papers and also stops adding, editing or deleting them. Papers with no shop are hidden too.</p>
+      </section>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
+        <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">What they can do</h3>
+        <PreferenceSwitch label="Add" checked={m.can_add !== false} onChange={v => setMod({ can_add: v })} />
+        <PreferenceSwitch label="Edit" checked={m.can_edit !== false} onChange={v => setMod({ can_edit: v })} />
+        <PreferenceSwitch label="Delete" checked={m.can_delete !== false} onChange={v => setMod({ can_delete: v })} />
+      </section>
+      <section className="rounded-2xl border border-border bg-card px-4 py-3">
         <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Delete</h3>
         <PreferenceSwitch label="Reason required to delete a document" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} />
         <PreferenceSwitch label="Admin approval needed to delete" checked={!!m.delete_needs_approval} onChange={v => setMod({ delete_needs_approval: v })} />
