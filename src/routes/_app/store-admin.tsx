@@ -614,6 +614,10 @@ function WebsiteSection({
 }) {
   const { can } = useUserAccess();
   const subOk = (v: string) => can(`wholesale.website.${v}_manage`);
+  useEffect(() => {
+    if (!subOk(sub)) { const first = (["banners", "ads", "popups", "notifications"] as const).find((x) => subOk(x)); if (first) onSubChange(first); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sub]);
   return (
     <div className="space-y-3">
       <WebsiteOverviewCard activeAds={activeBannerCount} />
@@ -648,6 +652,8 @@ function WebsiteSection({
 
 function WebsiteOverviewCard({ activeAds }: { activeAds: number }) {
   const navigate = useNavigate();
+  const { can: canWs } = useUserAccess();
+  const showWsSettings = canWs("wholesale.more_menu.view") && canWs("wholesale.more_menu.website_settings");
   const { data: ws } = useWebsiteSettings();
   const meta = useQuery({
     queryKey: ["website-hub-meta"],
@@ -690,14 +696,14 @@ function WebsiteOverviewCard({ activeAds }: { activeAds: number }) {
             {live === false && !offline && <p className="text-[11px] text-warning-foreground dark:text-warning">Online orders are turned off</p>}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={showWsSettings ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
           <Button className="h-10 rounded-xl" onClick={() => window.open("/store", "_blank", "noopener")}><ExternalLink className="me-1.5 h-4 w-4" />Visit Website</Button>
-          <Button variant="outline" className="h-10 rounded-xl" onClick={() => navigate({ to: "/website-settings" })}><Settings2 className="me-1.5 h-4 w-4" />Website Settings</Button>
+          {showWsSettings && <Button variant="outline" className="h-10 rounded-xl" onClick={() => navigate({ to: "/website-settings" })}><Settings2 className="me-1.5 h-4 w-4" />Website Settings</Button>}
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        {showWsSettings && <div className="grid grid-cols-2 gap-2">
           <button onClick={() => navigate({ to: "/website-settings", search: { tab: "branding" } as any })} className="rounded-xl bg-muted/50 px-3 py-2 text-start text-xs font-medium hover:bg-muted">Branding & Text</button>
           <button onClick={() => navigate({ to: "/website-settings", search: { tab: "orders" } as any })} className="rounded-xl bg-muted/50 px-3 py-2 text-start text-xs font-medium hover:bg-muted">WhatsApp Order Number</button>
-        </div>
+        </div>}
       </div>
       <div className="grid grid-cols-4 divide-x divide-border/60 border-t border-border/60 bg-muted/30">
         {stats.map((x) => (
