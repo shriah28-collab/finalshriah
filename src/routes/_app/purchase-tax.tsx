@@ -493,6 +493,8 @@ function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolea
 /** New Entry — Purchase (default) and Cash Received, same sheet layout as Purchaser Management. Also hosts Edit. */
 function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: boolean; onClose: () => void; shopId: string; date: string; locked?: boolean; edit?: TaxEntry | null }) {
   const [tab, setTab] = useState<"purchase" | "cash_in">("purchase");
+  const erRules = useEntryRules().rules;
+  const canCashIn = erRules.modules.purchase_tax.can_cash_in !== false;
   useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -501,7 +503,7 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
         {locked && !edit ? (
           <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} top={!edit && (
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} top={!edit && canCashIn && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
               {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
