@@ -1,5 +1,5 @@
 import { useUserAccess } from "@/hooks/use-user-access";
-import { handleEntryRuleError } from "@/lib/entry-rules";
+import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
@@ -83,7 +83,10 @@ export function PriceComparePage() {
 
 function PriceCompareInner() {
   const access = useUserAccess();
-  const canDel = access.can("price_compare.delete"), canEdit = access.can("price_compare.edit"), canCreate = access.can("price_compare.create");
+  const { rules: erPc, isAdminUser: erPcAdmin } = useEntryRules();
+  const pcr = erPc.modules.price_compare;
+  const ruleOk = (v: boolean | undefined) => erPcAdmin || v !== false;
+  const canDel = access.can("price_compare.delete") && ruleOk(pcr.can_delete), canEdit = access.can("price_compare.edit") && ruleOk(pcr.can_edit), canCreate = access.can("price_compare.create") && ruleOk(pcr.can_add);
   const qc = useQueryClient();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [product, setProduct] = useState<PCProduct | null>(null);
@@ -239,6 +242,7 @@ function PriceCompareInner() {
             onSelect={handleSelect}
             onScan={() => setScanOpen(true)}
             onAdd={() => setNewProductOpen(true)}
+            canAdd={canCreate}
             menu={moreMenu}
           />
         ) : (
@@ -405,9 +409,9 @@ function PriceCompareInner() {
                     <div className="space-y-3">
                       <ImageIcon className="h-8 w-8 mx-auto opacity-40" />
                       <div>No price records yet.</div>
-                      <Button size="sm" onClick={() => { setEditingRecord(null); setRecordFormOpen(true); }}>
+                      {canCreate && <Button size="sm" onClick={() => { setEditingRecord(null); setRecordFormOpen(true); }}>
                         <Plus className="h-4 w-4 mr-1" /> Add First Record
-                      </Button>
+                      </Button>}
                     </div>
                   )}
                 </div>
@@ -418,7 +422,7 @@ function PriceCompareInner() {
       </div>
 
       {/* Floating Action Button */}
-      {product ? (
+      {product ? ((canCreate || canEdit || canDel) &&
         <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.75rem)] right-5 md:bottom-5 z-40 print:hidden flex flex-col items-end gap-2">
           {fabOpen && (
             <div className="flex flex-col items-end gap-2 animate-in fade-in slide-in-from-bottom-2">
@@ -442,7 +446,7 @@ function PriceCompareInner() {
             <Plus className="h-6 w-6" />
           </button>
         </div>
-      ) : (
+      ) : canCreate && (
         <button
           onClick={() => setNewProductOpen(true)}
           className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.75rem)] right-5 md:bottom-5 z-40 h-14 w-14 rounded-full grid place-items-center shadow-xl bg-primary text-primary-foreground hover:scale-105 transition-all print:hidden"
@@ -635,7 +639,7 @@ function FabItem({ label, icon, onClick, tone }: { label: string; icon: React.Re
 
 function LandingView({
   query, onQueryChange, debouncedQuery, category, onCategoryChange,
-  onSelect, onScan, onAdd, menu,
+  onSelect, onScan, onAdd, canAdd = true, menu,
 }: {
   query: string;
   onQueryChange: (v: string) => void;
@@ -645,6 +649,7 @@ function LandingView({
   onSelect: (p: PCProduct) => void;
   onScan: () => void;
   onAdd: () => void;
+  canAdd?: boolean;
   menu?: React.ReactNode;
 }) {
   const categoriesQuery = useQuery({
@@ -703,10 +708,10 @@ function LandingView({
             <ScanLine className="h-4 w-4" />
             Scan Barcode
           </Button>
-          <Button onClick={onAdd} className="h-11 rounded-2xl gap-2">
+          {canAdd && <Button onClick={onAdd} className="h-11 rounded-2xl gap-2">
             <Plus className="h-4 w-4" />
             Add Product <FeatureHint id="g:/price-compare|Add product / Add price record" className="text-primary-foreground/70" />
-          </Button>
+          </Button>}
         </div>
       </div>
 

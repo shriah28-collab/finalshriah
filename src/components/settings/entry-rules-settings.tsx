@@ -178,10 +178,14 @@ export function EntryRulesSettings() {
     </>}
 
     {tab === 'price-compare' && <section className="rounded-2xl border border-border bg-card px-4 py-3">
-      <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Edit & Delete</h3>
-      <PreferenceSwitch label="Admin approval needed to edit" detail="Products and price records. Not changed until you approve" checked={!!m.edit_needs_approval} onChange={v => setMod({ edit_needs_approval: v })} />
-      <PreferenceSwitch label="Admin approval needed to delete" detail="Products and price records. Not deleted until you approve" checked={!!m.delete_needs_approval} onChange={v => setMod({ delete_needs_approval: v })} />
-      <PreferenceSwitch label="Reason required to delete" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} />
+      <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">What they can do</h3>
+      <PreferenceSwitch label="Can add" detail="Products and price records. Off hides the Add buttons" checked={m.can_add !== false} onChange={v => setMod({ can_add: v })} />
+      <PreferenceSwitch label="Can edit" detail="Off hides the Edit buttons" checked={m.can_edit !== false} onChange={v => setMod({ can_edit: v })} />
+      <PreferenceSwitch label="Can delete" detail="Off hides the Delete buttons" checked={m.can_delete !== false} onChange={v => setMod({ can_delete: v })} />
+      {(m.can_edit !== false || m.can_delete !== false) && <h3 className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Admin approval</h3>}
+      {m.can_edit !== false && <PreferenceSwitch label="Admin approval needed to edit" detail="Products and price records. Not changed until you approve" checked={!!m.edit_needs_approval} onChange={v => setMod({ edit_needs_approval: v })} />}
+      {m.can_delete !== false && <><PreferenceSwitch label="Admin approval needed to delete" detail="Products and price records. Not deleted until you approve" checked={!!m.delete_needs_approval} onChange={v => setMod({ delete_needs_approval: v })} />
+      <PreferenceSwitch label="Reason required to delete" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} /></>}
     </section>}
 
     {tab === 'purchase-tax' && <>
