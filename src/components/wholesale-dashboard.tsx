@@ -1043,7 +1043,25 @@ function FormulaLine({ children }: { children: React.ReactNode }) {
 
 /* ============ RECEIVABLE BREAKDOWN ============ */
 
-type DueRow = { customer: PosCustomer; due: number };
+type DueRow = { customer: PosCustomer; due: number; days: number; lastPaid: string | null };
+
+const dayNum = (d: string) => Math.floor(Date.parse(`${d.slice(0, 10)}T00:00:00Z`) / 86400000);
+const riyadhToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+
+/** Saudi-friendly phone → wa.me number (05xxxxxxxx → 9665xxxxxxxx). */
+function waNumber(raw: string | null | undefined): string | null {
+  let d = (raw ?? "").replace(/\D/g, "");
+  if (!d) return null;
+  if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0") && d.length === 10) d = "966" + d.slice(1);
+  else if (d.length === 9 && d.startsWith("5")) d = "966" + d;
+  return d.length >= 10 ? d : null;
+}
+
+function reminderText(name: string, due: number) {
+  const amt = due.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return `السلام عليكم ${name}،\nتذكير ودي: المبلغ المستحق عليكم ${amt} ريال. نرجو التسوية في أقرب وقت. شكراً لتعاملكم.\n\nHello ${name}, a friendly reminder: your outstanding balance is SAR ${amt}. Please settle at your earliest convenience. Thank you.\n— ShRiAh Group`;
+}
 
 function useReceivableBreakdown(enabled: boolean) {
   return useQuery({
@@ -1053,22 +1071,43 @@ function useReceivableBreakdown(enabled: boolean) {
     queryFn: async (): Promise<DueRow[]> => {
       const [custRes, salesRes, payRes] = await Promise.all([
         supabase.from("pos_customers").select("*").eq("is_active", true).eq("is_deleted", false),
-        supabase.from("shop_sales" as any).select("customer_id,due_amount,status")
+        supabase.from("shop_sales" as any).select("customer_id,due_amount,status,txn_date")
           .not("customer_id", "is", null).eq("is_deleted", false),
-        supabase.from("pos_payments" as any).select("customer_id,amount,kind"),
+        supabase.from("pos_payments" as any).select("customer_id,amount,kind,txn_date"),
       ]);
       const map = new Map<string, number>();
+      const lastPaid = new Map<string, string>();
+      const firstDue = new Map<string, string>();
       for (const c of (custRes.data ?? []) as any[]) map.set(c.id, Number(c.opening_due ?? 0));
       for (const s of (salesRes.data ?? []) as any[]) {
         if (!s.customer_id || s.status === "cancelled") continue;
         map.set(s.customer_id, (map.get(s.customer_id) ?? 0) + Number(s.due_amount ?? 0));
+        if (Number(s.due_amount ?? 0) > 0 && s.txn_date) {
+          const f = firstDue.get(s.customer_id);
+          if (!f || s.txn_date < f) firstDue.set(s.customer_id, s.txn_date);
+        }
       }
       for (const p of (payRes.data ?? []) as any[]) {
         if (!p.customer_id || p.kind !== "payment_in") continue;
         map.set(p.customer_id, (map.get(p.customer_id) ?? 0) - Number(p.amount ?? 0));
+        if (p.txn_date) {
+          const l = lastPaid.get(p.customer_id);
+          if (!l || p.txn_date > l) lastPaid.set(p.customer_id, p.txn_date);
+        }
       }
+      const today = dayNum(riyadhToday());
       return ((custRes.data ?? []) as any[])
-        .map((c) => ({ customer: c as PosCustomer, due: map.get(c.id) ?? 0 }))
+        .map((c) => {
+          // Age = days since the last payment; if never paid, since the oldest unpaid sale (or customer creation).
+          const lp = lastPaid.get(c.id) ?? null;
+          const base = lp ?? firstDue.get(c.id) ?? (c.created_at ? String(c.created_at).slice(0, 10) : null);
+          return {
+            customer: c as PosCustomer,
+            due: map.get(c.id) ?? 0,
+            lastPaid: lp,
+            days: base ? Math.max(0, today - dayNum(base)) : 0,
+          };
+        })
         .filter((r) => r.due > 0.5)
         .sort((a, b) => b.due - a.due);
     },
@@ -1084,15 +1123,17 @@ function ReceivableBreakdownDialog({
 }) {
   const { data, isLoading } = useReceivableBreakdown(open);
   const [q, setQ] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const rows = useMemo(() => {
-    const list = data ?? [];
+    const list = (data ?? []).filter((r) => !overdueOnly || r.days >= 30);
     const term = q.trim().toLowerCase();
     if (!term) return list;
     return list.filter((r) =>
       r.customer.name.toLowerCase().includes(term) ||
       (r.customer.phone ?? "").toLowerCase().includes(term)
     );
-  }, [data, q]);
+  }, [data, q, overdueOnly]);
+  const overdueCount = useMemo(() => (data ?? []).filter((r) => r.days >= 30).length, [data]);
   const total = useMemo(() => (data ?? []).reduce((s, r) => s + r.due, 0), [data]);
 
   return (
@@ -1112,7 +1153,17 @@ function ReceivableBreakdownDialog({
             <p className="mt-0.5 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">{fmt(total)}</p>
             <p className="mt-0.5 text-[10px] text-muted-foreground">{rows.length} customers · sorted by highest due</p>
           </div>
-          <div className="relative mt-3">
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => setOverdueOnly(false)}
+              className={`rounded-full border px-3 py-1 text-[11px] font-medium ${!overdueOnly ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+              All
+            </button>
+            <button type="button" onClick={() => setOverdueOnly(true)}
+              className={`rounded-full border px-3 py-1 text-[11px] font-medium ${overdueOnly ? "border-rose-600 bg-rose-600 text-white" : "border-border text-muted-foreground"}`}>
+              30+ days · {overdueCount}
+            </button>
+          </div>
+          <div className="relative mt-2">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q} onChange={(e) => setQ(e.target.value)}
@@ -1129,7 +1180,7 @@ function ReceivableBreakdownDialog({
           ) : (
             <ul className="divide-y divide-border/40">
               {rows.map((r) => (
-                <li key={r.customer.id}>
+                <li key={r.customer.id} className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onOpenCustomer(r.customer)}
@@ -1140,14 +1191,30 @@ function ReceivableBreakdownDialog({
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-medium">{r.customer.name}</p>
-                      {r.customer.phone && (
-                        <p className="truncate text-[10px] text-muted-foreground">{r.customer.phone}</p>
-                      )}
+                      <p className="truncate text-[10px] text-muted-foreground">
+                        {r.customer.phone ? `${r.customer.phone} · ` : ""}
+                        <span className={r.days >= 30 ? "font-semibold text-rose-600 dark:text-rose-400" : ""}>
+                          {r.lastPaid ? `${r.days}d since last payment` : `${r.days}d unpaid`}
+                        </span>
+                      </p>
                     </div>
                     <span className="shrink-0 text-[13px] font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                       {fmt(r.due)}
                     </span>
                     <ChevronRight className="ml-1 h-4 w-4 text-muted-foreground" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Send reminder on WhatsApp"
+                    title="Send reminder on WhatsApp"
+                    onClick={() => {
+                      const n = waNumber(r.customer.phone);
+                      if (!n) { toast.error("No valid phone number for this customer"); return; }
+                      window.open(`https://wa.me/${n}?text=${encodeURIComponent(reminderText(r.customer.name, r.due))}`, "_blank", "noopener");
+                    }}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20"
+                  >
+                    <MessageCircle className="h-4 w-4" />
                   </button>
                 </li>
               ))}

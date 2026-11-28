@@ -24,10 +24,10 @@ export const Route = createFileRoute('/api/public/jobs/push-event')({
     for (let round = 0; round < 5; round++) {
       const claimed = await db.rpc('push_claim_outbox', { _limit: 20 });
       if (claimed.error) throw claimed.error;
-      const rows = (claimed.data ?? []) as { id: number; module: string; action: string; title: string; body: string; url: string; actor: string | null }[];
+      const rows = (claimed.data ?? []) as { id: number; module: string; action: string; title: string; body: string; url: string; actor: string | null; target: string | null }[];
       if (!rows.length) break;
       for (const row of rows) {
-        const to = await recipientsFor(db, admins, row.module, row.action, row.actor, notifySelf);
+        const to = row.target ? [row.target] : await recipientsFor(db, admins, row.module, row.action, row.actor, notifySelf);
         await deliver(db, to, { title: row.title, body: row.body, url: row.url, tag: `erp-${row.id}` });
         total++;
       }
