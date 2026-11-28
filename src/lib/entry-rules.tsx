@@ -91,24 +91,17 @@ export function handleEntryRuleError(err: unknown): boolean {
     toast.warning("Not allowed", { id: "er-blocked", description: p.message, icon: <ShieldAlert className="h-5 w-5" />, position: "top-center", duration: 6000, closeButton: true });
     return true;
   }
-  toast.warning("Admin approval needed", {
-    id: "er-approval",
-    description: p.message,
-    icon: <ShieldAlert className="h-5 w-5" />,
-    position: "top-center",
-    duration: 12000,
-    closeButton: true,
-    action: {
-      label: "Ask admin",
-      onClick: async () => {
-        const { error } = await (supabase as any).rpc("er_request_approval", {
-          _action: p.action, _entry: p.entryId, _type: p.entryType, _amount: p.amount, _reason: p.message,
-        });
-        if (error) toast.error(error.message);
-        else toast.success("Request sent. After the admin approves, do the same action again.");
-      },
-    },
-  });
+  // The request goes to the admin straight away (Review page + push alert); no button to press.
+  void (async () => {
+    const { error } = await (supabase as any).rpc("er_request_approval", {
+      _action: p.action, _entry: p.entryId, _type: p.entryType, _amount: p.amount, _reason: p.message,
+    });
+    if (error) toast.error(error.message);
+    else toast.warning("Sent to admin for approval", {
+      id: "er-approval", description: p.message + ". After the admin approves, do the same action again.",
+      icon: <ShieldAlert className="h-5 w-5" />, position: "top-center", duration: 9000, closeButton: true,
+    });
+  })();
   return true;
 }
 

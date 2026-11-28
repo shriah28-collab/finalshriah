@@ -68,6 +68,20 @@ function ApprovalsPage() {
         const { data: cs } = await sb.from("purchaser_companies").select("id,name,vat_number,phone,mobile_number,city,supplier_type").in("id", refs);
         for (const c of cs ?? []) sup.set(c.id, c);
       }
+      // Name of the entry a permission request is about
+      const reqs = ((a.data ?? []) as any[]).filter((x) => x.entry_id);
+      const ids = (t: string) => reqs.filter((x) => x.entry_type === t).map((x) => x.entry_id);
+      const label = new Map<string, string>();
+      const [pp, pr, pe, vd] = await Promise.all([
+        ids("price_compare").length ? sb.from("price_compare_products").select("id,name").in("id", ids("price_compare")) : { data: [] },
+        ids("price_compare").length ? sb.from("price_compare_records").select("id,supplier_name,market_name,record_date,price_compare_products(name)").in("id", ids("price_compare")) : { data: [] },
+        ids("purchase_tax").length ? sb.from("pt_entries").select("id,invoice_no,entry_date,gross_halalas").in("id", ids("purchase_tax")) : { data: [] },
+        ids("company_vault").length ? sb.from("vault_documents").select("id,name").in("id", ids("company_vault")) : { data: [] },
+      ]);
+      for (const x of pp.data ?? []) label.set(x.id, `Product ${x.name}`);
+      for (const x of pr.data ?? []) label.set(x.id, `Price record ${x.price_compare_products?.name ?? ""} ${[x.supplier_name, x.market_name].filter(Boolean).join(" / ")} ${x.record_date ?? ""}`.trim());
+      for (const x of pe.data ?? []) label.set(x.id, `Invoice ${x.invoice_no ?? "—"} · ${x.entry_date}${x.gross_halalas != null ? " · SAR " + (x.gross_halalas / 100).toFixed(2) : ""}`);
+      for (const x of vd.data ?? []) label.set(x.id, `Document ${x.name}`);
       const out: Item[] = [];
       for (const x of (r.data ?? []) as any[]) {
         const c = sup.get(x.ref_id);
@@ -82,8 +96,8 @@ function ApprovalsPage() {
         if (!pend && x.status === "used") x.status = "approved";
         out.push({
           key: "p" + x.id, source: "permission", id: x.id,
-          title: `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + x.entry_type : ""}`,
-          detail: [x.reason, x.amount != null ? `Amount ${x.amount}` : ""].filter(Boolean).join(" · "),
+          title: `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + String(x.entry_type).replace(/_/g, " ") : ""}`,
+          detail: [label.get(x.entry_id), x.reason, x.amount != null ? `Amount ${x.amount}` : ""].filter(Boolean).join(" · "),
           who: names.get(x.requested_by) ?? "—", at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
           reason: x.reason ?? undefined,
         });
