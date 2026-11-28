@@ -24,7 +24,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 function riyadhToday() { return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10); }
 function shiftMonth(iso: string, d: number) { const x = new Date(iso + "T00:00:00Z"); x.setUTCMonth(x.getUTCMonth() + d, 1); return x.toISOString().slice(0, 10); }
-function defaultMonth() { const t = riyadhToday(); return shiftMonth(t.slice(0, 8) + "01", -1); }
+// Pay date is the 1st of the next month: in the first days of a month show last month, otherwise the running month.
+function defaultMonth() { const t = riyadhToday(); const first = t.slice(0, 8) + "01"; return Number(t.slice(8, 10)) <= 10 ? shiftMonth(first, -1) : first; }
 
 function PayrollPage() {
   const access = useUserAccess();
