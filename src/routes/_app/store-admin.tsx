@@ -1,5 +1,4 @@
 import { FeatureHint } from "@/components/feature-hint";
-import { SalesDeliveryPermissionsPanel } from "@/components/sales-delivery-permissions-panel";
 import { StockValidationSection } from "@/components/wholesale/stock-validation-settings";
 import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
@@ -115,7 +114,7 @@ function StoreAdmin() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { isSalesDelivery, isAdmin, can: rbaCan } = useUserAccess();
-  const [moduleSetting, setModuleSetting] = useState<"delivery" | "stock" | null>(null);
+  const [moduleSetting, setModuleSetting] = useState<"stock" | null>(null);
   // Rules By Ahsan: each Wholesale tab / menu item has its own permission (always true for old-system users).
   const TAB_KEY: Record<string, string> = {
     dashboard: "wholesale.dashboard.view", sales: "wholesale.sale.view", purchases: "wholesale.purchase.view",
@@ -193,7 +192,6 @@ function StoreAdmin() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-56 rounded-2xl p-1.5">
         {isAdmin && <>
-          <DropdownMenuItem onSelect={() => setModuleSetting("delivery")}><Settings2 className="me-2 h-4 w-4" />Delivery &amp; Sales permissions</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setModuleSetting("stock")}><Package className="me-2 h-4 w-4" />Stock Validation</DropdownMenuItem>
           <DropdownMenuSeparator />
         </>}
@@ -376,8 +374,8 @@ function StoreAdmin() {
 
 
       {importOpen && <Suspense fallback={null}><VyaparImportDialog open={importOpen} onOpenChange={setImportOpen} /></Suspense>}
-      {isAdmin && <ModuleSettingsSheet open={moduleSetting !== null} onOpenChange={(open) => { if (!open) setModuleSetting(null); }} title={moduleSetting === "delivery" ? "Delivery & Sales permissions" : "Stock Validation"}>
-        {moduleSetting === "delivery" ? <SalesDeliveryPermissionsPanel /> : <StockValidationSection />}
+      {isAdmin && <ModuleSettingsSheet open={moduleSetting !== null} onOpenChange={(open) => { if (!open) setModuleSetting(null); }} title="Stock Validation">
+        <StockValidationSection />
       </ModuleSettingsSheet>}
       {reportExportOpen && <Suspense fallback={null}><WholesaleReportExportDialog open={reportExportOpen} onOpenChange={setReportExportOpen} /></Suspense>}
       <TransactionDialog open={saleOpen} onOpenChange={setSaleOpen} kind="sale" initial={saleInitial} />

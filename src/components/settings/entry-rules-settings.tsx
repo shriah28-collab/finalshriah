@@ -7,17 +7,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SalesDeliveryPermissionsPanel } from '@/components/sales-delivery-permissions-panel';
 import { PreferenceSwitch } from '@/components/settings/preference-controls';
 import { cn } from '@/lib/utils';
 import { DEFAULT_ENTRY_RULES, DEFAULT_MODULE_RULES, type EntryRules, type ModuleRules } from '@/lib/entry-rules';
 
 const db = supabase as any;
-type PageTab = 'shop' | 'price-compare' | 'purchase-tax' | 'company-vault';
+type PageTab = 'shop' | 'price-compare' | 'purchase-tax' | 'company-vault' | 'wholesale';
 const TABS: { key: PageTab; label: string; mod?: keyof ModuleRules }[] = [
   { key: 'shop', label: 'Shop' },
   { key: 'price-compare', label: 'Price Compare', mod: 'price_compare' },
   { key: 'purchase-tax', label: 'Purchase Tax', mod: 'purchase_tax' },
   { key: 'company-vault', label: 'Company Vault', mod: 'company_vault' },
+  { key: 'wholesale', label: 'Wholesale' },
 ];
 const TYPES: [keyof EntryRules['types'], string][] = [['sale', 'Sale'], ['purchase', 'Purchase'], ['expense', 'Expense'], ['withdraw', 'Withdraw']];
 const SHOP_KEYS = Object.keys(DEFAULT_ENTRY_RULES).filter(k => k !== 'modules');
@@ -43,7 +45,7 @@ export function EntryRulesSettings() {
   const [saving, setSaving] = useState(false);
 
   const users = useQuery({
-    queryKey: ['er-users', tab], enabled: isAdmin,
+    queryKey: ['er-users', tab], enabled: isAdmin && tab !== 'wholesale',
     queryFn: async () => ((await db.rpc('er_page_users', { _page: tab })).data ?? []) as { id: string; full_name: string | null; email: string | null }[],
   });
   const rows = useQuery({
@@ -128,7 +130,7 @@ export function EntryRulesSettings() {
           <SelectContent>{TABS.map(t => <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      <div className="space-y-1.5">
+      {tab !== 'wholesale' && <div className="space-y-1.5">
       <Label>Rules for</Label>
       <Select value={scope} onValueChange={setScope}>
         <SelectTrigger className="h-12 w-full rounded-xl"><SelectValue /></SelectTrigger>
@@ -137,8 +139,9 @@ export function EntryRulesSettings() {
           {(users.data ?? []).map(u => <SelectItem key={u.id} value={u.id}>{u.full_name || u.email}{rows.data?.some(r => r.user_id === u.id) ? ' ★' : ''}</SelectItem>)}
         </SelectContent>
       </Select>
-      </div>
+      </div>}
     </div>
+    {tab === 'wholesale' && <section className="rounded-2xl border border-border bg-card p-4"><SalesDeliveryPermissionsPanel /></section>}
     {scope !== 'default' && <p className="-mt-3 text-xs text-muted-foreground">{hasOverride ? 'This user has their own rules (★).' : 'This user follows the default rules. Saving creates their own.'}</p>}
 
     {tab === 'shop' && <>
@@ -251,9 +254,9 @@ export function EntryRulesSettings() {
       </section>
     </>}
 
-    <div className="sticky bottom-2 flex gap-2 rounded-xl border border-border bg-card/95 p-2 backdrop-blur">
+    {tab !== 'wholesale' && <div className="sticky bottom-2 flex gap-2 rounded-xl border border-border bg-card/95 p-2 backdrop-blur">
       <Button className="h-11 flex-1 rounded-xl" onClick={save} disabled={saving}>{saving ? 'Saving…' : scope === 'default' ? 'Save default rules' : 'Save rules for this user'}</Button>
       {hasOverride && <Button variant="outline" className="h-11 rounded-xl" onClick={resetUser}>Use default</Button>}
-    </div>
+    </div>}
   </div>;
 }
