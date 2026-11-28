@@ -192,7 +192,8 @@ export function EntryRulesSettings() {
       </section>
       <section className="rounded-2xl border border-border bg-card px-4 py-3">
         <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Reports & export</h3>
-        <PreferenceSwitch label="Cash Received entry" detail="Off = they can add Purchase entries only" checked={m.can_cash_in !== false} onChange={v => setMod({ can_cash_in: v })} />
+        <PreferenceSwitch label="Cash Received entry" detail="Off = Purchase entries only. No cash needed in hand, and Cash Received / Cash Remaining are hidden in the summary" checked={m.can_cash_in !== false} onChange={v => setMod({ can_cash_in: v })} />
+        <PreferenceSwitch label="Their entries need verification" detail="Off = their entries count as verified straight away, and they can still edit or delete their own" checked={m.needs_verify !== false} onChange={v => setMod({ needs_verify: v })} />
         <PreferenceSwitch label="Tax Ledger (report) tab" checked={!!m.can_report} onChange={v => setMod({ can_report: v })} />
         <PreferenceSwitch label="Export" detail="Supplier list download" checked={!!m.can_export} onChange={v => setMod({ can_export: v })} />
       </section>

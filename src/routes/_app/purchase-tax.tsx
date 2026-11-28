@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { useUserAccess } from "@/hooks/use-user-access";
+import { useAuth } from "@/hooks/use-auth";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { CompaniesPanel } from "@/components/purchase-tax/suppliers-panel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -164,9 +165,10 @@ function usePtClosings(ledgerId?: string | null) {
 /** Same six-row Financial Summary layout as Purchaser Management, fed by the authoritative pt_balance. */
 function TaxSummaryCard({ bal, date }: { bal?: PtBalance; date: string }) {
   const loaded = !!bal;
+  const showCash = useEntryRules().rules.modules.purchase_tax.can_cash_in !== false;
   const v = (n: number) => (loaded ? formatSAR(n) : "…");
   const rows: [string, string, string, boolean?][] = [
-    ["Total Cash Received", v(bal?.received ?? 0), "pt.s.received"],
+    ...(showCash ? [["Total Cash Received", v(bal?.received ?? 0), "pt.s.received"] as [string, string, string]] : []),
     ["Cash Purchase", v(bal?.cash_purchases ?? 0), "pt.s.cashp"],
     ["Bank Purchase", v(bal?.bank_purchases ?? 0), "pt.s.bankp"],
     ["Due Purchase", v(bal?.due_purchases ?? 0), "pt.s.duep"],
@@ -184,13 +186,13 @@ function TaxSummaryCard({ bal, date }: { bal?: PtBalance; date: string }) {
           </div>
         ))}
       </div>
-      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5", neg ? "bg-destructive/10" : "bg-primary/10")}>
+      {showCash && <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-1.5", neg ? "bg-destructive/10" : "bg-primary/10")}>
         <span className="flex items-center gap-1 text-xs font-semibold">Cash Remaining<FeatureHint id="pt.s.cash" /></span>
         <span className="text-right">
           <span className={cn("block text-lg font-bold leading-tight tabular-nums", neg ? "text-destructive" : "text-primary")}>{v(bal?.cash_remaining ?? 0)}</span>
           <span className="text-[10px] text-muted-foreground">of {formatSAR(bal?.received ?? 0)} received</span>
         </span>
-      </div>
+      </div>}
     </section>
   );
 }
@@ -362,7 +364,10 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
   const M = KIND_META[e.entry_type];
   const statusTone = e.status === "verified" ? "bg-emerald-500/10 text-emerald-700" : e.status === "rejected" ? "bg-muted text-muted-foreground line-through" : "bg-amber-500/10 text-amber-700";
   const title = e.entry_type === "cash_in" ? "Cash Received" : e.purchaser_companies?.name ?? "Purchase";
-  const canChange = e.status === "pending" && !locked;
+  const { user: ptUser } = useAuth();
+  const noVerify = useEntryRules().rules.modules.purchase_tax.needs_verify === false;
+  // Users whose entries need no verification stay free to fix their own entries.
+  const canChange = !locked && (e.status === "pending" || (e.status === "verified" && noVerify && !access.isAdmin && (e as any).created_by === ptUser?.id));
   const del = (r: string) => sb.from("pt_entries").update({ is_deleted: true, void_reason: r }).eq("id", e.id)
     .then(({ error }: any) => { if (error) throw error; setOpen(false); qc.invalidateQueries({ queryKey: ["pt"] }); });
   const AUDIT_LABEL: Record<string, string> = { create: "Created", update: "Updated", delete: "Deleted (voided)" };
