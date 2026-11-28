@@ -178,7 +178,8 @@ export function EntryRulesSettings() {
     </>}
 
     {tab === 'price-compare' && <section className="rounded-2xl border border-border bg-card px-4 py-3">
-      <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Delete</h3>
+      <h3 className="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Edit & Delete</h3>
+      <PreferenceSwitch label="Admin approval needed to edit" detail="Products and price records. Not changed until you approve" checked={!!m.edit_needs_approval} onChange={v => setMod({ edit_needs_approval: v })} />
       <PreferenceSwitch label="Admin approval needed to delete" detail="Products and price records. Not deleted until you approve" checked={!!m.delete_needs_approval} onChange={v => setMod({ delete_needs_approval: v })} />
       <PreferenceSwitch label="Reason required to delete" checked={!!m.delete_reason} onChange={v => setMod({ delete_reason: v })} />
     </section>}

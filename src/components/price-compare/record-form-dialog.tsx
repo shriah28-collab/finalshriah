@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import { Camera, X } from "lucide-react";
 import { uploadProductImage } from "@/lib/image-upload";
 import {
@@ -85,7 +86,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
       onOpenChange(false);
       toast.success(record ? "Record updated" : "Record added");
     } catch (e: any) {
-      toast.error(e?.message ?? "Failed to save");
+      if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Failed to save");
     } finally { setSaving(false); }
   }
 

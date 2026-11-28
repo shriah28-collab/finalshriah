@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverAnchor } from "@/components/ui/popover";
 import { toast } from "sonner";
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import {
   Camera, X, ScanLine, Plus, Trash2, FileText, Package, Building2,
   ChevronDown, ChevronUp, ImagePlus, Search, Loader2, Sparkles, Upload,
@@ -237,7 +238,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
       onOpenChange(false);
       toast.success(editingId ? "Product updated" : "Product added");
     } catch (e: any) {
-      toast.error(e?.message ?? "Failed to save");
+      if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Failed to save");
     } finally {
       setSaving(false);
     }
