@@ -13,7 +13,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   LayoutDashboard, Store, FileBarChart, Settings, Wallet,
   Menu, X, ChevronRight, ChevronLeft, Sparkles, Users, ShieldCheck, LogOut, HardDriveDownload,
-  Package, ShoppingCart, ClipboardList, AlertTriangle, ArrowDownCircle, ArrowUpCircle, BookOpen, Workflow, Bell, Home,
+  Package, ClipboardCheck, ShoppingCart, ClipboardList, AlertTriangle, ArrowDownCircle, ArrowUpCircle, BookOpen, Workflow, Bell, Home,
   Globe, CalendarCheck, CalendarRange, TrendingUp, Building2, Lock, PanelLeftClose, PanelLeftOpen, Undo2, Receipt, Truck, FolderLock, ShoppingBasket,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -91,6 +91,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/price-compare",      label: "Price Compare",           icon: TrendingUp,    pageKey: "price-compare" },
       { to: "/company-vault",      label: "Company Vault",           icon: FolderLock,    pageKey: "company-vault" },
       { to: "/company-transactions", label: "Company Transactions",  icon: Building2,     pageKey: "company-transactions" },
+      { to: "/approvals",          label: "Review",                  icon: ClipboardCheck, adminOnly: true },
       { to: "/employees",          label: "Employees",               icon: Users,         pageKey: "employees" },
       { to: "/daily-closing",      label: "Daily Closing",           icon: CalendarCheck, pageKey: "daily-closing" },
       { to: "/daily-report",       label: "Daily Report",            icon: ClipboardList, pageKey: "daily-report" },

@@ -94,6 +94,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
                   <p className="truncate text-sm font-semibold">{c.name} {c.code && <span className="text-xs font-normal text-muted-foreground">· {c.code}</span>}</p>
                   <p className="truncate text-xs text-muted-foreground">{c.phone || "No phone"} · Added {new Date(c.created_at).toLocaleDateString()}</p>
                 </div>
+                {c.review_status && c.review_status !== "approved" && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", c.review_status === "pending" ? "bg-amber-500/15 text-amber-700" : "bg-destructive/10 text-destructive")}>{c.review_status === "pending" ? "Pending review" : "Rejected"}</span>}
                 {!supplierMode && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", c.is_active ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground")}>{c.is_active ? "Active" : "Inactive"}</span>}
                 {supplierMode && !c.is_active && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Archived</span>}
                 {canEdit && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit" onClick={() => setEdit(c)}><Pencil className="h-4 w-4" /><FeatureHint id="pt.s.edit" /></Button>}

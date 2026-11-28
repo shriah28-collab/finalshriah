@@ -3,6 +3,7 @@ type PushModule = { label: string; bn: string; only?: readonly string[] };
 export const PUSH_MODULES: readonly PushModule[] = [
   { label: 'Shop Entry', bn: 'শপ এন্ট্রি' },
   { label: 'Shop Delivery', bn: 'শপ ডেলিভারি' },
+  { label: 'Review Needed', bn: 'রিভিউ দরকার', only: ['Created'] },
   { label: 'Purchase Tax', bn: 'পারচেজ ট্যাক্স' },
   { label: 'Daily Closing', bn: 'ডেইলি ক্লোজিং' },
   { label: 'Employee', bn: 'এমপ্লয়ি এন্ট্রি' },
@@ -31,4 +32,4 @@ export const PUSH_ACTIONS = [
 ] as const;
 export type PushRules = Record<string, Record<string, boolean>>;
 // Same default the database uses: only new entries notify until Settings say otherwise.
-export const pushRuleOn = (rules: PushRules, module: string, action: string): boolean => rules[module]?.[action] ?? (action === 'Created' && !PUSH_MODULES.find(m => m.label === module)?.only);
+export const pushRuleOn = (rules: PushRules, module: string, action: string): boolean => rules[module]?.[action] ?? (action === 'Created' && (module === 'Review Needed' || !PUSH_MODULES.find(m => m.label === module)?.only));

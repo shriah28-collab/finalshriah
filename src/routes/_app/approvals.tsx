@@ -1,0 +1,123 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Check, X, ClipboardCheck, Building2, ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useUserAccess } from "@/hooks/use-user-access";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_app/approvals")({
+  head: () => ({ meta: [{ title: "Review — Shriah ERP" }, { name: "description", content: "Everything waiting for admin approval." }] }),
+  component: ApprovalsPage,
+});
+
+const sb = supabase as any;
+const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const ACTION: Record<string, string> = { create: "add", edit: "edit", delete: "delete" };
+
+type Item = {
+  key: string; source: "supplier" | "permission"; id: string; title: string; detail: string; who: string; at: string;
+  status: string; extra?: string[];
+};
+
+function ApprovalsPage() {
+  const access = useUserAccess();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<"pending" | "history">("pending");
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const { data = [], isLoading } = useQuery<Item[]>({
+    queryKey: ["review", "queue", tab], enabled: access.isAdmin, refetchInterval: 20000,
+    queryFn: async () => {
+      const pend = tab === "pending";
+      const [r, a, p] = await Promise.all([
+        (pend ? sb.from("review_requests").select("*").eq("status", "pending").order("created_at", { ascending: false })
+              : sb.from("review_requests").select("*").neq("status", "pending").order("decided_at", { ascending: false }).limit(30)),
+        (pend ? sb.from("entry_approvals").select("*").eq("status", "pending").order("created_at", { ascending: false })
+              : sb.from("entry_approvals").select("*").neq("status", "pending").order("decided_at", { ascending: false }).limit(30)),
+        sb.from("profiles").select("id,full_name,username,email"),
+      ]);
+      const names = new Map<string, string>(((p.data ?? []) as any[]).map((x) => [x.id, x.full_name || x.username || String(x.email ?? "").split("@")[0] || String(x.id).slice(0, 8)]));
+      const refs = ((r.data ?? []) as any[]).filter((x) => x.kind === "supplier").map((x) => x.ref_id);
+      const sup = new Map<string, any>();
+      if (refs.length) {
+        const { data: cs } = await sb.from("purchaser_companies").select("id,name,vat_number,phone,mobile_number,city,supplier_type").in("id", refs);
+        for (const c of cs ?? []) sup.set(c.id, c);
+      }
+      const out: Item[] = [];
+      for (const x of (r.data ?? []) as any[]) {
+        const c = sup.get(x.ref_id);
+        out.push({
+          key: "s" + x.id, source: "supplier", id: x.id, title: x.title, detail: x.detail ?? "", who: names.get(x.requested_by) ?? "—",
+          at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
+          extra: c ? [c.vat_number && `VAT ${c.vat_number}`, c.mobile_number || c.phone, c.city, c.supplier_type].filter(Boolean) : [],
+        });
+      }
+      for (const x of (a.data ?? []) as any[]) {
+        if (!pend && x.status === "used") x.status = "approved";
+        out.push({
+          key: "p" + x.id, source: "permission", id: x.id,
+          title: `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + x.entry_type : ""}`,
+          detail: [x.reason, x.amount != null ? `Amount ${x.amount}` : ""].filter(Boolean).join(" · "),
+          who: names.get(x.requested_by) ?? "—", at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
+        });
+      }
+      return out.sort((m, n) => +new Date(n.at) - +new Date(m.at));
+    },
+  });
+
+  const refresh = () => {
+    for (const k of [["review"], ["pt", "companies"], ["entry-approvals"]]) qc.invalidateQueries({ queryKey: k });
+  };
+  const decide = async (it: Item, ok: boolean) => {
+    setBusy(it.key);
+    const { error } = it.source === "supplier"
+      ? await sb.rpc("review_decide_supplier", { _req: it.id, _approve: ok, _note: null })
+      : await sb.rpc("er_decide_approval", { _id: it.id, _approve: ok, _hours: 24 });
+    setBusy(null);
+    if (error) return toast.error(String(error.message ?? error));
+    toast.success(ok ? "Approved" : "Rejected");
+    refresh();
+  };
+
+  if (!access.isAdmin) return <div className="p-6 text-sm text-muted-foreground">Only admin can open Review.</div>;
+
+  return (
+    <div className="mx-auto w-full max-w-2xl space-y-4 p-4 pb-24">
+      <div className="flex items-center gap-2"><ClipboardCheck className="h-6 w-6 text-primary" /><h1 className="text-xl font-bold">Review</h1></div>
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {(["pending", "history"] as const).map((t) => (
+          <button key={t} type="button" onClick={() => setTab(t)} className={cn("h-10 rounded-lg text-sm font-semibold", tab === t ? "bg-card shadow-sm" : "text-muted-foreground")}>{t === "pending" ? "Waiting" : "History"}</button>
+        ))}
+      </div>
+      {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : data.length === 0 ? (
+        <p className="rounded-2xl border border-border/60 bg-card p-6 text-center text-sm text-muted-foreground">{tab === "pending" ? "Nothing is waiting for review." : "No history yet."}</p>
+      ) : (
+        <div className="space-y-2">
+          {data.map((it) => (
+            <div key={it.key} className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">{it.source === "supplier" ? <Building2 className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{it.title}</p>
+                  <p className="text-xs text-muted-foreground">{it.who} · {when(it.at)}</p>
+                  {it.detail && <p className="mt-0.5 text-xs text-muted-foreground">{it.detail}</p>}
+                  {!!it.extra?.length && <p className="mt-0.5 text-xs text-muted-foreground">{it.extra.join(" · ")}</p>}
+                </div>
+                {tab === "history" && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", it.status === "approved" ? "bg-emerald-500/10 text-emerald-600" : "bg-destructive/10 text-destructive")}>{it.status === "approved" ? "Approved" : "Rejected"}</span>}
+              </div>
+              {tab === "pending" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, true)}><Check className="mr-1 h-4 w-4" />Approve</Button>
+                  <Button variant="outline" className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, false)}><X className="mr-1 h-4 w-4" />Reject</Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

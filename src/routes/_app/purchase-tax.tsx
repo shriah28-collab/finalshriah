@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownCircle, BookOpen, Building2, Camera, Check, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Download, FileImage, FileSpreadsheet, ImageIcon, Loader2, Lock, LockOpen, MoreVertical, PackagePlus, Pencil, Percent, Plus, Receipt, Save, Search, CalendarDays, Share2, ShieldAlert, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -530,7 +531,7 @@ function coInitials(c: any) { return String(c.code || c.name || "?").replace(/[^
 function CompanyPicker({ companies, value, onChange }: { companies: any[]; value: string; onChange: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const active = companies.filter((c) => c.is_active);
+  const active = companies.filter((c) => c.is_active && (!c.review_status || c.review_status === "approved"));
   const cur = companies.find((c) => c.id === value);
   const short = (c: any) => c.code || c.name;
   const legal = (c: any) => c.legal_name || (c.code ? c.name : "");
@@ -1172,37 +1173,22 @@ function CompaniesTab() {
   </>);
 }
 
-/** Admin only: supplier add / edit / delete requests from staff, approved or rejected right here. */
+/** Admin only: shows how many reviews are waiting and links to the Review page. */
 function SupplierApprovals() {
-  const qc = useQueryClient();
-  const { data: rows = [] } = useQuery<any[]>({
-    queryKey: ["pt", "supplier-approvals"], refetchInterval: 20000,
+  const { data: n = 0 } = useQuery<number>({
+    queryKey: ["review", "count"], refetchInterval: 20000,
     queryFn: async () => {
-      const [{ data: a }, { data: p }] = await Promise.all([
-        sb.from("entry_approvals").select("*").eq("status", "pending").eq("entry_type", "suppliers").order("created_at", { ascending: false }),
-        sb.from("profiles").select("id,full_name,email,username"),
+      const [a, b] = await Promise.all([
+        sb.from("review_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        sb.from("entry_approvals").select("id", { count: "exact", head: true }).eq("status", "pending"),
       ]);
-      const names = new Map<string, string>(((p ?? []) as any[]).map((x) => [x.id, x.full_name || x.username || x.email || String(x.id).slice(0, 8)]));
-      return ((a ?? []) as any[]).map((x) => ({ ...x, who: names.get(x.requested_by) ?? String(x.requested_by).slice(0, 8) }));
+      return (a.count ?? 0) + (b.count ?? 0);
     },
   });
-  if (!rows.length) return null;
-  const decide = async (id: string, ok: boolean) => {
-    const { error } = await sb.rpc("er_decide_approval", { _id: id, _approve: ok, _hours: 24 });
-    if (error) return err(error);
-    toast.success(ok ? "Approved for 24 hours (one use)" : "Rejected");
-    qc.invalidateQueries({ queryKey: ["pt", "supplier-approvals"] });
-  };
-  const label: Record<string, string> = { create: "add a supplier", edit: "edit a supplier", delete: "deactivate a supplier" };
+  if (!n) return null;
   return (
-    <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
-      <h3 className="text-sm font-semibold">Waiting for your approval ({rows.length})</h3>
-      {rows.map((a) => (
-        <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5">
-          <p className="min-w-0 text-sm font-medium">{a.who} wants to {label[a.action] ?? a.action}</p>
-          <div className="flex gap-2"><Button size="sm" onClick={() => decide(a.id, true)}>Approve</Button><Button size="sm" variant="outline" onClick={() => decide(a.id, false)}>Reject</Button></div>
-        </div>
-      ))}
-    </section>
+    <Link to="/approvals" className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm font-semibold">
+      <span>{n} waiting for your review</span><span className="text-primary">Open Review →</span>
+    </Link>
   );
 }

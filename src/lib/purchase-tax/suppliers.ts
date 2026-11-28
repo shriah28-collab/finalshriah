@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 const sb = supabase as any;
-export type Supplier = { id: string; name: string; code: string | null; phone: string | null; description: string | null; is_active: boolean; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null };
+export type Supplier = { id: string; name: string; code: string | null; phone: string | null; description: string | null; is_active: boolean; created_at: string; updated_at: string; created_by: string | null; updated_by: string | null; review_status?: "approved" | "pending" | "rejected" };
 export function useCompanies(enabled = true) {
   return useQuery<Supplier[]>({
     queryKey: ["pt", "companies"], enabled, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true,

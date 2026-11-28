@@ -204,7 +204,7 @@ export function EntryRulesSettings() {
           <PreferenceSwitch label="Add supplier" checked={!!m.sup_add} onChange={v => setMod({ sup_add: v })} />
           <PreferenceSwitch label="Edit supplier" checked={!!m.sup_edit} onChange={v => setMod({ sup_edit: v })} />
           <PreferenceSwitch label="Delete (deactivate) supplier" checked={!!m.sup_delete} onChange={v => setMod({ sup_delete: v })} />
-          {(m.sup_add || m.sup_edit || m.sup_delete) && <PreferenceSwitch label="Admin approval needed" detail="Each add / edit / delete waits for you. You approve it on the Suppliers tab or at the top of this page" checked={!!m.sup_needs_approval} onChange={v => setMod({ sup_needs_approval: v })} />}
+          {(m.sup_add || m.sup_edit || m.sup_delete) && <PreferenceSwitch label="Admin review needed" detail="Add / edit saves at once, but entries cannot be added to that supplier until you approve it on the Review page" checked={!!m.sup_needs_approval} onChange={v => setMod({ sup_needs_approval: v })} />}
         </>}
       </section>
     </>}

@@ -1,4 +1,4 @@
-import { handleEntryRuleError } from "@/lib/entry-rules";
+import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { prepareUpload } from "@/lib/compress-upload";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -180,6 +180,9 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
   onClose: () => void;
   onOpenExisting?: (row: SupplierRow) => void;
 }) {
+  const erRulesRev = useEntryRules();
+  const isAdminRev = !!erRulesRev.isAdminUser;
+  const needsRev = erRulesRev.rules.modules.purchase_tax.sup_needs_approval === true;
   const isNew = value === "new";
   const c = value && value !== "new" ? value : null;
   const qc = useQueryClient();
@@ -305,7 +308,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
       const msg = res.error.code === "23505" ? "A supplier with this exact name or short name already exists." : res.error.message;
       return toast.error(msg);
     }
-    toast.success(isNew ? "Supplier saved" : "Supplier updated");
+    toast.success(!isAdminRev && needsRev ? "Saved — waiting for admin review. Entries can be added after approval." : isNew ? "Supplier saved" : "Supplier updated");
     qc.invalidateQueries({ queryKey: ["pt", "companies"] });
     if (addAnother) { setForm(EMPTY); setInitial(EMPTY); setKey("new"); setOpenSection("business"); }
     else onClose();
