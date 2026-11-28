@@ -1,3 +1,4 @@
+import { useEntryRules } from "@/lib/entry-rules";
 import { useRbaSelf } from "@/hooks/use-rba";
 import { prepareUpload } from "@/lib/compress-upload";
 // Company Vault — shared types, status maths, permissions and file helpers.
@@ -205,9 +206,21 @@ export function useVaultPermissions() {
   const roles = q.data?.roles ?? [];
   const isAdmin = roles.includes("admin") || roles.includes("super_admin");
   const rba = useRbaSelf().data;
+  const { rules: er, isAdminUser: erAdmin } = useEntryRules();
+  const vr = er.modules.company_vault;
+  /** Entry Rules switches (Add / Edit / Delete) hide the matching buttons for non-admins. */
+  const erBlocks = (cap: string) => {
+    if (erAdmin) return false;
+    if (["add_documents", "add_transactions", "upload_attachment"].includes(cap)) return vr.can_add === false;
+    if (["edit_documents", "edit_transactions", "transactions_edit", "replace_attachment"].includes(cap)) return vr.can_edit === false;
+    if (cap === "delete_documents" || cap === "delete_transactions") return vr.can_delete === false;
+    return false;
+  };
   /** `doc` given → also checks that document's shop scope and own/all rules (Rules By Ahsan users). */
-  const can = (cap: VaultCheck, doc?: DocLike | null) => {
+  const can = (cap: VaultCheck | "delete_transactions", doc?: DocLike | null) => {
     if (isAdmin) return true;
+    if (erBlocks(cap)) return false;
+    if (cap === "delete_transactions") cap = "edit_transactions";
     if (!rba?.enabled) {
       const c = LEGACY_FALLBACK[cap] ?? (cap as VaultCap);
       return roles.some((r) => (q.data?.perms[c] ?? []).includes(r));

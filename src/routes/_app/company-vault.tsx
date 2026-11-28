@@ -474,7 +474,7 @@ function CompanyVaultPage() {
 
       <TxnDetail txn={txnView} onClose={() => setTxnView(null)} docName={txnView?.document_id ? docsById.get(txnView.document_id)?.name : undefined}
         catName={txnView ? catName(txnView.category_id) : ""} userName={userName}
-        canEdit={can("edit_transactions")}
+        canEdit={can("edit_transactions")} canDelete={can("delete_transactions")}
         onOpenDoc={() => { if (txnView?.document_id) { setDetailId(txnView.document_id); setTxnView(null); } }}
         onEdit={() => { setTxnDlg({ open: true, txn: txnView }); setTxnView(null); }}
         onDelete={() => txnView && deleteTxn(txnView)} />
@@ -502,9 +502,9 @@ function Empty({ text }: { text: string }) {
   return <div className="rounded-[20px] border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{text}</div>;
 }
 
-function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, onOpenDoc, onEdit, onDelete }: {
+function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, canDelete, onOpenDoc, onEdit, onDelete }: {
   txn: VaultTxn | null; onClose: () => void; docName?: string; catName: string; userName: (id: string | null) => string;
-  canEdit: boolean; onOpenDoc: () => void; onEdit: () => void; onDelete: () => void;
+  canEdit: boolean; canDelete: boolean; onOpenDoc: () => void; onEdit: () => void; onDelete: () => void;
 }) {
   const openReceipt = async () => {
     if (!txn?.receipt_path) return;
@@ -529,9 +529,9 @@ function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, onOpenDo
             {txn.receipt_path && <Button variant="outline" className="h-12 w-full rounded-[18px]" onClick={openReceipt}><Eye className="mr-2 h-4 w-4" />View receipt</Button>}
           </ModalBody>
           <ModalActions>
-            {canEdit ? <>
-              <Button variant="outline" onClick={onEdit}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>
-              <Button variant="destructive" onClick={onDelete}><Trash2 className="mr-1.5 h-4 w-4" />Delete</Button>
+            {canEdit || canDelete ? <>
+              {canEdit && <Button variant="outline" onClick={onEdit}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>}
+              {canDelete && <Button variant="destructive" onClick={onDelete}><Trash2 className="mr-1.5 h-4 w-4" />Delete</Button>}
             </> : <Button variant="outline" onClick={onClose}>Close</Button>}
           </ModalActions>
         </>}
