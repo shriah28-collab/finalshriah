@@ -72,7 +72,7 @@ function PayrollPage() {
   if (access.loading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   if (!access.isAdmin) return <div className="p-6 text-sm text-muted-foreground">Only admin can see payroll.</div>;
 
-  const print = (rows: PayslipRow[]) => printPayslips(rows, shops);
+  const print = (rows: PayslipRow[]) => { const t = toast.loading("Making PDF…"); printPayslips(rows, shops, `payslips-${month.slice(0, 7)}.pdf`).catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t)); };
   const exportXlsx = async () => {
     const XLSX = await import("xlsx");
     const rows = slips.map((s) => ({ Shop: s.shop_name, Employee: s.employee_name, Iqama: s.iqama, Basic: s.basic, "Absent days": s.absent_days, "Absence deduction": s.absence_deduction, "OT hours": s.overtime_hours, "OT amount": s.overtime_amount, Bonus: s.bonus, Advance: s.advance_deduction, Penalty: s.penalty, Net: s.net, Status: s.status }));
@@ -129,7 +129,7 @@ function PayrollPage() {
                   ))}
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-3">
-                  <Button variant="outline" className="h-11 rounded-xl" onClick={() => print(rows)}><Printer className="mr-1.5 h-4 w-4" />Print slips</Button>
+                  <Button variant="outline" className="h-11 rounded-xl" onClick={() => print(rows)}><Printer className="mr-1.5 h-4 w-4" />Slips PDF</Button>
                   <Button className="h-11 rounded-xl" disabled={!pend.length || pay.isPending} onClick={async () => {
                     if (await confirm({ title: `Mark ${pend.length} paid?`, description: `${shop}: SAR ${pend.reduce((a, s) => a + Number(s.net), 0).toLocaleString("en-US")} cash. Advances are deducted from employee wallets.`, confirmText: "Mark paid", tone: "warning", icon: "warning" })) pay.mutate(pend.map((s) => s.id));
                   }}><Check className="mr-1.5 h-4 w-4" />Mark all paid</Button>
@@ -138,7 +138,7 @@ function PayrollPage() {
             );
           })}
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-12 rounded-xl" onClick={() => print(slips)}><Printer className="mr-1.5 h-4 w-4" />Print all</Button>
+            <Button variant="outline" className="h-12 rounded-xl" onClick={() => print(slips)}><Printer className="mr-1.5 h-4 w-4" />All slips PDF</Button>
             <Button variant="outline" className="h-12 rounded-xl" onClick={exportXlsx}><Download className="mr-1.5 h-4 w-4" />Excel</Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -189,7 +189,7 @@ function SlipDialog({ slip, onClose, onSaved, onPrint, onPay, onUndo }: { slip: 
         </div>
         <div className="flex items-center justify-between rounded-xl bg-primary/10 px-4 py-3"><span className="text-sm font-medium">Net pay</span><SARAmount value={net} size="lg" /></div>
         <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
-          <Button variant="outline" className="h-11" onClick={() => onPrint(slip)}><Printer className="mr-1.5 h-4 w-4" />Print</Button>
+          <Button variant="outline" className="h-11" onClick={() => onPrint(slip)}><Printer className="mr-1.5 h-4 w-4" />PDF</Button>
           {paid ? <Button variant="outline" className="h-11" onClick={() => onUndo(slip)}><Undo2 className="mr-1.5 h-4 w-4" />Undo paid</Button>
             : <Button className="h-11" disabled={save.isPending} onClick={() => save.mutate()}>Save</Button>}
           {!paid && <Button variant="secondary" className="col-span-2 h-11" onClick={() => onPay(slip)}><Check className="mr-1.5 h-4 w-4" />Mark paid (saved values)</Button>}

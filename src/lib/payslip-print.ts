@@ -42,14 +42,11 @@ function slipHtml(p: PayslipRow, shops: ShopLite[]) {
 </section>`;
 }
 
-export function printPayslips(rows: PayslipRow[], shops: ShopLite[]) {
-  if (!rows.length) return;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Pay slips</title><style>
-  @page{size:225mm 115mm;margin:0}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .page{width:225mm;height:115mm;padding:6mm 8mm 5mm;display:flex;flex-direction:column;gap:2.2mm;page-break-after:always;overflow:hidden}
-  .page:last-child{page-break-after:auto}
+const SLIP_CSS = `
+  .slipwrap *{box-sizing:border-box}
+  .slipwrap{font-family:Arial,Helvetica,sans-serif;color:#111}
+  .page{width:225mm;height:115mm;padding:6mm 8mm 5mm;display:flex;flex-direction:column;gap:2.2mm;overflow:hidden}
+  
   .top{display:flex;justify-content:space-between;align-items:center}
   .co{font-size:17pt;font-weight:700}
   .k{font-size:6.5pt;letter-spacing:.1em;text-transform:uppercase;color:#555}
@@ -68,15 +65,34 @@ export function printPayslips(rows: PayslipRow[], shops: ShopLite[]) {
   .net .v{font-size:19pt;font-weight:700}
   .sig{display:grid;grid-template-columns:1fr 1fr;gap:16mm;font-size:6.5pt;color:#555}
   .sig i{display:block;height:0;border-top:.25mm solid #111;margin-bottom:.8mm}
-  </style></head><body>${rows.map((r) => slipHtml(r, shops)).join("")}
-  <script>window.onload=function(){setTimeout(function(){window.print()},300)}</script></body></html>`;
-  const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=600");
-  if (!w) {
-    const blob = new Blob([html], { type: "text/html" });
+  `;
+
+/** Builds a PDF (one 225 × 115 mm page per slip) and shares / saves it. Works inside the Android app (no browser popup). */
+export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileName = "payslips.pdf") {
+  if (!rows.length) return;
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;width:225mm;background:#fff";
+  host.className = "slipwrap";
+  host.innerHTML = `<style>${SLIP_CSS}</style>` + rows.map((r) => slipHtml(r, shops)).join("");
+  document.body.appendChild(host);
+  try {
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [115, 225] });
+    const pages = Array.from(host.querySelectorAll<HTMLElement>(".page"));
+    for (let i = 0; i < pages.length; i++) {
+      const canvas = await html2canvas(pages[i], { scale: 3, backgroundColor: "#ffffff" });
+      if (i > 0) doc.addPage([115, 225], "landscape");
+      doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 225, 115);
+    }
+    const blob = doc.output("blob");
+    const file = new File([blob], fileName, { type: "application/pdf" });
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.share && nav.canShare?.({ files: [file] })) {
+      try { await nav.share({ files: [file], title: "Pay slips" }); return; }
+      catch (e: any) { if (e?.name === "AbortError") return; }
+    }
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "payslips.html"; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return;
-  }
-  w.document.open(); w.document.write(html); w.document.close();
+    const a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+  } finally { host.remove(); }
 }
