@@ -184,6 +184,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
   const isAdminRev = !!erRulesRev.isAdminUser;
   const needsRev = erRulesRev.rules.modules.purchase_tax.sup_needs_approval === true;
   const isNew = value === "new";
+  const [reason, setReason] = useState("");
   const c = value && value !== "new" ? value : null;
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -272,6 +273,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
       return toast.error(message);
     }
     if (!isNew && !c) return;
+    if (!isNew && needsRev && !isAdminRev && !reason.trim()) return toast.error("Please write the reason for this edit");
     if (dupes.length && isNew) {
       const ok = await confirm({
         title: "Possible duplicate supplier",
@@ -301,7 +303,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     }
     const res = isNew
       ? await sb.from("purchaser_companies").insert({ ...row, is_active: form.is_active })
-      : await sb.from("purchaser_companies").update(row).eq("id", c?.id ?? "");
+      : await sb.from("purchaser_companies").update(!isAdminRev && needsRev ? { ...row, review_reason: reason.trim() } : row).eq("id", c?.id ?? "");
     setSaving(false);
     if (res.error) {
       if (handleEntryRuleError(res.error)) return;
@@ -438,6 +440,10 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
           )}
           <F label="Verification Notes" hint="pt.s.vnotes"><Textarea rows={2} maxLength={1000} className="rounded-xl" value={form.verification_notes} onChange={(e) => set("verification_notes", e.target.value)} /></F>
         </SupplierSection>
+
+        {!isNew && needsRev && !isAdminRev && (
+          <F label="Reason for edit *" hint="pt.s.reason"><Textarea rows={2} maxLength={300} className="rounded-xl" placeholder="Why are you changing this supplier?" value={reason} onChange={(e) => setReason(e.target.value)} /></F>
+        )}
 
         {/* Actions */}
         <div className="flex flex-col gap-2 sm:flex-row">

@@ -1,4 +1,6 @@
-import { handleEntryRuleError } from "@/lib/entry-rules";
+import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMemo, useState, type ReactNode } from "react";
 import { PickSelect } from "@/components/purchase-tax/pick-select";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,6 +29,10 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
   const { data = [], isLoading, error } = useCompanies();
   const qc = useQueryClient();
   const confirm = useConfirm();
+  const er = useEntryRules();
+  const needsReason = !er.isAdminUser && er.rules.modules.purchase_tax.sup_needs_approval === true;
+  const [reasonFor, setReasonFor] = useState<Supplier | null>(null);
+  const [reasonText, setReasonText] = useState("");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("alpha");
@@ -42,14 +48,15 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
       : sort === "added" ? b.created_at.localeCompare(a.created_at) : b.updated_at.localeCompare(a.updated_at));
   }, [data, q, filter, sort]);
 
-  async function toggle(c: Supplier) {
-    const ok = await confirm({
+  async function toggle(c: Supplier, reason?: string) {
+    if (needsReason && reason === undefined) { setReasonText(""); setReasonFor(c); return; }
+    const ok = needsReason ? true : await confirm({
       title: c.is_active ? "Deactivate company?" : "Activate company?",
       description: c.is_active ? "It stays in the directory and history but will not be offered for new purchase entries." : "It will be available again for new purchase entries.",
       confirmText: c.is_active ? "Deactivate" : "Activate", tone: c.is_active ? "warning" : "safe",
     });
     if (!ok) return;
-    const { error } = await supplierDb.from("purchaser_companies").update({ is_active: !c.is_active }).eq("id", c.id);
+    const { error } = await supplierDb.from("purchaser_companies").update(needsReason ? { is_active: !c.is_active, review_reason: reason } : { is_active: !c.is_active }).eq("id", c.id);
     if (error) { if (handleEntryRuleError(error)) return; return toast.error(friendlySupplierError(error)); }
     toast.success(c.is_active ? "Company deactivated" : "Company activated");
     qc.invalidateQueries({ queryKey: ["pt", "companies"] });
@@ -106,6 +113,17 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
         )}
 
       {renderDialog?.(edit, () => setEdit(null), setEdit)}
+      <Dialog open={!!reasonFor} onOpenChange={(o) => { if (!o) setReasonFor(null); }}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader><DialogTitle>{reasonFor?.is_active ? "Why deactivate?" : "Why activate?"}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{reasonFor?.name}. The admin will see your reason.</p>
+          <Textarea rows={3} maxLength={300} className="rounded-xl" placeholder="Write the reason" value={reasonText} onChange={(e) => setReasonText(e.target.value)} />
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" className="h-11 rounded-xl" onClick={() => setReasonFor(null)}>Cancel</Button>
+            <Button className="h-11 rounded-xl" disabled={!reasonText.trim()} onClick={() => { const c = reasonFor!; setReasonFor(null); void toggle(c, reasonText.trim()); }}>Submit</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

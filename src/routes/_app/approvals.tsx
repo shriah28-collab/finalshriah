@@ -19,8 +19,28 @@ const ACTION: Record<string, string> = { create: "add", edit: "edit", delete: "d
 
 type Item = {
   key: string; source: "supplier" | "permission"; id: string; title: string; detail: string; who: string; at: string;
-  status: string; extra?: string[];
+  status: string; extra?: string[]; reason?: string; action?: string; changes?: Record<string, { old: any; new: any }>;
 };
+
+const FIELD: Record<string, string> = { name: "Name", code: "Short name", phone: "Phone", vat_number: "VAT number", cr_number: "CR number", legal_name: "Legal name", arabic_name: "Arabic name", supplier_type: "Type", vat_status: "VAT status", mobile_number: "Mobile", whatsapp_number: "WhatsApp", full_address: "Address", is_active: "Status", verification_status: "Verification", verification_notes: "Verification notes", contact_person: "Contact person" };
+const label = (k: string) => FIELD[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const show = (k: string, v: any) => k === "is_active" ? (v ? "Active" : "Inactive") : v === null || v === undefined || v === "" ? "empty" : String(v);
+
+/** Old value struck through in red, new value in green. */
+function Changes({ changes }: { changes: Record<string, { old: any; new: any }> }) {
+  return (
+    <div className="mt-1.5 space-y-1">
+      {Object.entries(changes).map(([k, v]) => (
+        <div key={k} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+          <span className="font-semibold">{label(k)}:</span>
+          <span className="text-destructive line-through decoration-2">{show(k, v.old)}</span>
+          <span className="text-muted-foreground">→</span>
+          <span className="font-semibold text-emerald-600">{show(k, v.new)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function ApprovalsPage() {
   const access = useUserAccess();
@@ -54,6 +74,7 @@ function ApprovalsPage() {
         out.push({
           key: "s" + x.id, source: "supplier", id: x.id, title: x.title, detail: x.detail ?? "", who: names.get(x.requested_by) ?? "—",
           at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
+          reason: x.reason ?? undefined, action: x.action ?? undefined, changes: x.changes ?? undefined,
           extra: c ? [c.vat_number && `VAT ${c.vat_number}`, c.mobile_number || c.phone, c.city, c.supplier_type].filter(Boolean) : [],
         });
       }
@@ -64,6 +85,7 @@ function ApprovalsPage() {
           title: `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + x.entry_type : ""}`,
           detail: [x.reason, x.amount != null ? `Amount ${x.amount}` : ""].filter(Boolean).join(" · "),
           who: names.get(x.requested_by) ?? "—", at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
+          reason: x.reason ?? undefined,
         });
       }
       return out.sort((m, n) => +new Date(n.at) - +new Date(m.at));
@@ -88,7 +110,7 @@ function ApprovalsPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 p-4 pb-24">
-      <div className="flex items-center gap-2"><ClipboardCheck className="h-6 w-6 text-primary" /><h1 className="text-xl font-bold">Review</h1></div>
+      <div className="flex items-center gap-2"><ClipboardCheck className="h-6 w-6 text-primary" /><p className="text-xl font-bold text-foreground">Review</p></div>
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
         {(["pending", "history"] as const).map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)} className={cn("h-10 rounded-lg text-sm font-semibold", tab === t ? "bg-card shadow-sm" : "text-muted-foreground")}>{t === "pending" ? "Waiting" : "History"}</button>
@@ -106,14 +128,16 @@ function ApprovalsPage() {
                   <p className="truncate text-sm font-semibold">{it.title}</p>
                   <p className="text-xs text-muted-foreground">{it.who} · {when(it.at)}</p>
                   {it.detail && <p className="mt-0.5 text-xs text-muted-foreground">{it.detail}</p>}
-                  {!!it.extra?.length && <p className="mt-0.5 text-xs text-muted-foreground">{it.extra.join(" · ")}</p>}
+                  {it.reason && <p className="mt-1 rounded-lg bg-muted px-2 py-1 text-xs"><span className="font-semibold">Reason:</span> {it.reason}</p>}
+                  {it.changes && <Changes changes={it.changes} />}
+                  {!it.changes && !!it.extra?.length && <p className="mt-0.5 text-xs text-muted-foreground">{it.extra.join(" · ")}</p>}
                 </div>
                 {tab === "history" && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", it.status === "approved" ? "bg-emerald-500/10 text-emerald-600" : "bg-destructive/10 text-destructive")}>{it.status === "approved" ? "Approved" : "Rejected"}</span>}
               </div>
               {tab === "pending" && (
                 <div className="grid grid-cols-2 gap-2">
                   <Button className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, true)}><Check className="mr-1 h-4 w-4" />Approve</Button>
-                  <Button variant="outline" className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, false)}><X className="mr-1 h-4 w-4" />Reject</Button>
+                  <Button variant="outline" className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, false)}><X className="mr-1 h-4 w-4" />{it.action === "edit" || it.action === "delete" ? "Reject & undo" : "Reject"}</Button>
                 </div>
               )}
             </div>
