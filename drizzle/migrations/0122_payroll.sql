@@ -1,3 +1,4 @@
+-- (Applied live as payroll.)
 -- Monthly payroll: one payslip per employee per month. Admin only. All writes go through RPCs.
 CREATE TABLE IF NOT EXISTS public.payslips (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -57,6 +57,7 @@ import { Route as AppWebsiteSettingsRouteImport } from './routes/_app/website-se
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app/employees.$employeeId'
 import { Route as AppEmployeesExpensesRouteImport } from './routes/_app/employees.expenses'
+import { Route as AppPayrollRouteImport } from './routes/_app/payroll'
 import { Route as AppSalesmanManagementIndexRouteImport } from './routes/_app/salesman-management.index'
 import { Route as AppSalesmanManagementSalesmanIdRouteImport } from './routes/_app/salesman-management.$salesmanId'
 import { Route as AppSalesmanIndexRouteImport } from './routes/_app/salesman.index'
@@ -344,6 +345,11 @@ const AppEmployeesEmployeeIdRoute = AppEmployeesEmployeeIdRouteImport.update({
 const AppEmployeesExpensesRoute = AppEmployeesExpensesRouteImport.update({
   id: '/employees/expenses',
   path: '/employees/expenses',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPayrollRoute = AppPayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSalesmanManagementIndexRoute =
@@ -665,6 +671,7 @@ export interface FileRoutesByFullPath {
   '/website-settings': typeof AppWebsiteSettingsRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/expenses': typeof AppEmployeesExpensesRoute
+  '/payroll': typeof AppPayrollRoute
   '/salesman-management/$salesmanId': typeof AppSalesmanManagementSalesmanIdRoute
   '/salesman/cash-deposit': typeof AppSalesmanCashDepositRoute
   '/salesman/collections': typeof AppSalesmanCollectionsRoute
@@ -761,6 +768,7 @@ export interface FileRoutesByTo {
   '/website-settings': typeof AppWebsiteSettingsRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/expenses': typeof AppEmployeesExpensesRoute
+  '/payroll': typeof AppPayrollRoute
   '/salesman-management/$salesmanId': typeof AppSalesmanManagementSalesmanIdRoute
   '/salesman/cash-deposit': typeof AppSalesmanCashDepositRoute
   '/salesman/collections': typeof AppSalesmanCollectionsRoute
@@ -860,6 +868,7 @@ export interface FileRoutesById {
   '/_app/website-settings': typeof AppWebsiteSettingsRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/expenses': typeof AppEmployeesExpensesRoute
+  '/_app/payroll': typeof AppPayrollRoute
   '/_app/salesman-management/$salesmanId': typeof AppSalesmanManagementSalesmanIdRoute
   '/_app/salesman/cash-deposit': typeof AppSalesmanCashDepositRoute
   '/_app/salesman/collections': typeof AppSalesmanCollectionsRoute
@@ -960,6 +969,7 @@ export interface FileRouteTypes {
     | '/website-settings'
     | '/employees/$employeeId'
     | '/employees/expenses'
+    | '/payroll'
     | '/salesman-management/$salesmanId'
     | '/salesman/cash-deposit'
     | '/salesman/collections'
@@ -1056,6 +1066,7 @@ export interface FileRouteTypes {
     | '/website-settings'
     | '/employees/$employeeId'
     | '/employees/expenses'
+    | '/payroll'
     | '/salesman-management/$salesmanId'
     | '/salesman/cash-deposit'
     | '/salesman/collections'
@@ -1154,6 +1165,7 @@ export interface FileRouteTypes {
     | '/_app/website-settings'
     | '/_app/employees/$employeeId'
     | '/_app/employees/expenses'
+    | '/_app/payroll'
     | '/_app/salesman-management/$salesmanId'
     | '/_app/salesman/cash-deposit'
     | '/_app/salesman/collections'
@@ -1561,6 +1573,12 @@ declare module '@tanstack/react-router' {
       path: '/employees/expenses'
       fullPath: '/employees/expenses'
       preLoaderRoute: typeof AppEmployeesExpensesRouteImport
+      parentRoute: typeof AppRoute
+    '/_app/payroll': {
+      id: '/_app/payroll'
+      path: '/payroll'
+      fullPath: '/payroll'
+      preLoaderRoute: typeof AppPayrollRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/salesman-management/': {
@@ -2068,6 +2086,7 @@ interface AppRouteChildren {
   AppWebsiteSettingsRoute: typeof AppWebsiteSettingsRoute
   AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesExpensesRoute: typeof AppEmployeesExpensesRoute
+  AppPayrollRoute: typeof AppPayrollRoute
   AppStockCountSessionIdRoute: typeof AppStockCountSessionIdRoute
   AppStoreAdminExpensesRoute: typeof AppStoreAdminExpensesRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
@@ -2114,6 +2133,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppWebsiteSettingsRoute: AppWebsiteSettingsRoute,
   AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesExpensesRoute: AppEmployeesExpensesRoute,
+  AppPayrollRoute: AppPayrollRoute,
   AppStockCountSessionIdRoute: AppStockCountSessionIdRoute,
   AppStoreAdminExpensesRoute: AppStoreAdminExpensesRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
