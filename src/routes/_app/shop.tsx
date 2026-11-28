@@ -371,6 +371,10 @@ function ShopPage() {
   useEffect(() => {
     if (cashierId && !filteredCashiers.some((c) => c.id === cashierId)) setCashierId("");
   }, [filteredCashiers, cashierId]);
+  // A cashier-restricted user with exactly one allowed cashier gets it picked automatically (needed for every entry type).
+  useEffect(() => {
+    if (!editing && !cashierId && access.rbaActive && !isAdmin && filteredCashiers.length === 1) setCashierId(filteredCashiers[0].id);
+  }, [editing, cashierId, access.rbaActive, isAdmin, filteredCashiers]);
 
   // Shop type awareness — Simple Cash shops use a stripped-down workflow.
   const currentShop = shops.find((s) => s.id === shopId) ?? null;
@@ -653,6 +657,7 @@ function ShopPage() {
     if (!shopId) return toast.error("Select a shop");
     if (delivery) return saveDelivery();
     if (!editing && !canKind(kind, shopId)) return showActionError(new Error("Permission denied: you are not allowed to create this entry for this shop"));
+    if (!editing && !simpleMode && access.rbaActive && !isAdmin && filteredCashiers.length > 0 && !cashierId) return toast.error("Select a cashier");
 
     if (kind === "sale" && num(pos) + num(cashSale) + num(bankSale) + num(creditSale) <= 0)
       return toast.error("Enter sale amounts");
@@ -1574,24 +1579,27 @@ function ShopPage() {
           )}
 
           <div className={delivery ? "hidden" : "space-y-4"}>
+          {!simpleMode && (
+            <div>
+              <Label className="text-xs">Cashier</Label>
+              <Select value={cashierId || "__none"} onValueChange={(v) => setCashierId(v === "__none" ? "" : v)}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder={filteredCashiers.length ? "Select cashier" : "No cashiers for this shop"} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none">— None —</SelectItem>
+                  {filteredCashiers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           {kind === "sale" && simpleMode && (
             <AmountField label="Cash In" value={cashSale} onChange={setCashSale} big />
           )}
 
           {kind === "sale" && !simpleMode && (
             <div className="space-y-3">
-              <div>
-                <Label className="text-xs">Cashier</Label>
-                <Select value={cashierId || "__none"} onValueChange={(v) => setCashierId(v === "__none" ? "" : v)}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder={filteredCashiers.length ? "Select cashier" : "No cashiers for this shop"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">— None —</SelectItem>
-                    {filteredCashiers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="grid grid-cols-2 gap-3">
                 <AmountField label="POS Sale" value={pos} onChange={setPos} infoKey="pos_sale" hint="Z-report / printed POS total" />
                 <AmountField label="Cash Sale" value={cashSale} onChange={setCashSale} infoKey="cash_sale" hint="Paid in physical cash" />
