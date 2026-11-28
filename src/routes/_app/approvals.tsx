@@ -28,7 +28,7 @@ function ApprovalsPage() {
   const [tab, setTab] = useState<"pending" | "history">("pending");
   const [busy, setBusy] = useState<string | null>(null);
 
-  const { data = [], isLoading } = useQuery<Item[]>({
+  const { data = [], isLoading, isError, error } = useQuery<Item[]>({
     queryKey: ["review", "queue", tab], enabled: access.isAdmin, refetchInterval: 20000,
     queryFn: async () => {
       const pend = tab === "pending";
@@ -39,6 +39,8 @@ function ApprovalsPage() {
               : sb.from("entry_approvals").select("*").neq("status", "pending").order("decided_at", { ascending: false }).limit(30)),
         sb.from("profiles").select("id,full_name,username,email"),
       ]);
+      if (r.error) throw r.error;
+      if (a.error) throw a.error;
       const names = new Map<string, string>(((p.data ?? []) as any[]).map((x) => [x.id, x.full_name || x.username || String(x.email ?? "").split("@")[0] || String(x.id).slice(0, 8)]));
       const refs = ((r.data ?? []) as any[]).filter((x) => x.kind === "supplier").map((x) => x.ref_id);
       const sup = new Map<string, any>();
@@ -92,7 +94,7 @@ function ApprovalsPage() {
           <button key={t} type="button" onClick={() => setTab(t)} className={cn("h-10 rounded-lg text-sm font-semibold", tab === t ? "bg-card shadow-sm" : "text-muted-foreground")}>{t === "pending" ? "Waiting" : "History"}</button>
         ))}
       </div>
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : data.length === 0 ? (
+      {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : isError ? <p className="rounded-2xl border border-destructive/40 bg-card p-4 text-sm text-destructive">Could not load: {String((error as any)?.message ?? error)}</p> : data.length === 0 ? (
         <p className="rounded-2xl border border-border/60 bg-card p-6 text-center text-sm text-muted-foreground">{tab === "pending" ? "Nothing is waiting for review." : "No history yet."}</p>
       ) : (
         <div className="space-y-2">

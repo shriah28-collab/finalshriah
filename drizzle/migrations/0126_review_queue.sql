@@ -101,3 +101,5 @@ BEGIN
   UPDATE purchaser_companies SET review_status = CASE WHEN _approve THEN 'approved' ELSE 'rejected' END, reviewed_by = auth.uid(), reviewed_at = now(), review_note = left(_note, 300) WHERE id = r.ref_id;
 END $$;
 GRANT EXECUTE ON FUNCTION public.review_decide_supplier(uuid, boolean, text) TO authenticated;
+
+GRANT SELECT ON public.review_requests TO authenticated;
