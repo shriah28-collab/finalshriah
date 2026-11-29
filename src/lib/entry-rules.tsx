@@ -71,13 +71,18 @@ export function useEntryRules() {
 
 type Parsed =
   | { kind: "blocked"; message: string }
-  | { kind: "approval"; action: "create" | "edit" | "delete"; entryId: string | null; entryType: string | null; amount: number | null; message: string };
+  | { kind: "approval"; action: "create" | "edit" | "delete"; entryId: string | null; entryType: string | null; amount: number | null; message: string; changes: Record<string, { old: unknown; new: unknown }> | null };
 
 /** Understands the messages raised by the database Entry Rules trigger. */
 export function parseEntryRuleError(err: unknown): Parsed | null {
   const msg = String((err as any)?.message ?? err ?? "");
   const a = msg.match(/ER_NEEDS_APPROVAL\|([a-z]+)\|([^|]*)\|([^|]*)\|([^|]*)\|(.+)$/s);
-  if (a) return { kind: "approval", action: a[1] as any, entryId: a[2] || null, entryType: a[3] || null, amount: a[4] ? Number(a[4]) : null, message: a[5].trim() };
+  if (a) {
+    const [text, ch] = a[5].split("@@CH@@");
+    let changes: Record<string, { old: unknown; new: unknown }> | null = null;
+    try { changes = ch ? JSON.parse(ch) : null; } catch { changes = null; }
+    return { kind: "approval", action: a[1] as any, entryId: a[2] || null, entryType: a[3] || null, amount: a[4] ? Number(a[4]) : null, message: text.trim(), changes };
+  }
   const b = msg.match(/ER_BLOCKED:\s*(.+)$/s);
   if (b) return { kind: "blocked", message: b[1].trim() };
   return null;
@@ -94,7 +99,7 @@ export function handleEntryRuleError(err: unknown, retry?: () => Promise<unknown
   // The request goes to the admin straight away (Review page + push alert); no button to press.
   void (async () => {
     const { error } = await (supabase as any).rpc("er_request_approval", {
-      _action: p.action, _entry: p.entryId, _type: p.entryType, _amount: p.amount, _reason: p.message,
+      _action: p.action, _entry: p.entryId, _type: p.entryType, _amount: p.amount, _reason: p.message, _changes: p.changes,
     });
     if (error) toast.error(error.message);
     else {

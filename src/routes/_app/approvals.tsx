@@ -24,13 +24,16 @@ type Item = {
 
 const FIELD: Record<string, string> = { name: "Name", code: "Short name", phone: "Phone", vat_number: "VAT number", cr_number: "CR number", legal_name: "Legal name", arabic_name: "Arabic name", supplier_type: "Type", vat_status: "VAT status", mobile_number: "Mobile", whatsapp_number: "WhatsApp", full_address: "Address", is_active: "Status", verification_status: "Verification", verification_notes: "Verification notes", contact_person: "Contact person" };
 const label = (k: string) => FIELD[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
-const show = (k: string, v: any) => k === "is_active" ? (v ? "Active" : "Inactive") : v === null || v === undefined || v === "" ? "empty" : String(v);
+// Values the database works out by itself — hidden so the admin only sees what the user really changed.
+const DERIVED = new Set(["net_halalas", "vat_halalas", "paid_halalas", "original_due_halalas", "outstanding_due_halalas", "payment_status", "entered_halalas", "status", "verified_by", "verified_at"]);
+const show = (k: string, v: any) => k.endsWith("_halalas") && v != null ? "SAR " + (Number(v) / 100).toFixed(2) : k === "is_active" ? (v ? "Active" : "Inactive") : v === null || v === undefined || v === "" ? "empty" : String(v);
 
 /** Old value struck through in red, new value in green. */
 function Changes({ changes }: { changes: Record<string, { old: any; new: any }> }) {
+  const entries = Object.entries(changes).filter(([k]) => !DERIVED.has(k));
   return (
     <div className="mt-1.5 space-y-1">
-      {Object.entries(changes).map(([k, v]) => (
+      {entries.map(([k, v]) => (
         <div key={k} className="flex flex-wrap items-baseline gap-x-2 text-xs">
           <span className="font-semibold">{label(k)}:</span>
           <span className="text-destructive line-through decoration-2">{show(k, v.old)}</span>
@@ -99,7 +102,7 @@ function ApprovalsPage() {
           title: `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + String(x.entry_type).replace(/_/g, " ") : ""}`,
           detail: [label.get(x.entry_id), x.reason, x.amount != null ? `Amount ${x.amount}` : ""].filter(Boolean).join(" · "),
           who: names.get(x.requested_by) ?? "—", at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
-          reason: x.reason ?? undefined,
+          reason: x.reason ?? undefined, changes: x.changes ?? undefined,
         });
       }
       return out.sort((m, n) => +new Date(n.at) - +new Date(m.at));
