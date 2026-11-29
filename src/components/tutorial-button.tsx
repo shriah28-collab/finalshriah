@@ -51,7 +51,7 @@ export function TutorialButton({ id, className }: { id: string; className?: stri
       </button>
       {open && (
         <div
-          className={cn(full ? "fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3" : "pointer-events-none fixed bottom-24 right-3 z-[100]", pip && "hidden")}
+          className={cn(full ? "fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3" : "pointer-events-none fixed bottom-44 right-3 z-[100]", pip && "hidden")}
           onClick={full ? close : undefined}
         >
           <div
