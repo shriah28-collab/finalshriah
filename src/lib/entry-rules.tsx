@@ -84,7 +84,7 @@ export function parseEntryRuleError(err: unknown): Parsed | null {
 }
 
 /** Shows the right message for an Entry Rules error. Returns true when it was one. */
-export function handleEntryRuleError(err: unknown): boolean {
+export function handleEntryRuleError(err: unknown, retry?: () => Promise<unknown> | unknown): boolean {
   const p = parseEntryRuleError(err);
   if (!p) return false;
   if (p.kind === "blocked") {
@@ -97,12 +97,31 @@ export function handleEntryRuleError(err: unknown): boolean {
       _action: p.action, _entry: p.entryId, _type: p.entryType, _amount: p.amount, _reason: p.message,
     });
     if (error) toast.error(error.message);
-    else toast.warning("Sent to admin for approval", {
-      id: "er-approval", description: p.message + ". After the admin approves, do the same action again.",
-      icon: <ShieldAlert className="h-5 w-5" />, position: "top-center", duration: 9000, closeButton: true,
-    });
+    else {
+      toast.warning("Sent to admin for approval", {
+        id: "er-approval", description: retry ? p.message + ". It will be saved automatically once approved (keep the app open)." : p.message + ". After the admin approves, do the same action again.",
+        icon: <ShieldAlert className="h-5 w-5" />, position: "top-center", duration: 9000, closeButton: true,
+      });
+      if (retry) watchApproval(p.entryId, p.action, retry);
+    }
   })();
   return true;
+}
+
+/** Waits (up to 30 min) for the admin to approve, then repeats the user's own action once. */
+function watchApproval(entryId: string | null, action: string, retry: () => Promise<unknown> | unknown) {
+  const since = Date.now() - 60_000;
+  let n = 0;
+  const t = window.setInterval(async () => {
+    if (++n > 360) { window.clearInterval(t); return; }
+    let q = (supabase as any).from("entry_approvals").select("id,status,created_at").eq("action", action).eq("status", "approved").order("created_at", { ascending: false }).limit(1);
+    q = entryId ? q.eq("entry_id", entryId) : q;
+    const { data } = await q;
+    const row = data?.[0];
+    if (!row || new Date(row.created_at).getTime() < since) return;
+    window.clearInterval(t);
+    try { await retry(); } catch { /* the retry shows its own error */ }
+  }, 5000);
 }
 
 /** Asks for a delete reason when the admin's rule requires it. Throws when the user cancels. */

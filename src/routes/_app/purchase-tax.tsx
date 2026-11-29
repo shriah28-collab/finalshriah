@@ -348,12 +348,28 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
   );
 }
 
+const AUDIT_FIELDS: Record<string, string> = {
+  entry_date: "Business date", invoice_no: "Tax invoice", invoice_date: "Invoice date", supplier_vat_no: "Supplier VAT No.", amount_mode: "Calculation",
+  vat_treatment: "Treatment", classification: "Classification", recoverable: "Recoverable", vat_rate_bp: "VAT rate", entered_halalas: "Entered amount",
+  net_halalas: "Before tax", vat_halalas: "VAT amount", gross_halalas: "After tax", payment_type: "Payment type", cash_paid_halalas: "Cash paid",
+  bank_paid_halalas: "Bank paid", outstanding_due_halalas: "Outstanding due", bank_payment_method: "Bank method", bank_account: "Bank account",
+  bank_reference: "Bank reference", notes: "Note", status: "Status", company_id: "Company", is_deleted: "Deleted", void_reason: "Delete reason",
+};
+const AUDIT_MONEY = new Set(["entered_halalas", "net_halalas", "vat_halalas", "gross_halalas", "cash_paid_halalas", "bank_paid_halalas", "outstanding_due_halalas"]);
+/** Old → new values of the fields that really changed in one audit row. */
+function auditDiff(o: any, n: any): { k: string; label: string; from: string; to: string }[] {
+  if (!o || !n) return [];
+  const show = (k: string, v: any) => v === null || v === undefined || v === "" ? "—" : AUDIT_MONEY.has(k) ? formatSAR(Number(v)) : k === "vat_rate_bp" ? pct(Number(v)) : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
+  return Object.keys(AUDIT_FIELDS).filter((k) => JSON.stringify(o[k] ?? null) !== JSON.stringify(n[k] ?? null)).map((k) => ({ k, label: AUDIT_FIELDS[k], from: show(k, o[k]), to: show(k, n[k]) }));
+}
+
 /** Entry card + details dialog — same layout as Purchaser Management's EntryCard, with Edit / Delete / Share / Audit. Optional lead (bulk-select checkbox) and extra (verification action row). */
 function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, extra }: { e: TaxEntry; locked?: boolean; onEdit?: (e: TaxEntry) => void; onShare?: (e: TaxEntry) => void; onVerify?: (e: TaxEntry) => void; onReject?: (e: TaxEntry) => void; lead?: ReactNode; extra?: ReactNode }) {
   const qc = useQueryClient();
   const access = useUserAccess();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<any>(null);
+  const profMap = useProfileMap();
   const { data: audit = [] } = useQuery<any[]>({
     queryKey: ["pt", "audit", e.id], enabled: open,
     queryFn: async () => {
@@ -446,12 +462,29 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
             {audit.length > 0 && (
               <div className="space-y-1 border-t border-border/50 pt-2">
                 <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">Audit History<FeatureHint id="pt.entry.audit" /></p>
-                {audit.map((a) => (
-                  <div key={a.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px]">
-                    <span className="font-semibold">{AUDIT_LABEL[a.action] ?? a.action}</span>
-                    <span className="shrink-0 text-muted-foreground">{formatPmTime(a.created_at)}</span>
-                  </div>
-                ))}
+                {audit.map((a) => {
+                  const diffs = a.action === "update" ? auditDiff(a.old_data, a.new_data) : [];
+                  return (
+                    <div key={a.id} className="rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold">{AUDIT_LABEL[a.action] ?? a.action}{a.actor ? <span className="font-normal text-muted-foreground"> · {displayProfile(profMap[a.actor])}</span> : null}</span>
+                        <span className="shrink-0 text-muted-foreground">{formatPmTime(a.created_at)}</span>
+                      </div>
+                      {diffs.length > 0 && (
+                        <ul className="mt-1 space-y-0.5">
+                          {diffs.map((d) => (
+                            <li key={d.k}>
+                              <span className="font-medium">{d.label}: </span>
+                              <span className="rounded bg-destructive/10 px-1 text-destructive line-through">{d.from}</span>
+                              <span className="mx-1 text-muted-foreground">→</span>
+                              <span className="rounded bg-emerald-500/10 px-1 text-emerald-700">{d.to}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -677,7 +710,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
       }
     },
     onSuccess: () => { toast.success(edit ? "Entry updated" : "Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
-    onError: err,
+    onError: (e: any) => { if (edit && handleEntryRuleError(e, () => m.mutateAsync())) return; err(e); },
   });
   return (
     <>
