@@ -306,6 +306,9 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
   const [reason, setReason] = useState<any>(null);
   const access = useUserAccess();
   const { data: closings = [] } = usePtClosings(bal?.ledger_id);
+  // Users whose entries need no verification close their own day (the database enforces the same rule).
+  const noVerify = useEntryRules().rules.modules.purchase_tax.needs_verify === false;
+  const canClose = access.has("purchase_tax.close.close") || (noVerify && !access.isAdmin && access.has("purchase_tax.entry.create"));
   if (!bal?.ledger_id) return null;
   const locked = bal.ledger_status === "locked";
   const ready = bal.pending === 0 && bal.rejected === 0;
@@ -320,7 +323,7 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
       </div>
       <p className="text-[11px] text-muted-foreground">{bal.verified} verified · {bal.pending} pending · {bal.rejected} rejected · Cash Remaining <b className="text-foreground">{formatSAR(bal.cash_remaining)}</b></p>
       {!locked && !ready && <p className="rounded-xl bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">Verify every purchase and resolve rejected entries before closing this day.</p>}
-      {!locked && access.has("purchase_tax.close.close") && (
+      {!locked && canClose && (
         <Button className="w-full rounded-xl" disabled={!ready}
           onClick={() => setReason({ title: "Close & Lock this day?", desc: `${shopName} · ${date} · Cash Remaining ${formatSAR(bal.cash_remaining)} is recorded in history, not carried forward.`, label: "Note (optional)", required: false, action: "Close & Lock", ok: "Day closed and locked", fn: (n: string) => call("pt_close_day", { _ledger: bal.ledger_id, _note: n }) })}>
           <Lock className="mr-1 h-4 w-4" />Close & Lock Day<FeatureHint id="pt.close.action" />
