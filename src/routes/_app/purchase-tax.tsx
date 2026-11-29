@@ -321,11 +321,11 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
           {locked && <Lock className="h-3 w-3" />}{locked ? "Verified & Locked" : ready ? "Ready to Close" : "Open"}<FeatureHint id="pt.close.status" />
         </span>
       </div>
-      <p className="text-[11px] text-muted-foreground">{bal.verified} verified · {bal.pending} pending · {bal.rejected} rejected · Cash Remaining <b className="text-foreground">{formatSAR(bal.cash_remaining)}</b></p>
+      <p className="text-[11px] text-muted-foreground">{bal.verified} verified · {bal.pending} pending · {bal.rejected} rejected</p>
       {!locked && !ready && <p className="rounded-xl bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">Verify every purchase and resolve rejected entries before closing this day.</p>}
       {!locked && canClose && (
         <Button className="w-full rounded-xl" disabled={!ready}
-          onClick={() => setReason({ title: "Close & Lock this day?", desc: `${shopName} · ${date} · Cash Remaining ${formatSAR(bal.cash_remaining)} is recorded in history, not carried forward.`, label: "Note (optional)", required: false, action: "Close & Lock", ok: "Day closed and locked", fn: (n: string) => call("pt_close_day", { _ledger: bal.ledger_id, _note: n }) })}>
+          onClick={() => setReason({ title: "Close & Lock this day?", desc: `${shopName} · ${date} — after closing, entries of this day cannot be changed until an Admin reopens it.`, label: "Note (optional)", required: false, action: "Close & Lock", ok: "Day closed and locked", fn: (n: string) => call("pt_close_day", { _ledger: bal.ledger_id, _note: n }) })}>
           <Lock className="mr-1 h-4 w-4" />Close & Lock Day<FeatureHint id="pt.close.action" />
         </Button>
       )}
@@ -341,7 +341,7 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
           {closings.map((c) => (
             <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px]">
               <span className="font-semibold">Version {c.version}{c.note ? ` · ${c.note}` : ""}</span>
-              <span className="shrink-0 text-muted-foreground">{formatPmTime(c.closed_at)} · <b className="text-foreground">{formatSAR(c.final_balance_halalas)}</b></span>
+              <span className="shrink-0 text-muted-foreground">{formatPmTime(c.closed_at)}</span>
             </div>
           ))}
         </div>
