@@ -69,7 +69,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
       <div className={cn("flex items-center gap-2", !supplierMode && "flex-wrap")}>
         <div className="relative min-w-0 flex-1 basis-40">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={supplierMode ? "Search suppliers..." : "Search name, code or phone"} className="h-10 rounded-full pl-9 pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pt.s.search" /></span>
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={supplierMode ? "Search companies..." : "Search name, code or phone"} className="h-10 rounded-full pl-9 pr-7" /><span className="absolute right-2 top-1/2 -translate-y-1/2"><FeatureHint id="pt.s.search" /></span>
         </div>
         {canCreate && !hideAdd && <Button className="h-10 shrink-0 rounded-full" onClick={() => setEdit("new")}><Plus className="mr-1 h-4 w-4" />Add<FeatureHint id="pt.s.add" className="ml-1 text-primary-foreground/70" /></Button>}
         {headerActions}
@@ -77,7 +77,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
       <div className="flex flex-wrap items-center gap-1.5">
         {(supplierMode ? ["all"] as Filter[] : ["all", "active", "inactive"] as Filter[]).map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={cn("rounded-full border px-3 py-1 text-xs font-medium capitalize", filter === f ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
-            {f === "all" ? (supplierMode ? "All Suppliers" : "All Companies") : f} <span className="opacity-70">{counts[f]}</span><FeatureHint id="pt.s.filter" />
+            {f === "all" ? (supplierMode ? "All Companies" : "All Companies") : f} <span className="opacity-70">{counts[f]}</span><FeatureHint id="pt.s.filter" />
           </button>
         ))}
         <PickSelect value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="ml-auto h-8 rounded-full border border-border bg-background px-2 text-xs">
@@ -90,7 +90,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
         : !list.length ? (
           <div className="rounded-2xl border border-dashed border-border p-8 text-center">
             <Building2 className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm text-muted-foreground">{supplierMode ? (data.length ? "No suppliers match." : "No suppliers yet.") : (data.length ? "No companies match." : "No companies yet.")}</p>
+            <p className="text-sm text-muted-foreground">{supplierMode ? (data.length ? "No companies match." : "No companies yet.") : (data.length ? "No companies match." : "No companies yet.")}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -105,7 +105,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
                 {!supplierMode && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", c.is_active ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-muted-foreground")}>{c.is_active ? "Active" : "Inactive"}</span>}
                 {supplierMode && !c.is_active && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Archived</span>}
                 {canEdit && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit" onClick={() => setEdit(c)}><Pencil className="h-4 w-4" /><FeatureHint id="pt.s.edit" /></Button>}
-                {canStatus && supplierMode && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={c.is_active ? "Archive Supplier" : "Restore Supplier"} title={c.is_active ? "Archive Supplier" : "Restore Supplier"} onClick={() => toggle(c)}>{c.is_active ? <Archive className="h-4 w-4" /> : <ArchiveRestore className="h-4 w-4" />}</Button>}
+                {canStatus && supplierMode && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={c.is_active ? "Archive Company" : "Restore Company"} title={c.is_active ? "Archive Company" : "Restore Company"} onClick={() => toggle(c)}>{c.is_active ? <Archive className="h-4 w-4" /> : <ArchiveRestore className="h-4 w-4" />}</Button>}
                 {canStatus && !supplierMode && <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={c.is_active ? "Deactivate" : "Activate"} onClick={() => toggle(c)}><Power className="h-4 w-4" /><FeatureHint id="pt.s.archive" /></Button>}
               </div>
             ))}

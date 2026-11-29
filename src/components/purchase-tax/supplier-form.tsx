@@ -19,7 +19,7 @@ import { translateSupplierName } from "@/lib/purchase-tax/translate.functions";
 export const SUPPLIER_TYPES: Record<string, string> = {
   saudi_company: "Saudi Company",
   saudi_individual: "Saudi Individual Establishment",
-  foreign_supplier: "Foreign Supplier",
+  foreign_supplier: "Foreign Company",
   government_entity: "Government Entity",
   other: "Other",
 };
@@ -98,7 +98,7 @@ export function supplierVatStatus(value?: SupplierRow | null) {
 
 export function supplierVatError(status: string, number: string, isSaudi: boolean) {
   const vat = number.trim();
-  if (status === "registered" && !vat) return "VAT number is required for a VAT Registered supplier.";
+  if (status === "registered" && !vat) return "VAT number is required for a VAT Registered company.";
   return vat && isSaudi ? saudiVatFormat(vat).error : undefined;
 }
 
@@ -222,7 +222,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     const e: Partial<Record<keyof Form, string>> = {};
     if (!form.code.trim()) e.code = "Short name is required.";
     if (!form.legal_name.trim()) e.legal_name = "English legal name is required.";
-    if (!form.supplier_type) e.supplier_type = "Choose a supplier type.";
+    if (!form.supplier_type) e.supplier_type = "Choose a company type.";
     if (!form.vat_status) e.vat_status = "Choose a VAT status.";
     const vatError = supplierVatError(form.vat_status, form.vat_number, isSaudi);
     if (vatError) e.vat_number = vatError;
@@ -263,7 +263,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     const firstError = Object.entries(errors)[0];
     if (firstError) {
       const [field, message] = firstError;
-      const labels: Record<string, string> = { code: "Short Name", legal_name: "English Legal Name", supplier_type: "Supplier Type", vat_status: "VAT Status", vat_number: "VAT Number", cr_number: "CR Number", email: "Email Address" };
+      const labels: Record<string, string> = { code: "Short Name", legal_name: "English Legal Name", supplier_type: "Company Type", vat_status: "VAT Status", vat_number: "VAT Number", cr_number: "CR Number", email: "Email Address" };
       setOpenSection(field === "email" ? "contact" : "business");
       requestAnimationFrame(() => {
         const control = dialogRef.current?.querySelector<HTMLElement>(`[data-supplier-field="${labels[field]}"] input, [data-supplier-field="${labels[field]}"] select`);
@@ -276,7 +276,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     if (!isNew && needsRev && !isAdminRev && !reason.trim()) return toast.error("Please write the reason for this edit");
     if (dupes.length && isNew) {
       const ok = await confirm({
-        title: "Possible duplicate supplier",
+        title: "Possible duplicate company",
         description: `${dupes.map((d) => d.row.name).slice(0, 3).join(", ")} already match on ${[...new Set(dupes.flatMap((d) => d.fields))].join(", ")}. Save anyway?`,
         confirmText: "Save Anyway", tone: "warning",
       });
@@ -307,10 +307,10 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     setSaving(false);
     if (res.error) {
       if (handleEntryRuleError(res.error)) return;
-      const msg = res.error.code === "23505" ? "A supplier with this exact name or short name already exists." : res.error.message;
+      const msg = res.error.code === "23505" ? "A company with this exact name or short name already exists." : res.error.message;
       return toast.error(msg);
     }
-    toast.success(!isAdminRev && needsRev ? "Saved — waiting for admin review. Entries can be added after approval." : isNew ? "Supplier saved" : "Supplier updated");
+    toast.success(!isAdminRev && needsRev ? "Saved — waiting for admin review. Entries can be added after approval." : isNew ? "Company saved" : "Company updated");
     qc.invalidateQueries({ queryKey: ["pt", "companies"] });
     if (addAnother) { setForm(EMPTY); setInitial(EMPTY); setKey("new"); setOpenSection("business"); }
     else onClose();
@@ -318,7 +318,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
 
   async function tryClose() {
     if (dirty) {
-      const ok = await confirm({ title: "Discard unsaved changes?", description: "You have unsaved changes in this supplier form.", confirmText: "Discard", tone: "warning" });
+      const ok = await confirm({ title: "Discard unsaved changes?", description: "You have unsaved changes in this company form.", confirmText: "Discard", tone: "warning" });
       if (!ok) return;
     }
     onClose();
@@ -338,8 +338,8 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     <Dialog open={!!value} onOpenChange={(o) => !o && tryClose()}>
       <DialogContent ref={dialogRef} className="max-h-[92dvh] max-w-lg overflow-y-auto rounded-2xl p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-emerald-600" />{isNew ? "Add Supplier" : "Edit Supplier"}<FeatureHint id="pt.s.form" /></DialogTitle>
-          <DialogDescription>Supplier master record for Saudi VAT recordkeeping and tax invoice verification.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-emerald-600" />{isNew ? "Add Company" : "Edit Company"}<FeatureHint id="pt.s.form" /></DialogTitle>
+          <DialogDescription>Company master record for Saudi VAT recordkeeping and tax invoice verification.</DialogDescription>
         </DialogHeader>
 
         {/* Business Information */}
@@ -360,7 +360,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
             </div>
           </F>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <F label="Supplier Type" required hint="pt.s.type" error={errors.supplier_type}>
+            <F label="Company Type" required hint="pt.s.type" error={errors.supplier_type}>
               <select className={inputCls} value={form.supplier_type} onChange={(e) => { set("supplier_type", e.target.value); if (e.target.value === "foreign_supplier") set("country", ""); else if (!form.country) set("country", "Saudi Arabia"); }}>
                 {Object.entries(SUPPLIER_TYPES).map(([k2, v]) => <option key={k2} value={k2}>{v}</option>)}
               </select>
@@ -384,7 +384,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
         {/* Duplicate suggestions */}
         {dupes.length > 0 && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
-            <p className="mb-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">Possible duplicate suppliers<FeatureHint id="pt.s.dupes" /></p>
+            <p className="mb-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">Possible duplicate companies<FeatureHint id="pt.s.dupes" /></p>
             <div className="space-y-1">
               {dupes.slice(0, 4).map((d) => (
                 <div key={d.row.id} className="flex items-center gap-2 text-xs">
@@ -425,11 +425,11 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
 
         {/* Tax Documents — edit mode only (needs a saved supplier) */}
         <SupplierSection id="documents" title="Tax Documents" hint="pt.s.docs" openSection={openSection} onOpenChange={setOpenSection}>
-              {c ? <SupplierDocuments companyId={c.id} /> : <p className="text-xs text-muted-foreground">Save the supplier first, then attach VAT / CR certificates and supporting documents here.</p>}
+              {c ? <SupplierDocuments companyId={c.id} /> : <p className="text-xs text-muted-foreground">Save the company first, then attach VAT / CR certificates and supporting documents here.</p>}
         </SupplierSection>
 
         {/* Supplier Tax Verification Status */}
-        <SupplierSection id="verification" title="Supplier Tax Verification" hint="pt.s.verification" openSection={openSection} onOpenChange={setOpenSection}>
+        <SupplierSection id="verification" title="Company Tax Verification" hint="pt.s.verification" openSection={openSection} onOpenChange={setOpenSection}>
           <F label="Verification Status" hint="pt.s.vstatus">
             <select className={inputCls} value={form.verification_status} onChange={(e) => set("verification_status", e.target.value)}>
               {Object.entries(VERIFICATION_STATUSES).map(([k2, v]) => <option key={k2} value={k2}>{v}</option>)}
@@ -442,13 +442,13 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
         </SupplierSection>
 
         {!isNew && needsRev && !isAdminRev && (
-          <F label="Reason for edit *" hint="pt.s.reason"><Textarea rows={2} maxLength={300} className="rounded-xl" placeholder="Why are you changing this supplier?" value={reason} onChange={(e) => setReason(e.target.value)} /></F>
+          <F label="Reason for edit *" hint="pt.s.reason"><Textarea rows={2} maxLength={300} className="rounded-xl" placeholder="Why are you changing this company?" value={reason} onChange={(e) => setReason(e.target.value)} /></F>
         )}
 
         {/* Actions */}
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button className="h-11 flex-1 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" disabled={saving} onClick={() => save(false)}>
-            {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}{isNew ? "Save Supplier" : "Save Changes"}<FeatureHint id="pt.s.save" />
+            {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}{isNew ? "Save Company" : "Save Changes"}<FeatureHint id="pt.s.save" />
           </Button>
           {isNew && <Button variant="outline" className="h-11 rounded-xl" disabled={saving} onClick={() => save(true)}>Save & Add Another<FeatureHint id="pt.s.saveanother" /></Button>}
           <Button variant="ghost" className="h-11 rounded-xl" disabled={saving} onClick={tryClose}>Cancel</Button>
@@ -506,7 +506,7 @@ function SupplierDocuments({ companyId }: { companyId: string }) {
   }
 
   async function remove(d: Doc) {
-    const ok = await confirm({ title: "Remove document?", description: `"${d.file_name}" will be permanently removed from this supplier.`, confirmText: "Remove", tone: "warning" });
+    const ok = await confirm({ title: "Remove document?", description: `"${d.file_name}" will be permanently removed from this company.`, confirmText: "Remove", tone: "warning" });
     if (!ok) return;
     const { error } = await sb.from("pt_company_documents").delete().eq("id", d.id);
     if (error) return toast.error(error.message);

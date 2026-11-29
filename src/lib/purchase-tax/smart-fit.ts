@@ -5,7 +5,7 @@ import { columnValue } from "./report-config";
 // Short PDF header labels; the Report Builder keeps the detailed names.
 const SHORT_LABELS: Record<ColumnId, [string, string]> = {
   date: ["Date", "التاريخ"], invoiceDate: ["Invoice Date", "تاريخ الفاتورة"], invoice: ["Invoice No.", "رقم الفاتورة"],
-  reference: ["Reference", "المرجع"], verification: ["Status", "الحالة"], supplier: ["Supplier", "المورد"],
+  reference: ["Reference", "المرجع"], verification: ["Status", "الحالة"], supplier: ["Company", "الشركة"],
   legal: ["Legal Name", "الاسم القانوني"], arabic: ["Arabic Name", "الاسم العربي"], vatNumber: ["VAT No.", "الرقم الضريبي"],
   cr: ["CR No.", "رقم السجل"], net: ["Before VAT", "قبل الضريبة"], rate: ["Rate", "النسبة"], vat: ["VAT", "الضريبة"],
   gross: ["After VAT", "بعد الضريبة"], treatment: ["VAT Treatment", "المعاملة الضريبية"], classification: ["Classification", "التصنيف"],

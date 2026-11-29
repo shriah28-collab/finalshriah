@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { saudiCrFormat, saudiVatFormat, supplierVatError, supplierVatStatus, type SupplierRow } from "./supplier-form";
 
-describe("Supplier form VAT defaults and conditional validation", () => {
-  it("defaults new suppliers to VAT Registered", () => {
+describe("Company form VAT defaults and conditional validation", () => {
+  it("defaults new companies to VAT Registered", () => {
     expect(supplierVatStatus()).toBe("registered");
   });
   it.each(["registered", "not_registered", "unknown", "pending_verification"])("preserves saved %s status on edit", (vat_status) => {
-    const supplier: SupplierRow = { id: "existing", name: "Existing Supplier", code: null, phone: null, description: null, is_active: true, vat_status };
+    const supplier: SupplierRow = { id: "existing", name: "Existing Company", code: null, phone: null, description: null, is_active: true, vat_status };
     expect(supplierVatStatus(supplier)).toBe(vat_status);
   });
-  it("requires a VAT number for VAT Registered suppliers", () => {
-    expect(supplierVatError("registered", " ", true)).toBe("VAT number is required for a VAT Registered supplier.");
+  it("requires a VAT number for VAT Registered companies", () => {
+    expect(supplierVatError("registered", " ", true)).toBe("VAT number is required for a VAT Registered company.");
   });
   it("rejects invalid Saudi VAT numbers using the existing format rule", () => {
     expect(supplierVatError("registered", "12345", true)).toBe("Saudi VAT numbers are 15 digits — this has 5.");

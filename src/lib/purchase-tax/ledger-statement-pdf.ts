@@ -149,7 +149,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   if (on("period")) {
     text(`${input.shopId ? "" : `${tri("Shop", "المحل")}: ${tri("All shops", "جميع المحلات")} · `}${tri("Period", "الفترة")}: ${period}`);
     text(`${tri("Generated (Riyadh)", "تاريخ الإنشاء (الرياض)")}: ${generated}${config.transactionCount ? ` · ${count(report.rows.length)}` : ""}`, 10, PRINT.muted);
-    if (input.supplierId) text(`${tri("Supplier", "المورد")}: ${input.supplier}`, 10, PRINT.muted);
+    if (input.supplierId) text(`${tri("Company", "الشركة")}: ${input.supplier}`, 10, PRINT.muted);
     if (input.purchaser) text(`${tri("Purchaser", "المشتري")}: ${input.purchaser}`, 10, PRINT.muted);
     if (input.search) text(`${tri("Search", "البحث")}: ${input.search}`, 10, PRINT.muted);
   }
@@ -177,14 +177,14 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
     y = top + Math.ceil(4 / perRow) * (height + gap) + 2;
   }
   if (on("suppliers")) {
-    section("Supplier-wise summary", "ملخص الموردين");
-    table([tri("Supplier", "المورد"), ...(config.transactionCount ? [tri("Purchases", "المشتريات")] : []), ...amountHead], report.suppliers.map(g => [g.rows[0] ? supplierName(g.rows[0], config.language) : "", ...(config.transactionCount ? [String(g.rows.length)] : []), ...amounts(g)]));
+    section("Company-wise summary", "ملخص الشركات");
+    table([tri("Company", "الشركة"), ...(config.transactionCount ? [tri("Purchases", "المشتريات")] : []), ...amountHead], report.suppliers.map(g => [g.rows[0] ? supplierName(g.rows[0], config.language) : "", ...(config.transactionCount ? [String(g.rows.length)] : []), ...amounts(g)]));
   }
   if (on("details")) {
     section("Detailed transaction register", "سجل المعاملات التفصيلي");
     for (const group of reportGroups(input.rows, config)) {
       if (config.grouping !== "none") { room(35); if (config.grouping === "shop") { if (!input.shopId) shopHeader(group.key); } else text(group.title, 12, PRINT.green); if (config.transactionCount) text(count(group.rows.length));
-        if (config.grouping === "supplier") text(`${tri("Supplier VAT", "الرقم الضريبي للمورد")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tri("Unavailable", "غير متوفر")))].join(" / ")}`);
+        if (config.grouping === "supplier") text(`${tri("Company VAT", "الرقم الضريبي للشركة")}: ${[...new Set(group.rows.map(r => r.supplier_vat_no || tri("Unavailable", "غير متوفر")))].join(" / ")}`);
       }
       const numeric = config.columns.flatMap((id, j) => ["net", "rate", "vat", "gross", "eligible", "nonRecoverable", "cash", "bank", "due"].includes(id) ? [j] : []);
       if (plan.layout === "table") {
@@ -232,7 +232,7 @@ export async function buildLedgerStatementPdf(input: LedgerPdfInput, config = de
   if (on("footer")) {
     const notes = [
       tr("Internal supporting VAT record. Not an official ZATCA VAT return or certified tax document. Original tax invoices remain required.", "سجل داخلي داعم للضريبة. ليس إقراراً رسمياً لضريبة القيمة المضافة لدى هيئة الزكاة والضريبة والجمارك أو مستنداً ضريبياً معتمداً. تبقى الفواتير الضريبية الأصلية مطلوبة."),
-      tr("Imports do not establish customs VAT payment. Returns and credit-note adjustments are not separately tracked. Supplier due is not VAT due; recorded VAT is not automatically deductible or refundable.", "سجلات الاستيراد لا تثبت دفع ضريبة الجمارك. المرتجعات وتعديلات الإشعارات الدائنة غير متتبعة بشكل منفصل. مستحق المورد ليس ضريبة مستحقة؛ والضريبة المسجلة ليست قابلة للخصم أو الاسترداد تلقائياً."),
+      tr("Imports do not establish customs VAT payment. Returns and credit-note adjustments are not separately tracked. Company due is not VAT due; recorded VAT is not automatically deductible or refundable.", "سجلات الاستيراد لا تثبت دفع ضريبة الجمارك. المرتجعات وتعديلات الإشعارات الدائنة غير متتبعة بشكل منفصل. مستحق الشركة ليس ضريبة مستحقة؛ والضريبة المسجلة ليست قابلة للخصم أو الاسترداد تلقائياً."),
     ];
     doc.setFontSize(9);
     const lines = notes.flatMap(value => doc.splitTextToSize(value, pageWidth() - 28) as string[]);

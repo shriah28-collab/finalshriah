@@ -16,7 +16,7 @@ const FIELDS: { key: string; label: string; headers: string[] }[] = [
   { key: "code", label: "Short Name", headers: ["short name", "code", "short_name"] },
   { key: "legal_name", label: "Full Legal Name", headers: ["full legal name", "legal name", "name", "legal_name", "company"] },
   { key: "arabic_name", label: "Arabic Legal Name", headers: ["arabic legal name", "arabic name", "arabic_name"] },
-  { key: "supplier_type", label: "Supplier Type", headers: ["supplier type", "supplier_type", "type"] },
+  { key: "supplier_type", label: "Company Type", headers: ["company type", "supplier type", "supplier_type", "type"] },
   { key: "vat_status", label: "VAT Status", headers: ["vat status", "vat_status"] },
   { key: "vat_number", label: "VAT Number", headers: ["vat number", "vat_number", "vat"] },
   { key: "cr_number", label: "CR Number", headers: ["cr number", "cr_number", "cr"] },
@@ -81,7 +81,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
         if (!mapped.code) errors.push("Short name is required");
         if (mapped.supplier_type) {
           const t = TYPE_ALIASES[mapped.supplier_type.toLowerCase()];
-          if (t) mapped.supplier_type = t; else errors.push(`Unknown supplier type "${mapped.supplier_type}"`);
+          if (t) mapped.supplier_type = t; else errors.push(`Unknown company type "${mapped.supplier_type}"`);
         } else mapped.supplier_type = "saudi_company";
         if (mapped.vat_status) {
           const s = STATUS_ALIASES[mapped.vat_status.toLowerCase()];
@@ -134,7 +134,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
     }));
     const { error } = await sb.from("purchaser_companies").insert(payload);
     setImporting(false);
-    if (error) return toast.error(error.code === "23505" ? "A row conflicts with an existing supplier name or short name — it was not imported." : error.message);
+    if (error) return toast.error(error.code === "23505" ? "A row conflicts with an existing company name or short name — it was not imported." : error.message);
     setDone({ inserted: valid.length, skipped: problemCount });
     toast.success(`${valid.length} supplier${valid.length === 1 ? "" : "s"} imported`);
     qc.invalidateQueries({ queryKey: ["pt", "companies"] });
@@ -146,7 +146,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
     <Dialog open={open} onOpenChange={(o) => { if (!o) { reset(); onClose(); } }}>
       <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-emerald-600" />Import Suppliers<FeatureHint id="pt.s.import" /></DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-emerald-600" />Import Companies<FeatureHint id="pt.s.import" /></DialogTitle>
           <DialogDescription>CSV or XLSX, up to 500 rows. Records are previewed and validated before anything is saved; duplicates are never overwritten.</DialogDescription>
         </DialogHeader>
         {!rows.length ? (
@@ -156,7 +156,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
               <Upload className="h-8 w-8" />Choose a CSV or Excel file
             </button>
             <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) parse(f); e.target.value = ""; }} />
-            <p className="text-xs text-muted-foreground">Recognized columns: Short Name, Full Legal Name, Arabic Legal Name, Supplier Type, VAT Status, VAT Number, CR Number, Country, City, Full Address, Contact Person, Mobile, WhatsApp, Email, Website.</p>
+            <p className="text-xs text-muted-foreground">Recognized columns: Short Name, Full Legal Name, Arabic Legal Name, Company Type, VAT Status, VAT Number, CR Number, Country, City, Full Address, Contact Person, Mobile, WhatsApp, Email, Website.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -195,7 +195,7 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
               </p>
             ) : (
               <Button className="h-11 w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" disabled={!valid.length || importing} onClick={importRows}>
-                {importing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}Import {valid.length} Supplier{valid.length === 1 ? "" : "s"}
+                {importing ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}Import {valid.length} Company{valid.length === 1 ? "" : "s"}
               </Button>
             )}
           </div>
@@ -207,10 +207,10 @@ export function SupplierImportDialog({ open, onClose }: { open: boolean; onClose
 
 /** Export the supplier list to CSV or XLSX, respecting the rows passed in (already filtered by the caller). */
 export function exportSuppliers(rows: SupplierRow[], format: "csv" | "xlsx") {
-  if (!rows.length) return toast.error("No suppliers to export.");
+  if (!rows.length) return toast.error("No companies to export.");
   const data = rows.map((c) => ({
     "Short Name": c.code ?? "", "Full Legal Name": c.legal_name ?? c.name, "Arabic Legal Name": c.arabic_name ?? "",
-    "Supplier Type": SUPPLIER_TYPES[c.supplier_type ?? ""] ?? c.supplier_type ?? "", "VAT Status": VAT_STATUSES[c.vat_status ?? ""] ?? c.vat_status ?? "",
+    "Company Type": SUPPLIER_TYPES[c.supplier_type ?? ""] ?? c.supplier_type ?? "", "VAT Status": VAT_STATUSES[c.vat_status ?? ""] ?? c.vat_status ?? "",
     "VAT Number": c.vat_number ?? "", "CR Number": c.cr_number ?? "",
     Country: c.country ?? "", City: c.city ?? "", "Full Address": c.full_address ?? "",
     "Contact Person": c.contact_person ?? "", Mobile: c.mobile_number ?? c.phone ?? "", WhatsApp: c.whatsapp_number ?? "",
@@ -218,7 +218,7 @@ export function exportSuppliers(rows: SupplierRow[], format: "csv" | "xlsx") {
   }));
   const ws = XLSX.utils.json_to_sheet(data);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Suppliers");
+  XLSX.utils.book_append_sheet(wb, ws, "Companies");
   XLSX.writeFile(wb, `Suppliers_${riyadhToday()}.${format}`, { bookType: format });
   toast.success(`Exported ${rows.length} supplier${rows.length === 1 ? "" : "s"} as ${format.toUpperCase()}`);
 }

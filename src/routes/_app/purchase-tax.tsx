@@ -54,7 +54,7 @@ type Tab = "daily" | "verification" | "companies" | "ledger";
 const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: "daily", label: "Daily Entries", icon: ClipboardList },
   { key: "verification", label: "Verification", icon: ClipboardCheck },
-  { key: "companies", label: "Suppliers", icon: Building2 },
+  { key: "companies", label: "Companies", icon: Building2 },
   { key: "ledger", label: "Tax Ledger", icon: BookOpen },
 ];
 const err = (e: any) => { if (handleEntryRuleError(e)) return; toast.error(String(e?.message ?? e).replace(/^.*?:\s*(?=[A-Z])/, "")); };
@@ -253,7 +253,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
       head: ["Field", "Value"], rightCols: [],
       body: [
         ["Time", formatPmTime(e.created_at)],
-        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"], ["Invoice", e.invoice_no || "—"], ["Supplier VAT", e.supplier_vat_no || "—"], ["Before tax", formatSAR(e.net_halalas)], ["VAT", formatSAR(e.vat_halalas)], ["Cash Paid", formatSAR(paymentsForEntry(e).cash)], ["Bank Paid", formatSAR(paymentsForEntry(e).bank)], ["Original Due", formatSAR(paymentsForEntry(e).due)], ["Outstanding Due", formatSAR(paymentsForEntry(e).outstanding)]] : []),
+        ...(e.entry_type === "purchase" ? [["Company", e.purchaser_companies?.name ?? "—"], ["Invoice", e.invoice_no || "—"], ["Company VAT", e.supplier_vat_no || "—"], ["Before tax", formatSAR(e.net_halalas)], ["VAT", formatSAR(e.vat_halalas)], ["Cash Paid", formatSAR(paymentsForEntry(e).cash)], ["Bank Paid", formatSAR(paymentsForEntry(e).bank)], ["Original Due", formatSAR(paymentsForEntry(e).due)], ["Outstanding Due", formatSAR(paymentsForEntry(e).outstanding)]] : []),
         ["Amount", formatSAR(e.gross_halalas)], ["Status", e.status], ...(e.notes ? [["Note", e.notes]] : []),
       ],
       fileName: `${base}.pdf`,
@@ -352,7 +352,7 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
 }
 
 const AUDIT_FIELDS: Record<string, string> = {
-  entry_date: "Business date", invoice_no: "Tax invoice", invoice_date: "Invoice date", supplier_vat_no: "Supplier VAT No.", amount_mode: "Calculation",
+  entry_date: "Business date", invoice_no: "Tax invoice", invoice_date: "Invoice date", supplier_vat_no: "Company VAT No.", amount_mode: "Calculation",
   vat_treatment: "Treatment", classification: "Classification", recoverable: "Recoverable", vat_rate_bp: "VAT rate", entered_halalas: "Entered amount",
   net_halalas: "Before tax", vat_halalas: "VAT amount", gross_halalas: "After tax", payment_type: "Payment type", cash_paid_halalas: "Cash paid",
   bank_paid_halalas: "Bank paid", outstanding_due_halalas: "Outstanding due", bank_payment_method: "Bank method", bank_account: "Bank account",
@@ -405,7 +405,7 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
       ...(e.bank_payment_method ? [["Bank Payment Method", e.bank_payment_method]] : []),
       ...(e.bank_account ? [["Bank Account", e.bank_account]] : []),
       ...(e.bank_reference ? [["Transaction Reference", e.bank_reference]] : []),
-      ["Supplier VAT No.", e.supplier_vat_no || "—", "pt.f.vatno"],
+      ["Company VAT No.", e.supplier_vat_no || "—", "pt.f.vatno"],
       ["Tax invoice", e.invoice_no || "—", "pt.f.invoice"],
       ["Invoice date", e.invoice_date || "—", "pt.f.invdate"],
       ["Treatment", TREAT[e.vat_treatment], "pt.f.treat"],
@@ -707,7 +707,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         Object.assign(row, { company_id: f.company_id, amount_mode: f.amount_mode, vat_treatment: f.vat_treatment, classification: f.classification, recoverable: f.recoverable, payment_type: payment.type, supplier_vat_no: f.supplier_vat_no.trim() || null, invoice_no: f.invoice_no.trim() || null, invoice_date: f.invoice_date || null });
       }
       const { data: saved, error } = edit ? await sb.from("pt_entries").update(row).eq("id", edit.id).select("id").single() : await sb.from("pt_entries").insert(row).select("id").single();
-      if (error) throw error.code === "23505" ? new Error("This supplier already has a purchase with this Tax Invoice Number") : error;
+      if (error) throw error.code === "23505" ? new Error("This company already has a purchase with this Tax Invoice Number") : error;
       if (kind === "purchase" && atts.length) {
         setUpProg(0);
         try { await uploadAttachments(saved.id, atts, setUpProg); }
@@ -725,7 +725,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
       {kind === "purchase" && <>
         <div id="pt-f-company"><Field label="Company"><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Supplier VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Supplier profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
+          <Field label="Company VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Company profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
           <div id="pt-f-invoice" className="min-w-0"><Field label="Tax Invoice Number *" hint="pt.f.invoice"><Input value={f.invoice_no} aria-required="true" aria-invalid={invErr} className={cn(invErr && "border-destructive focus-visible:ring-destructive")} onChange={(e) => { set("invoice_no", e.target.value); if (e.target.value.trim()) setInvErr(false); }} /></Field>{invErr && <p role="alert" className="mt-1 text-[11px] text-destructive">Tax Invoice Number is required.</p>}</div>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -1193,7 +1193,7 @@ function CompaniesTab() {
       headerActions={<>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-full" aria-label="Supplier actions"><MoreVertical className="h-4 w-4" /></Button>
+            <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-full" aria-label="Company actions"><MoreVertical className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" collisionPadding={8} className="w-48">
             {canAddSup && <DropdownMenuItem onSelect={() => setImportOpen(true)}><FileSpreadsheet className="mr-2 h-4 w-4" />Import / Export</DropdownMenuItem>}
@@ -1201,7 +1201,7 @@ function CompaniesTab() {
             <DropdownMenuItem onSelect={() => import("@/components/purchase-tax/supplier-import").then((m) => m.exportSuppliers(companies as any, "xlsx"))}><Download className="mr-2 h-4 w-4" />Export</DropdownMenuItem></>}
           </DropdownMenuContent>
         </DropdownMenu>
-        {canAddSup && <Button onClick={() => setAddOpen(true)} aria-label="Add supplier" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>}
+        {canAddSup && <Button onClick={() => setAddOpen(true)} aria-label="Add company" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.s.add" /></span></Button>}
         {importOpen && <Suspense fallback={null}><SupplierImportDialog open={importOpen} onClose={() => setImportOpen(false)} /></Suspense>}
         {addOpen && <SupplierFormDialog value="new" onClose={() => setAddOpen(false)} />}
       </>}

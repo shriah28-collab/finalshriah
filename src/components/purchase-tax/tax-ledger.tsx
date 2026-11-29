@@ -53,7 +53,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   });
 
   const companies = useMemo(() => [...new Map(data.map((r) => [r.company_id, r.purchaser_companies?.name ?? "—"])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [data]);
-  const companyOptions = useMemo(() => [{ value: "", label: "All Suppliers" }, ...companies.map(([id, name]) => {
+  const companyOptions = useMemo(() => [{ value: "", label: "All Companies" }, ...companies.map(([id, name]) => {
     const supplier = data.find((row) => row.company_id === id)?.purchaser_companies;
     return { value: id, label: name, secondary: supplier?.legal_name, search: [supplier?.arabic_name, supplier?.vat_number, supplier?.cr_number, ...data.filter((row) => row.company_id === id).map((row) => row.supplier_vat_no)].filter(Boolean).join(" ") };
   })], [companies, data]);
@@ -66,7 +66,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   const tot = rows.reduce((a, r) => ({ net: a.net + r.net_halalas, vat: a.vat + r.vat_halalas, gross: a.gross + r.gross_halalas }), { net: 0, vat: 0, gross: 0 });
   const groups = useMemo(() => { const m = new Map<string, Row[]>(); rows.forEach((r) => m.set(r.company_id, [...(m.get(r.company_id) ?? []), r])); return [...m.values()]; }, [rows]);
 
-  const openReport = () => setReportInput({ rows: rows.map(r => ({ ...r, shop_name: shopName(r.shop_id), purchaser_name: displayProfile(profiles[r.created_by]) })), from: range[0], to: range[1], shopId: shop || undefined, supplierId: company || undefined, shop: shop ? shopName(shop) : "All shops", supplier: company ? companies.find(c => c[0] === company)?.[1] ?? "Not provided" : "All Suppliers", purchaser: buyer ? displayProfile(profiles[buyer]) : undefined, search: q || undefined, generatedAt: new Date() });
+  const openReport = () => setReportInput({ rows: rows.map(r => ({ ...r, shop_name: shopName(r.shop_id), purchaser_name: displayProfile(profiles[r.created_by]) })), from: range[0], to: range[1], shopId: shop || undefined, supplierId: company || undefined, shop: shop ? shopName(shop) : "All shops", supplier: company ? companies.find(c => c[0] === company)?.[1] ?? "Not provided" : "All Companies", purchaser: buyer ? displayProfile(profiles[buyer]) : undefined, search: q || undefined, generatedAt: new Date() });
 
   const Line = ({ r }: { r: Row }) => (
     <button type="button" onClick={() => setOpen(r)} className="block w-full rounded-2xl border border-border bg-card p-3 text-left text-sm hover:bg-muted/40">
@@ -92,13 +92,13 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
       </div>
       {period === "custom" && <div className="grid grid-cols-2 gap-2"><LedgerDatePicker label="From Date" value={from} max={to} today={today} onChange={(value) => { setFrom(value); setPeriod("custom"); }} /><LedgerDatePicker label="To Date" value={to} min={from} max={today} today={today} onChange={(value) => { setTo(value); setPeriod("custom"); }} /></div>}
       <div className="grid grid-cols-3 gap-1.5">
-        <LedgerFilterSelect label="Supplier" title="Select Supplier" value={company} onChange={setCompany} options={companyOptions} />
+        <LedgerFilterSelect label="Company" title="Select Company" value={company} onChange={setCompany} options={companyOptions} />
         <LedgerFilterSelect label="Shop" title="Select Shop" value={shop} onChange={setShop} options={[{ value: "", label: "All Shops" }, ...shops.map((s) => { const detail = shopDetails.find((record) => record.id === s.id); return { value: s.id, label: detail ? shopDisplayName(detail) : s.name, secondary: detail?.legal_name || detail?.name_en, search: [s.name, detail?.shop_code, detail?.name_ar].filter(Boolean).join(" ") }; })]} />
         <LedgerFilterSelect label="Purchaser" title="Select Purchaser" value={buyer} onChange={setBuyer} searchable={buyers.length > 6} options={[{ value: "", label: "All Purchasers" }, ...buyers.map((b) => ({ value: b, label: displayProfile(profiles[b]) }))]} />
       </div>
       <div className="flex items-center gap-1.5">
         <div className="relative flex-1"><Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company, VAT no., invoice" className="h-9 rounded-full pl-8 text-xs" /></div>
-        <Button size="sm" variant={grouped ? "default" : "outline"} className="h-9 rounded-full text-xs" onClick={() => setGrouped((g) => !g)}>By supplier</Button>
+        <Button size="sm" variant={grouped ? "default" : "outline"} className="h-9 rounded-full text-xs" onClick={() => setGrouped((g) => !g)}>By company</Button>
         <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" aria-label="Export PDF" disabled={!rows.length} onClick={openReport}><Download className="h-4 w-4" /></Button>
         <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" aria-label="Share" disabled={!rows.length} onClick={openReport}><Share2 className="h-4 w-4" /></Button>
       </div>
@@ -114,7 +114,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
           <DialogHeader><DialogTitle>Purchase Details</DialogTitle></DialogHeader>
           {open && <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
             {([["Company", open.purchaser_companies?.name], ["Shop", shopName(open.shop_id)], ["Business date", open.entry_date], ["Purchaser", displayProfile(profiles[open.created_by])],
-              ["Supplier VAT No.", open.supplier_vat_no || "—"], ["Tax invoice", open.invoice_no || "—"], ["Invoice date", open.invoice_date || "—"], ["Treatment", TREAT[open.vat_treatment]],
+              ["Company VAT No.", open.supplier_vat_no || "—"], ["Tax invoice", open.invoice_no || "—"], ["Invoice date", open.invoice_date || "—"], ["Treatment", TREAT[open.vat_treatment]],
               ["Calculation", open.amount_mode === "inclusive" ? "Inclusive" : "Exclusive"], ["VAT rate", pct(open.vat_rate_bp)], ["Before tax", formatSAR(open.net_halalas)], ["VAT amount", formatSAR(open.vat_halalas)],
               ["After tax", formatSAR(open.gross_halalas)], ["Payment", open.payment_type?.toUpperCase()], ["Recoverable", open.recoverable ? "Yes" : "No"], ["Recorded", formatPmTime(open.created_at)]] as [string, any][]).map(([k, v]) => (
               <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium tabular-nums">{v}</dd></div>))}

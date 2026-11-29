@@ -7,7 +7,7 @@ const row = (p: Partial<LedgerStatementRow> = {}): LedgerStatementRow => ({
   id: "a", entry_type: "purchase", status: "verified", company_id: "s1", entry_date: "2026-10-31", shop_id: "shop1", shop_name: "Azzouz",
   created_by: "user1", purchaser_name: "Mohan", net_halalas: 10000, vat_halalas: 1500, gross_halalas: 11500, vat_treatment: "standard",
   classification: "domestic", recoverable: true, payment_type: "cash", invoice_no: "INV-1", notes: null, vat_rate_bp: 1500, created_at: "2026-10-31T07:20:00Z",
-  supplier_vat_no: "300000000000003", purchaser_companies: { name: "Supplier", legal_name: "Supplier Legal", arabic_name: "المورد" }, ...p,
+  supplier_vat_no: "300000000000003", purchaser_companies: { name: "Company", legal_name: "Company Legal", arabic_name: "الشركة" }, ...p,
 });
 const cfg = (patch: Partial<ReportConfig> = {}): ReportConfig => ({ ...defaultReportConfig(), ...patch });
 const ALL = COLUMNS.map(c => c[0]);
@@ -66,8 +66,8 @@ describe("smart auto-fit column planning", () => {
     const pad = 2 * 1.8 + 0.6;
     expect(plan.widths[1]).toBeGreaterThanOrEqual(approximateMeasure("310122393500003", plan.fontSize) + pad - 0.01);
   });
-  it("wraps long supplier names instead of overflowing the page", () => {
-    const longName = row({ purchaser_companies: { name: "Very Long International Trading Supplier Company With Many Words", legal_name: "Very Long International Trading Supplier Company With Many Words", arabic_name: "المورد" } });
+  it("wraps long company names instead of overflowing the page", () => {
+    const longName = row({ purchaser_companies: { name: "Very Long International Trading Company Company With Many Words", legal_name: "Very Long International Trading Company Company With Many Words", arabic_name: "الشركة" } });
     const plan = planLedgerTable(cfg().columns, [longName], cfg(), approximateMeasure);
     expect(plan.layout).toBe("table");
     expect(plan.widths.reduce((a, b) => a + b, 0)).toBeCloseTo(printableWidth("a4", "landscape"), 5);
