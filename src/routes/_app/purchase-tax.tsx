@@ -534,27 +534,15 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
   const [tab, setTab] = useState<"purchase" | "cash_in">("purchase");
   const erRules = useEntryRules().rules;
   const canCashIn = erRules.modules.purchase_tax.can_cash_in !== false;
-  // The entry takes the day being viewed; a visible banner lets the user switch to today before saving.
-  const [useToday, setUseToday] = useState(false);
-  useEffect(() => { if (open) { setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); setUseToday(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const today = riyadhToday();
-  const pastDay = !edit && date !== today;
-  const entryDate = pastDay && useToday ? today : date;
-  const dateBanner = pastDay ? (
-    <div className={cn("mx-6 mb-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs", useToday ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800" : "border-amber-500/50 bg-amber-500/10 text-amber-800")}>
-      <span><b>Entry date: {entryDate}</b>{useToday ? " (Today)" : " — not today"}</span>
-      <button type="button" className="shrink-0 rounded-lg bg-background px-2 py-1 font-semibold shadow-sm" onClick={() => setUseToday(!useToday)}>{useToday ? `Use ${date}` : "Use today"}</button>
-    </div>
-  ) : null;
+  useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 px-6 pb-2 pt-6"><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
-        {dateBanner}
         {locked && !edit ? (
           <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={entryDate} onClose={onClose} edit={edit} top={!edit && canCashIn && (
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} top={!edit && canCashIn && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
               {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
@@ -670,7 +658,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     vat_treatment: edit.vat_treatment, classification: edit.classification, recoverable: edit.recoverable,
     supplier_vat_no: edit.supplier_vat_no ?? "", invoice_no: edit.invoice_no ?? "", invoice_date: edit.invoice_date ?? date, notes: edit.notes ?? "",
     rate: String((edit.vat_rate_bp ?? 1500) / 100), save_vat: false, cash: (paymentsForEntry(edit).cash / 100).toFixed(2), bank: (paymentsForEntry(edit).bank / 100).toFixed(2), bank_payment_method: edit.bank_payment_method ?? "", bank_account: edit.bank_account ?? "", bank_reference: edit.bank_reference ?? "",
-  } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, supplier_vat_no: "", invoice_no: "", invoice_date: date, notes: "", rate: "15", save_vat: false, cash: "", bank: "", bank_payment_method: "", bank_account: "", bank_reference: "" });
+  } : { company_id: "", amount: "", amount_mode: "inclusive", vat_treatment: "standard", classification: "domestic", recoverable: true, supplier_vat_no: "", invoice_no: "", invoice_date: riyadhToday(), notes: "", rate: "15", save_vat: false, cash: "", bank: "", bank_payment_method: "", bank_account: "", bank_reference: "" });
   const [vatOpen, setVatOpen] = useState(false);
   const [atts, setAtts] = useState<PendingImage[]>([]);
   const [upProg, setUpProg] = useState<number | null>(null);
@@ -700,7 +688,10 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
       if (kind === "purchase" && !f.invoice_no.trim()) { setInvErr(true); reveal("pt-f-invoice"); throw new Error("Tax Invoice Number is required."); }
       const amt = parseSAR(f.amount);
       if (!amt) { reveal("pt-f-amount"); throw new Error("Enter a valid amount (up to 2 decimals)"); }
-      const row: any = { shop_id: shopId, entry_date: date, entry_type: kind, entered_halalas: amt, notes: f.notes || null };
+      // The entry belongs to the day of its Tax Invoice Date (cash received has no invoice, so it keeps the viewed day).
+      const entryDay = kind === "purchase" && f.invoice_date ? f.invoice_date : date;
+      if (entryDay > riyadhToday()) throw new Error("Tax Invoice Date cannot be in the future");
+      const row: any = { shop_id: shopId, entry_date: entryDay, entry_type: kind, entered_halalas: amt, notes: f.notes || null };
       if (kind === "purchase") {
         if (f.vat_treatment === "standard" && (!(rateBp > 0) || rateBp > 10000)) { setVatOpen(true); throw new Error("VAT rate must be above 0 and at most 100%"); }
         row.vat_rate_bp = rateBp;
