@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { FeatureHint } from "@/components/feature-hint";
+import { TutorialButton } from "@/components/tutorial-button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -98,6 +99,7 @@ function PurchaseTaxPage() {
           <h1 className="truncate font-display text-lg font-semibold tracking-tight sm:text-xl">Purchase Tax Management</h1><FeatureHint id="pt.page" />
         </div>
         <div className="flex items-center gap-1.5">
+          <TutorialButton id="purchase_tax" />
           <FeatureHint id="pt.shop" />
           {shops.length > 0 ? (
             <PickSelect aria-label="Shop" value={shopId} onChange={(e) => setShop(e.target.value)} className="h-8 max-w-[9.5rem] truncate rounded-full border border-border bg-card px-2.5 text-xs font-semibold">

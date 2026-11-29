@@ -41,6 +41,7 @@ const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FeatureHint } from "@/components/feature-hint";
+import { TutorialButton } from "@/components/tutorial-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
 
@@ -227,6 +228,7 @@ function PriceCompareInner() {
       <div className={cn("sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
         <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-2.5">
           <h1 className="text-base sm:text-lg font-semibold flex-1 truncate">Price Compare</h1>
+          <TutorialButton id="price_compare" />
           {moreMenu}
         </div>
       </div>
@@ -685,7 +687,7 @@ function LandingView({
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
             Price Compare
           </div>
-          <div className="-my-2 -mr-2">{menu}</div>
+          <div className="-my-2 -mr-2 flex items-center gap-1"><TutorialButton id="price_compare" />{menu}</div>
         </div>
         <div className="mt-1 text-lg sm:text-xl font-bold">Find & compare product prices</div>
 
