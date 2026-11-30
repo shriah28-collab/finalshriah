@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CheckCircle2, CircleAlert, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown, Copy, Check, Receipt, Wallet, CalendarCheck, CalendarRange, Building2, Truck } from 'lucide-react';
+import { CheckCircle2, CircleAlert, AlertTriangle, FileSpreadsheet, ExternalLink, Unplug, RefreshCw, History, RotateCcw, ChevronLeft, ChevronRight, Plus, PlugZap, Store, Users, Boxes, Mail, ChevronDown, Copy, Check, Receipt, Wallet, CalendarCheck, CalendarRange, Building2, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -137,7 +137,14 @@ export function GoogleSheetsSettings() {
   const reportsTotal = 11; // Shop Daily Report, Customer Statements, Stock Inventory + the 8 extra reports listed below
   const reportsEnabled = (reportOn ? 1 : 0) + (target?.wholesale_summary_enabled ? 1 : 0) + (target?.stock_inventory_enabled ? 1 : 0) + (target?.extra_reports ?? []).length;
 
+  // This month's data is not going to any sheet when the connected sheet is filtered to another month.
+  const curMonth = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }).slice(0, 7);
+  const monthGap = !!target?.enabled && !!target?.month_filter && target.month_filter !== curMonth;
   return <div className="min-w-0 space-y-5">
+    {monthGap && <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <p>{tr(`This month (${curMonth}) is not going to any sheet. The connected sheet only takes ${target?.month_filter} data. Connect this month's sheet below.`, `এই মাসের (${curMonth}) ডাটা কোনো শীটে যাচ্ছে না। সংযুক্ত শীট শুধু ${target?.month_filter} মাসের ডাটা নেয়। নিচে থেকে এই মাসের শীট সংযুক্ত করুন।`)}</p>
+    </div>}
     {/* Open sheet (top) */}
     {hasSheet && <div className="space-y-2">
       <Button asChild size="lg" className="w-full sm:w-auto"><a href={sheetUrl(target!.spreadsheet_id!)} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Open Google Sheet</a></Button>
