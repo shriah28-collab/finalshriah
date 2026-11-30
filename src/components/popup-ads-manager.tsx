@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Check, Link2, Plus, Pencil, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Megaphone, MonitorPlay } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +34,10 @@ export function PopupAdsManager() {
   const [initialJson, setInitialJson] = useState("");
   const [pickProduct, setPickProduct] = useState(false);
   const [productQ, setProductQ] = useState("");
+  // The product picker is a second dialog on top of the editor; its open/close must never count as "closing the editor".
+  const pickerAt = useRef(0);
+  const pickerBusy = () => pickProduct || Date.now() - pickerAt.current < 700;
+  const setPicker = (v: boolean) => { pickerAt.current = Date.now(); setPickProduct(v); };
   const openEditor = (a: Partial<PopupAd>) => {
     const v = { ...a, link_type: a.link_type ?? (a.button_link ? "url" : "none"), link_value: a.link_value ?? (a.button_link || null) } as Partial<PopupAd>;
     setEditing(v); setInitialJson(JSON.stringify(v));
@@ -172,8 +176,10 @@ export function PopupAdsManager() {
         </div>
       )}
 
-      <Dialog open={!!editing} onOpenChange={(o) => { if (!o) void closeEditor(); }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <Dialog open={!!editing} onOpenChange={(o) => { if (!o && !pickerBusy()) void closeEditor(); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+          onInteractOutside={(e) => { if (pickerBusy()) e.preventDefault(); }}
+          onFocusOutside={(e) => { if (pickerBusy()) e.preventDefault(); }}>
           <DialogHeader><DialogTitle>{editing?.id ? "Edit Popup Ad" : "Add Popup Ad"}</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">
@@ -193,7 +199,7 @@ export function PopupAdsManager() {
               </Field>
               {editing.link_type === "product" && (
                 <Field label="Select product">
-                  <Button type="button" variant="outline" className="h-10 w-full justify-between font-normal" onClick={() => { setProductQ(""); setPickProduct(true); }}>
+                  <Button type="button" variant="outline" className="h-10 w-full justify-between font-normal" onClick={() => { setProductQ(""); setPicker(true); }}>
                     <span className="truncate">{products.data?.find((p) => p.id === editing.link_value)?.name ?? "Choose product…"}</span>
                     <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </Button>
@@ -241,7 +247,7 @@ export function PopupAdsManager() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={pickProduct} onOpenChange={setPickProduct}>
+      <Dialog open={pickProduct} onOpenChange={setPicker}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Select Product</DialogTitle></DialogHeader>
           <div className="relative">
@@ -250,7 +256,7 @@ export function PopupAdsManager() {
           </div>
           <div className="max-h-[50dvh] space-y-1 overflow-y-auto">
             {(products.data ?? []).filter((p) => p.name.toLowerCase().includes(productQ.trim().toLowerCase())).slice(0, 200).map((p) => (
-              <button key={p.id} type="button" onClick={() => { if (editing) setEditing({ ...editing, link_value: p.id }); setPickProduct(false); }}
+              <button key={p.id} type="button" onClick={() => { if (editing) setEditing({ ...editing, link_value: p.id }); setPicker(false); }}
                 className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-muted">
                 <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
                   {p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
