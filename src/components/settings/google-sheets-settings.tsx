@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { GoogleSheetsErrorLog } from './google-sheets-error-log';
 import { useTr } from '@/lib/use-tr';
+import { TutorialButton } from '@/components/tutorial-button';
 
 const sheetUrl = (id: string) => `https://docs.google.com/spreadsheets/d/${id}/edit`;
 const jobTitle = (job: { worksheet_name?: string | null; record_id: string; source_table: string }) =>
@@ -171,7 +172,7 @@ export function GoogleSheetsSettings() {
 
     {/* Get started */}
     {!hasSheet && <Card className="space-y-6">
-      <div><h3 className="font-semibold">Get started</h3><p className="text-sm text-muted-foreground">Three quick steps to connect your spreadsheet.</p></div>
+      <div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold">Get started</h3><p className="text-sm text-muted-foreground">Three quick steps to connect your spreadsheet.</p></div><TutorialButton id="google_sheets" /></div>
       <Step n={1} done={data.configured} title="Add the Google key">
         {data.configured
           ? <p className="text-sm text-muted-foreground">Key found.</p>
@@ -305,8 +306,8 @@ export function GoogleSheetsSettings() {
     </Card>}
 
     {hasSheet && <Card className="space-y-3 p-5">
-      <div><h3 className="text-[15px] font-semibold">{tr('Monthly file', 'মাসের ফাইল')}</h3>
-        <p className="text-xs text-muted-foreground">{tr('Create a Google Sheet for the new month and switch to it by link. The old file stays as it is. The report sheets will get only the selected month.', 'নতুন মাসের জন্য Google Sheet বানিয়ে লিংক দিয়ে সেটাতে যাও। পুরোনো ফাইল যেমন আছে তেমনই থাকবে। রিপোর্ট শিটগুলোতে শুধু সিলেক্ট করা মাসের ডাটা যাবে।')}</p></div>
+      <div className="flex items-start justify-between gap-2"><div><h3 className="text-[15px] font-semibold">{tr('Monthly file', 'মাসের ফাইল')}</h3>
+        <p className="text-xs text-muted-foreground">{tr('Create a Google Sheet for the new month and switch to it by link. The old file stays as it is. The report sheets will get only the selected month.', 'নতুন মাসের জন্য Google Sheet বানিয়ে লিংক দিয়ে সেটাতে যাও। পুরোনো ফাইল যেমন আছে তেমনই থাকবে। রিপোর্ট শিটগুলোতে শুধু সিলেক্ট করা মাসের ডাটা যাবে।')}</p></div><TutorialButton id="google_sheets" /></div>
       {(filesQuery.data?.files.length ?? 0) > 0 && <div className="space-y-2">
         <p className="text-[13px] font-semibold">{tr('Your month files (tap to switch)', 'তোমার মাসের ফাইলগুলো (ট্যাপ করে বদলাও)')}</p>
         <ul className="divide-y divide-border rounded-xl border border-border">
