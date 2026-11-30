@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "ShRiAh ERP",
   webDir: "www",
   server: {
-    url: "https://shriah-erp.sh-ri-ah28.workers.dev",
+    url: "https://shriah.shop",
     cleartext: false,
   },
   android: {

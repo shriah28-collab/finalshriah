@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const APP_URL = "https://shriah-erp.sh-ri-ah28.workers.dev";
+const APP_URL = "https://shriah.shop";
 const PASSWORD = z.string().min(6, "Password must be at least 6 characters").max(128);
 
 async function db() {
