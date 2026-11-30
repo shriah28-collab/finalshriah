@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_app/approvals")({
 
 const sb = supabase as any;
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const ACTION: Record<string, string> = { create: "add", edit: "edit", delete: "delete" };
+const ACTION: Record<string, string> = { create: "add", edit: "edit", delete: "delete", reopen: "reopen" };
 
 type Item = {
   key: string; source: "supplier" | "permission"; id: string; title: string; detail: string; who: string; at: string;
@@ -75,16 +75,18 @@ function ApprovalsPage() {
       const reqs = ((a.data ?? []) as any[]).filter((x) => x.entry_id);
       const ids = (t: string) => reqs.filter((x) => x.entry_type === t).map((x) => x.entry_id);
       const label = new Map<string, string>();
-      const [pp, pr, pe, vd] = await Promise.all([
+      const [pp, pr, pe, vd, pd] = await Promise.all([
         ids("price_compare").length ? sb.from("price_compare_products").select("id,name").in("id", ids("price_compare")) : { data: [] },
         ids("price_compare").length ? sb.from("price_compare_records").select("id,supplier_name,market_name,record_date,price_compare_products(name)").in("id", ids("price_compare")) : { data: [] },
         ids("purchase_tax").length ? sb.from("pt_entries").select("id,invoice_no,entry_date,gross_halalas").in("id", ids("purchase_tax")) : { data: [] },
         ids("company_vault").length ? sb.from("vault_documents").select("id,name").in("id", ids("company_vault")) : { data: [] },
+        ids("purchase_tax_day").length ? sb.from("pt_daily_ledgers").select("id,business_date,shops(name)").in("id", ids("purchase_tax_day")) : { data: [] },
       ]);
       for (const x of pp.data ?? []) label.set(x.id, `Product ${x.name}`);
       for (const x of pr.data ?? []) label.set(x.id, `Price record ${x.price_compare_products?.name ?? ""} ${[x.supplier_name, x.market_name].filter(Boolean).join(" / ")} ${x.record_date ?? ""}`.trim());
       for (const x of pe.data ?? []) label.set(x.id, `Invoice ${x.invoice_no ?? "—"} · ${x.entry_date}${x.gross_halalas != null ? " · SAR " + (x.gross_halalas / 100).toFixed(2) : ""}`);
       for (const x of vd.data ?? []) label.set(x.id, `Document ${x.name}`);
+      for (const x of pd.data ?? []) label.set(x.id, `${(x as any).shops?.name ?? "Shop"} · ${x.business_date}`);
       const out: Item[] = [];
       for (const x of (r.data ?? []) as any[]) {
         const c = sup.get(x.ref_id);
@@ -99,10 +101,10 @@ function ApprovalsPage() {
         if (!pend && x.status === "used") x.status = "approved";
         out.push({
           key: "p" + x.id, source: "permission", id: x.id,
-          title: `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + String(x.entry_type).replace(/_/g, " ") : ""}`,
+          title: x.action === "reopen" ? "Request to reopen a closed day · Purchase Tax" : `Permission to ${ACTION[x.action] ?? x.action}${x.entry_type ? " · " + String(x.entry_type).replace(/_/g, " ") : ""}`,
           detail: [label.get(x.entry_id), x.reason, x.amount != null ? `Amount ${x.amount}` : ""].filter(Boolean).join(" · "),
           who: names.get(x.requested_by) ?? "—", at: pend ? x.created_at : x.decided_at ?? x.created_at, status: x.status,
-          reason: x.reason ?? undefined, changes: x.changes ?? undefined,
+          reason: x.reason ?? undefined, changes: x.changes ?? undefined, action: x.action ?? undefined,
         });
       }
       return out.sort((m, n) => +new Date(n.at) - +new Date(m.at));
@@ -153,7 +155,7 @@ function ApprovalsPage() {
               </div>
               {tab === "pending" && (
                 <div className="grid grid-cols-2 gap-2">
-                  <Button className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, true)}><Check className="mr-1 h-4 w-4" />Approve</Button>
+                  <Button className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, true)}><Check className="mr-1 h-4 w-4" />{it.action === "reopen" ? "Approve & reopen" : "Approve"}</Button>
                   <Button variant="outline" className="h-11 rounded-xl" disabled={busy === it.key} onClick={() => decide(it, false)}><X className="mr-1 h-4 w-4" />{it.action === "edit" || it.action === "delete" ? "Reject & undo" : "Reject"}</Button>
                 </div>
               )}

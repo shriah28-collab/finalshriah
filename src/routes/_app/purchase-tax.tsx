@@ -311,6 +311,10 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
   // Users whose entries need no verification close their own day (the database enforces the same rule).
   const noVerify = useEntryRules().rules.modules.purchase_tax.needs_verify === false;
   const canClose = access.has("purchase_tax.close.close") || (noVerify && !access.isAdmin && access.has("purchase_tax.entry.create"));
+  const { data: pendingReopen } = useQuery<{ id: string; reason: string | null } | null>({
+    queryKey: ["pt-reopen-req", bal?.ledger_id], enabled: !!bal?.ledger_id && bal?.ledger_status === "locked" && !access.isAdmin, refetchInterval: 20000,
+    queryFn: async () => { const { data } = await sb.from("entry_approvals").select("id,reason").eq("entry_id", bal!.ledger_id).eq("action", "reopen").eq("status", "pending").maybeSingle(); return (data as any) ?? null; },
+  });
   if (!bal?.ledger_id) return null;
   const locked = bal.ledger_status === "locked";
   const ready = bal.pending === 0 && bal.rejected === 0;
@@ -337,6 +341,14 @@ function DailyClosingCard({ bal, date, shopName }: { bal?: PtBalance; date: stri
           Reopen Day<FeatureHint id="pt.close.reopen" />
         </Button>
       )}
+      {locked && !access.isAdmin && (pendingReopen ? (
+        <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">Reopen request sent — waiting for the Admin. <span className="font-semibold">Reason:</span> {pendingReopen.reason}</p>
+      ) : (
+        <Button variant="outline" className="w-full rounded-xl"
+          onClick={() => setReason({ title: "Request to reopen this day", desc: `${shopName} · ${date} — the Admin will get your request with the reason. When approved, the day opens again.`, label: "Reason (required)", required: true, action: "Send Request", ok: "Request sent to the Admin", fn: async (r: string) => { await call("pt_request_reopen", { _ledger: bal.ledger_id, _reason: r }); qc.invalidateQueries({ queryKey: ["pt-reopen-req"] }); } })}>
+          <LockOpen className="mr-1 h-4 w-4" />Request to Reopen
+        </Button>
+      ))}
       {closings.length > 0 && (
         <div className="space-y-1 border-t border-border/50 pt-2">
           <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">Closing History<FeatureHint id="pt.close.history" /></p>
