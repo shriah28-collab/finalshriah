@@ -13,6 +13,7 @@ export const WIPE_GROUPS: WipeGroup[] = [
     tables: [
       "transactions", "shop_entries", "entry_warning_log", "cash_flow_cash_in", "cash_flow_day_locks", "cash_flow_purchases",
       "cash_handovers", "cash_in_hand_snapshots", "cash_returns", "cf_activity_log", 
+      "shop_deliveries", "shop_delivery_men",
       "daily_closings", "monthly_closings", "monthly_snapshots", "profit_snapshots", "owner_report_snapshots", "overview_entries", "overview_categories",
     ],
   },
@@ -33,7 +34,7 @@ export const WIPE_GROUPS: WipeGroup[] = [
     key: "employees",
     label: "Employees",
     description: "Employee records, their entries, expenses and wallets. Login accounts are kept.",
-    tables: ["employees", "employee_entries", "employee_expenses", "employee_wallets"],
+    tables: ["employees", "employee_entries", "employee_expenses", "employee_wallets", "payslips"],
   },
   {
     key: "purchase_tax",
