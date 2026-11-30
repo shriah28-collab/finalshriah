@@ -79,6 +79,12 @@ export async function listFiles(e: DriveEnv, folderId: string): Promise<DriveFil
   return out;
 }
 
+export async function downloadFile(e: DriveEnv, id: string): Promise<ArrayBuffer> {
+  const r = await api(e, `https://www.googleapis.com/drive/v3/files/${id}?alt=media`);
+  if (!r.ok) throw new Error(`Drive download failed (${r.status})`);
+  return r.arrayBuffer();
+}
+
 export async function deleteFile(e: DriveEnv, id: string): Promise<void> {
   const r = await api(e, `https://www.googleapis.com/drive/v3/files/${id}`, { method: "DELETE" });
   if (!r.ok && r.status !== 404) throw new Error(`Drive delete failed (${r.status})`);

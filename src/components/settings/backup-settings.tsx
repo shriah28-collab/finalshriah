@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { useUserAccess } from '@/hooks/use-user-access';
 import { getBackupStatus, createBackupNow, getBackupDownloadUrl } from '@/lib/settings-admin.functions';
 import { fmtBytes } from './storage-settings';
+import { RestoreButton } from './restore-dialog';
 
 const when = (v: string) => { const d = new Date(v); return Number.isFinite(d.getTime()) ? d.toLocaleString() : '—'; };
 
@@ -52,13 +53,13 @@ export function BackupSettings() {
       {query.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
       {query.isError && <p className="text-sm text-destructive">Could not load backups.</p>}
       {d?.drive.configured && !d.drive.files.length && !d.drive.error && <p className="text-sm text-muted-foreground">No files in Google Drive yet.</p>}
-      {d?.drive.configured && <div className="divide-y divide-border border-y border-border">{d.drive.files.map(f => <div key={f.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{f.name}</p><p className="text-xs text-muted-foreground">{when(f.created_at)} · {fmtBytes(f.bytes)}</p></div>{f.url && <Button asChild size="sm" variant="outline"><a href={f.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Open</a></Button>}</div>)}</div>}
+      {d?.drive.configured && <div className="divide-y divide-border border-y border-border">{d.drive.files.map(f => <div key={f.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{f.name}</p><p className="text-xs text-muted-foreground">{when(f.created_at)} · {fmtBytes(f.bytes)}</p></div><div className="flex shrink-0 gap-2">{access.isSuperAdmin && <RestoreButton src={{ source: 'drive', ref: f.id, name: f.name }} />}{f.url && <Button asChild size="sm" variant="outline"><a href={f.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Open</a></Button>}</div></div>)}</div>}
       {d && !d.drive.configured && !d.files.length && <p className="text-sm text-muted-foreground">No files yet.</p>}
-      {d && !d.drive.configured && <div className="divide-y divide-border border-y border-border">{d.files.map(f => <div key={f.name} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{f.name}</p><p className="text-xs text-muted-foreground">{when(f.created_at)} · {fmtBytes(f.bytes)}</p></div>{access.isSuperAdmin && <Button size="sm" variant="outline" onClick={() => download(f.name)}><Download className="h-4 w-4" />Download</Button>}</div>)}</div>}
+      {d && !d.drive.configured && <div className="divide-y divide-border border-y border-border">{d.files.map(f => <div key={f.name} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{f.name}</p><p className="text-xs text-muted-foreground">{when(f.created_at)} · {fmtBytes(f.bytes)}</p></div>{access.isSuperAdmin && <div className="flex shrink-0 gap-2"><RestoreButton src={{ source: 'storage', ref: f.name, name: f.name }} /><Button size="sm" variant="outline" onClick={() => download(f.name)}><Download className="h-4 w-4" />Download</Button></div>}</div>)}</div>}
     </section>
     <section><h3 className="mb-2 text-sm font-semibold">History</h3>
       <div className="divide-y divide-border border-y border-border">{d?.runs.map(r => <div key={r.id} className="flex items-start justify-between gap-3 py-2"><div className="min-w-0"><p className="truncate text-xs">{r.file_name}</p><p className="text-xs text-muted-foreground">{when(r.run_at)}{r.error ? ` · ${r.error}` : ''}</p></div><Badge variant={r.status === 'ok' ? 'secondary' : 'destructive'}>{r.status}</Badge></div>)}</div>
     </section>
-    <p className="text-xs text-muted-foreground">A backup contains all records and the list of login accounts (not passwords). Uploaded images and PDFs are not inside it. Restoring is done by the developer from a backup file, so keep the files safe.</p>
+    <p className="text-xs text-muted-foreground">A backup contains all records and the list of login accounts (not passwords). Uploaded images and PDFs are not inside it. A Super Admin can bring data back with the Restore button next to a file: choose the groups or tables and whether to add only missing records or replace. Today's data is saved first.</p>
   </div>;
 }
