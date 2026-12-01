@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download, Save, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +37,40 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   });
   const [openId, setOpenId] = useState<string | null>(() => rows[rows.length - 1]?.id ?? null);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch { /* ignore */ } }, [rows]);
+  const qc = useQueryClient();
+  const [batchId, setBatchId] = useState<string | null>(() => { try { return localStorage.getItem(KEY + "-batch") || null; } catch { return null; } });
+  useEffect(() => { try { batchId ? localStorage.setItem(KEY + "-batch", batchId) : localStorage.removeItem(KEY + "-batch"); } catch { /* ignore */ } }, [batchId]);
+  const [title, setTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const { data: saved = [] } = useQuery({
+    queryKey: ["manual-payslip-batches"], enabled: open,
+    queryFn: async () => { const { data, error } = await (supabase as any).from("manual_payslip_batches").select("id,month,title,rows,updated_at").order("updated_at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return data as { id: string; month: string; title: string; rows: Row[]; updated_at: string }[]; },
+  });
+  const current = saved.find((b) => b.id === batchId);
+  const save = async (asNew = false) => {
+    const list = rows.filter((r) => r.name.trim() || n(r.salary));
+    if (!list.length) { toast.error("Nothing to save"); return; }
+    setSaving(true);
+    try {
+      const name = title.trim() || current?.title || `${monthLabel(month)} · ${list.length} slips`;
+      const payload = { month: month.slice(0, 7), title: name, rows: rows, updated_at: new Date().toISOString() };
+      const t = (supabase as any).from("manual_payslip_batches");
+      if (batchId && !asNew) { const { error } = await t.update(payload).eq("id", batchId); if (error) throw new Error(error.message); }
+      else { const { data, error } = await t.insert(payload).select("id").single(); if (error) throw new Error(error.message); setBatchId(data.id); }
+      setTitle(""); await qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] }); toast.success("Saved");
+    } catch (e: any) { toast.error(e?.message || "Save failed"); } finally { setSaving(false); }
+  };
+  const load = (b: { id: string; rows: Row[] }) => {
+    const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
+    setRows(rs.length ? rs : [blank()]); setOpenId(null); setBatchId(b.id); toast.success("Opened");
+  };
+  const remove = async (id: string) => {
+    if (!window.confirm("Delete this saved list?")) return;
+    const { error } = await (supabase as any).from("manual_payslip_batches").delete().eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    if (id === batchId) setBatchId(null);
+    qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
+  };
   const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const print = (list: Row[]) => {
     if (!list.length) return;
@@ -52,8 +88,29 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>Manual pay slips<span className="block text-xs font-normal text-muted-foreground">{monthLabel(month)} · type everything yourself · saved on this device</span></DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Manual pay slips<span className="block text-xs font-normal text-muted-foreground">{monthLabel(month)} · type everything yourself · autosaved here · Save list to keep it for later months</span></DialogTitle></DialogHeader>
         <div className="space-y-3">
+          <div className="space-y-2 rounded-2xl border bg-muted/30 p-3">
+            <div className="text-xs text-muted-foreground">{current ? <>Editing saved list: <b>{current.title}</b></> : "Not saved yet"}</div>
+            <Input className="h-11 rounded-xl" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={current ? "Rename (optional)" : "List name (optional)"} />
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" className="h-11 rounded-xl" disabled={saving} onClick={() => save(false)}><Save className="mr-1.5 h-4 w-4" />{current ? "Save changes" : "Save list"}</Button>
+              <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={saving} onClick={() => { if (current) save(true); else { setRows([blank()]); setBatchId(null); } }}>{current ? "Save as new" : "New list"}</Button>
+            </div>
+            {current && <Button type="button" variant="ghost" className="h-9 w-full text-xs" onClick={() => { setRows([blank()]); setBatchId(null); setOpenId(null); }}>Start a new empty list</Button>}
+            {saved.length > 0 && <div className="space-y-1.5 pt-1">
+              <div className="flex items-center gap-1 text-xs font-semibold"><FolderOpen className="h-3.5 w-3.5" />Saved lists</div>
+              {saved.map((b) => (
+                <div key={b.id} className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 ${b.id === batchId ? "border-primary bg-primary/5" : ""}`}>
+                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => load(b)}>
+                    <div className="truncate text-sm font-medium">{b.title || b.month}</div>
+                    <div className="text-[11px] text-muted-foreground">{b.month} · {(b.rows || []).filter((r) => (r.name || "").trim()).length} slips</div>
+                  </button>
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Delete saved list" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              ))}
+            </div>}
+          </div>
           {rows.map((r, i) => {
             const net = n(r.salary) + n(r.ot) + n(r.bonus) - n(r.advance);
             const totalDue = n(r.thisDue) + n(r.prev);
