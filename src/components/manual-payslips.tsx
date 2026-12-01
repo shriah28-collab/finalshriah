@@ -7,9 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { monthLabel, printPayslips, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
-type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; advance: string; due: string };
+type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; prev: string; advance: string; due: string };
 const KEY = "manual-payslips-v1";
-const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", advance: "", due: "" });
+const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", prev: "", advance: "", due: "" });
 const n = (v: string) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 
 function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
@@ -19,7 +19,8 @@ function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
     shop_name: shops.find((s) => s.id === r.shopId)?.name ?? null, month,
     basic: salary, absent_days: 0, absence_deduction: 0, overtime_hours: 0, overtime_amount: 0, bonus: 0,
     advance_deduction: adv, penalty: 0, net: Math.round((salary - adv) * 100) / 100, status: "pending", pay_method: "cash",
-    advance_due_after: r.due.trim() === "" ? null : n(r.due),
+    advance_prev_due: r.prev.trim() === "" ? null : n(r.prev),
+    advance_due_after: r.due.trim() !== "" ? n(r.due) : r.prev.trim() !== "" ? Math.max(0, Math.round((n(r.prev) - adv) * 100) / 100) : null,
   };
 }
 
@@ -67,8 +68,9 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                     </select></div>
                   <div className="space-y-1"><Label className="text-xs">Iqama no.</Label><Input className="h-11 rounded-xl" inputMode="numeric" value={r.iqama} onChange={(e) => set(r.id, { iqama: e.target.value })} /></div>
                   <div className="space-y-1"><Label className="text-xs">Salary</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.salary} onChange={(e) => set(r.id, { salary: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Advance deducted</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Still due (after deduction)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.due} onChange={(e) => set(r.id, { due: e.target.value })} placeholder="leave empty to hide" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Previous due (আগের বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.prev} onChange={(e) => set(r.id, { prev: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Advance deducted (কাটা)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Still due (আর বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.due} onChange={(e) => set(r.id, { due: e.target.value })} placeholder={r.prev.trim() !== "" ? String(Math.max(0, Math.round((n(r.prev) - n(r.advance)) * 100) / 100)) : "auto"} /></div>
                   <div className="flex items-end"><div className="w-full rounded-xl bg-primary/10 px-3 py-2.5 text-sm">In envelope: <b>SAR {Math.round(net * 100) / 100}</b></div></div>
                 </div>}
               </div>

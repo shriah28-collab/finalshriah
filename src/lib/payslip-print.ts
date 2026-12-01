@@ -3,7 +3,7 @@ export type PayslipRow = {
   id: string; employee_name: string; iqama: string | null; shop_id: string | null; shop_name: string | null; month: string;
   basic: number; absent_days: number; absence_deduction: number; overtime_hours: number; overtime_amount: number;
   bonus: number; advance_deduction: number; penalty: number; net: number; status: string; pay_method: string | null;
-  advance_due_after?: number | null; employee_id?: string;
+  advance_due_after?: number | null; advance_prev_due?: number | null; employee_id?: string;
 };
 export type ShopLite = { id: string; name: string };
 
@@ -28,16 +28,29 @@ function slipHtml(p: PayslipRow, shops: ShopLite[]) {
   const row = (l: string, v: number, extra = "") => `<div class="r"><span>${l}${extra}</span><span>${f(v)}</span></div>`;
   const earn = p.basic + p.overtime_amount + p.bonus;
   const ded = p.absence_deduction + p.advance_deduction + p.penalty;
+  const cols = shops.length > 6 ? 4 : 3;
+  const after = p.advance_due_after;
+  const prev = p.advance_prev_due ?? (after != null ? after + p.advance_deduction : null);
+  const acct = after != null && prev != null
+    ? `<div class="card acct"><div class="h">Advance account</div>${row("Previous due", prev)}${row("Deducted now", p.advance_deduction)}<div class="t"><span>Still due</span><span>${f(after)}</span></div></div>` : "";
   return `<section class="page">
   <div class="top"><div><div class="co">ShRiAh Group</div></div>
     <div class="c"><div class="k">Pay slip</div><div class="m">${esc(monthLabel(p.month))}</div></div>
     <div class="rt"><div class="k">Pay date</div><div class="d">${esc(payDateLabel(p.month))}</div></div></div>
-  <div class="shops" style="grid-template-columns:repeat(${Math.max(1, Math.min(shops.length, 6))},minmax(0,1fr))">${shops.map(box).join("")}</div>
+  <div class="shops" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${shops.map(box).join("")}</div>
   <div class="who"><div><span class="k">Employee </span><b>${esc(p.employee_name)}</b></div><div><span class="k">Iqama no. </span>${esc(p.iqama || "-")}</div></div>
   <div class="cols">
-    <div class="card"><div class="h">Earnings</div>${row("Basic salary", p.basic)}${row("Overtime", p.overtime_amount, p.overtime_hours ? ` (${f0(p.overtime_hours)} h)` : "")}${row("Bonus", p.bonus)}<div class="sp"></div><div class="t"><span>Total</span><span>${f(earn)}</span></div></div>
-    <div class="card"><div class="h">Deductions</div>${row("Absence", p.absence_deduction, p.absent_days ? ` (${f0(p.absent_days)} d)` : "")}${row("Advance deducted", p.advance_deduction)}${row("Penalty", p.penalty)}<div class="sp"></div>${p.advance_due_after != null ? `<div class="due"><span>Advance still due</span><span>${f(p.advance_due_after)}</span></div>` : ""}<div class="t"><span>Total</span><span>${f(ded)}</span></div></div>
-    <div class="net"><div class="k">Net pay (${esc(p.pay_method === "bank" ? "bank" : "cash in envelope")})</div><div class="v">SAR ${f0(p.net)}</div><div class="k">${f0(earn)} &minus; ${f0(ded)}</div></div>
+    <div class="left">
+      <div class="card big"><div class="two">
+        <div><div class="h">Earnings</div>${row("Basic salary", p.basic)}${row("Overtime", p.overtime_amount, p.overtime_hours ? ` (${f0(p.overtime_hours)} h)` : "")}${row("Bonus", p.bonus)}</div>
+        <div><div class="h">Deductions</div>${row("Absence", p.absence_deduction, p.absent_days ? ` (${f0(p.absent_days)} d)` : "")}${row("Advance deducted", p.advance_deduction)}${row("Penalty", p.penalty)}</div>
+      </div><div class="tt"><div class="t"><span>Total</span><span>${f(earn)}</span></div><div class="t"><span>Total</span><span>${f(ded)}</span></div></div></div>
+      <div class="rem">Remarks:</div>
+    </div>
+    <div class="right">
+      <div class="net"><div class="k">Net pay (${esc(p.pay_method === "bank" ? "bank" : "cash in envelope")})</div><div class="v">SAR ${f0(p.net)}</div><div class="k">${f0(earn)} &minus; ${f0(ded)}</div></div>
+      ${acct}
+    </div>
   </div>
   <div class="sig"><div><i></i>Employee signature</div><div><i></i>Manager signature</div></div>
 </section>`;
@@ -47,25 +60,32 @@ const SLIP_CSS = `
   .slipwrap *{box-sizing:border-box}
   .slipwrap{font-family:Arial,Helvetica,sans-serif;color:#111}
   .page{width:225mm;height:115mm;padding:8mm 13mm 9mm;display:flex;flex-direction:column;gap:2mm;overflow:hidden}
-    .top{display:flex;justify-content:space-between;align-items:center}
+  .top,.shops,.who,.sig{flex-shrink:0}
+  .top{display:flex;justify-content:space-between;align-items:center}
   .co{font-size:16pt;font-weight:700}
   .k{font-size:6.5pt;letter-spacing:.1em;text-transform:uppercase;color:#555}
-  .c{text-align:center}.m{font-size:13pt;font-weight:700}.rt{text-align:right}.d{font-size:10pt;font-weight:600}
-  .shops{display:grid;gap:2mm}
+  .c{text-align:center}.m{font-size:12pt;font-weight:700}.rt{text-align:right}.d{font-size:10pt;font-weight:600}
+  .shops{display:grid;gap:1.6mm 2mm}
   .shop{display:flex;align-items:center;gap:1.6mm;border:.25mm solid #888;border-radius:1.2mm;padding:1mm 1.8mm;font-size:8pt}
   .cb{width:3.4mm;height:3.4mm;border:.35mm solid #111;border-radius:.7mm;display:inline-flex;align-items:center;justify-content:center;font-size:9pt;font-weight:700;line-height:1;flex-shrink:0}
   .who{display:grid;grid-template-columns:1fr 1fr;border:.25mm solid #888;border-radius:1.2mm;font-size:9.5pt}
   .who>div{padding:1.2mm 2.4mm}.who>div:first-child{border-right:.25mm solid #888}
-  .cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;flex:1;min-height:0}
-  .top,.shops,.who{flex-shrink:0}
+  .cols{display:grid;grid-template-columns:1.7fr 1fr;gap:3mm;flex:1;min-height:0}
+  .left,.right{display:flex;flex-direction:column;gap:2mm;min-height:0}
   .card{border:.25mm solid #888;border-radius:1.2mm;display:flex;flex-direction:column;font-size:8.5pt;overflow:hidden}
-  .h{background:#eee;padding:1.2mm 2.4mm;font-size:6.5pt;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border-bottom:.25mm solid #888}
+  .big{flex:1;min-height:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0}
+  .two>div{display:flex;flex-direction:column}.two>div:first-child{border-right:.25mm solid #888}
+  .two>div .r{flex:1;align-items:center}
+  .tt{display:grid;grid-template-columns:1fr 1fr;border-top:.25mm solid #888}.tt .t{border-top:0}.tt .t:first-child{border-right:.25mm solid #888}
+  .h{background:#eee;padding:1mm 2.4mm;font-size:6.5pt;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border-bottom:.25mm solid #888}
   .r{display:flex;justify-content:space-between;padding:1.3mm 2.4mm;border-bottom:.2mm solid #bbb}
-  .sp{flex:1}.due{display:flex;justify-content:space-between;padding:1.3mm 2.4mm;border-top:.25mm dashed #555;font-weight:700;font-size:8pt;background:#f2f2f2}
   .t{display:flex;justify-content:space-between;padding:1.3mm 2.4mm;background:#eee;border-top:.25mm solid #888;font-weight:700}
-  .net{border:.5mm solid #111;border-radius:1.2mm;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1mm;text-align:center;padding:2mm}
-  .net .v{font-size:19pt;font-weight:700}
-  .sig{display:grid;grid-template-columns:1fr 1fr;gap:20mm;font-size:6.5pt;color:#555;padding-top:5mm;flex-shrink:0}
+  .rem{border:.25mm solid #888;border-radius:1.2mm;height:8mm;flex-shrink:0;display:flex;align-items:center;padding:0 2.4mm;font-size:8pt;color:#555}
+  .net{flex:1;min-height:0;border:.5mm solid #111;border-radius:1.2mm;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.8mm;text-align:center;padding:1.5mm}
+  .net .v{font-size:17pt;font-weight:700}
+  .acct{flex-shrink:0}
+  .sig{display:grid;grid-template-columns:1fr 1fr;gap:20mm;font-size:6.5pt;color:#555;padding-top:5mm}
   .sig i{display:block;height:0;border-top:.25mm solid #111;margin-bottom:.8mm}
   `;
 
