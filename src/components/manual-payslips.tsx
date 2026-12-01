@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Printer, Copy, Trash2 } from "lucide-react";
+import { Plus, Printer, Copy, Trash2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +28,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const [rows, setRows] = useState<Row[]>(() => {
     try { const s = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(s) && s.length ? s : [blank()]; } catch { return [blank()]; }
   });
+  const [openId, setOpenId] = useState<string | null>(() => rows[rows.length - 1]?.id ?? null);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch { /* ignore */ } }, [rows]);
   const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const print = (list: Row[]) => {
@@ -48,14 +49,17 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
             return (
               <div key={r.id} className="space-y-3 rounded-2xl border p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground">Slip {i + 1}</span>
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
+                    <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${openId === r.id ? "" : "-rotate-90"}`} />
+                    <span className="truncate text-sm font-semibold">Slip {i + 1}{r.name.trim() ? <span className="font-normal text-muted-foreground"> ({r.name.trim()})</span> : null}</span>
+                  </button>
                   <div className="flex gap-1">
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Duplicate" onClick={() => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; })}><Copy className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Duplicate" onClick={() => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; setOpenId(c.id); return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; })}><Copy className="h-4 w-4" /></Button>
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Remove" onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()]))}><Trash2 className="h-4 w-4" /></Button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                {openId === r.id && <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2 space-y-1"><Label className="text-xs">Employee name</Label><Input className="h-11 rounded-xl" value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} /></div>
                   <div className="space-y-1"><Label className="text-xs">Shop</Label>
                     <select className="h-11 w-full rounded-xl border bg-background px-3 text-sm" value={r.shopId} onChange={(e) => set(r.id, { shopId: e.target.value })}>
@@ -66,12 +70,12 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                   <div className="space-y-1"><Label className="text-xs">Advance deducted</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
                   <div className="space-y-1"><Label className="text-xs">Still due (after deduction)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.due} onChange={(e) => set(r.id, { due: e.target.value })} placeholder="leave empty to hide" /></div>
                   <div className="flex items-end"><div className="w-full rounded-xl bg-primary/10 px-3 py-2.5 text-sm">In envelope: <b>SAR {Math.round(net * 100) / 100}</b></div></div>
-                </div>
+                </div>}
               </div>
             );
           })}
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => setRows((p) => [...p, blank()])}><Plus className="mr-1.5 h-4 w-4" />Add slip</Button>
+            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => { const b = blank(); setRows((p) => [...p, b]); setOpenId(b.id); }}><Plus className="mr-1.5 h-4 w-4" />Add slip</Button>
             <Button type="button" className="h-11 rounded-xl" disabled={!filled.length} onClick={() => print(filled)}><Printer className="mr-1.5 h-4 w-4" />Print all ({filled.length})</Button>
           </div>
           <Button type="button" variant="ghost" className="h-9 w-full text-xs text-destructive" onClick={() => { if (window.confirm("Clear all manual slips?")) setRows([blank()]); }}>Clear all</Button>
