@@ -83,7 +83,20 @@ function PayrollPage() {
   if (access.loading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   if (!access.isAdmin) return <div className="p-6 text-sm text-muted-foreground">Only admin can see payroll.</div>;
 
-  const print = (rows: PayslipRow[]) => { const t = toast.loading("Making PDF…"); printPayslips(rows, shops, `payslips-${month.slice(0, 7)}.pdf`).catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t)); };
+  const withDue = async (rows: PayslipRow[]): Promise<PayslipRow[]> => {
+    const ids = [...new Set(rows.map((r) => r.employee_id).filter(Boolean))] as string[];
+    if (!ids.length) return rows;
+    const { data } = await (supabase as any).rpc("employee_advance_balance", { _ids: ids });
+    const bal = new Map<string, number>((data ?? []).map((b: any) => [b.employee_id, Number(b.balance)]));
+    return rows.map((r) => {
+      if (r.advance_due_after != null) return r;
+      const b = bal.get(r.employee_id as string) ?? 0;
+      // pending: the deduction is not yet in the ledger, so subtract it; paid (old slips): ledger already has it.
+      const after = r.status === "paid" ? b : b - Number(r.advance_deduction || 0);
+      return { ...r, advance_due_after: Math.max(0, Math.round(after * 100) / 100) };
+    });
+  };
+  const print = (rows: PayslipRow[]) => { const t = toast.loading("Making PDF…"); withDue(rows).then((r) => printPayslips(r, shops, `payslips-${month.slice(0, 7)}.pdf`)).catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t)); };
   const exportXlsx = async () => {
     const XLSX = await import("xlsx");
     const rows = slips.map((s) => ({ Shop: s.shop_name, Employee: s.employee_name, Iqama: s.iqama, Basic: s.basic, "Absent days": s.absent_days, "Absence deduction": s.absence_deduction, "OT hours": s.overtime_hours, "OT amount": s.overtime_amount, Bonus: s.bonus, Advance: s.advance_deduction, Penalty: s.penalty, Net: s.net, Status: s.status }));
@@ -178,6 +191,14 @@ function SlipDialog({ slip, onClose, onSaved, onPrint, onPay, onUndo }: { slip: 
       if (error) throw new Error(error.message);
     }, onSuccess: () => { toast.success("Saved"); setKey(""); onSaved(); }, onError: (e: any) => toast.error(e.message),
   });
+  const balQ = useQuery({
+    queryKey: ["payroll-adv-balance", slip?.employee_id],
+    enabled: !!slip?.employee_id,
+    queryFn: async () => {
+      const { data } = await (supabase as any).rpc("employee_advance_balance", { _ids: [slip!.employee_id] });
+      return Number(data?.[0]?.balance ?? 0);
+    },
+  });
   if (!slip) return null;
   const paid = slip.status === "paid";
   const absence = r2((slip.basic / 30) * num(f.absent));
@@ -198,6 +219,11 @@ function SlipDialog({ slip, onClose, onSaved, onPrint, onPay, onUndo }: { slip: 
           {field("bonus", "Bonus")}
           {field("adv", "Advance deduction", "Prefilled from this month's advances")}
         </div>
+        {balQ.data != null && (() => {
+          const owed = paid ? balQ.data + num(f.adv) : balQ.data;
+          const left = Math.max(0, r2(owed - num(f.adv)));
+          return <div className="rounded-xl border px-4 py-2.5 text-xs text-muted-foreground">Advance owed: <b className="text-foreground">{owed.toLocaleString("en-US")}</b> · deducting <b className="text-foreground">{num(f.adv).toLocaleString("en-US")}</b> · <span className="font-semibold text-foreground">still due after: {left.toLocaleString("en-US")}</span></div>;
+        })()}
         <div className="flex items-center justify-between rounded-xl bg-primary/10 px-4 py-3"><span className="text-sm font-medium">Net pay</span><SARAmount value={net} size="lg" /></div>
         <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
           <Button variant="outline" className="h-11" onClick={() => onPrint(slip)}><Printer className="mr-1.5 h-4 w-4" />PDF</Button>
