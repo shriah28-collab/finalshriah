@@ -95,8 +95,8 @@ const SLIP_CSS = `
   .k{font-size:6.5pt;letter-spacing:.1em;text-transform:uppercase;color:#555}
   .c{text-align:center}.m{font-size:12pt;font-weight:700}.rt{text-align:right}.d{font-size:10pt;font-weight:600}
   .shops{display:grid;gap:1.6mm 2mm}
-  .shop{display:block;border:.25mm solid #888;border-radius:1.2mm;padding:0 1.8mm;font-size:8pt;line-height:5.4mm;height:5.8mm;white-space:nowrap;overflow:hidden}
-  .cb{display:inline-block;width:3.4mm;height:3.4mm;border:.35mm solid #111;border-radius:.7mm;text-align:center;font-size:7.5pt;font-weight:700;line-height:3.2mm;vertical-align:middle;margin:-.6mm 1.6mm 0 0}
+  .shop{position:relative;height:5.8mm;border:.25mm solid #888;border-radius:1.2mm;padding:0 1.5mm 0 7mm;font-size:8pt;line-height:5.3mm;white-space:nowrap;overflow:hidden}
+  .cb{position:absolute;left:1.8mm;top:.95mm;width:3.4mm;height:3.4mm;border:.35mm solid #111;border-radius:.7mm;text-align:center;font-size:7pt;font-weight:700;line-height:3mm}
   .who{display:grid;grid-template-columns:1fr 1fr;border:.25mm solid #888;border-radius:1.2mm;font-size:9.5pt}
   .who>div{padding:1.2mm 2.4mm}.who>div:first-child{border-right:.25mm solid #888}
   .cols{display:grid;grid-template-columns:1.7fr 1fr;gap:3mm;flex:1;min-height:0}
