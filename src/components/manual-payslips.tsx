@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Printer, Copy, Trash2, ChevronDown } from "lucide-react";
+import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { monthLabel, printPayslips, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
+import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
+import { monthLabel, payDateLabel, printPayslips, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
 type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; ot: string; bonus: string; thisDue: string; prev: string; advance: string };
 const KEY = "manual-payslips-v1";
@@ -41,6 +42,11 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     printPayslips(list.map((r) => toSlip(r, month, shops)), shops, `manual-payslips-${month.slice(0, 7)}.pdf`)
       .catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t));
   };
+  const summaryRows = (list: Row[]): SummaryRow[] => list.map((r) => ({
+    name: r.name.trim(), shop: shops.find((x) => x.id === r.shopId)?.name ?? "", iqama: r.iqama.trim(), salary: n(r.salary), ot: n(r.ot), bonus: n(r.bonus),
+    thisDue: n(r.thisDue), oldDue: n(r.prev), deducted: n(r.advance) }));
+  const summaryPdf = () => { const t = toast.loading("Making summary PDF…"); manualSummaryPdf(summaryRows(filled), monthLabel(month), payDateLabel(month), `pay-summary-${month.slice(0, 7)}.pdf`).catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t)); };
+  const summaryXlsx = () => manualSummaryXlsx(summaryRows(filled), monthLabel(month), `pay-summary-${month.slice(0, 7)}.xlsx`).catch((e) => toast.error(e?.message || "Excel failed"));
   const filled = rows.filter((r) => r.name.trim() || n(r.salary));
 
   return (
@@ -85,6 +91,10 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => { const b = blank(); setRows((p) => [...p, b]); setOpenId(b.id); }}><Plus className="mr-1.5 h-4 w-4" />Add slip</Button>
             <Button type="button" className="h-11 rounded-xl" disabled={!filled.length} onClick={() => print(filled)}><Printer className="mr-1.5 h-4 w-4" />Print all ({filled.length})</Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="secondary" className="h-11 rounded-xl" disabled={!filled.length} onClick={summaryPdf}><FileText className="mr-1.5 h-4 w-4" />Summary PDF</Button>
+            <Button type="button" variant="secondary" className="h-11 rounded-xl" disabled={!filled.length} onClick={summaryXlsx}><Download className="mr-1.5 h-4 w-4" />Summary Excel</Button>
           </div>
           <Button type="button" variant="ghost" className="h-9 w-full text-xs text-destructive" onClick={() => { if (window.confirm("Clear all manual slips?")) setRows([blank()]); }}>Clear all</Button>
         </div>
