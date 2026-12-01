@@ -86,6 +86,18 @@ export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileN
     }
     const blob = doc.output("blob");
     const file = new File([blob], fileName, { type: "application/pdf" });
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
+    if (!mobile) {
+      // Desktop: open the print dialog straight away (it also offers "Save as PDF") instead of the Windows share sheet.
+      const url = URL.createObjectURL(blob);
+      const iframe = document.createElement("iframe");
+      iframe.style.cssText = "position:fixed;right:-10000px;width:1px;height:1px";
+      iframe.src = url;
+      iframe.onload = () => { try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch { window.open(url, "_blank"); } };
+      document.body.appendChild(iframe);
+      setTimeout(() => { iframe.remove(); URL.revokeObjectURL(url); }, 120_000);
+      return;
+    }
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [file] })) {
       try { await nav.share({ files: [file], title: "Pay slips" }); return; }
