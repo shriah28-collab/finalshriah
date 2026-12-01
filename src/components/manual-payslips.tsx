@@ -7,20 +7,19 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { monthLabel, printPayslips, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
-type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; prev: string; advance: string; due: string };
+type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; ot: string; bonus: string; thisDue: string; prev: string; advance: string };
 const KEY = "manual-payslips-v1";
-const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", prev: "", advance: "", due: "" });
+const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", ot: "", bonus: "", thisDue: "", prev: "", advance: "" });
 const n = (v: string) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 
 function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
-  const salary = n(r.salary), adv = n(r.advance);
+  const salary = n(r.salary), ot = n(r.ot), bonus = n(r.bonus), cut = n(r.advance);
   return {
     id: r.id, employee_name: r.name.trim() || "-", iqama: r.iqama.trim() || null, shop_id: r.shopId || null,
     shop_name: shops.find((s) => s.id === r.shopId)?.name ?? null, month,
-    basic: salary, absent_days: 0, absence_deduction: 0, overtime_hours: 0, overtime_amount: 0, bonus: 0,
-    advance_deduction: adv, penalty: 0, net: Math.round((salary - adv) * 100) / 100, status: "pending", pay_method: "cash",
-    advance_prev_due: r.prev.trim() === "" ? null : n(r.prev),
-    advance_due_after: r.due.trim() !== "" ? n(r.due) : r.prev.trim() !== "" ? Math.max(0, Math.round((n(r.prev) - adv) * 100) / 100) : null,
+    basic: salary, absent_days: 0, absence_deduction: 0, overtime_hours: 0, overtime_amount: ot, bonus,
+    advance_deduction: cut, penalty: 0, net: Math.round((salary + ot + bonus - cut) * 100) / 100, status: "pending", pay_method: "cash",
+    layout: "manual", this_due: n(r.thisDue), old_due: n(r.prev),
   };
 }
 
@@ -50,7 +49,8 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
         <DialogHeader><DialogTitle>Manual pay slips<span className="block text-xs font-normal text-muted-foreground">{monthLabel(month)} · type everything yourself · saved on this device</span></DialogTitle></DialogHeader>
         <div className="space-y-3">
           {rows.map((r, i) => {
-            const net = n(r.salary) - n(r.advance);
+            const net = n(r.salary) + n(r.ot) + n(r.bonus) - n(r.advance);
+            const totalDue = n(r.thisDue) + n(r.prev);
             return (
               <div key={r.id} className="space-y-3 rounded-2xl border p-3">
                 <div className="flex items-center justify-between">
@@ -71,11 +71,13 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                       <option value="">— none —</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select></div>
                   <div className="space-y-1"><Label className="text-xs">Iqama no.</Label><Input className="h-11 rounded-xl" inputMode="numeric" value={r.iqama} onChange={(e) => set(r.id, { iqama: e.target.value })} /></div>
-                  <div className="space-y-1"><Label className="text-xs">Salary</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.salary} onChange={(e) => set(r.id, { salary: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Previous due (আগের বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.prev} onChange={(e) => set(r.id, { prev: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Advance deducted (কাটা)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Still due (আর বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.due} onChange={(e) => set(r.id, { due: e.target.value })} placeholder={r.prev.trim() !== "" ? String(Math.max(0, Math.round((n(r.prev) - n(r.advance)) * 100) / 100)) : "auto"} /></div>
-                  <div className="flex items-end"><div className="w-full rounded-xl bg-primary/10 px-3 py-2.5 text-sm">In envelope: <b>SAR {Math.round(net * 100) / 100}</b></div></div>
+                  <div className="space-y-1"><Label className="text-xs">Salary (Basic)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.salary} onChange={(e) => set(r.id, { salary: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Overtime</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.ot} onChange={(e) => set(r.id, { ot: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Bonus</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.bonus} onChange={(e) => set(r.id, { bonus: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">This month due (এই মাসের বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.thisDue} onChange={(e) => set(r.id, { thisDue: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Old due (আগের বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.prev} onChange={(e) => set(r.id, { prev: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Deduction from total due (কাটা)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
+                  <div className="col-span-2 grid grid-cols-2 gap-3"><div className="rounded-xl border px-3 py-2.5 text-sm">Total due: <b>{totalDue}</b> · still due: <b>{Math.max(0, Math.round((totalDue - n(r.advance)) * 100) / 100)}</b></div><div className="rounded-xl bg-primary/10 px-3 py-2.5 text-sm">Cash in envelope: <b>SAR {Math.round(net * 100) / 100}</b></div></div>
                 </div>}
               </div>
             );

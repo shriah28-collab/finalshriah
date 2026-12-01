@@ -4,6 +4,7 @@ export type PayslipRow = {
   basic: number; absent_days: number; absence_deduction: number; overtime_hours: number; overtime_amount: number;
   bonus: number; advance_deduction: number; penalty: number; net: number; status: string; pay_method: string | null;
   advance_due_after?: number | null; advance_prev_due?: number | null; employee_id?: string;
+  layout?: "manual"; this_due?: number; old_due?: number;
 };
 export type ShopLite = { id: string; name: string };
 
@@ -20,7 +21,35 @@ export function payDateLabel(iso: string) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function manualSlipHtml(p: PayslipRow, shops: ShopLite[]) {
+  const box = (s: ShopLite) => {
+    const on = s.id === p.shop_id || (!p.shop_id && s.name === p.shop_name);
+    return `<div class="shop"><span class="cb">${on ? "&#10003;" : ""}</span>${esc(s.name)}</div>`;
+  };
+  const row = (l: string, v: number, extra = "") => `<div class="r"><span>${l}${extra}</span><span>${f(v)}</span></div>`;
+  const earn = p.basic + p.overtime_amount + p.bonus;
+  const thisDue = p.this_due ?? 0, oldDue = p.old_due ?? 0, total = thisDue + oldDue;
+  const cut = p.advance_deduction;
+  const still = Math.max(0, Math.round((total - cut) * 100) / 100);
+  const cols = shops.length > 6 ? 4 : 3;
+  return `<section class="page">
+  <div class="top"><div><div class="co">ShRiAh Group</div></div>
+    <div class="c"><div class="k">Pay slip</div><div class="m">${esc(monthLabel(p.month))}</div></div>
+    <div class="rt"><div class="k">Pay date</div><div class="d">${esc(payDateLabel(p.month))}</div></div></div>
+  <div class="shops" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${shops.map(box).join("")}</div>
+  <div class="who"><div><span class="k">Employee </span><b>${esc(p.employee_name)}</b></div><div><span class="k">Iqama no. </span>${esc(p.iqama || "-")}</div></div>
+  <div class="cols3">
+    <div class="card fill"><div class="h">Earnings</div>${row("Basic salary", p.basic)}${row("Overtime", p.overtime_amount)}${row("Bonus", p.bonus)}<div class="t"><span>Total</span><span>${f(earn)}</span></div></div>
+    <div class="card fill"><div class="h">Deduction</div>${row("This month due", thisDue)}${row("Old due", oldDue)}<div class="r" style="font-weight:700"><span>Total due</span><span>${f(total)}</span></div>${row("Deduction from total due", cut).replace("<span>" + f(cut) + "</span>", "<span>&minus; " + f(cut) + "</span>")}<div class="t"><span>Advance still due</span><span>${f(still)}</span></div></div>
+    <div class="net"><div class="k">Cash in envelope</div><div class="v">SAR ${f0(p.net)}</div><div class="k">${f0(earn)} &minus; ${f0(cut)}</div></div>
+  </div>
+  <div class="rem">Remarks:</div>
+  <div class="sig"><div><i></i>Employee signature</div><div><i></i>Manager signature</div></div>
+</section>`;
+}
+
 function slipHtml(p: PayslipRow, shops: ShopLite[]) {
+  if (p.layout === "manual") return manualSlipHtml(p, shops);
   const box = (s: ShopLite) => {
     const on = s.id === p.shop_id || (!p.shop_id && s.name === p.shop_name);
     return `<div class="shop"><span class="cb">${on ? "&#10003;" : ""}</span>${esc(s.name)}</div>`;
@@ -85,6 +114,9 @@ const SLIP_CSS = `
   .net{flex:1;min-height:0;border:.5mm solid #111;border-radius:1.2mm;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.8mm;text-align:center;padding:1.5mm}
   .net .v{font-size:17pt;font-weight:700}
   .acct{flex-shrink:0}
+  .cols3{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:3mm;flex:1;min-height:0}
+  .card.fill{flex:1;min-height:0}.card.fill .r{flex:1;align-items:center}.card.fill .t{flex:none}
+  .cols3 .net .v{font-size:19pt}
   .sig{display:grid;grid-template-columns:1fr 1fr;gap:20mm;font-size:6.5pt;color:#555;padding-top:5mm}
   .sig i{display:block;height:0;border-top:.25mm solid #111;margin-bottom:.8mm}
   `;
