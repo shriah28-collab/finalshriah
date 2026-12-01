@@ -134,7 +134,7 @@ export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileN
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [115, 225] });
     const pages = Array.from(host.querySelectorAll<HTMLElement>(".page"));
     for (let i = 0; i < pages.length; i++) {
-      const canvas = await html2canvas(pages[i], { scale: 3, backgroundColor: "#ffffff" });
+      const canvas = await html2canvas(pages[i], { scale: 3, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } });
       if (i > 0) doc.addPage([115, 225], "landscape");
       doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 225, 115);
     }
