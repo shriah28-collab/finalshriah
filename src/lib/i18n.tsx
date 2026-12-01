@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { startDomTranslation } from "@/lib/dom-translate";
 import { useGlobalPreferences } from '@/components/global-preferences-provider';
 
 export type Lang = "en" | "bn" | "ar";
@@ -457,6 +458,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       try { localStorage.setItem(STORAGE_KEY, lang); } catch {}
     }
   }, [lang, hydrated]);
+
+  useEffect(() => { if (!hydrated) return; return startDomTranslation(lang); }, [lang, hydrated]);
 
   const value = useMemo<Ctx>(() => {
     const meta = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0];
