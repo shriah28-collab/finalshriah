@@ -95,8 +95,8 @@ const SLIP_CSS = `
   .k{font-size:6.5pt;letter-spacing:.1em;text-transform:uppercase;color:#555}
   .c{text-align:center}.m{font-size:12pt;font-weight:700}.rt{text-align:right}.d{font-size:10pt;font-weight:600}
   .shops{display:grid;gap:1.6mm 2mm}
-  .shop{display:flex;align-items:center;gap:1.6mm;border:.25mm solid #888;border-radius:1.2mm;padding:1mm 1.8mm;font-size:8pt}
-  .cb{width:3.4mm;height:3.4mm;border:.35mm solid #111;border-radius:.7mm;display:inline-flex;align-items:center;justify-content:center;font-size:9pt;font-weight:700;line-height:1;flex-shrink:0}
+  .shop{display:block;border:.25mm solid #888;border-radius:1.2mm;padding:0 1.8mm;font-size:8pt;line-height:5.4mm;height:5.8mm;white-space:nowrap;overflow:hidden}
+  .cb{display:inline-block;width:3.4mm;height:3.4mm;border:.35mm solid #111;border-radius:.7mm;text-align:center;font-size:7.5pt;font-weight:700;line-height:3.2mm;vertical-align:middle;margin:-.6mm 1.6mm 0 0}
   .who{display:grid;grid-template-columns:1fr 1fr;border:.25mm solid #888;border-radius:1.2mm;font-size:9.5pt}
   .who>div{padding:1.2mm 2.4mm}.who>div:first-child{border-right:.25mm solid #888}
   .cols{display:grid;grid-template-columns:1.7fr 1fr;gap:3mm;flex:1;min-height:0}
@@ -105,7 +105,7 @@ const SLIP_CSS = `
   .big{flex:1;min-height:0}
   .two{display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0}
   .two>div{display:flex;flex-direction:column}.two>div:first-child{border-right:.25mm solid #888}
-  .two>div .r{flex:1;align-items:center}
+  .two>div .r{flex:1 1 0;min-height:0;padding-top:0;padding-bottom:0;align-items:center}
   .tt{display:grid;grid-template-columns:1fr 1fr;border-top:.25mm solid #888}.tt .t{border-top:0}.tt .t:first-child{border-right:.25mm solid #888}
   .h{background:#eee;padding:1mm 2.4mm;font-size:6.5pt;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border-bottom:.25mm solid #888}
   .r{display:flex;justify-content:space-between;padding:1.3mm 2.4mm;border-bottom:.2mm solid #bbb}
@@ -115,9 +115,9 @@ const SLIP_CSS = `
   .net .v{font-size:17pt;font-weight:700}
   .acct{flex-shrink:0}
   .cols3{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:3mm;flex:1;min-height:0}
-  .card.fill{flex:1;min-height:0}.card.fill .r{flex:1;align-items:center}.card.fill .t{flex:none}
+  .card.fill{flex:1;min-height:0}.card.fill .r{flex:1 1 0;min-height:0;padding-top:0;padding-bottom:0;align-items:center}.card.fill .t{flex:none;padding-top:1mm;padding-bottom:1mm}.card.fill .h{flex:none}
   .cols3 .net .v{font-size:19pt}
-  .sig{display:grid;grid-template-columns:1fr 1fr;gap:20mm;font-size:6.5pt;color:#555;padding-top:5mm}
+  .sig{display:grid;grid-template-columns:1fr 1fr;gap:20mm;font-size:6.5pt;color:#555;padding-top:3mm}
   .sig i{display:block;height:0;border-top:.25mm solid #111;margin-bottom:.8mm}
   `;
 
