@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ManualPayslips } from "@/components/manual-payslips";
 import { SARAmount } from "@/components/sar-amount";
 import { cn } from "@/lib/utils";
 import { monthLabel, payDateLabel, printPayslips, type PayslipRow } from "@/lib/payslip-print";
@@ -33,6 +34,7 @@ function PayrollPage() {
   const confirm = useConfirm();
   const [month, setMonth] = useState(defaultMonth());
   const [editing, setEditing] = useState<PayslipRow | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const { data: slips = [], isLoading } = useQuery({
     queryKey: ["payslips", month], enabled: access.isAdmin,
@@ -122,6 +124,9 @@ function PayrollPage() {
         <div><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total to pay</p><p className="text-xs text-muted-foreground">{slips.length} employees · {pending.length} pending</p></div>
         <SARAmount value={total} size="xl" whole />
       </div>
+
+      <Button variant="outline" className="h-11 rounded-xl" onClick={() => setManualOpen(true)}><Printer className="mr-1.5 h-4 w-4" />Manual pay slips (type yourself)</Button>
+      <ManualPayslips open={manualOpen} onClose={() => setManualOpen(false)} shops={shops as any} month={month} />
 
       {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : slips.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center">

@@ -1,0 +1,82 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Plus, Printer, Copy, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { monthLabel, printPayslips, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
+
+type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; advance: string; due: string };
+const KEY = "manual-payslips-v1";
+const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", advance: "", due: "" });
+const n = (v: string) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+
+function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
+  const salary = n(r.salary), adv = n(r.advance);
+  return {
+    id: r.id, employee_name: r.name.trim() || "-", iqama: r.iqama.trim() || null, shop_id: r.shopId || null,
+    shop_name: shops.find((s) => s.id === r.shopId)?.name ?? null, month,
+    basic: salary, absent_days: 0, absence_deduction: 0, overtime_hours: 0, overtime_amount: 0, bonus: 0,
+    advance_deduction: adv, penalty: 0, net: Math.round((salary - adv) * 100) / 100, status: "pending", pay_method: "cash",
+    advance_due_after: r.due.trim() === "" ? null : n(r.due),
+  };
+}
+
+/** Pay slips typed by hand (nothing is read from Employee Wallet). Kept on this device so many can be printed together. */
+export function ManualPayslips({ open, onClose, shops, month }: { open: boolean; onClose: () => void; shops: ShopLite[]; month: string }) {
+  const [rows, setRows] = useState<Row[]>(() => {
+    try { const s = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(s) && s.length ? s : [blank()]; } catch { return [blank()]; }
+  });
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch { /* ignore */ } }, [rows]);
+  const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const print = (list: Row[]) => {
+    if (!list.length) return;
+    const t = toast.loading("Making PDF…");
+    printPayslips(list.map((r) => toSlip(r, month, shops)), shops, `manual-payslips-${month.slice(0, 7)}.pdf`)
+      .catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t));
+  };
+  const filled = rows.filter((r) => r.name.trim() || n(r.salary));
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Manual pay slips<span className="block text-xs font-normal text-muted-foreground">{monthLabel(month)} · type everything yourself · saved on this device</span></DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          {rows.map((r, i) => {
+            const net = n(r.salary) - n(r.advance);
+            return (
+              <div key={r.id} className="space-y-3 rounded-2xl border p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground">Slip {i + 1}</span>
+                  <div className="flex gap-1">
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Duplicate" onClick={() => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; })}><Copy className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Remove" onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()]))}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2 space-y-1"><Label className="text-xs">Employee name</Label><Input className="h-11 rounded-xl" value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} /></div>
+                  <div className="space-y-1"><Label className="text-xs">Shop</Label>
+                    <select className="h-11 w-full rounded-xl border bg-background px-3 text-sm" value={r.shopId} onChange={(e) => set(r.id, { shopId: e.target.value })}>
+                      <option value="">— none —</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select></div>
+                  <div className="space-y-1"><Label className="text-xs">Iqama no.</Label><Input className="h-11 rounded-xl" inputMode="numeric" value={r.iqama} onChange={(e) => set(r.id, { iqama: e.target.value })} /></div>
+                  <div className="space-y-1"><Label className="text-xs">Salary</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.salary} onChange={(e) => set(r.id, { salary: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Advance deducted</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Still due (after deduction)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.due} onChange={(e) => set(r.id, { due: e.target.value })} placeholder="leave empty to hide" /></div>
+                  <div className="flex items-end"><div className="w-full rounded-xl bg-primary/10 px-3 py-2.5 text-sm">In envelope: <b>SAR {Math.round(net * 100) / 100}</b></div></div>
+                </div>
+              </div>
+            );
+          })}
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => setRows((p) => [...p, blank()])}><Plus className="mr-1.5 h-4 w-4" />Add slip</Button>
+            <Button type="button" className="h-11 rounded-xl" disabled={!filled.length} onClick={() => print(filled)}><Printer className="mr-1.5 h-4 w-4" />Print all ({filled.length})</Button>
+          </div>
+          <Button type="button" variant="ghost" className="h-9 w-full text-xs text-destructive" onClick={() => { if (window.confirm("Clear all manual slips?")) setRows([blank()]); }}>Clear all</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
