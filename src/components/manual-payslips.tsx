@@ -27,7 +27,11 @@ function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
 /** Pay slips typed by hand (nothing is read from Employee Wallet). Kept on this device so many can be printed together. */
 export function ManualPayslips({ open, onClose, shops, month }: { open: boolean; onClose: () => void; shops: ShopLite[]; month: string }) {
   const [rows, setRows] = useState<Row[]>(() => {
-    try { const s = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(s) && s.length ? s : [blank()]; } catch { return [blank()]; }
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || "[]");
+      // Older saved slips (before "previous due" existed) lack some fields — fill them so nothing is undefined.
+      return Array.isArray(s) && s.length ? s.map((r: Partial<Row>) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() })) : [blank()];
+    } catch { return [blank()]; }
   });
   const [openId, setOpenId] = useState<string | null>(() => rows[rows.length - 1]?.id ?? null);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch { /* ignore */ } }, [rows]);
