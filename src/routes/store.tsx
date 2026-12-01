@@ -273,10 +273,11 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
   const settings = useQuery({
     queryKey: ["store-settings"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("app_settings").select("store_whatsapp,currency").eq("id", 1).maybeSingle();
+      // Customers cannot read app_settings directly (it holds company balances) — use the safe public function.
+      const { data, error } = await (supabase as any).rpc("get_store_public_settings");
       if (error) return null;
-      return data as { store_whatsapp: string | null; currency: string | null } | null;
+      const row = Array.isArray(data) ? data[0] : data;
+      return (row ?? null) as { store_whatsapp: string | null; currency: string | null } | null;
     },
     staleTime: 10 * 60_000,
   });
