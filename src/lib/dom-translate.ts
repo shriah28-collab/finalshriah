@@ -4,6 +4,7 @@ import type { Lang } from "@/lib/i18n";
 
 type Table = Map<string, string>;
 const tables: Partial<Record<Lang, Table>> = {};
+const phraseRx: Partial<Record<Lang, RegExp>> = {};
 let loading: Promise<void> | null = null;
 
 async function load() {
@@ -17,7 +18,12 @@ async function load() {
       if (a) ar.set(k, a.trim());
       if (b) bn.set(k, b.trim());
     }
-    tables.ar = ar; tables.bn = bn;
+    tables.ar = ar; tables.bn = bn; langOf.set(ar, "ar"); langOf.set(bn, "bn");
+    for (const [l, t] of [["ar", ar], ["bn", bn]] as const) {
+      const keys = [...t.keys()].filter(k => k.length >= 4 && /^[a-z]/.test(k)).sort((a, b) => b.length - a.length)
+        .map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      phraseRx[l] = new RegExp("(?<![A-Za-z])(" + keys.join("|") + ")(?![A-Za-z])", "gi");
+    }
   });
   await loading;
 }
@@ -27,7 +33,19 @@ const origText = new WeakMap<Text, string>();
 const origAttr = new WeakMap<Element, Record<string, string>>();
 const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE"]);
 
+const langOf = new WeakMap<Table, Lang>();
 function lookup(table: Table, raw: string): string | null {
+  const full = lookupExact(table, raw);
+  if (full) return full;
+  const t = raw.trim();
+  const rx = phraseRx[langOf.get(table) as Lang];
+  if (!rx || !t || t.length > 160 || !/[A-Za-z]{3}/.test(t)) return null;
+  rx.lastIndex = 0;
+  let changed = false;
+  const out = t.replace(rx, m => { const h = table.get(m.toLowerCase()); if (h) { changed = true; return h; } return m; });
+  return changed ? out : null;
+}
+function lookupExact(table: Table, raw: string): string | null {
   const t = raw.trim();
   if (!t || t.length > 120) return null;
   const hit = table.get(t.toLowerCase().replace(/\s+/g, " "));
