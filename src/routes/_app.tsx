@@ -110,7 +110,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "",
     items: [
-      { to: "/settings",           label: "Settings",                icon: Settings,      pageKey: "settings" },
+      { to: "/settings",           label: "Settings",                icon: Settings },
     ],
   },
 ];
@@ -247,7 +247,8 @@ function AppLayout() {
   if (access.loading) return <AppSplash />;
 
   const currentKey = pageKeyFromPath(pathname);
-  const routeAllowed = !currentKey || access.hasPage(currentKey);
+  // Every signed-in user gets Settings (personal language / appearance / offline); admin-only sections are filtered inside the page.
+  const routeAllowed = !currentKey || currentKey === "settings" || access.hasPage(currentKey);
   const canAi = access.hasPage("ai-insights");
 
   if (!routeAllowed && access.rbaActive) {

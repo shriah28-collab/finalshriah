@@ -434,7 +434,7 @@ function interpolate(s: string, vars?: Record<string, string | number>) {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const { general } = useGlobalPreferences();
+  const { general, user: own } = useGlobalPreferences();
   const [lang, setLangState] = useState<Lang>("en");
   const [hydrated, setHydrated] = useState(false);
 
@@ -446,7 +446,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
-  useEffect(() => { setLangState(general.language); }, [general.language]);
+  useEffect(() => { setLangState(own.language ?? general.language); }, [own.language, general.language]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;

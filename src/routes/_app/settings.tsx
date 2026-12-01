@@ -40,6 +40,7 @@ export const Route = createFileRoute('/_app/settings')({
   ] }), component: SettingsPage,
 });
 type SettingKey = 'general' | 'appearance' | 'notifications' | 'backup' | 'recycle' | 'delete' | 'audit' | 'offline' | 'google-sheets' | 'find-image';
+const PERSONAL_KEYS: readonly string[] = ['appearance', 'notifications', 'offline'];
 const SETTINGS_GROUPS = [
   { label: 'Application', items: [{ key: 'general', label: 'General Settings', icon: Settings2 }, { key: 'appearance', label: 'Appearance & Display', icon: Palette }] },
   { label: 'Notifications', items: [{ key: 'notifications', label: 'Notification Center', icon: Bell }] },
@@ -69,8 +70,12 @@ const SETTING_TONE: Record<string, string> = {'general': 'violet', 'appearance':
 
 function SettingsPage() {
   const search = Route.useSearch();
-  const validKeys = SETTINGS_GROUPS.flatMap(g => g.items.map(i => i.key as string));
-  const initial = (search?.section && validKeys.includes(search.section) ? search.section : 'general') as SettingKey;
+  const access = useUserAccess();
+  // Users who already had the Settings page keep every section; everyone else only gets their personal ones.
+  const fullAccess = access.isAdmin || access.hasPage('settings');
+  const groups = SETTINGS_GROUPS.map(g => ({ ...g, items: g.items.filter(i => fullAccess || PERSONAL_KEYS.includes(i.key)) })).filter(g => g.items.length);
+  const validKeys = groups.flatMap(g => g.items.map(i => i.key as string));
+  const initial = (search?.section && validKeys.includes(search.section) ? search.section : fullAccess ? 'general' : 'appearance') as SettingKey;
   const [active, setActive] = useState<SettingKey>(initial);
   const [query, setQuery] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -81,8 +86,8 @@ function SettingsPage() {
   const { isAdmin: isAdminUser } = useUserAccess();
   const nav = useNavigate();
   useBlocker({ disabled: !dirty, enableBeforeUnload: dirty, shouldBlockFn: async ({ current, next }) => current.pathname === next.pathname ? false : !await confirm({ title: 'Discard unsaved changes?', description: 'Leaving Settings discards your unsaved preferences.', confirmText: 'Discard changes', tone: 'warning', icon: 'warning' }) });
-  const filtered = SETTINGS_GROUPS.map(group => ({ ...group, items: group.items.filter(item => `${group.label} ${item.label}`.toLowerCase().includes(query.toLowerCase())) })).filter(group => group.items.length);
-  const item = SETTINGS_GROUPS.flatMap(group => [...group.items]).find(item => item.key === active);
+  const filtered = groups.map(group => ({ ...group, items: group.items.filter(item => `${group.label} ${item.label}`.toLowerCase().includes(query.toLowerCase())) })).filter(group => group.items.length);
+  const item = groups.flatMap(group => [...group.items]).find(item => item.key === active);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -108,8 +113,8 @@ function SettingsPage() {
     <div className="rounded-xl border border-border bg-card p-3">
       <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workspace & account</p>
       <div className="grid gap-1">
-        <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/shop-management">Shop Management</Link></Button>
-        <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/rules-by-ahsan">Rules & Permission</Link></Button>
+        {fullAccess && <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/shop-management">Shop Management</Link></Button>}
+        {fullAccess && <Button asChild variant="ghost" size="sm" className="justify-start"><Link to="/rules-by-ahsan">Rules & Permission</Link></Button>}
         <Button variant="ghost" size="sm" className="justify-start text-muted-foreground" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
       </div>
     </div>
@@ -161,8 +166,8 @@ function SettingsPage() {
       <section>
         <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted-foreground">Workspace & account</h2>
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          <Link to="/shop-management" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Shop Management</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
-          <Link to="/rules-by-ahsan" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Rules & Permission</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>
+          {fullAccess && <Link to="/shop-management" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Shop Management</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>}
+          {fullAccess && <Link to="/rules-by-ahsan" className="flex items-center gap-3 border-b border-border/60 px-4 py-4 active:bg-muted/60"><span className="flex-1 text-base font-semibold">Rules & Permission</span><ChevronRight className="h-4 w-4 text-muted-foreground/60" /></Link>}
           <button type="button" onClick={signOut} className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-muted/60"><span className="flex-1 text-base font-semibold text-muted-foreground">Sign out</span></button>
         </div>
       </section>

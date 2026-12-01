@@ -30,6 +30,7 @@ export const userPreferenceSchema = z.object({
   appearance: appearanceSchema.default(() => appearanceSchema.parse({})),
   notifications: notificationSchema.default(() => notificationSchema.parse({})),
   offline: z.boolean().default(false),
+  language: z.enum(['en', 'bn', 'ar']).nullable().default(null),
 });
 export type GeneralPreferences = z.infer<typeof generalSchema>;
 export type AppearancePreferences = z.infer<typeof appearanceSchema>;
