@@ -52,8 +52,19 @@ function PayrollPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["payslips"] });
   const rpc = async (fn: string, args: any) => { const { data, error } = await (supabase as any).rpc(fn, args); if (error) throw new Error(error.message); return data; };
 
-  const gen = useMutation({ mutationFn: () => rpc("payroll_generate", { _month: month }),
-    onSuccess: (n: number) => { toast.success(n ? `${n} payslips created` : "Nothing new to create"); refresh(); }, onError: (e: any) => toast.error(e.message) });
+  const gen = useMutation({ mutationFn: async () => {
+      const n = await rpc("payroll_generate", { _month: month });
+      if (n) return { n, noSalary: 0 };
+      const { data } = await (supabase as any).from("employees").select("name,monthly_salary,status").eq("is_deleted", false);
+      const noSalary = (data ?? []).filter((e: any) => (e.status ?? "active") === "active" && !(Number(e.monthly_salary) > 0)).map((e: any) => e.name);
+      return { n: 0, noSalary };
+    },
+    onSuccess: (r: any) => {
+      if (r.n) toast.success(`${r.n} payslips created`);
+      else if (r.noSalary?.length) toast.error(`Monthly salary is 0 for: ${r.noSalary.join(", ")}. Set it in Employees → Edit Employee, then try again.`, { duration: 9000 });
+      else toast.success("Nothing new to create");
+      refresh();
+    }, onError: (e: any) => toast.error(e.message) });
   const pay = useMutation({ mutationFn: (ids: string[]) => rpc("payroll_mark_paid", { _ids: ids, _method: "cash" }),
     onSuccess: (n: number) => { toast.success(`${n} marked paid`); refresh(); qc.invalidateQueries({ queryKey: ["employees"] }); }, onError: (e: any) => toast.error(e.message) });
   const undo = useMutation({ mutationFn: (id: string) => rpc("payroll_undo_paid", { _id: id }),
