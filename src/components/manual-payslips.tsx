@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download, Save, FolderOpen, MessageCircle } from "lucide-react";
+import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download, Save, FolderOpen, MessageCircle, CalendarPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,6 +64,16 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
     setRows(rs.length ? rs : [blank()]); setOpenId(null); setBatchId(b.id); toast.success("Opened");
   };
+  // Next month: keep name / shop / iqama / phone, clear the amounts, and turn last month's "still due" into this month's "old due".
+  const nextMonth = (b: { title: string; rows: Row[] }) => {
+    const rs = (b.rows || []).map((r) => ({ ...blank(), ...r })).filter((r) => r.name.trim()).map((r): Row => {
+      const still = Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
+      return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, prev: still ? String(still) : "" };
+    });
+    if (!rs.length) { toast.error("No employees in that list"); return; }
+    setRows(rs); setOpenId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
+    toast.success(`${rs.length} slips ready — fill the amounts, then Save list`);
+  };
   const remove = async (id: string) => {
     if (!window.confirm("Delete this saved list?")) return;
     const { error } = await (supabase as any).from("manual_payslip_batches").delete().eq("id", id);
@@ -113,6 +123,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                     <div className="truncate text-sm font-medium">{b.title || b.month}</div>
                     <div className="text-[11px] text-muted-foreground">{b.month} · {(b.rows || []).filter((r) => (r.name || "").trim()).length} slips</div>
                   </button>
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-primary" aria-label="Start next month from this list" title="Next month: same employees, still due becomes old due" onClick={() => nextMonth(b)}><CalendarPlus className="h-4 w-4" /></Button>
                   <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Delete saved list" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
