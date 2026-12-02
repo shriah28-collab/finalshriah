@@ -2,17 +2,17 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download, Save, FolderOpen } from "lucide-react";
+import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download, Save, FolderOpen, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
-import { monthLabel, payDateLabel, printPayslips, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
+import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
-type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; ot: string; bonus: string; thisDue: string; prev: string; advance: string };
+type Row = { id: string; name: string; shopId: string; iqama: string; salary: string; ot: string; bonus: string; thisDue: string; prev: string; advance: string; phone: string };
 const KEY = "manual-payslips-v1";
-const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", ot: "", bonus: "", thisDue: "", prev: "", advance: "" });
+const blank = (): Row => ({ id: crypto.randomUUID(), name: "", shopId: "", iqama: "", salary: "", ot: "", bonus: "", thisDue: "", prev: "", advance: "", phone: "" });
 const n = (v: string) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
 
 function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
@@ -78,6 +78,13 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     printPayslips(list.map((r) => toSlip(r, month, shops)), shops, `manual-payslips-${month.slice(0, 7)}.pdf`)
       .catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t));
   };
+  const sendWa = (r: Row) => {
+    if (!r.phone.replace(/\D/g, "")) { toast.error("Type this employee's WhatsApp number first"); setOpenId(r.id); return; }
+    const t = toast.loading("Making slip…");
+    whatsappPayslip(toSlip(r, month, shops), shops, r.phone, `payslip-${(r.name.trim() || "employee").replace(/\s+/g, "-")}-${month.slice(0, 7)}.pdf`)
+      .then((m) => { if (m === "chat") toast.success("PDF saved — attach it in the WhatsApp chat that opened"); })
+      .catch((e) => toast.error(e?.message || "WhatsApp failed")).finally(() => toast.dismiss(t));
+  };
   const summaryRows = (list: Row[]): SummaryRow[] => list.map((r) => ({
     name: r.name.trim(), shop: shops.find((x) => x.id === r.shopId)?.name ?? "", iqama: r.iqama.trim(), salary: n(r.salary), ot: n(r.ot), bonus: n(r.bonus),
     thisDue: n(r.thisDue), oldDue: n(r.prev), deducted: n(r.advance) }));
@@ -123,6 +130,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                   </button>
                   <div className="flex gap-1">
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-green-600" aria-label="Send on WhatsApp" onClick={() => sendWa(r)}><MessageCircle className="h-4 w-4" /></Button>
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Duplicate" onClick={() => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; setOpenId(c.id); return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; })}><Copy className="h-4 w-4" /></Button>
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Remove" onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()]))}><Trash2 className="h-4 w-4" /></Button>
                   </div>
@@ -134,6 +142,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                       <option value="">— none —</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select></div>
                   <div className="space-y-1"><Label className="text-xs">Iqama no.</Label><Input className="h-11 rounded-xl" inputMode="numeric" value={r.iqama} onChange={(e) => set(r.id, { iqama: e.target.value })} /></div>
+                  <div className="col-span-2 space-y-1"><Label className="text-xs">WhatsApp number (for sending the slip)</Label><Input className="h-11 rounded-xl" inputMode="tel" value={r.phone} onChange={(e) => set(r.id, { phone: e.target.value })} placeholder="05xxxxxxxx or 8801xxxxxxxxx" /></div>
                   <div className="space-y-1"><Label className="text-xs">Salary (Basic)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.salary} onChange={(e) => set(r.id, { salary: e.target.value })} placeholder="0" /></div>
                   <div className="space-y-1"><Label className="text-xs">Overtime</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.ot} onChange={(e) => set(r.id, { ot: e.target.value })} placeholder="0" /></div>
                   <div className="space-y-1"><Label className="text-xs">Bonus</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.bonus} onChange={(e) => set(r.id, { bonus: e.target.value })} placeholder="0" /></div>

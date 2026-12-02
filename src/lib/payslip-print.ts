@@ -121,9 +121,8 @@ const SLIP_CSS = `
   .sig i{display:block;height:0;border-top:.25mm solid #111;margin-bottom:.8mm}
   `;
 
-/** Builds a PDF (one 225 × 115 mm page per slip) and shares / saves it. Works inside the Android app (no browser popup). */
-export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileName = "payslips.pdf") {
-  if (!rows.length) return;
+/** Renders the slips (one 225 × 115 mm page each) into a PDF file. */
+export async function payslipsPdfBlob(rows: PayslipRow[], shops: ShopLite[]): Promise<Blob> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-10000px;top:0;width:225mm;background:#fff";
@@ -138,7 +137,15 @@ export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileN
       if (i > 0) doc.addPage([115, 225], "landscape");
       doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 225, 115);
     }
-    const blob = doc.output("blob");
+    return doc.output("blob");
+  } finally { host.remove(); }
+}
+
+/** Builds a PDF of the slips and shares / saves / prints it. Works inside the Android app (no browser popup). */
+export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileName = "payslips.pdf") {
+  if (!rows.length) return;
+  const blob = await payslipsPdfBlob(rows, shops);
+  {
     const file = new File([blob], fileName, { type: "application/pdf" });
     const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
     if (!mobile) {
@@ -160,5 +167,25 @@ export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileN
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 8000);
-  } finally { host.remove(); }
+  }
 }
+/** Sends one slip to an employee on WhatsApp: share sheet on phones, otherwise saves the PDF and opens the chat with a short message. */
+export async function whatsappPayslip(row: PayslipRow, shops: ShopLite[], phone: string, fileName: string): Promise<"shared" | "chat"> {
+  const blob = await payslipsPdfBlob([row], shops);
+  const file = new File([blob], fileName, { type: "application/pdf" });
+  const text = `Pay slip - ${row.employee_name} - ${monthLabel(row.month)}`;
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (mobile && nav.share && nav.canShare?.({ files: [file] })) {
+    try { await nav.share({ files: [file], text, title: "Pay slip" }); return "shared"; }
+    catch (e: any) { if (e?.name === "AbortError") return "shared"; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+  const digits = phone.replace(/\D/g, "");
+  const num = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "966" + digits.slice(1) : digits;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, "_blank");
+  return "chat";
+}
+
