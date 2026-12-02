@@ -169,10 +169,25 @@ export async function printPayslips(rows: PayslipRow[], shops: ShopLite[], fileN
     setTimeout(() => URL.revokeObjectURL(url), 8000);
   }
 }
-/** Sends one slip to an employee on WhatsApp: share sheet on phones, otherwise saves the PDF and opens the chat with a short message. */
-export async function whatsappPayslip(row: PayslipRow, shops: ShopLite[], phone: string, fileName: string): Promise<"shared" | "chat"> {
-  const blob = await payslipsPdfBlob([row], shops);
-  const file = new File([blob], fileName, { type: "application/pdf" });
+/** Renders one slip as a PNG picture (for WhatsApp). */
+export async function payslipImageBlob(row: PayslipRow, shops: ShopLite[]): Promise<Blob> {
+  const { default: html2canvas } = await import("html2canvas");
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;width:225mm;background:#fff";
+  host.className = "slipwrap";
+  host.innerHTML = `<style>${SLIP_CSS}</style>` + slipHtml(row, shops);
+  document.body.appendChild(host);
+  try {
+    const page = host.querySelector<HTMLElement>(".page")!;
+    const canvas = await html2canvas(page, { scale: 3, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } });
+    return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not make picture"))), "image/png"));
+  } finally { host.remove(); }
+}
+
+/** Sends one slip to an employee on WhatsApp as a picture: share sheet on phones; on a computer the picture is copied (paste with Ctrl+V) and the chat opens. */
+export async function whatsappPayslip(row: PayslipRow, shops: ShopLite[], phone: string, fileName: string): Promise<"shared" | "copied" | "saved"> {
+  const blob = await payslipImageBlob(row, shops);
+  const file = new File([blob], fileName, { type: "image/png" });
   const text = `Pay slip - ${row.employee_name} - ${monthLabel(row.month)}`;
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
@@ -180,12 +195,17 @@ export async function whatsappPayslip(row: PayslipRow, shops: ShopLite[], phone:
     try { await nav.share({ files: [file], text, title: "Pay slip" }); return "shared"; }
     catch (e: any) { if (e?.name === "AbortError") return "shared"; }
   }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 8000);
   const digits = phone.replace(/\D/g, "");
   const num = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "966" + digits.slice(1) : digits;
+  let result: "copied" | "saved" = "saved";
+  try {
+    await (navigator.clipboard as any).write([new (window as any).ClipboardItem({ "image/png": blob })]);
+    result = "copied";
+  } catch {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+  }
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, "_blank");
-  return "chat";
+  return result;
 }
-

@@ -81,8 +81,8 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const sendWa = (r: Row) => {
     if (!r.phone.replace(/\D/g, "")) { toast.error("Type this employee's WhatsApp number first"); setOpenId(r.id); return; }
     const t = toast.loading("Making slip…");
-    whatsappPayslip(toSlip(r, month, shops), shops, r.phone, `payslip-${(r.name.trim() || "employee").replace(/\s+/g, "-")}-${month.slice(0, 7)}.pdf`)
-      .then((m) => { if (m === "chat") toast.success("PDF saved — attach it in the WhatsApp chat that opened"); })
+    whatsappPayslip(toSlip(r, month, shops), shops, r.phone, `payslip-${(r.name.trim() || "employee").replace(/\s+/g, "-")}-${month.slice(0, 7)}.png`)
+      .then((m) => { if (m === "copied") toast.success("Picture copied — press Ctrl+V in the WhatsApp chat"); else if (m === "saved") toast.success("Picture saved — attach it in the WhatsApp chat"); })
       .catch((e) => toast.error(e?.message || "WhatsApp failed")).finally(() => toast.dismiss(t));
   };
   const summaryRows = (list: Row[]): SummaryRow[] => list.map((r) => ({
