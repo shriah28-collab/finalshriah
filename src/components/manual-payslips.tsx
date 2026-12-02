@@ -6,7 +6,6 @@ import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, Mess
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
 import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
@@ -103,7 +102,9 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [listsOpen, setListsOpen] = useState(false);
+  const [view, setView] = useState<"slips" | "saved">("slips");
+  const [pass, setPass] = useState("");
+  const unlocked = pass.trim().toLowerCase() === "open";
   const [menuOpen, setMenuOpen] = useState(false);
   const net = (r: Row) => Math.round((n(r.salary) + n(r.ot) + n(r.bonus) - n(r.advance)) * 100) / 100;
   const stillOf = (r: Row) => Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
@@ -185,9 +186,47 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
         </div>
       </header>
 
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+        <button type="button" className={`h-10 rounded-xl text-sm font-semibold ${view === "slips" ? "bg-background shadow" : "text-muted-foreground"}`} onClick={() => setView("slips")}>Slips ({filled.length})</button>
+        <button type="button" className={`flex h-10 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ${view === "saved" ? "bg-background shadow" : "text-muted-foreground"}`} onClick={() => setView("saved")}><FolderOpen className="h-4 w-4" />Saved lists{saved.length ? ` (${saved.length})` : ""}</button>
+      </div>
+
+      {view === "saved" ? (
+        <div className="space-y-3">
+          {!unlocked ? (
+            <div className="space-y-2 rounded-2xl border bg-card p-4">
+              <Label className="text-sm font-semibold">To open type <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">Open</span></Label>
+              <Input className="h-11 rounded-xl" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Open" autoComplete="off" autoCapitalize="none" />
+              <p className="text-xs text-muted-foreground">Saved lists are closed. Type the word above to see them.</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between"><p className="text-sm font-semibold">Saved lists</p>
+                <Button type="button" variant="outline" size="sm" className="h-9 rounded-full" onClick={() => { setPass(""); setView("slips"); }}><Check className="mr-1.5 h-4 w-4" />Close</Button></div>
+              <div className="space-y-2 rounded-2xl border bg-card p-3">
+                <Input className="h-11 rounded-xl" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={current ? "Rename current list (optional)" : "Name for the list you save (optional)"} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Button type="button" className="h-11 rounded-xl" disabled={saving} onClick={() => save(false)}><Save className="mr-1.5 h-4 w-4" />{current ? "Save changes" : "Save list"}</Button>
+                  <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={saving || !current} onClick={() => save(true)}>Save as new</Button>
+                </div>
+              </div>
+              {saved.map((b) => (
+                <div key={b.id} className={`space-y-2 rounded-2xl border bg-card p-3 ${b.id === batchId ? "border-primary bg-primary/5" : ""}`}>
+                  <div><p className="text-sm font-semibold">{b.title || b.month}</p><p className="text-[11px] text-muted-foreground">{(b.rows || []).filter((r) => (r.name || "").trim()).length} slips · {b.month}</p></div>
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" className="h-9 flex-1 rounded-full" onClick={() => { nextMonth(b); setView("slips"); setPass(""); }}><CalendarPlus className="mr-1 h-4 w-4" />Next month</Button>
+                    <Button type="button" size="sm" variant="outline" className="h-9 flex-1 rounded-full" onClick={() => { load(b); setView("slips"); setPass(""); }}>Open</Button>
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-full text-destructive" aria-label="Delete saved list" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+              ))}
+              {!saved.length && <p className="py-4 text-center text-sm text-muted-foreground">No saved lists yet</p>}
+              <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone), amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
+            </>
+          )}
+        </div>
+      ) : (<>
       <div className="flex gap-2 overflow-x-auto pb-1">
-        <Button type="button" size="sm" className="h-9 shrink-0 rounded-full" onClick={() => setListsOpen(true)}><FolderOpen className="mr-1.5 h-4 w-4" />Saved lists{saved.length ? ` (${saved.length})` : ""}</Button>
-        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 rounded-full" disabled={!saved.length} onClick={() => setListsOpen(true)}><CalendarPlus className="mr-1.5 h-4 w-4" />Next month</Button>
         <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 rounded-full" onClick={addSlip}><Plus className="mr-1.5 h-4 w-4" />Add</Button>
         <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 rounded-full" disabled={saving} onClick={() => save(false)}><Save className="mr-1.5 h-4 w-4" />{current ? "Save changes" : "Save"}</Button>
       </div>
@@ -233,28 +272,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
         </div>
       </div>
 
-      <Sheet open={listsOpen} onOpenChange={setListsOpen}>
-        <SheetContent side="bottom" className="mx-auto max-w-2xl">
-          <SheetHeader><SheetTitle>Saved lists</SheetTitle></SheetHeader>
-          <div className="mt-3 space-y-2">
-            <Input className="h-11 rounded-xl" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={current ? "Rename current list (optional)" : "Name for the list you save (optional)"} />
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" className="h-11 rounded-xl" disabled={saving} onClick={() => save(false)}><Save className="mr-1.5 h-4 w-4" />{current ? "Save changes" : "Save list"}</Button>
-              <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={saving || !current} onClick={() => save(true)}>Save as new</Button>
-            </div>
-            {saved.map((b) => (
-              <div key={b.id} className={`flex items-center gap-2 rounded-2xl border p-3 ${b.id === batchId ? "border-primary bg-primary/5" : ""}`}>
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title || b.month}</p><p className="text-[11px] text-muted-foreground">{(b.rows || []).filter((r) => (r.name || "").trim()).length} slips · {b.month}</p></div>
-                <Button type="button" size="sm" className="h-9 rounded-full" onClick={() => { nextMonth(b); setListsOpen(false); }}><CalendarPlus className="mr-1 h-4 w-4" />Next month</Button>
-                <Button type="button" size="sm" variant="outline" className="h-9 rounded-full" onClick={() => { load(b); setListsOpen(false); }}>Open</Button>
-                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-destructive" aria-label="Delete saved list" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4" /></Button>
-              </div>
-            ))}
-            {!saved.length && <p className="py-4 text-center text-sm text-muted-foreground">No saved lists yet</p>}
-            <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone), amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
-          </div>
-        </SheetContent>
-      </Sheet>
+      </>)}
     </div>
   );
 }
