@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, Printer, Copy, Trash2, ChevronDown, FileText, Download, Save, FolderOpen, MessageCircle, CalendarPlus } from "lucide-react";
+import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, MessageCircle, CalendarPlus, ArrowLeft, Search, Check, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
 import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
@@ -35,7 +35,6 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
       return Array.isArray(s) && s.length ? s.map((r: Partial<Row>) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() })) : [blank()];
     } catch { return [blank()]; }
   });
-  const [openId, setOpenId] = useState<string | null>(() => rows[rows.length - 1]?.id ?? null);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch { /* ignore */ } }, [rows]);
   const qc = useQueryClient();
   const [batchId, setBatchId] = useState<string | null>(() => { try { return localStorage.getItem(KEY + "-batch") || null; } catch { return null; } });
@@ -62,7 +61,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   };
   const load = (b: { id: string; rows: Row[] }) => {
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
-    setRows(rs.length ? rs : [blank()]); setOpenId(null); setBatchId(b.id); toast.success("Opened");
+    setRows(rs.length ? rs : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
   };
   // Next month: keep name / shop / iqama / phone, clear the amounts, and turn last month's "still due" into this month's "old due".
   const nextMonth = (b: { title: string; rows: Row[] }) => {
@@ -71,7 +70,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
       return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, prev: still ? String(still) : "" };
     });
     if (!rs.length) { toast.error("No employees in that list"); return; }
-    setRows(rs); setOpenId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
+    setRows(rs); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
     toast.success(`${rs.length} slips ready — fill the amounts, then Save list`);
   };
   const remove = async (id: string) => {
@@ -89,7 +88,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
       .catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t));
   };
   const sendWa = (r: Row) => {
-    if (!r.phone.replace(/\D/g, "")) { toast.error("Type this employee's WhatsApp number first"); setOpenId(r.id); return; }
+    if (!r.phone.replace(/\D/g, "")) { toast.error("Type this employee's WhatsApp number first"); setDetailId(r.id); return; }
     const t = toast.loading("Making slip…");
     whatsappPayslip(toSlip(r, month, shops), shops, r.phone, `payslip-${(r.name.trim() || "employee").replace(/\s+/g, "-")}-${month.slice(0, 7)}.png`)
       .then((m) => { if (m === "copied") toast.success("Picture copied — press Ctrl+V in the WhatsApp chat"); else if (m === "saved") toast.success("Picture saved — attach it in the WhatsApp chat"); })
@@ -102,80 +101,160 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const summaryXlsx = () => manualSummaryXlsx(summaryRows(filled), monthLabel(month), `pay-summary-${month.slice(0, 7)}.xlsx`).catch((e) => toast.error(e?.message || "Excel failed"));
   const filled = rows.filter((r) => r.name.trim() || n(r.salary));
 
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [listsOpen, setListsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const net = (r: Row) => Math.round((n(r.salary) + n(r.ot) + n(r.bonus) - n(r.advance)) * 100) / 100;
+  const stillOf = (r: Row) => Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
+  const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const totalCash = filled.reduce((a, r) => a + net(r), 0);
+  const totalStill = filled.reduce((a, r) => a + stillOf(r), 0);
+  const shopName = (r: Row) => shops.find((x) => x.id === r.shopId)?.name ?? "";
+  const initials = (nm: string) => nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+  const ql = q.trim().toLowerCase();
+  const shown = rows.filter((r) => !ql || r.name.toLowerCase().includes(ql) || shopName(r).toLowerCase().includes(ql) || r.iqama.includes(ql));
+  const detail = rows.find((r) => r.id === detailId) ?? null;
+  const addSlip = () => { const b = blank(); setRows((p) => [...p, b]); setDetailId(b.id); };
+  const dup = (r: Row) => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; });
+  const del = (r: Row) => { if (window.confirm(`Remove ${r.name.trim() || "this slip"}?`)) setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()])); setDetailId(null); };
+  const field = (label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => detail && (
+    <div className="space-y-1"><Label className="text-[11px] text-muted-foreground">{label}</Label>
+      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)} /></div>
+  );
+
+  // ── One employee ────────────────────────────────────────────────────────────
+  if (detail) {
+    const totalDue = n(detail.thisDue) + n(detail.prev);
+    return (
+      <div className="mx-auto flex min-h-[calc(100dvh-8rem)] max-w-2xl min-w-0 flex-col gap-3 pb-24 animate-fade-in">
+        <header className="flex items-center gap-3">
+          <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" aria-label="Back" onClick={() => setDetailId(null)}><ArrowLeft className="h-4 w-4" /></Button>
+          <div className="min-w-0"><h1 className="truncate text-lg font-bold">{detail.name.trim() || "New employee"}</h1>
+            <p className="truncate text-xs text-muted-foreground">{[shopName(detail), detail.iqama && `Iqama ${detail.iqama}`, detail.phone].filter(Boolean).join(" · ") || "Fill the fixed details once — they are saved"}</p></div>
+        </header>
+        <section className="space-y-3 rounded-2xl border bg-card p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fixed (saved for every month)</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2 sm:col-span-1">{field("Employee name", "name", { muted: true })}</div>
+            <div className="col-span-2 space-y-1 sm:col-span-1"><Label className="text-[11px] text-muted-foreground">Shop</Label>
+              <select className="h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm" value={detail.shopId} onChange={(e) => set(detail.id, { shopId: e.target.value })}>
+                <option value="">— none —</option>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select></div>
+            {field("Iqama no.", "iqama", { mode: "numeric", muted: true })}
+            {field("WhatsApp number", "phone", { mode: "tel", ph: "05xxxxxxxx", muted: true })}
+          </div>
+        </section>
+        <section className="space-y-3 rounded-2xl border bg-card p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">This month — type only these</p>
+          <div className="grid grid-cols-2 gap-3">
+            {field("Salary (Basic)", "salary", { mode: "decimal", ph: "0" })}
+            {field("Overtime", "ot", { mode: "decimal", ph: "0" })}
+            {field("Bonus", "bonus", { mode: "decimal", ph: "0" })}
+            {field("This month due (এই মাসের বাকি)", "thisDue", { mode: "decimal", ph: "0" })}
+            {field("Old due (আগের বাকি)", "prev", { mode: "decimal", ph: "0" })}
+            {field("Deduction from total due (কাটা)", "advance", { mode: "decimal", ph: "0" })}
+          </div>
+          <div className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2.5 text-sm"><span>Total due <b>{money(totalDue)}</b></span><span>Still due <b className={stillOf(detail) ? "text-destructive" : "text-emerald-600"}>{money(stillOf(detail))}</b></span></div>
+          <div className="flex items-center justify-between rounded-xl bg-primary px-3 py-3 text-sm text-primary-foreground"><span>Cash in envelope</span><b>SAR {money(net(detail))}</b></div>
+        </section>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur md:left-[var(--sidebar-width,0px)]">
+          <div className="mx-auto grid max-w-2xl grid-cols-3 gap-2">
+            <Button type="button" className="h-11 rounded-xl" onClick={() => print([detail])}><Printer className="mr-1.5 h-4 w-4" />Print</Button>
+            <Button type="button" variant="outline" className="h-11 rounded-xl border-emerald-300 text-emerald-700" onClick={() => sendWa(detail)}><MessageCircle className="mr-1.5 h-4 w-4" />WhatsApp</Button>
+            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => setDetailId(null)}><Check className="mr-1.5 h-4 w-4" />Done</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Main page ───────────────────────────────────────────────────────────────
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>Manual pay slips<span className="block text-xs font-normal text-muted-foreground">{monthLabel(month)} · type everything yourself · autosaved here · Save list to keep it for later months</span></DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-2 rounded-2xl border bg-muted/30 p-3">
-            <div className="text-xs text-muted-foreground">{current ? <>Editing saved list: <b>{current.title}</b></> : "Not saved yet"}</div>
-            <Input className="h-11 rounded-xl" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={current ? "Rename (optional)" : "List name (optional)"} />
+    <div className="mx-auto flex max-w-2xl min-w-0 flex-col gap-3 pb-28 animate-fade-in">
+      <header className="flex items-start gap-3">
+        <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" aria-label="Back to payroll" onClick={onClose}><ArrowLeft className="h-4 w-4" /></Button>
+        <div className="min-w-0 flex-1"><h1 className="text-lg font-bold">Manual pay slips</h1>
+          <p className="truncate text-xs text-muted-foreground">{monthLabel(month)} · {current ? <>list: <b>{current.title}</b> · saved ✓</> : "not saved yet"}</p></div>
+        <div className="relative">
+          <Button type="button" variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="More" onClick={() => setMenuOpen((v) => !v)}><MoreHorizontal className="h-4 w-4" /></Button>
+          {menuOpen && <div className="absolute right-0 z-20 mt-1 w-44 rounded-xl border bg-popover p-1 shadow-lg">
+            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setMenuOpen(false); setRows([blank()]); setBatchId(null); setTitle(""); }}>New empty list</button>
+            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-muted" onClick={() => { setMenuOpen(false); if (window.confirm("Clear all manual slips?")) { setRows([blank()]); setBatchId(null); } }}>Clear all</button>
+          </div>}
+        </div>
+      </header>
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        <Button type="button" size="sm" className="h-9 shrink-0 rounded-full" onClick={() => setListsOpen(true)}><FolderOpen className="mr-1.5 h-4 w-4" />Saved lists{saved.length ? ` (${saved.length})` : ""}</Button>
+        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 rounded-full" disabled={!saved.length} onClick={() => setListsOpen(true)}><CalendarPlus className="mr-1.5 h-4 w-4" />Next month</Button>
+        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 rounded-full" onClick={addSlip}><Plus className="mr-1.5 h-4 w-4" />Add</Button>
+        <Button type="button" size="sm" variant="outline" className="h-9 shrink-0 rounded-full" disabled={saving} onClick={() => save(false)}><Save className="mr-1.5 h-4 w-4" />{current ? "Save changes" : "Save"}</Button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-2xl border bg-card px-3 py-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Employees</p><p className="text-base font-bold">{filled.length}</p></div>
+        <div className="rounded-2xl border bg-card px-3 py-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Cash in envelopes</p><p className="truncate text-base font-bold">SAR {money(totalCash)}</p></div>
+        <div className="rounded-2xl border bg-card px-3 py-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Still due</p><p className="truncate text-base font-bold text-destructive">SAR {money(totalStill)}</p></div>
+      </div>
+
+      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input className="h-11 rounded-xl pl-9" placeholder="Search name, shop, iqama…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+
+      <div className="space-y-2">
+        {shown.map((r) => {
+          const has = n(r.salary) || n(r.ot) || n(r.bonus);
+          const still = stillOf(r);
+          return (
+            <div key={r.id} className="rounded-2xl border bg-card p-3">
+              <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setDetailId(r.id)}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">{initials(r.name)}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{r.name.trim() || "New employee"}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{[shopName(r), r.iqama].filter(Boolean).join(" · ") || "tap to fill details"}</span></span>
+                <span className="text-right">{has ? <><b className="block text-sm">{money(net(r))}</b><span className={`text-[10px] ${still ? "text-destructive" : "text-emerald-600"}`}>{still ? `due ${money(still)}` : "no due"}</span></> : <span className="text-[10px] text-amber-600">{n(r.prev) ? `old due ${money(n(r.prev))}` : "amounts empty"}</span>}</span>
+              </button>
+              <div className="mt-2 flex justify-end gap-1.5">
+                <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
+                <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg border-emerald-300 text-emerald-600" aria-label="Send on WhatsApp" onClick={() => sendWa(r)}><MessageCircle className="h-4 w-4" /></Button>
+                <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Duplicate" onClick={() => dup(r)}><Copy className="h-4 w-4" /></Button>
+                <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg text-destructive" aria-label="Remove" onClick={() => del(r)}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            </div>
+          );
+        })}
+        {!shown.length && <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">No match</p>}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur md:left-[var(--sidebar-width,0px)]">
+        <div className="mx-auto grid max-w-2xl grid-cols-[1.3fr_1fr_1fr] gap-2">
+          <Button type="button" className="h-11 rounded-xl" disabled={!filled.length} onClick={() => print(filled)}><Printer className="mr-1.5 h-4 w-4" />Print all ({filled.length})</Button>
+          <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={!filled.length} onClick={summaryPdf}><FileText className="mr-1.5 h-4 w-4" />PDF</Button>
+          <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={!filled.length} onClick={summaryXlsx}><Download className="mr-1.5 h-4 w-4" />Excel</Button>
+        </div>
+      </div>
+
+      <Sheet open={listsOpen} onOpenChange={setListsOpen}>
+        <SheetContent side="bottom" className="mx-auto max-w-2xl">
+          <SheetHeader><SheetTitle>Saved lists</SheetTitle></SheetHeader>
+          <div className="mt-3 space-y-2">
+            <Input className="h-11 rounded-xl" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={current ? "Rename current list (optional)" : "Name for the list you save (optional)"} />
             <div className="grid grid-cols-2 gap-2">
               <Button type="button" className="h-11 rounded-xl" disabled={saving} onClick={() => save(false)}><Save className="mr-1.5 h-4 w-4" />{current ? "Save changes" : "Save list"}</Button>
-              <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={saving} onClick={() => { if (current) save(true); else { setRows([blank()]); setBatchId(null); } }}>{current ? "Save as new" : "New list"}</Button>
+              <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={saving || !current} onClick={() => save(true)}>Save as new</Button>
             </div>
-            {current && <Button type="button" variant="ghost" className="h-9 w-full text-xs" onClick={() => { setRows([blank()]); setBatchId(null); setOpenId(null); }}>Start a new empty list</Button>}
-            {saved.length > 0 && <div className="space-y-1.5 pt-1">
-              <div className="flex items-center gap-1 text-xs font-semibold"><FolderOpen className="h-3.5 w-3.5" />Saved lists</div>
-              {saved.map((b) => (
-                <div key={b.id} className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 ${b.id === batchId ? "border-primary bg-primary/5" : ""}`}>
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => load(b)}>
-                    <div className="truncate text-sm font-medium">{b.title || b.month}</div>
-                    <div className="text-[11px] text-muted-foreground">{b.month} · {(b.rows || []).filter((r) => (r.name || "").trim()).length} slips</div>
-                  </button>
-                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-primary" aria-label="Start next month from this list" title="Next month: same employees, still due becomes old due" onClick={() => nextMonth(b)}><CalendarPlus className="h-4 w-4" /></Button>
-                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Delete saved list" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4" /></Button>
-                </div>
-              ))}
-            </div>}
-          </div>
-          {rows.map((r, i) => {
-            const net = n(r.salary) + n(r.ot) + n(r.bonus) - n(r.advance);
-            const totalDue = n(r.thisDue) + n(r.prev);
-            return (
-              <div key={r.id} className="space-y-3 rounded-2xl border p-3">
-                <div className="flex items-center justify-between">
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
-                    <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${openId === r.id ? "" : "-rotate-90"}`} />
-                    <span className="truncate text-sm font-semibold">Slip {i + 1}{r.name.trim() ? <span className="font-normal text-muted-foreground"> ({r.name.trim()})</span> : null}</span>
-                  </button>
-                  <div className="flex gap-1">
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-green-600" aria-label="Send on WhatsApp" onClick={() => sendWa(r)}><MessageCircle className="h-4 w-4" /></Button>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Duplicate" onClick={() => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; setOpenId(c.id); return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; })}><Copy className="h-4 w-4" /></Button>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Remove" onClick={() => setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()]))}><Trash2 className="h-4 w-4" /></Button>
-                  </div>
-                </div>
-                {openId === r.id && <div className="grid grid-cols-2 gap-3">
-                  <div className="col-span-2 space-y-1"><Label className="text-xs">Employee name</Label><Input className="h-11 rounded-xl" value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} /></div>
-                  <div className="space-y-1"><Label className="text-xs">Shop</Label>
-                    <select className="h-11 w-full rounded-xl border bg-background px-3 text-sm" value={r.shopId} onChange={(e) => set(r.id, { shopId: e.target.value })}>
-                      <option value="">— none —</option>{shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select></div>
-                  <div className="space-y-1"><Label className="text-xs">Iqama no.</Label><Input className="h-11 rounded-xl" inputMode="numeric" value={r.iqama} onChange={(e) => set(r.id, { iqama: e.target.value })} /></div>
-                  <div className="col-span-2 space-y-1"><Label className="text-xs">WhatsApp number (for sending the slip)</Label><Input className="h-11 rounded-xl" inputMode="tel" value={r.phone} onChange={(e) => set(r.id, { phone: e.target.value })} placeholder="05xxxxxxxx or 8801xxxxxxxxx" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Salary (Basic)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.salary} onChange={(e) => set(r.id, { salary: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Overtime</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.ot} onChange={(e) => set(r.id, { ot: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Bonus</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.bonus} onChange={(e) => set(r.id, { bonus: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">This month due (এই মাসের বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.thisDue} onChange={(e) => set(r.id, { thisDue: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Old due (আগের বাকি)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.prev} onChange={(e) => set(r.id, { prev: e.target.value })} placeholder="0" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Deduction from total due (কাটা)</Label><Input className="h-11 rounded-xl" inputMode="decimal" value={r.advance} onChange={(e) => set(r.id, { advance: e.target.value })} placeholder="0" /></div>
-                  <div className="col-span-2 grid grid-cols-2 gap-3"><div className="rounded-xl border px-3 py-2.5 text-sm">Total due: <b>{totalDue}</b> · still due: <b>{Math.max(0, Math.round((totalDue - n(r.advance)) * 100) / 100)}</b></div><div className="rounded-xl bg-primary/10 px-3 py-2.5 text-sm">Cash in envelope: <b>SAR {Math.round(net * 100) / 100}</b></div></div>
-                </div>}
+            {saved.map((b) => (
+              <div key={b.id} className={`flex items-center gap-2 rounded-2xl border p-3 ${b.id === batchId ? "border-primary bg-primary/5" : ""}`}>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{b.title || b.month}</p><p className="text-[11px] text-muted-foreground">{(b.rows || []).filter((r) => (r.name || "").trim()).length} slips · {b.month}</p></div>
+                <Button type="button" size="sm" className="h-9 rounded-full" onClick={() => { nextMonth(b); setListsOpen(false); }}><CalendarPlus className="mr-1 h-4 w-4" />Next month</Button>
+                <Button type="button" size="sm" variant="outline" className="h-9 rounded-full" onClick={() => { load(b); setListsOpen(false); }}>Open</Button>
+                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-destructive" aria-label="Delete saved list" onClick={() => remove(b.id)}><Trash2 className="h-4 w-4" /></Button>
               </div>
-            );
-          })}
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => { const b = blank(); setRows((p) => [...p, b]); setOpenId(b.id); }}><Plus className="mr-1.5 h-4 w-4" />Add slip</Button>
-            <Button type="button" className="h-11 rounded-xl" disabled={!filled.length} onClick={() => print(filled)}><Printer className="mr-1.5 h-4 w-4" />Print all ({filled.length})</Button>
+            ))}
+            {!saved.length && <p className="py-4 text-center text-sm text-muted-foreground">No saved lists yet</p>}
+            <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone), amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="secondary" className="h-11 rounded-xl" disabled={!filled.length} onClick={summaryPdf}><FileText className="mr-1.5 h-4 w-4" />Summary PDF</Button>
-            <Button type="button" variant="secondary" className="h-11 rounded-xl" disabled={!filled.length} onClick={summaryXlsx}><Download className="mr-1.5 h-4 w-4" />Summary Excel</Button>
-          </div>
-          <Button type="button" variant="ghost" className="h-9 w-full text-xs text-destructive" onClick={() => { if (window.confirm("Clear all manual slips?")) setRows([blank()]); }}>Clear all</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }

@@ -106,6 +106,8 @@ function PayrollPage() {
     XLSX.writeFile(wb, `payroll-${month.slice(0, 7)}.xlsx`);
   };
 
+  if (manualOpen) return <ManualPayslips open onClose={() => setManualOpen(false)} shops={shops as any} month={month} />;
+
   return (
     <div className="mx-auto max-w-2xl min-w-0 space-y-4 pb-10 animate-fade-in">
       <header className="flex items-center justify-between gap-3">
@@ -126,7 +128,6 @@ function PayrollPage() {
       </div>
 
       <Button variant="outline" className="h-11 rounded-xl" onClick={() => setManualOpen(true)}><Printer className="mr-1.5 h-4 w-4" />Manual pay slips (type yourself)</Button>
-      <ManualPayslips open={manualOpen} onClose={() => setManualOpen(false)} shops={shops as any} month={month} />
 
       {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : slips.length === 0 ? (
         <div className="rounded-2xl border border-dashed p-8 text-center">
