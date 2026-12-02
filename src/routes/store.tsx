@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search, ShoppingCart, Plus, Minus, Bell, Star, MessageCircle, Check,
@@ -205,10 +205,21 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
         .order("sort_order", { ascending: true })
         .order("name", { ascending: true });
       if (error) throw error;
-      return ((data ?? []) as unknown) as Product[];
+      const list = ((data ?? []) as unknown) as Product[];
+      try { localStorage.setItem("store-products-cache-v1", JSON.stringify({ t: Date.now(), list })); } catch { /* storage full or blocked */ }
+      return list;
     },
     staleTime: 60_000,
   });
+  // Repeat visits: show last-seen products instantly (set after mount so server and browser HTML match), then refresh in the background.
+  const qcStore = useQueryClient();
+  useEffect(() => {
+    if (qcStore.getQueryData(["store-products"])) return;
+    try {
+      const c = JSON.parse(localStorage.getItem("store-products-cache-v1") || "null");
+      if (c && Array.isArray(c.list) && c.list.length && Date.now() - c.t < 7 * 864e5) qcStore.setQueryData(["store-products"], c.list);
+    } catch { /* ignore */ }
+  }, [qcStore]);
 
   const categories = useQuery({
     queryKey: ["store-categories"],
@@ -411,6 +422,20 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
     }
     return [...rec, ...rest];
   }, [filtered, recommendedCatId]);
+
+  // Show products in pages of 24 (more load as the customer scrolls) so phones render and download less at first.
+  const PAGE = 24;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [search, catFilter]);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  const hasMore = sortedFiltered.length > shown;
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || !hasMore || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) setShown((n) => n + PAGE); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, shown]);
 
   const pinnedBanner = notifications.data?.find(n => n.is_pinned);
 
@@ -635,7 +660,7 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {sortedFiltered.map(p => (
+              {sortedFiltered.slice(0, shown).map(p => (
                 <ProductCard
                   key={p.id}
                   product={p}
@@ -646,6 +671,11 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
                   onSet={(n) => setProductQty(p, n)}
                 />
               ))}
+              {hasMore && (
+                <div ref={moreRef} className="col-span-full flex justify-center py-4">
+                  <Button type="button" variant="outline" className="rounded-xl" onClick={() => setShown((n) => n + PAGE)}>Show more</Button>
+                </div>
+              )}
             </div>
           )}
         </section>
