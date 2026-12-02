@@ -130,7 +130,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
       <div className="mx-auto flex min-h-[calc(100dvh-8rem)] max-w-2xl min-w-0 flex-col gap-3 pb-24 animate-fade-in">
         <header className="flex items-center gap-3">
           <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" aria-label="Back" onClick={() => setDetailId(null)}><ArrowLeft className="h-4 w-4" /></Button>
-          <div className="min-w-0"><h1 className="truncate text-lg font-bold">{detail.name.trim() || "New employee"}</h1>
+          <div className="min-w-0"><p className="truncate text-lg font-bold">{detail.name.trim() || "New employee"}</p>
             <p className="truncate text-xs text-muted-foreground">{[shopName(detail), detail.iqama && `Iqama ${detail.iqama}`, detail.phone].filter(Boolean).join(" · ") || "Fill the fixed details once — they are saved"}</p></div>
         </header>
         <section className="space-y-3 rounded-2xl border bg-card p-3.5">
@@ -174,7 +174,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     <div className="mx-auto flex max-w-2xl min-w-0 flex-col gap-3 pb-28 animate-fade-in">
       <header className="flex items-start gap-3">
         <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" aria-label="Back to payroll" onClick={onClose}><ArrowLeft className="h-4 w-4" /></Button>
-        <div className="min-w-0 flex-1"><h1 className="text-lg font-bold">Manual pay slips</h1>
+        <div className="min-w-0 flex-1"><p className="text-lg font-bold">Manual pay slips</p>
           <p className="truncate text-xs text-muted-foreground">{monthLabel(month)} · {current ? <>list: <b>{current.title}</b> · saved ✓</> : "not saved yet"}</p></div>
         <div className="relative">
           <Button type="button" variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="More" onClick={() => setMenuOpen((v) => !v)}><MoreHorizontal className="h-4 w-4" /></Button>
