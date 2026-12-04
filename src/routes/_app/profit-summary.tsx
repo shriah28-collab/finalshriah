@@ -30,6 +30,7 @@ import {
   Trash2, Wallet, Users, Sparkles, Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/profit-summary")({
   component: ProfitSummaryPage,
@@ -163,12 +164,12 @@ async function computeReport(opts: {
 
   // Company-level transactions (head office) — independent of any shop.
   // Included for ALL scopes so Final Business Profit can be displayed.
-  const companyRes = await (supabase as any)
+  const companyRes = await fetchAllRows(() => (supabase as any)
     .from("company_transactions")
     .select("txn_date,txn_type,category,amount,notes")
     .eq("is_deleted", false)
     .gte("txn_date", from).lte("txn_date", to)
-    .order("txn_date", { ascending: false });
+    .order("txn_date", { ascending: false }));
   const companyRows = (companyRes.data ?? []) as any[];
   const incomeBuckets = new Map<string, number>();
   const expenseBuckets = new Map<string, number>();
@@ -218,10 +219,10 @@ async function computeReport(opts: {
   const targetIds = targetShops.map((s) => s.id);
 
   const [entriesRes, employeesRes] = await Promise.all([
-    supabase
+    fetchAllRows(() => supabase
       .from("shop_entries").select("shop_id,entry_type,cash_sale,withdraw_amount,purchase_amount,expense_amount,difference,notes,txn_date")
       .eq("is_deleted", false).in("shop_id", targetIds)
-      .gte("txn_date", from).lte("txn_date", to),
+      .gte("txn_date", from).lte("txn_date", to)),
     supabase
       .from("employees").select("id,name,shop_id,monthly_salary")
       .eq("is_deleted", false).in("shop_id", targetIds),

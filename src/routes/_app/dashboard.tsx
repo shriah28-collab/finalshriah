@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { ShopDrilldownSheet, type DrillKind } from "@/components/shop-drilldown-sheet";
 import { useShopPositions } from "@/hooks/use-shop-positions";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/dashboard")({
   component: Dashboard,
@@ -84,7 +85,7 @@ function Dashboard() {
   const { data: shopEntries = [] } = useQuery<any[]>({
     queryKey: ["shop_entries", "all"],
     queryFn: async () =>
-      (await supabase.from("shop_entries").select("*").eq("is_deleted", false)).data ?? [],
+      (await fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false))).data ?? [],
     ...DASH_CACHE,
   });
   const { data: whLedger = [] } = useQuery<any[]>({

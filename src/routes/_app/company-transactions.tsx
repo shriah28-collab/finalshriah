@@ -28,6 +28,7 @@ const CompanyTransactionsExportDialog = lazy(() => import("@/components/company-
 import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { softDelete } from "@/lib/soft-delete";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/company-transactions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -119,12 +120,12 @@ function CompanyTransactionsPage() {
 
   const load = async () => {
     setLoading(true);
-    const { data, error } = await (supabase as any)
+    const { data, error } = await fetchAllRows(() => (supabase as any)
       .from("company_transactions").select("*")
       .eq("is_deleted", false)
       .gte("txn_date", period.from).lte("txn_date", period.to)
       .order("txn_date", { ascending: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
     setLoading(false);
     if (error) { toast.error(error.message); return; }
     setRows((data ?? []) as CompanyTxn[]);

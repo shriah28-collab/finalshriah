@@ -27,6 +27,7 @@ import { useCompanyOpening } from "@/hooks/use-company-opening";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { CompanyOpeningEdit } from "@/components/company-opening-edit";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 
 export const Route = createFileRoute("/_app/summary")({
@@ -150,12 +151,12 @@ function SummaryPage() {
   const { data: companyTxns = [] } = useQuery<any[]>({
     queryKey: ["company_txns", shopRange.from, shopRange.to],
     queryFn: async () =>
-      ((await (supabase as any)
+      ((await fetchAllRows(() => (supabase as any)
         .from("company_transactions")
         .select("txn_type, amount")
         .eq("is_deleted", false)
         .gte("txn_date", shopRange.from)
-        .lte("txn_date", shopRange.to)).data ?? []) as any[],
+        .lte("txn_date", shopRange.to))).data ?? []) as any[],
   });
   const { data: companyOpening = 0 } = useQuery<number>({
     queryKey: ["company_opening_balance", monthKey],

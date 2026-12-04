@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export type ShopPositionTotals = {
   cashSale: number;
@@ -58,7 +59,7 @@ export function useShopPositions(range?: ShopPositionRange) {
   });
   const { data: shopEntries = [] } = useQuery<any[]>({
     queryKey: ["shop_entries", "all"],
-    queryFn: async () => (await supabase.from("shop_entries").select("*").eq("is_deleted", false)).data ?? [],
+    queryFn: async () => (await fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false))).data ?? [],
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     refetchOnMount: false,

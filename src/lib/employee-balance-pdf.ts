@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const APP_NAME = "ShRiAh Group";
 const BRANCH_NAME = "Head Office";
@@ -44,14 +45,16 @@ async function fetchAll(filter?: EmployeeDateFilter): Promise<EmpRow[]> {
   if (list.length === 0) return [];
 
   const ids = list.map((e) => e.id);
-  let q: any = (supabase as any)
-    .from("employee_entries")
-    .select("employee_id, entry_type, amount, txn_date")
-    .in("employee_id", ids)
-    .eq("is_deleted", false);
-  if (filter?.from) q = q.gte("txn_date", filter.from);
-  if (filter?.to) q = q.lte("txn_date", filter.to);
-  const { data: entries } = await q;
+  const { data: entries } = await fetchAllRows(() => {
+    let q: any = (supabase as any)
+      .from("employee_entries")
+      .select("employee_id, entry_type, amount, txn_date")
+      .in("employee_id", ids)
+      .eq("is_deleted", false);
+    if (filter?.from) q = q.gte("txn_date", filter.from);
+    if (filter?.to) q = q.lte("txn_date", filter.to);
+    return q;
+  });
 
   const totals = new Map<string, { g: number; r: number }>();
   for (const e of (entries ?? []) as any[]) {

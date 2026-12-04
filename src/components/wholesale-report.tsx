@@ -23,6 +23,7 @@ import {
   Activity,
 } from "lucide-react";
 import { toast } from "sonner";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 // ── tiny export helpers (local copy to keep this file self-contained) ──
 function downloadCSV(filename: string, rows: (string | number)[][]) {
@@ -195,9 +196,9 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [c, s, p] = await Promise.all([
-        supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false),
-        supabase.from("shop_sales").select("id,customer_id,customer_name,txn_date,total,paid_amount,due_amount,payment_method,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false),
-        supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,txn_date").gte("txn_date", from).lte("txn_date", to),
+        fetchAllRows(() => supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_sales").select("id,customer_id,customer_name,txn_date,total,paid_amount,due_amount,payment_method,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,txn_date").gte("txn_date", from).lte("txn_date", to)),
       ]);
       return { customers: c.data ?? [], sales: s.data ?? [], payments: p.data ?? [] };
     },
@@ -325,10 +326,10 @@ function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: stri
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data } = await fetchAllRows(() => supabase
         .from("shop_purchases")
         .select("id,supplier_name,supplier_mobile,txn_date,total,status")
-        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false);
+        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false));
       return data ?? [];
     },
   });
@@ -393,8 +394,8 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [s, prod] = await Promise.all([
-        supabase.from("shop_sales").select("items,status,txn_date").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false),
-        supabase.from("shop_products_safe").select("id,name,stock,purchase_price,price").eq("is_deleted", false),
+        fetchAllRows(() => supabase.from("shop_sales").select("items,status,txn_date").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_products_safe").select("id,name,stock,purchase_price,price").eq("is_deleted", false)),
       ]);
       return { sales: s.data ?? [], products: prod.data ?? [] };
     },
@@ -477,10 +478,10 @@ function StockValue({ sk }: { sk: string }) {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data } = await fetchAllRows(() => supabase
         .from("shop_products_safe")
         .select("id,name,stock,min_stock,purchase_price,price")
-        .eq("is_deleted", false);
+        .eq("is_deleted", false));
       return data ?? [];
     },
   });
@@ -556,10 +557,10 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data } = await fetchAllRows(() => supabase
         .from("shop_sales")
         .select("items,status,txn_date")
-        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false);
+        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false));
       return data ?? [];
     },
   });
@@ -567,8 +568,8 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
     queryKey: ["ws-profit-exp", from, to],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await (supabase as any).from("wholesale_expenses").select("amount")
-        .gte("expense_date", from).lte("expense_date", to).eq("is_deleted", false);
+      const { data } = await fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount")
+        .gte("expense_date", from).lte("expense_date", to).eq("is_deleted", false));
       return (data ?? []) as { amount: number }[];
     },
   });
@@ -669,8 +670,8 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [pay, sales] = await Promise.all([
-        supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes").gte("txn_date", from).lte("txn_date", to),
-        supabase.from("shop_sales").select("id,customer_name,paid_amount,due_amount,txn_date,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false),
+        fetchAllRows(() => supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes").gte("txn_date", from).lte("txn_date", to)),
+        fetchAllRows(() => supabase.from("shop_sales").select("id,customer_name,paid_amount,due_amount,txn_date,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
       ]);
       return { payments: pay.data ?? [], sales: sales.data ?? [] };
     },
@@ -735,9 +736,9 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [c, s, p] = await Promise.all([
-        supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false),
-        supabase.from("shop_sales").select("customer_id,due_amount,txn_date,status").eq("is_deleted", false),
-        supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind"),
+        fetchAllRows(() => supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_sales").select("customer_id,due_amount,txn_date,status").eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind")),
       ]);
       return { customers: c.data ?? [], sales: s.data ?? [], payments: p.data ?? [] };
     },
@@ -815,9 +816,9 @@ function ActivityReport({ from, to, sk }: { from: string; to: string; sk: string
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [s, p, pay] = await Promise.all([
-        supabase.from("shop_sales").select("id,invoice_number,customer_name,total,status,is_deleted,txn_date,edit_count,created_at").gte("txn_date", from).lte("txn_date", to),
-        supabase.from("shop_purchases").select("id,invoice_number,supplier_name,total,status,is_deleted,txn_date,created_at").gte("txn_date", from).lte("txn_date", to),
-        supabase.from("pos_payments").select("id,amount,kind,txn_date,created_at").gte("txn_date", from).lte("txn_date", to),
+        fetchAllRows(() => supabase.from("shop_sales").select("id,invoice_number,customer_name,total,status,is_deleted,txn_date,edit_count,created_at").gte("txn_date", from).lte("txn_date", to)),
+        fetchAllRows(() => supabase.from("shop_purchases").select("id,invoice_number,supplier_name,total,status,is_deleted,txn_date,created_at").gte("txn_date", from).lte("txn_date", to)),
+        fetchAllRows(() => supabase.from("pos_payments").select("id,amount,kind,txn_date,created_at").gte("txn_date", from).lte("txn_date", to)),
       ]);
       return { sales: s.data ?? [], purchases: p.data ?? [], payments: pay.data ?? [] };
     },
