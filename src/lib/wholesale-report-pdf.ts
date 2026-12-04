@@ -6,6 +6,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const APP_NAME = "ShRiAh Group";
 const BRANCH_NAME = "Wholesale";
@@ -33,23 +34,31 @@ export type WholesaleDateFilter = { from?: string; to?: string; label?: string }
 async function fetchCustomerDues(
   filter?: WholesaleDateFilter,
 ): Promise<{ name: string; due: number }[]> {
-  let salesQ: any = supabase
-    .from("shop_sales" as any)
-    .select("customer_id,due_amount,status,txn_date")
-    .not("customer_id", "is", null)
-    .eq("is_deleted", false);
-  let payQ: any = supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date");
-  if (filter?.from) { salesQ = salesQ.gte("txn_date", filter.from); payQ = payQ.gte("txn_date", filter.from); }
-  if (filter?.to)   { salesQ = salesQ.lte("txn_date", filter.to);   payQ = payQ.lte("txn_date", filter.to); }
+  const salesQ = () => {
+    let q: any = supabase
+      .from("shop_sales" as any)
+      .select("customer_id,due_amount,status,txn_date")
+      .not("customer_id", "is", null)
+      .eq("is_deleted", false);
+    if (filter?.from) q = q.gte("txn_date", filter.from);
+    if (filter?.to) q = q.lte("txn_date", filter.to);
+    return q;
+  };
+  const payQ = () => {
+    let q: any = supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date");
+    if (filter?.from) q = q.gte("txn_date", filter.from);
+    if (filter?.to) q = q.lte("txn_date", filter.to);
+    return q;
+  };
 
   const [custRes, salesRes, payRes] = await Promise.all([
-    supabase
+    fetchAllRows(() => supabase
       .from("pos_customers")
       .select("id,name,opening_due")
       .eq("is_active", true)
-      .eq("is_deleted", false),
-    salesQ,
-    payQ,
+      .eq("is_deleted", false)),
+    fetchAllRows(salesQ),
+    fetchAllRows(payQ),
   ]);
   if (custRes.error) throw custRes.error;
   if (salesRes.error) throw salesRes.error;

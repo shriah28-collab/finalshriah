@@ -81,6 +81,7 @@ import { Settings2, Printer, Download } from "lucide-react";
 import { PrintProductListDialog } from "@/components/print-product-list-dialog";
 const WholesaleReportExportDialog = lazy(() => import("@/components/wholesale-report-export-dialog").then((m) => ({ default: m.WholesaleReportExportDialog })));
 import { FileText as FileTextIcon } from "lucide-react";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 
 
@@ -445,11 +446,11 @@ function BusinessOverview() {
       const isoEnd = dayEnd.toISOString();
       const [orders, products, sales, purchases, customers, payments] = await Promise.all([
         supabase.from("shop_orders").select("status", { count: "exact", head: true }).eq("status", "pending").eq("is_deleted", false),
-        supabase.from("shop_products_safe").select("price,purchase_price,stock,min_stock").eq("is_deleted", false),
-        supabase.from("shop_sales" as any).select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false),
-        supabase.from("shop_purchases").select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false),
-        supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
-        supabase.from("pos_payments" as any).select("amount,kind"),
+        fetchAllRows(() => supabase.from("shop_products_safe").select("price,purchase_price,stock,min_stock").eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_sales" as any).select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_purchases").select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,kind")),
       ]);
       const pendingOrders = orders.count ?? 0;
       // Vyapar parity: clamp negative stock to 0 in valuation (still visible elsewhere).
@@ -470,7 +471,7 @@ function BusinessOverview() {
       // Customer due (approximation): sum of opening_due + (sales totals) – (payment_in totals)
       // Use sales totals + opening due − payments for a rough but cheap snapshot.
       const opening = (customers.data ?? []).reduce((s: number, r: any) => s + Number(r.opening_due ?? 0), 0);
-      const allSalesQ = await supabase.from("shop_sales" as any).select("total,due_amount,customer_id").eq("is_deleted", false);
+      const allSalesQ = await fetchAllRows(() => supabase.from("shop_sales" as any).select("total,due_amount,customer_id").eq("is_deleted", false));
       const dueSum = (allSalesQ.data ?? []).reduce((s: number, r: any) => s + Number(r.due_amount ?? 0), 0);
       const paidIn = (payments.data ?? []).filter((p: any) => p.kind === "payment_in").reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
       const customerDue = Math.max(0, opening + dueSum - paidIn);

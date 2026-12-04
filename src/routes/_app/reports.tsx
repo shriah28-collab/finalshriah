@@ -40,6 +40,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useShopPositions } from "@/hooks/use-shop-positions";
 import { WholeSaleReport } from "@/components/wholesale-report";
 import { useWorkingDate } from "@/hooks/use-working-date";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 
 export const Route = createFileRoute("/_app/reports")({
@@ -156,7 +157,7 @@ function ReportsPage() {
     refetchOnMount: false,
     refetchOnReconnect: false,
     queryFn: async () =>
-      (((await (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })).data) ?? []) as any[],
+      (((await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }))).data) ?? []) as any[],
   });
   const { data: categories = [] } = useQuery<any[]>({
     queryKey: ["categories"],
@@ -196,7 +197,7 @@ function ReportsPage() {
     refetchOnMount: false,
     refetchOnReconnect: false,
     queryFn: async () =>
-      (((await (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })).data) ?? []) as any[],
+      (((await fetchAllRows(() => (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }))).data) ?? []) as any[],
   });
 
   const isGenerating = generated && (f1 || f2 || f3 || f4 || f5 || f6);

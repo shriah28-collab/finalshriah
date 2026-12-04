@@ -21,6 +21,7 @@ import { SAR } from "@/lib/format";
 import { Lock, Unlock, ShieldAlert, CalendarRange, History, Eye, KeyRound } from "lucide-react";
 import { useProfileMap } from "@/hooks/use-profile-map";
 import { sortShops } from "@/lib/shop-order";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/monthly-closing")({
   component: MonthlyClosingPage,
@@ -130,12 +131,12 @@ function MonthlyClosingPage() {
 
     const [shopsRes, entriesRes, companyRes, openingRes] = await Promise.all([
       supabase.from("shops").select("id,name,shop_type").eq("is_deleted", false),
-      supabase.from("shop_entries")
+      fetchAllRows(() => supabase.from("shop_entries")
         .select("shop_id,entry_type,cash_sale,withdraw_amount,purchase_amount,expense_amount")
-        .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to),
-      (supabase as any).from("company_transactions")
+        .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to)),
+      fetchAllRows(() => (supabase as any).from("company_transactions")
         .select("txn_type,amount")
-        .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to),
+        .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to)),
       (supabase as any).from("company_opening_balances")
         .select("amount").eq("month", monthKey).maybeSingle(),
     ]);

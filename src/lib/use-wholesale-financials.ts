@@ -2,6 +2,7 @@ import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchCompanyOpening } from "@/hooks/use-company-opening";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 /**
  * SINGLE SOURCE OF TRUTH for "Wholesale Value".
@@ -41,11 +42,11 @@ export function useWholesaleFinancials() {
     queryFn: async () => {
       const OPENING = await fetchCompanyOpening();
       const [products, customers, sales, payments, expenses] = await Promise.all([
-        supabase.from("shop_products_safe").select("id,stock,purchase_price,price").eq("is_deleted", false),
-        supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
-        supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
-        supabase.from("pos_payments" as any).select("amount,allocated_amount,kind"),
-        supabase.from("wholesale_expenses" as any).select("amount").eq("is_deleted", false),
+        fetchAllRows(() => supabase.from("shop_products_safe").select("id,stock,purchase_price,price").eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled")),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind")),
+        fetchAllRows(() => supabase.from("wholesale_expenses" as any).select("amount").eq("is_deleted", false)),
       ]);
 
       // Current Stock = Σ(remaining qty × purchase/cost rate). Never use sale price.

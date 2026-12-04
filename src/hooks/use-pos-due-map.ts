@@ -1,6 +1,7 @@
 import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 /**
  * Returns a map: customer_id -> current due (opening + sales due - payments in).
@@ -13,9 +14,9 @@ export function usePosDueMap(enabled = true) {
     staleTime: 30_000,
     queryFn: async (): Promise<Map<string, number>> => {
       const [custRes, salesRes, payRes] = await Promise.all([
-        supabase.from("pos_customers").select("id,opening_due").eq("is_active", true).eq("is_deleted", false),
-        supabase.from("shop_sales").select("customer_id,due_amount,status").not("customer_id", "is", null).eq("is_deleted", false),
-        supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind"),
+        fetchAllRows(() => supabase.from("pos_customers").select("id,opening_due").eq("is_active", true).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_sales").select("customer_id,due_amount,status").not("customer_id", "is", null).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind")),
       ]);
       if (custRes.error) throw custRes.error;
       if (salesRes.error) throw salesRes.error;

@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const APP_NAME = "ShRiAh Group";
 const BRANCH_NAME = "Head Office";
@@ -41,15 +42,17 @@ export type CompanyDateFilter = { from?: string; to?: string; label?: string };
 async function fetchAll(
   filter?: CompanyDateFilter,
 ): Promise<{ rows: Row[]; users: Map<string, string> }> {
-  let q: any = (supabase as any)
-    .from("company_transactions")
-    .select("*")
-    .eq("is_deleted", false);
-  if (filter?.from) q = q.gte("txn_date", filter.from);
-  if (filter?.to) q = q.lte("txn_date", filter.to);
-  const { data, error } = await q
-    .order("txn_date", { ascending: true })
-    .order("created_at", { ascending: true });
+  const { data, error } = await fetchAllRows(() => {
+    let q: any = (supabase as any)
+      .from("company_transactions")
+      .select("*")
+      .eq("is_deleted", false);
+    if (filter?.from) q = q.gte("txn_date", filter.from);
+    if (filter?.to) q = q.lte("txn_date", filter.to);
+    return q
+      .order("txn_date", { ascending: true })
+      .order("created_at", { ascending: true });
+  });
   if (error) throw error;
   const rows = (data ?? []) as Row[];
 

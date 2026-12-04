@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useEmployeeStatusToggle } from "@/components/employee-login-account";
 import { EmployeeProfile } from "@/components/employee-profile";
 import { EmployeeMoneyStrip, EmployeeStatusPill, employeeReference, employeeScope } from "@/components/employee-presentation";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/employees/")({
   head: () => ({ meta: [
@@ -80,9 +81,11 @@ function EmployeesIndex() {
     return null;
   }, [datePreset, dateFrom, dateTo]);
   const { data: rangeTotals } = useQuery({ queryKey: ["employee-overview-range", range], enabled: !!range, queryFn: async () => {
-    let q = (supabase as any).from("employee_entries").select("entry_type,amount").eq("is_deleted", false);
-    if (range?.from) q = q.gte("txn_date", range.from); if (range?.to) q = q.lte("txn_date", range.to);
-    const { data, error } = await q; if (error) throw error;
+    const { data, error } = await fetchAllRows(() => {
+      let q = (supabase as any).from("employee_entries").select("entry_type,amount").eq("is_deleted", false);
+      if (range?.from) q = q.gte("txn_date", range.from); if (range?.to) q = q.lte("txn_date", range.to);
+      return q;
+    }); if (error) throw error;
     return (data ?? []).reduce((t: { g: number; r: number }, e: any) => { if (e.entry_type === "given") t.g += Number(e.amount); else t.r += Number(e.amount); return t; }, { g: 0, r: 0 });
   } });
   const selected = filtered.find(e => e.id === selectedId) ?? filtered[0];

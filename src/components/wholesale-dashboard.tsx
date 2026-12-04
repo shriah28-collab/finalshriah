@@ -28,6 +28,7 @@ import type { PosCustomer } from "@/lib/pos-ledger";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
 import { useWorkingDate } from "@/hooks/use-working-date";
 import { refreshCustomerAccounting } from "@/lib/customer-advances";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const fmt = (n: number) =>
   `SAR ${Math.round(Number(n) || 0).toLocaleString()}`;
@@ -50,12 +51,12 @@ function useProfit(workingDate: string) {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [products, sales, expenses] = await Promise.all([
-        supabase.from("shop_products_safe").select("id,purchase_price,price"),
-        supabase.from("shop_sales" as any)
+        fetchAllRows(() => supabase.from("shop_products_safe").select("id,purchase_price,price")),
+        fetchAllRows(() => supabase.from("shop_sales" as any)
           .select("items,created_at")
           .eq("is_deleted", false)
-          .neq("status", "cancelled"),
-        (supabase as any).from("wholesale_expenses").select("amount,expense_date").eq("is_deleted", false),
+          .neq("status", "cancelled")),
+        fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount,expense_date").eq("is_deleted", false)),
       ]);
 
       const costMap = new Map<string, number>();
@@ -1070,10 +1071,10 @@ function useReceivableBreakdown(enabled: boolean) {
     staleTime: Infinity,
     queryFn: async (): Promise<DueRow[]> => {
       const [custRes, salesRes, payRes] = await Promise.all([
-        supabase.from("pos_customers").select("*").eq("is_active", true).eq("is_deleted", false),
-        supabase.from("shop_sales" as any).select("customer_id,due_amount,status,txn_date")
-          .not("customer_id", "is", null).eq("is_deleted", false),
-        supabase.from("pos_payments" as any).select("customer_id,amount,kind,txn_date"),
+        fetchAllRows(() => supabase.from("pos_customers").select("*").eq("is_active", true).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("shop_sales" as any).select("customer_id,due_amount,status,txn_date")
+          .not("customer_id", "is", null).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("customer_id,amount,kind,txn_date")),
       ]);
       const map = new Map<string, number>();
       const lastPaid = new Map<string, string>();

@@ -76,6 +76,7 @@ import { DuplicateWarningDialog, type DuplicateWarningKind } from "@/components/
 import { useUserAccess } from "@/hooks/use-user-access";
 import { showActionError } from "@/lib/permission-warning";
 import { useEntryRules } from "@/lib/entry-rules";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/shop")({
   validateSearch: (s: Record<string, unknown>): { edit?: string; detail?: string; highlight?: string; date?: string; shop?: string; from?: string; to?: string; type?: string } => ({
@@ -197,7 +198,7 @@ function ShopPage() {
   const { data: entriesRaw = [] } = useQuery<any[]>({
     queryKey: ["shop_entries"],
     queryFn: async () =>
-      (((await (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }).order("created_at", { ascending: false })).data) ?? []) as any[],
+      (((await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }).order("created_at", { ascending: false }))).data) ?? []) as any[],
     staleTime: 30_000,
     gcTime: 30 * 60_000,
     refetchOnMount: true,

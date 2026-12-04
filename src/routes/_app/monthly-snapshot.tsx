@@ -22,6 +22,7 @@ import { SAR } from "@/lib/format";
 import { sortShops } from "@/lib/shop-order";
 import { CalendarRange, FileBarChart, Plus, Printer, Trash2, ShieldAlert, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_app/monthly-snapshot")({
   component: MonthlySnapshotPage,
@@ -110,15 +111,15 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
   const [shopsRes, entriesRes, productsRes, customersRes, salesRes, paymentsRes, empRes, partiesRes] =
     await Promise.all([
       supabase.from("shops").select("*").eq("is_deleted", false),
-      supabase.from("shop_entries").select("*").eq("is_deleted", false)
-        .gte("txn_date", from).lte("txn_date", to),
-      supabase.from("shop_products_safe").select("stock,purchase_price").eq("is_deleted", false),
-      supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false),
-      supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled"),
-      supabase.from("pos_payments" as any).select("amount,allocated_amount,kind"),
+      fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false)
+        .gte("txn_date", from).lte("txn_date", to)),
+      fetchAllRows(() => supabase.from("shop_products_safe").select("stock,purchase_price").eq("is_deleted", false)),
+      fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false)),
+      fetchAllRows(() => supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled")),
+      fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind")),
       // Employee entries: cumulative through end-of-month.
-      supabase.from("employee_entries").select("entry_type,amount,txn_date")
-        .eq("is_deleted", false).lte("txn_date", to),
+      fetchAllRows(() => supabase.from("employee_entries").select("entry_type,amount,txn_date")
+        .eq("is_deleted", false).lte("txn_date", to)),
       // Supplier opening payables — best lightweight signal we have without scanning all transactions.
       (supabase as any).from("parties").select("party_type,opening_payable").eq("is_deleted", false),
     ]);
