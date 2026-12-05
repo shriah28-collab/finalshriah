@@ -11,6 +11,7 @@ import { Search, FileDown, FileSpreadsheet, Share2, Paperclip, Sparkles, Calenda
 import { toast } from "sonner";
 import { EntryDetailDialog } from "@/components/entry-detail-dialog";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export type DrillKind = "cash_sale" | "bank_sale" | "pos_sale" | "credit_sale" | "bank_withdraw" | "purchase" | "cash_in" | "expense";
 
@@ -58,13 +59,13 @@ export function ShopDrilldownSheet({ open, onOpenChange, shop, kind, initialFrom
     queryFn: async () => {
       if (!shop || !meta) return [];
       // Pull from shop_entries (source of truth, also has OCR/attachment info)
-      const { data: entries } = await supabase
+      const { data: entries } = await fetchAllRows(() => supabase
         .from("shop_entries")
         .select("*, cashiers(name)")
         .eq("shop_id", shop.id)
         .eq("entry_type", meta.entryType!)
         .eq("is_deleted", false)
-        .order("txn_date", { ascending: false });
+        .order("txn_date", { ascending: false }));
       return ((entries ?? []) as any[]).map((e) => ({
         id: e.id,
         date: e.txn_date,
