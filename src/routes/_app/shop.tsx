@@ -396,6 +396,13 @@ function ShopPage() {
   const num = (s: string) => Number(s) || 0;
   // Total Sale = Cash Sale + Bank Sale + Credit Sale − Due Receivable
   const totalSale = num(cashSale) + num(bankSale) + num(creditSale) - num(dueReceivable);
+  // Shop's running customer baki = opening credit + all credit sales − all due received (saved entries).
+  const creditBalQ = useQuery({
+    queryKey: ["shop-credit-balance", shopId],
+    enabled: !!shopId && kind === "sale",
+    queryFn: async () => { const { data, error } = await (supabase as any).rpc("shop_credit_balance", { _shop: shopId }); if (error) throw new Error(error.message); return Number(data) || 0; },
+    staleTime: 30_000,
+  });
   // Plus/Minus = Total Sale − POS Sale
   const difference = totalSale - num(pos);
 
@@ -584,6 +591,7 @@ function ShopPage() {
       qc.setQueryData<any[]>(["shop_entries", "all"], apply);
     }
     // Always re-sync from the server too, in case the saved row was not returned.
+    qc.invalidateQueries({ queryKey: ["shop-credit-balance"] });
     qc.invalidateQueries({ queryKey: ["shop_entries"] });
     resetForm(true);
     setFormOpen(false);
@@ -1609,6 +1617,12 @@ function ShopPage() {
               </div>
 
               <AmountField label="Due Receivable" value={dueReceivable} onChange={setDueReceivable} infoKey="due_receivable" hint="Received from previous due / baki" />
+              {creditBalQ.data != null && (
+                <div className="flex items-center justify-between rounded-xl border bg-muted/40 px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">Total customer baki (opening + credit − received)</span>
+                  <span className="font-semibold tabular-nums">SAR {creditBalQ.data.toLocaleString("en-US", { maximumFractionDigits: 2 })}{!editing && (num(creditSale) || num(dueReceivable)) ? <> → <b className="text-primary">{(creditBalQ.data + num(creditSale) - num(dueReceivable)).toLocaleString("en-US", { maximumFractionDigits: 2 })}</b></> : null}</span>
+                </div>
+              )}
 
 
 

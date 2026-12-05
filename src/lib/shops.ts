@@ -57,6 +57,7 @@ export interface ShopRecord {
   description: string | null;
   internal_notes: string | null;
   opening_cash: number;
+  opening_credit?: number;
   is_deleted: boolean;
   created_by: string | null;
   created_at: string;
@@ -80,7 +81,7 @@ export function shopDisplayName(shop: Pick<ShopRecord, "name" | "display_name">)
 }
 
 const SHOP_SELECT =
-  "id, name, shop_code, display_name, logo_url, status, shop_type, name_en, name_ar, legal_name, legal_name_ar, vat_number, cr_number, license_number, unified_number, reg_identifier, reg_expiry, mobile, alt_mobile, landline, whatsapp, email, website, country, city, region, district, street_en, street_ar, building_number, additional_number, postal_code, short_address, address, address_ar, invoice_name_en, invoice_name_ar, invoice_contact, invoice_address_en, invoice_address_ar, invoice_notes, description, internal_notes, opening_cash, is_deleted, created_by, created_at, updated_at";
+  "id, name, shop_code, display_name, logo_url, status, shop_type, name_en, name_ar, legal_name, legal_name_ar, vat_number, cr_number, license_number, unified_number, reg_identifier, reg_expiry, mobile, alt_mobile, landline, whatsapp, email, website, country, city, region, district, street_en, street_ar, building_number, additional_number, postal_code, short_address, address, address_ar, invoice_name_en, invoice_name_ar, invoice_contact, invoice_address_en, invoice_address_ar, invoice_notes, description, internal_notes, opening_cash, opening_credit, is_deleted, created_by, created_at, updated_at";
 
 export async function fetchShops(opts?: { includeArchived?: boolean }): Promise<ShopRecord[]> {
   let q = supabase.from("shops").select(SHOP_SELECT).eq("is_deleted", false);

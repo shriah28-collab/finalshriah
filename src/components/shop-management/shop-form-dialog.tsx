@@ -28,7 +28,7 @@ type FormState = {
   // Identity
   name: string; display_name: string; name_en: string; name_ar: string;
   legal_name: string; legal_name_ar: string; status: ShopStatus;
-  opening_cash: string; shop_type: "full_erp" | "simple_cash";
+  opening_cash: string; opening_credit: string; shop_type: "full_erp" | "simple_cash";
   // Legal & registration
   vat_number: string; cr_number: string; license_number: string;
   unified_number: string; reg_identifier: string; reg_expiry: string;
@@ -46,7 +46,7 @@ type FormState = {
 };
 
 const EMPTY: FormState = {
-  name: "", display_name: "", name_en: "", name_ar: "", legal_name: "", legal_name_ar: "", status: "active", opening_cash: "0", shop_type: "full_erp",
+  name: "", display_name: "", name_en: "", name_ar: "", legal_name: "", legal_name_ar: "", status: "active", opening_cash: "0", opening_credit: "0", shop_type: "full_erp",
   vat_number: "", cr_number: "", license_number: "", unified_number: "", reg_identifier: "", reg_expiry: "",
   mobile: "", alt_mobile: "", landline: "", whatsapp: "", email: "", website: "",
   country: "Saudi Arabia", region: "", city: "", district: "",
@@ -62,7 +62,7 @@ const fromShop = (s: ShopRecord): FormState => ({
   name_en: s.name_en ?? "", name_ar: s.name_ar ?? "",
   legal_name: s.legal_name ?? "", legal_name_ar: s.legal_name_ar ?? "",
   status: s.status ?? "active",
-  opening_cash: String(s.opening_cash ?? 0), shop_type: s.shop_type ?? "full_erp",
+  opening_cash: String(s.opening_cash ?? 0), opening_credit: String((s as any).opening_credit ?? 0), shop_type: s.shop_type ?? "full_erp",
   vat_number: s.vat_number ?? "", cr_number: s.cr_number ?? "", license_number: s.license_number ?? "",
   unified_number: s.unified_number ?? "", reg_identifier: s.reg_identifier ?? "", reg_expiry: s.reg_expiry ?? "",
   mobile: s.mobile ?? "", alt_mobile: s.alt_mobile ?? "", landline: s.landline ?? "",
@@ -241,6 +241,7 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
         legal_name_ar: nullable(form.legal_name_ar),
         status: form.status,
         opening_cash: Number(form.opening_cash) || 0,
+        opening_credit: Number(form.opening_credit) || 0,
         shop_type: form.shop_type,
         vat_number: nullable(form.vat_number),
         cr_number: nullable(form.cr_number),
@@ -395,6 +396,10 @@ export function ShopFormDialog({ open, onOpenChange, shop, shops }: Props) {
                 </Field>
                 <Field label="Opening Cash (SAR)">
                   <Input type="number" inputMode="decimal" step="0.01" value={form.opening_cash} onChange={set("opening_cash")} placeholder="0" />
+                </Field>
+                <Field label="Opening Credit / Baki (SAR)">
+                  <Input type="number" inputMode="decimal" step="0.01" value={form.opening_credit} onChange={set("opening_credit")} placeholder="0" />
+                  <p className="mt-1 text-[11px] text-muted-foreground">Total customer baki before this shop started using the app. Credit Sale adds to it, Due Receivable reduces it. Not counted as sale.</p>
                 </Field>
                 <Field label="Shop Type">
                   <div className="flex gap-1.5" role="radiogroup" aria-label="Shop type">
