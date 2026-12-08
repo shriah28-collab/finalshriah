@@ -14,7 +14,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { summarizeShopDay, dhakaToday, type ShopDaySummary } from "@/lib/daily-report/shop-summary";
+import { summarizeShopDay, reportBusinessDate, type ShopDaySummary } from "@/lib/daily-report/shop-summary";
 import { WholesaleDailyTab, EmployeeDailyTab, CompanyDailyTab } from "@/components/daily-report/daily-report-tabs";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ type Shop = { id: string; name: string };
 function DailyReportPage() {
   const access = useUserAccess();
   const { user } = useAuth();
-  const [date, setDate] = useState<string>(() => dhakaToday());
+  const [date, setDate] = useState<string>(() => reportBusinessDate());
   const [shopSel, setShopSel] = useState<string>("all");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [tab, setTab] = useState("shop");
@@ -104,7 +104,7 @@ function DailyReportPage() {
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
-              <Calendar mode="single" selected={parseISO(date)} defaultMonth={parseISO(date)} captionLayout="dropdown" startMonth={new Date(1900, 0)} endMonth={parseISO(dhakaToday())} disabled={{ after: parseISO(dhakaToday()) }}
+              <Calendar mode="single" selected={parseISO(date)} defaultMonth={parseISO(date)} captionLayout="dropdown" startMonth={new Date(1900, 0)} endMonth={parseISO(reportBusinessDate())} disabled={{ after: parseISO(reportBusinessDate()) }}
                 onSelect={(selected) => { if (selected) { setDate(format(selected, "yyyy-MM-dd")); setCalendarOpen(false); } }}
                 autoFocus className="pointer-events-auto" />
             </PopoverContent>

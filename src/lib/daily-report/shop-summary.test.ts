@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { summarizeShopDay, dhakaToday } from "./shop-summary";
+import { summarizeShopDay, reportBusinessDate } from "./shop-summary";
 
 describe("summarizeShopDay", () => {
   const rows = [
@@ -22,8 +22,8 @@ describe("summarizeShopDay", () => {
     ]);
     expect([s.plus, s.minus]).toEqual([30, 12]);
   });
-  it("uses Dhaka date", () => {
-    expect(dhakaToday(new Date("2026-10-20T19:00:00Z"))).toBe("2026-10-21");
+  it("uses Riyadh date", () => {
+    expect(reportBusinessDate(new Date("2026-10-20T19:00:00Z"))).toBe("2026-10-20");
   });
   it("keeps Due Receivable separate without changing Total Sale", () => {
     const s = summarizeShopDay("A", [{ id: "due", shop_id: "A", pos_sale: 100, cash_sale: 200, bank_sale: 300, credit_sale: 400, due_receivable: 50, difference: -20 }]);
@@ -32,8 +32,8 @@ describe("summarizeShopDay", () => {
     expect(s.totalSale).toBe(1000);
     expect(s.minus).toBe(20);
   });
-  it("uses the Dhaka day boundary regardless of UTC date", () => {
-    expect(dhakaToday(new Date("2026-10-20T17:59:59Z"))).toBe("2026-10-20");
-    expect(dhakaToday(new Date("2026-10-20T18:00:00Z"))).toBe("2026-10-21");
+  it("uses the Riyadh day boundary regardless of UTC date", () => {
+    expect(reportBusinessDate(new Date("2026-10-20T20:59:59Z"))).toBe("2026-10-20");
+    expect(reportBusinessDate(new Date("2026-10-20T21:00:00Z"))).toBe("2026-10-21");
   });
 });

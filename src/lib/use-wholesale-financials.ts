@@ -49,6 +49,10 @@ export function useWholesaleFinancials() {
         fetchAllRows(() => supabase.from("wholesale_expenses" as any).select("amount").eq("is_deleted", false)),
       ]);
 
+      for (const result of [products, customers, sales, payments, expenses]) {
+        if (result.error) throw new Error(result.error.message ?? 'Could not load complete wholesale data');
+      }
+
       // Current Stock = Σ(remaining qty × purchase/cost rate). Never use sale price.
       const currentStock = (products.data ?? []).reduce((s: number, p: any) => {
         const qty = Math.max(0, Number(p.stock ?? 0));

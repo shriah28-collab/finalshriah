@@ -62,6 +62,8 @@ export const wipeBusinessData = createServerFn({ method: "POST" })
     const admin = await assertSuperAdmin(context.userId);
     if (data.confirm.trim() !== CONFIRM_PHRASE) throw new Error(`Type ${CONFIRM_PHRASE} to confirm`);
     const { tables, deleteShops } = tablesForGroups(data.groups);
+    if (data.deleteFiles) throw new Error('File deletion is unavailable until module-scoped attachment deletion is verified. No data was deleted.');
+    if (data.skipSafetyCopy) throw new Error('A safety backup is required before deleting business data.');
 
     let safetyCopy: string | null = null;
     if (!data.skipSafetyCopy) {

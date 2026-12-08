@@ -38,7 +38,5 @@ export function summarizeShopDay(shopId: string, entries: Entry[]): ShopDaySumma
   return s;
 }
 
-/** Current business date (YYYY-MM-DD) in Asia/Dhaka. */
-export function dhakaToday(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
+/** Saudi business date; keep one timezone definition. */
+export { riyadhDateOf as reportBusinessDate } from "../riyadh-time";

@@ -8,7 +8,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  discardItem, flushQueue, getQueueState, refreshState, retryItem, setOnQueued, subscribeQueue,
+  discardItem, flushQueue, getQueueState, refreshState, retryItem, setOnQueued, subscribeQueue, setQueueOwner,
 } from "@/lib/offline-queue";
 import { restoreQueryCache, startQueryCachePersistence } from "@/lib/offline-cache";
 import { isOfflinePreview } from "@/lib/offline-support";
@@ -34,6 +34,7 @@ export function OfflineManager() {
   const online = useOnline();
   const q = useSyncExternalStore(subscribeQueue, getQueueState, getQueueState);
   const [open, setOpen] = useState(false);
+  useEffect(() => { setQueueOwner(user?.id ?? null); return () => setQueueOwner(null); }, [user?.id]);
 
   const sync = useCallback(async () => {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
@@ -90,7 +91,7 @@ export function OfflineManager() {
 
   if (!user) return null;
   const waiting = q.pending;
-  if (online && !waiting && !q.failed) return null;
+  if (online && !waiting && !q.failed && !q.legacy) return null;
 
   return (
     <>
@@ -103,6 +104,7 @@ export function OfflineManager() {
           {!online ? <CloudOff className="h-4 w-4 text-amber-500" /> : q.flushing ? <RefreshCw className="h-4 w-4 animate-spin text-primary" /> : <RefreshCw className="h-4 w-4 text-primary" />}
           {!online && <span>Offline</span>}
           {waiting > 0 && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-600 dark:text-amber-400">{waiting} waiting to send</span>}
+          {!!q.legacy && <span className="text-amber-600">Legacy entries need review</span>}
           {q.failed > 0 && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-destructive">{q.failed} rejected</span>}
         </button>
       </div>
@@ -118,6 +120,7 @@ export function OfflineManager() {
               <RefreshCw className={`mr-2 h-4 w-4 ${q.flushing ? "animate-spin" : ""}`} />Send now
             </Button>
           )}
+          {!!q.legacy && <p className="text-sm text-amber-600">Older entries without a verified owner are preserved on this device and will not be sent automatically. Contact an administrator for recovery.</p>}
           <ul className="space-y-2">
             {q.items.map((i) => (
               <li key={i.seq} className="rounded-xl border border-border/60 p-3">
