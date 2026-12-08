@@ -99,111 +99,72 @@ function ReportsPage() {
     setLastGenAt(new Date());
   }
 
-  // ── Data (only fetched after Generate) ───────────────────
-  const { data: txns = [], isFetching: f1 } = useQuery<any[]>({
-    queryKey: ["txns"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      ((await supabase.from("transactions").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })).data ?? []) as any[],
+  const txnsQuery = useQuery<any[]>({
+    queryKey: ["txns", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("transactions").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
   });
-  const { data: shops = [], isFetching: f2 } = useQuery<any[]>({
-    queryKey: ["shops"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () => {
-      const { data } = await supabase.from("shops").select("*").eq("is_deleted", false);
-      return sortShops((data ?? []) as any[]);
-    },
-  });
-  const { data: cashiers = [], isFetching: f3 } = useQuery<any[]>({
-    queryKey: ["cashiers"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () => (await supabase.from("cashiers").select("*").eq("is_deleted", false)).data ?? [],
-  });
-  const { data: parties = [], isFetching: f4 } = useQuery<any[]>({
-    queryKey: ["parties"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await (supabase as any).from("parties").select("*").eq("is_deleted", false).order("name")).data) ?? []) as any[],
-  });
-  const { data: wh = [], isFetching: f5 } = useQuery<any[]>({
-    queryKey: ["wh_ledger"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      ((await supabase.from("warehouse_ledger").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })).data ?? []) as any[],
-  });
-  const { data: shopEntries = [], isFetching: f6 } = useQuery<any[]>({
-    queryKey: ["shop_entries"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }))).data) ?? []) as any[],
-  });
-  const { data: categories = [] } = useQuery<any[]>({
-    queryKey: ["categories"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await (supabase as any).from("categories").select("*").eq("is_deleted", false)).data) ?? []) as any[],
-  });
-  const { data: settings } = useQuery<any>({
-    queryKey: ["app_settings"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (await supabase.from("app_settings").select("*").eq("id", 1).single()).data,
-  });
-  const { data: employees = [] } = useQuery<any[]>({
-    queryKey: ["employees"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await (supabase as any).from("employees").select("*").eq("is_deleted", false).order("name")).data) ?? []) as any[],
-  });
-  const { data: employeeEntries = [] } = useQuery<any[]>({
-    queryKey: ["employee_entries"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await fetchAllRows(() => (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }))).data) ?? []) as any[],
-  });
+  const txns = txnsQuery.data ?? [];
 
+  const shopsQuery = useQuery<any[]>({
+    queryKey: ["shops", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("shops").select("*").eq("is_deleted", false)); if (error) throw error; return sortShops(data ?? []); },
+  });
+  const shops = shopsQuery.data ?? [];
+
+  const cashiersQuery = useQuery<any[]>({
+    queryKey: ["cashiers", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("cashiers").select("*").eq("is_deleted", false)); if (error) throw error; return data ?? []; },
+  });
+  const cashiers = cashiersQuery.data ?? [];
+
+  const partiesQuery = useQuery<any[]>({
+    queryKey: ["parties", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("parties").select("*").eq("is_deleted", false).order("name")); if (error) throw error; return data ?? []; },
+  });
+  const parties = partiesQuery.data ?? [];
+
+  const whQuery = useQuery<any[]>({
+    queryKey: ["wh_ledger", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("warehouse_ledger").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
+  });
+  const wh = whQuery.data ?? [];
+
+  const shopEntriesQuery = useQuery<any[]>({
+    queryKey: ["shop_entries", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
+  });
+  const shopEntries = shopEntriesQuery.data ?? [];
+
+  const categoriesQuery = useQuery<any[]>({
+    queryKey: ["categories", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("categories").select("*").eq("is_deleted", false)); if (error) throw error; return data ?? []; },
+  });
+  const categories = categoriesQuery.data ?? [];
+
+  const employeesQuery = useQuery<any[]>({
+    queryKey: ["employees", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("employees").select("*").eq("is_deleted", false).order("name")); if (error) throw error; return data ?? []; },
+  });
+  const employees = employeesQuery.data ?? [];
+
+  const employeeEntriesQuery = useQuery<any[]>({
+    queryKey: ["employee_entries", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
+  });
+  const employeeEntries = employeeEntriesQuery.data ?? [];
+  const reportQueries = [txnsQuery, shopsQuery, cashiersQuery, partiesQuery, whQuery, shopEntriesQuery, categoriesQuery, employeesQuery, employeeEntriesQuery];
   const wholesale = useWholesaleFinancials(generated && gTab === "all");
-  const isGenerating = generated && (f1 || f2 || f3 || f4 || f5 || f6 || (gTab === "all" && wholesale.isPending && !wholesale.isError));
+  const reportError = generated && (reportQueries.some(q => q.isError) || (gTab === "all" && wholesale.isError));
+  const isGenerating = generated && (reportQueries.some(q => q.isFetching || q.isPending) || (gTab === "all" && (wholesale.isFetching || wholesale.isPending)));
 
   // Uses the snapshot dates captured at Generate time, not the live filters.
   const inRange = (d: string) => d >= gFrom && d <= gTo;
@@ -325,6 +286,8 @@ function ReportsPage() {
             Reports stay paused for speed. Choose your tab and date range, then tap <span className="font-medium text-foreground">Generate Report</span>.
           </p>
         </Card>
+      ) : reportError ? (
+        <Card role="alert" className="p-4">Unable to load complete report data. Refresh Report to retry.</Card>
       ) : isGenerating ? (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -347,7 +310,6 @@ function ReportsPage() {
           shopEntries={shopEntries}
           shops={shops}
           parties={parties}
-          settings={settings}
           from={gFrom}
           to={gTo}
           inRange={inRange}
