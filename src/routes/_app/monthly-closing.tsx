@@ -140,6 +140,9 @@ function MonthlyClosingPage() {
       (supabase as any).from("company_opening_balances")
         .select("amount").eq("month", monthKey).maybeSingle(),
     ]);
+    for (const result of [shopsRes, entriesRes, companyRes, openingRes]) {
+      if (result.error) throw new Error(result.error.message ?? 'Could not load complete closing data');
+    }
     const shops = sortShops((shopsRes.data ?? []) as any[]);
     const entries = (entriesRes.data ?? []) as any[];
     const company = (companyRes.data ?? []) as any[];

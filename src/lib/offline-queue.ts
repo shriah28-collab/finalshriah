@@ -10,7 +10,7 @@
  * Safety rules:
  *  - Only the tables in OFFLINE_TABLES (shop entries, wholesale sales/payments/expenses, employee expenses, Price Compare).
  *  - Inserts get a client generated `id` before the first attempt, so a replay can never create a duplicate
- *    (a 409 "already exists" on replay counts as done).
+ *    (conflicts are retained for review, not treated as success).
  *  - Items the server rejects (permission, validation, stock rules) are kept as "failed" with the server
  *    message and shown to the user; nothing is silently dropped.
  */
@@ -44,6 +44,8 @@ const TABLE_LABEL: Record<string, string> = {
 
 export type QueuedItem = {
   seq?: number;
+  /** Owner derived from the original authenticated request, never the replay session. */
+  ownerId?: string;
   createdAt: number;
   kind: "rest" | "storage";
   method: string;
@@ -136,9 +138,17 @@ export function createIndexedDbStore(dbName = "shriah-offline"): QueueStore {
 
 /* ------------------------------------------------------------------ observable state */
 
-export type QueueState = { pending: number; failed: number; flushing: boolean; items: QueuedItem[] };
+export type QueueState = { pending: number; failed: number; flushing: boolean; items: QueuedItem[]; legacy?: number };
 const EMPTY: QueueState = { pending: 0, failed: 0, flushing: false, items: [] };
 let state: QueueState = EMPTY;
+let activeOwner: string | null = null;
+export function setQueueOwner(owner: string | null) {
+  if (owner === activeOwner) return;
+  activeOwner = owner;
+  state = EMPTY;
+  emit();
+  void refreshState().catch(() => {});
+}
 let storeImpl: QueueStore | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -158,8 +168,11 @@ export function __setStore(s: QueueStore | null) { storeImpl = s; state = EMPTY;
 export async function refreshState(flushing = state.flushing) {
   const s = getStore();
   if (!s) return;
-  const items = await s.all();
-  state = { items, pending: items.filter((i) => i.status === "pending").length, failed: items.filter((i) => i.status === "failed").length, flushing };
+  const owner = activeOwner;
+  const all = await s.all();
+  if (owner !== activeOwner) return;
+  const items = owner ? all.filter(i => i.ownerId === owner) : [];
+  state = { items, legacy: owner ? all.filter(i => !i.ownerId).length : 0, pending: items.filter((i) => i.status === "pending").length, failed: items.filter((i) => i.status === "failed").length, flushing };
   emit();
 }
 
@@ -210,9 +223,21 @@ export function prepareRequest(url: string, init: RequestInit | undefined, supab
   return { cls, init: init ?? {}, table: cls.kind === "rest" ? cls.table : undefined };
 }
 
+export function tokenOwner(token: string): string | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof claims.sub === 'string' && claims.sub ? claims.sub : null;
+  } catch { return null; }
+}
+
 async function toItem(url: string, p: Prepared): Promise<QueuedItem> {
-  const headers = pickHeaders(new Headers(p.init.headers));
-  const base = { createdAt: Date.now(), url, headers, method: (p.init.method ?? "POST").toUpperCase(), status: "pending" as const, attempts: 0 };
+  const requestHeaders = new Headers(p.init.headers);
+  const ownerId = tokenOwner((requestHeaders.get('authorization') ?? '').replace(/^Bearer\s+/i, ''));
+  if (!ownerId) throw new Error('Cannot save an offline entry without a signed-in account.');
+  const headers = pickHeaders(requestHeaders);
+  const base = { ownerId, createdAt: Date.now(), url, headers, method: (p.init.method ?? "POST").toUpperCase(), status: "pending" as const, attempts: 0 };
   if (p.cls.kind === "rest") {
     let body: any = null;
     try { body = JSON.parse(String(p.init.body ?? "null")); } catch { /* ignore */ }
@@ -289,7 +314,8 @@ export function createQueueingFetch(base: typeof fetch, opts: QueueingFetchOptio
     };
 
     // While older entries are still waiting, new ones join the line so the order (insert before edit) is kept.
-    if (offlineNow() || getQueueState().pending > 0) return queue();
+    const owner = tokenOwner((new Headers(prepared.init.headers).get('authorization') ?? '').replace(/^Bearer\s+/i, ''));
+    if (offlineNow() || (owner && (await store.all()).some(i => i.ownerId === owner && i.status === 'pending'))) return queue();
     try {
       return await base(input, prepared.init);
     } catch (e) {
@@ -336,20 +362,23 @@ export async function flushQueue(deps: FlushDeps): Promise<{ sent: number; faile
   const store = getStore();
   if (!store || flushing) return { sent: 0, failed: 0 };
   flushing = true;
-  await refreshState(true);
   let sent = 0, failed = 0;
   try {
+    await refreshState(true);
     const token = await deps.getToken();
-    if (!token) return { sent, failed };
-    const items = (await store.all()).filter((i) => i.status === "pending");
+    const owner = token ? tokenOwner(token) : null;
+    if (!token || !owner) return { sent, failed };
+    const items = (await store.all()).filter((i) => i.status === 'pending' && i.ownerId === owner);
     for (const item of items) {
+      const currentToken = await deps.getToken();
+      if (!currentToken || tokenOwner(currentToken) !== owner) break;
       let res: Response;
       try {
-        res = await deps.base(item.url, rebuild(item, token, deps.apiKey));
+        res = await deps.base(item.url, rebuild(item, currentToken, deps.apiKey));
       } catch {
         break; // still no connection: keep everything, try again later
       }
-      if (res.ok || res.status === 409) {
+      if (res.ok) {
         await store.remove(item.seq!);
         sent++;
         continue;
@@ -371,16 +400,18 @@ export async function flushQueue(deps: FlushDeps): Promise<{ sent: number; faile
 
 export async function retryItem(seq: number) {
   const s = getStore(); if (!s) return;
+  if (!activeOwner || !(await s.all()).some(i => i.seq === seq && i.ownerId === activeOwner)) return;
   await s.update(seq, { status: "pending", error: undefined });
   await refreshState();
 }
 export async function discardItem(seq: number) {
   const s = getStore(); if (!s) return;
+  if (!activeOwner || !(await s.all()).some(i => i.seq === seq && i.ownerId === activeOwner)) return;
   await s.remove(seq);
   await refreshState();
 }
 export async function clearQueue() {
   const s = getStore(); if (!s) return;
-  for (const i of await s.all()) await s.remove(i.seq!);
+  for (const i of await s.all()) if (activeOwner && i.ownerId === activeOwner) await s.remove(i.seq!);
   await refreshState();
 }

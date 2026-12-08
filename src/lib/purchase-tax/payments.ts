@@ -11,7 +11,9 @@ export function paymentBreakdown(gross: number, cash: number, bank: number) {
 
 /** Empty payment inputs mean zero; unlike purchase amounts zero is valid. */
 export function parsePayment(input: string): number | null {
-  const s = input.trim().replace(/,/g, "");
+  const raw = input.trim();
+  if (raw.includes(",") && !/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(raw)) return null;
+  const s = raw.replace(/,/g, "");
   if (!s) return 0;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   const [whole, fraction = ""] = s.split(".");
