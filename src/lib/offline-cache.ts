@@ -64,6 +64,7 @@ export async function clearQueryCache() {
 
 /** Saves a fresh copy in the background, well after the data last changed (online only). Never while the app is busy. */
 export function startQueryCachePersistence(qc: QueryClient, userId: string): () => void {
+  let active = true;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const unsub = qc.getQueryCache().subscribe((event) => {
     // Only react when a request actually brought new data, not on every internal change.
@@ -71,10 +72,10 @@ export function startQueryCachePersistence(qc: QueryClient, userId: string): () 
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
-      const run = () => { void saveQueryCache(qc, userId).catch(() => {}); };
+      const run = () => { if (active) void saveQueryCache(qc, userId).catch(() => {}); };
       const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => void);
       if (ric) ric(run, { timeout: 10_000 }); else run();
     }, 30_000);
   });
-  return () => { unsub(); if (timer) clearTimeout(timer); };
+  return () => { active = false; unsub(); if (timer) clearTimeout(timer); };
 }

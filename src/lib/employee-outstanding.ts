@@ -40,12 +40,13 @@ export async function fetchEmployeeBalances(): Promise<EmployeeBalanceRow[]> {
   if (!emps || emps.length === 0) return [];
 
   const ids = emps.map((e: any) => e.id);
-  const { data: entries } = await fetchAllRows(() => (supabase as any)
+  const { data: entries, error: entriesError } = await fetchAllRows(() => (supabase as any)
     .from("employee_entries")
     .select("employee_id, entry_type, amount, txn_date")
     .in("employee_id", ids)
     .eq("is_deleted", false));
 
+  if (entriesError) throw entriesError;
   const map = new Map<string, { g: number; r: number; last: string | null }>();
   for (const e of (entries ?? []) as any[]) {
     const m = map.get(e.employee_id) ?? { g: 0, r: 0, last: null };
