@@ -198,7 +198,8 @@ function MonthlyClosingPage() {
   };
 
   const onCloseMonth = async () => {
-    if (!user) return;
+    if (!user || !isAdmin || busy || isClosed) return;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthISO) || !Number.isFinite(Number(bankBalance || 0))) { toast.error("Invalid month or bank balance"); return; }
     setBusy(true);
     try {
       const snap = await buildSnapshot();
@@ -235,7 +236,11 @@ function MonthlyClosingPage() {
           notes: `Auto: carried from ${monthISO}`,
           created_by: user.id,
         }, { onConflict: "month" });
-      if (obErr) console.warn("opening balance update:", obErr.message);
+      if (obErr) {
+        setConfirmClose(false);
+        void loadHistory();
+        throw new Error(`Month closed but next opening balance was not saved: ${obErr.message}. Administrator reconciliation required.`);
+      }
 
       toast.success(`${monthLabel(monthISO)} closed`);
       setConfirmClose(false);
