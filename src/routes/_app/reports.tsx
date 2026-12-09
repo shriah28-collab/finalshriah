@@ -40,6 +40,7 @@ import { useConfirm } from "@/hooks/use-confirm";
 import { useShopPositions } from "@/hooks/use-shop-positions";
 import { WholeSaleReport } from "@/components/wholesale-report";
 import { useWorkingDate } from "@/hooks/use-working-date";
+import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 
@@ -81,11 +82,12 @@ function ReportsPage() {
   const filtersChanged = generated && genSig !== currentSig;
 
   const REPORT_KEYS = [
-    "txns","shops","cashiers","parties","wh_ledger","shop_entries","categories","app_settings","employees","employee_entries",
+    "wh-financials","txns","shops","cashiers","parties","wh_ledger","shop_entries","categories","app_settings","employees","employee_entries",
     "ws-cust-sales","ws-supplier","ws-product-sales","ws-stock","ws-profit","ws-payments","ws-dues","ws-activity",
   ];
 
   function handleGenerate(force = false) {
+    if (!from || !to || from > to) { toast.error("Choose a valid date range"); return; }
     if (force) {
       for (const k of REPORT_KEYS) qc.invalidateQueries({ queryKey: [k] });
     }
@@ -97,110 +99,72 @@ function ReportsPage() {
     setLastGenAt(new Date());
   }
 
-  // ── Data (only fetched after Generate) ───────────────────
-  const { data: txns = [], isFetching: f1 } = useQuery<any[]>({
-    queryKey: ["txns"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      ((await supabase.from("transactions").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })).data ?? []) as any[],
+  const txnsQuery = useQuery<any[]>({
+    queryKey: ["txns", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("transactions").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
   });
-  const { data: shops = [], isFetching: f2 } = useQuery<any[]>({
-    queryKey: ["shops"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () => {
-      const { data } = await supabase.from("shops").select("*").eq("is_deleted", false);
-      return sortShops((data ?? []) as any[]);
-    },
-  });
-  const { data: cashiers = [], isFetching: f3 } = useQuery<any[]>({
-    queryKey: ["cashiers"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () => (await supabase.from("cashiers").select("*").eq("is_deleted", false)).data ?? [],
-  });
-  const { data: parties = [], isFetching: f4 } = useQuery<any[]>({
-    queryKey: ["parties"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await (supabase as any).from("parties").select("*").eq("is_deleted", false).order("name")).data) ?? []) as any[],
-  });
-  const { data: wh = [], isFetching: f5 } = useQuery<any[]>({
-    queryKey: ["wh_ledger"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      ((await supabase.from("warehouse_ledger").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })).data ?? []) as any[],
-  });
-  const { data: shopEntries = [], isFetching: f6 } = useQuery<any[]>({
-    queryKey: ["shop_entries"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }))).data) ?? []) as any[],
-  });
-  const { data: categories = [] } = useQuery<any[]>({
-    queryKey: ["categories"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await (supabase as any).from("categories").select("*").eq("is_deleted", false)).data) ?? []) as any[],
-  });
-  const { data: settings } = useQuery<any>({
-    queryKey: ["app_settings"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (await supabase.from("app_settings").select("*").eq("id", 1).single()).data,
-  });
-  const { data: employees = [] } = useQuery<any[]>({
-    queryKey: ["employees"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await (supabase as any).from("employees").select("*").eq("is_deleted", false).order("name")).data) ?? []) as any[],
-  });
-  const { data: employeeEntries = [] } = useQuery<any[]>({
-    queryKey: ["employee_entries"],
-    enabled: generated,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    queryFn: async () =>
-      (((await fetchAllRows(() => (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }))).data) ?? []) as any[],
-  });
+  const txns = txnsQuery.data ?? [];
 
-  const isGenerating = generated && (f1 || f2 || f3 || f4 || f5 || f6);
+  const shopsQuery = useQuery<any[]>({
+    queryKey: ["shops", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("shops").select("*").eq("is_deleted", false)); if (error) throw error; return sortShops(data ?? []); },
+  });
+  const shops = shopsQuery.data ?? [];
+
+  const cashiersQuery = useQuery<any[]>({
+    queryKey: ["cashiers", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("cashiers").select("*").eq("is_deleted", false)); if (error) throw error; return data ?? []; },
+  });
+  const cashiers = cashiersQuery.data ?? [];
+
+  const partiesQuery = useQuery<any[]>({
+    queryKey: ["parties", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("parties").select("*").eq("is_deleted", false).order("name")); if (error) throw error; return data ?? []; },
+  });
+  const parties = partiesQuery.data ?? [];
+
+  const whQuery = useQuery<any[]>({
+    queryKey: ["wh_ledger", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("warehouse_ledger").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
+  });
+  const wh = whQuery.data ?? [];
+
+  const shopEntriesQuery = useQuery<any[]>({
+    queryKey: ["shop_entries", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
+  });
+  const shopEntries = shopEntriesQuery.data ?? [];
+
+  const categoriesQuery = useQuery<any[]>({
+    queryKey: ["categories", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("categories").select("*").eq("is_deleted", false)); if (error) throw error; return data ?? []; },
+  });
+  const categories = categoriesQuery.data ?? [];
+
+  const employeesQuery = useQuery<any[]>({
+    queryKey: ["employees", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("employees").select("*").eq("is_deleted", false).order("name")); if (error) throw error; return data ?? []; },
+  });
+  const employees = employeesQuery.data ?? [];
+
+  const employeeEntriesQuery = useQuery<any[]>({
+    queryKey: ["employee_entries", "complete-report"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
+  });
+  const employeeEntries = employeeEntriesQuery.data ?? [];
+  const reportQueries = [txnsQuery, shopsQuery, cashiersQuery, partiesQuery, whQuery, shopEntriesQuery, categoriesQuery, employeesQuery, employeeEntriesQuery];
+  const wholesale = useWholesaleFinancials(generated && gTab === "all");
+  const reportError = generated && (reportQueries.some(q => q.isError) || (gTab === "all" && wholesale.isError));
+  const isGenerating = generated && (reportQueries.some(q => q.isFetching || q.isPending) || (gTab === "all" && (wholesale.isFetching || wholesale.isPending)));
 
   // Uses the snapshot dates captured at Generate time, not the live filters.
   const inRange = (d: string) => d >= gFrom && d <= gTo;
@@ -322,6 +286,8 @@ function ReportsPage() {
             Reports stay paused for speed. Choose your tab and date range, then tap <span className="font-medium text-foreground">Generate Report</span>.
           </p>
         </Card>
+      ) : reportError ? (
+        <Card role="alert" className="p-4">Unable to load complete report data. Refresh Report to retry.</Card>
       ) : isGenerating ? (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -335,14 +301,15 @@ function ReportsPage() {
         <>
 
 
-      {gTab === "all" && (
+      {gTab === "all" && wholesale.isError && <Card role="alert" className="p-4">Unable to load current wholesale balances. Refresh Report to retry.</Card>}
+      {gTab === "all" && wholesale.data && !wholesale.isError && (
         <AllReport
           txns={txns}
           wh={wh}
+          wholesale={wholesale.data}
           shopEntries={shopEntries}
           shops={shops}
           parties={parties}
-          settings={settings}
           from={gFrom}
           to={gTo}
           inRange={inRange}
@@ -860,7 +827,7 @@ function shareWhatsApp(
 // ──────────────────────────────────────────────────────────
 
 function AllReport(props: any) {
-  const { txns, wh, shopEntries, shops, parties, settings, from, to, inRange, shopName, openRecord } = props;
+  const { txns, wh, shopEntries, shops, wholesale, from, to, inRange, shopName, openRecord } = props;
 
   const fTxns = txns.filter((t: any) => inRange(t.txn_date));
   const fWh = wh.filter((e: any) => inRange(e.txn_date));
@@ -884,37 +851,17 @@ function AllReport(props: any) {
   const bankBalance = -bankWithdraw;
   const totalExpense = cashOut + purchases + expenses;
 
-  const openingStock = Number(settings?.opening_stock_value ?? 0);
-  const openingDue = Number(settings?.opening_due_receivable ?? 0);
-  const partyOpeningDue = parties.reduce((s: number, p: any) => s + Number(p.opening_due || 0), 0);
-  const partyOpeningAdvance = parties.reduce((s: number, p: any) => s + Number(p.opening_advance || 0), 0);
-
-  let whPurchases = 0;
-  let whSales = 0;
-  let whDueDelta = 0;
-  for (const e of wh) {
-    const amt = Number(e.amount) || 0;
-    const due = Number(e.remaining_due) || 0;
-    if (e.entry_type === "warehouse_purchase") whPurchases += amt;
-    else if (e.entry_type === "warehouse_sale") {
-      whSales += amt;
-      if (e.payment_status === "credit") whDueDelta += amt;
-      else if (e.payment_status === "partial") whDueDelta += due;
-    } else if (e.entry_type === "payment_received") whDueDelta -= amt;
-  }
-  const dueReceivable = Math.max(
-    0,
-    openingDue + partyOpeningDue + whDueDelta - partyOpeningAdvance,
-  );
-  const warehouseValue = openingStock + dueReceivable + whPurchases - whSales;
+  // Current balances, not historical stock at the selected end date.
+  const dueReceivable = wholesale.receivable;
+  const warehouseValue = wholesale.warehouseValue;
   const netPosition = cashInHand + bankBalance + warehouseValue - totalExpense;
 
   const summary = [
     { label: "Cash In Hand", value: cashInHand },
     { label: "Bank Balance", value: bankBalance },
-    { label: "Warehouse Value", value: warehouseValue },
+    { label: "Current Warehouse Value", value: warehouseValue },
     { label: "Total Expense", value: totalExpense },
-    { label: "Due Receivable", value: dueReceivable },
+    { label: "Current Due Receivable", value: dueReceivable },
     { label: "Net Position", value: netPosition },
   ];
 
@@ -976,9 +923,9 @@ function AllReport(props: any) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <SummaryCard infoKey="cash_in_hand" label="Cash In Hand" value={cashInHand} tone="success" />
         <SummaryCard infoKey="bank_balance" label="Bank Balance" value={bankBalance} tone="info" />
-        <SummaryCard infoKey="warehouse_value" label="Warehouse Value" value={warehouseValue} tone="default" />
+        <SummaryCard label="Current Warehouse Value" value={warehouseValue} tone="default" />
         <SummaryCard infoKey="total_expense" label="Total Expense" value={totalExpense} tone="danger" />
-        <SummaryCard infoKey="due_receivable" label="Due Receivable" value={dueReceivable} tone="warning" />
+        <SummaryCard label="Current Due Receivable" value={dueReceivable} tone="warning" />
         <SummaryCard infoKey="net_position" label="Net Position" value={netPosition} tone="success" />
       </div>
 
@@ -1454,7 +1401,7 @@ function ShopReport(props: any) {
           { label: "Cash Sale", value: shopSummary.cash },
           { label: "Bank Sale", value: shopSummary.bank },
           { label: "Credit Sale", value: shopSummary.credit },
-          { label: "Due Receivable", value: shopSummary.dueRecv, hint: "Received from previous due / baki" },
+          { label: "Current Due Receivable", value: shopSummary.dueRecv, hint: "Received from previous due / baki" },
           { label: "Total Credit Due", value: shopSummary.credit - shopSummary.dueRecv, hint: "(Credit Sale − Due Receivable)" },
           { label: "POS Sale", value: shopSummary.pos },
           { label: "Total Sale", value: shopSummary.total },
@@ -1470,7 +1417,7 @@ function ShopReport(props: any) {
           { label: "Cash Sale", value: totals.cash },
           { label: "Bank Sale", value: totals.bank },
           { label: "Credit Sale", value: totals.credit },
-          { label: "Due Receivable", value: totals.dueRecv, hint: "Received from previous due / baki" },
+          { label: "Current Due Receivable", value: totals.dueRecv, hint: "Received from previous due / baki" },
           { label: "Total Credit Due", value: totals.credit - totals.dueRecv, hint: "(Credit Sale − Due Receivable)" },
           { label: "POS Sale", value: totals.pos },
           { label: "Total Sale", value: totals.total },
@@ -2370,7 +2317,7 @@ function WarehouseReport(props: any) {
     { label: "Total Sale", value: totals.sale },
     { label: "Total Credit", value: totals.credit },
     { label: "Cash Received", value: totals.cashReceived },
-    { label: "Due Receivable", value: totals.due },
+    { label: "Current Due Receivable", value: totals.due },
   ];
   const meta = `${from} → ${to} · ${filtered.length} entries`;
 

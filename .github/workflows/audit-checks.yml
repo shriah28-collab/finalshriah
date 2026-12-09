@@ -1,0 +1,20 @@
+name: Audit checks
+on:
+  push:
+    branches: [bug-fix-audit-phase2]
+  pull_request:
+    branches: [cloudflare-migration]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx --no-install vitest run
+      - run: bun run build

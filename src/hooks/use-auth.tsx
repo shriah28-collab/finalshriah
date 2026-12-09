@@ -17,31 +17,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    let authEventSeen = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+      if (!active) return;
+      authEventSeen = true;
       setSession(s);
       setLoading(false);
     });
     supabase.auth.getSession().then(({ data }) => {
+      if (!active || authEventSeen) return;
       setSession(data.session);
       setLoading(false);
-    });
-    return () => subscription.unsubscribe();
+    }).catch(() => { if (active && !authEventSeen) setLoading(false); });
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
   // Inactive employees are archived: end any session still open on this device.
   const uid = session?.user?.id;
   useEffect(() => {
     if (!uid) return;
+    let active = true;
     const check = async () => {
       const { data } = await (supabase as any).from("employees").select("status").eq("user_id", uid).maybeSingle();
-      if (data?.status === "inactive") {
+      if (active && data?.status === "inactive") {
         await supabase.auth.signOut();
         if (typeof window !== "undefined") window.alert("Your employee account is inactive. Please contact an administrator.");
       }
     };
     void check();
     const t = setInterval(check, 60_000);
-    return () => clearInterval(t);
+    return () => { active = false; clearInterval(t); };
   }, [uid]);
 
   return (

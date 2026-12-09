@@ -5,11 +5,15 @@ export const DEFAULT_COMPANY_OPENING = 175000;
 
 export async function fetchCompanyOpening(): Promise<number> {
   const { data, error } = await (supabase as any).rpc("get_company_opening");
-  if (error || data == null) return DEFAULT_COMPANY_OPENING;
+  if (error) throw error;
+  if (data == null || !Number.isFinite(Number(data))) throw new Error("Company opening balance unavailable");
   return Number(data);
 }
 
+export function useCompanyOpeningQuery() {
+  return useQuery({ queryKey: ["company_opening"], queryFn: fetchCompanyOpening, staleTime: 60_000 });
+}
+
 export function useCompanyOpening() {
-  const q = useQuery({ queryKey: ["company_opening"], queryFn: fetchCompanyOpening, staleTime: 60_000 });
-  return q.data ?? DEFAULT_COMPANY_OPENING;
+  return useCompanyOpeningQuery().data ?? DEFAULT_COMPANY_OPENING;
 }

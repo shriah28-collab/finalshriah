@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useEmployeeOutstanding } from "@/lib/employee-outstanding";
+import { useEmployeeBalances, sumEmployeeOutstanding } from "@/lib/employee-outstanding";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkingDate } from "@/hooks/use-working-date";
-import { useCompanyOpening } from "@/hooks/use-company-opening";
+import { useCompanyOpeningQuery } from "@/hooks/use-company-opening";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { CompanyOpeningEdit } from "@/components/company-opening-edit";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
@@ -58,7 +58,8 @@ function SummaryPage() {
   const [holders, setHolders] = useState<Holder[]>([]);
   const [drill, setDrill] = useState<null | "shops" | "warehouse">(null);
   const { user } = useAuth();
-  const COMPANY_OPENING = useCompanyOpening();
+  const openingQuery = useCompanyOpeningQuery();
+  const COMPANY_OPENING = openingQuery.data ?? 0;
   const { isSuperAdmin } = useUserAccess();
   const { workingDate } = useWorkingDate();
   const qc = useQueryClient();
@@ -75,10 +76,11 @@ function SummaryPage() {
   }, [holders]);
 
   // ---- data ----
-  const { data: shops = [] } = useQuery({
+  const { data: shops = [], isSuccess: shopsReady, isError: shopsError } = useQuery({
     queryKey: ["shops"],
     queryFn: async () => {
-      const { data } = await supabase.from("shops").select("*").eq("is_deleted", false);
+      const { data, error } = await supabase.from("shops").select("*").eq("is_deleted", false);
+      if (error) throw error;
       return sortShops((data ?? []) as any[]);
     },
   });
@@ -103,7 +105,7 @@ function SummaryPage() {
   // ---- Warehouse / Wholesale Value ----
   // SINGLE SOURCE OF TRUTH — shared with Wholesale Dashboard "Wholesale Value"
   // card via useWholesaleFinancials() so both pages always show the same number.
-  const { data: whFin } = useWholesaleFinancials();
+  const { data: whFin, isSuccess: whReady, isError: whError } = useWholesaleFinancials();
   const warehouse = useMemo(
     () => ({
       currentStock: whFin?.currentStock ?? 0,
@@ -127,7 +129,7 @@ function SummaryPage() {
       to: `${yy}-${pad(mm || 1)}-${pad(dd || 1)}`,
     };
   }, [workingDate]);
-  const { byId: masterPositions } = useShopPositions(shopRange);
+  const { byId: masterPositions, isReady: positionsReady, isError: positionsError } = useShopPositions(shopRange);
 
   const shopPositions = useMemo(
     () =>
@@ -143,29 +145,30 @@ function SummaryPage() {
   // Closed months are still included so Cash In App stays consistent.
   // Reuses the Employee Page query + calculation verbatim (shared cache),
   // so Home always matches the Employees page "Outstanding" tile.
-  const employeeOutstanding = useEmployeeOutstanding();
+  const employeeQuery = useEmployeeBalances();
+  const employeeOutstanding = sumEmployeeOutstanding(employeeQuery.data ?? []);
 
   // ---- Current Company Balance (same as Company Transactions page card) ----
   // = Opening Balance (for month) + Company Income − Company Expense (this month).
   const monthKey = useMemo(() => `${shopRange.from.slice(0, 7)}-01`, [shopRange.from]);
-  const { data: companyTxns = [] } = useQuery<any[]>({
+  const { data: companyTxns = [], isSuccess: txnsReady, isError: txnsError } = useQuery<any[]>({
     queryKey: ["company_txns", shopRange.from, shopRange.to],
-    queryFn: async () =>
-      ((await fetchAllRows(() => (supabase as any)
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any)
         .from("company_transactions")
         .select("txn_type, amount")
         .eq("is_deleted", false)
         .gte("txn_date", shopRange.from)
-        .lte("txn_date", shopRange.to))).data ?? []) as any[],
+        .lte("txn_date", shopRange.to)); if (error) throw error; return data ?? []; },
   });
-  const { data: companyOpening = 0 } = useQuery<number>({
+  const { data: companyOpening = 0, isSuccess: monthReady, isError: monthError } = useQuery<number>({
     queryKey: ["company_opening_balance", monthKey],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("company_opening_balances")
         .select("amount")
         .eq("month", monthKey)
         .maybeSingle();
+      if (error) throw error;
       return Number(data?.amount ?? 0);
     },
   });
@@ -210,7 +213,10 @@ function SummaryPage() {
         .limit(60)).data ?? []) as any[],
   });
 
+  const financeReady = openingQuery.isSuccess && shopsReady && whReady && positionsReady && employeeQuery.isSuccess && txnsReady && monthReady;
+  const financeError = openingQuery.isError || shopsError || whError || positionsError || employeeQuery.isError || txnsError || monthError;
   const saveSnapshot = async () => {
+    if (!financeReady || financeError) { toast.error("Financial data unavailable"); return; }
     if (!user) { toast.error("Please sign in"); return; }
     setSaving(true);
     const payload = {
@@ -268,6 +274,8 @@ function SummaryPage() {
   }[statusTone];
   const StatusIcon = statusMeta.icon;
 
+  if (financeError) return <Card className="p-4" role="alert">Unable to load complete financial data. Refresh and try again.</Card>;
+  if (!financeReady) return <div role="status" aria-label="Loading financial data" className="space-y-3">{Array.from({ length: 5 }, (_, i) => <Card key={i} className="h-20 animate-pulse bg-muted/40" />)}</div>;
   return (
     <div className="mobile-page-stack animate-fade-in">
       {/* TOTAL CASH IN APP */}

@@ -48,18 +48,18 @@ export function useShopPositions(range?: ShopPositionRange) {
   // TRUE manual-refresh mode: snapshot only, no background refetch.
   // Data updates exclusively when the user clicks Refresh / a summary card
   // on the Shop Page (which calls qc.invalidateQueries on these keys).
-  const { data: shops = [] } = useQuery<any[]>({
+  const { data: shops = [], isSuccess: shopsReady, isError: shopsError } = useQuery<any[]>({
     queryKey: ["shops"],
-    queryFn: async () => (await supabase.from("shops").select("*").eq("is_deleted", false)).data ?? [],
+    queryFn: async () => { const { data, error } = await supabase.from("shops").select("*").eq("is_deleted", false); if (error) throw error; return data ?? []; },
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const { data: shopEntries = [] } = useQuery<any[]>({
+  const { data: shopEntries = [], isSuccess: entriesReady, isError: entriesError } = useQuery<any[]>({
     queryKey: ["shop_entries", "all"],
-    queryFn: async () => (await fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false))).data ?? [],
+    queryFn: async () => { const { data, error } = await fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false)); if (error) throw error; return data ?? []; },
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     refetchOnMount: false,
@@ -119,8 +119,8 @@ export function useShopPositions(range?: ShopPositionRange) {
       console.info("[useShopPositions] master positions", Object.fromEntries(byId), "total", total);
     }
 
-    return { byId, totalsById, total };
-  }, [shops, shopEntries, range?.from, range?.to]);
+    return { byId, totalsById, total, isReady: shopsReady && entriesReady, isError: shopsError || entriesError };
+  }, [shops, shopEntries, range?.from, range?.to, shopsReady, entriesReady, shopsError, entriesError]);
 }
 
 /** Helper: assert a locally-computed position matches the master. */

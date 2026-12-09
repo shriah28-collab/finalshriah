@@ -33,9 +33,10 @@ export type WholesaleFinancials = {
   netAfterExpenses: number;
 };
 
-export function useWholesaleFinancials() {
+export function useWholesaleFinancials(enabled = true) {
   return useQuery<WholesaleFinancials>({
     queryKey: ["wh-financials"],
+    enabled,
     staleTime: Infinity,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
