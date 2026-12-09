@@ -6,7 +6,7 @@ type BackupEnv = { SUPABASE_URL: string; SUPABASE_SERVICE_ROLE_KEY: string } & D
 
 const BUCKET = "db-backups";
 const KEEP_DAYS = 30;
-const PAGE = 2000;
+const PAGE = 1000;
 
 export async function runBackup(env: BackupEnv, opts: { fileName?: string } = {}) {
   const base = String(env.SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -32,14 +32,19 @@ export async function runBackup(env: BackupEnv, opts: { fileName?: string } = {}
     let data: Record<string, unknown>;
     try {
       data = (await rpc("backup_snapshot", {})) as Record<string, unknown>;
+      if (!data || typeof data !== "object" || Array.isArray(data) || Object.values(data).some(v => !Array.isArray(v))) throw new Error("Invalid backup snapshot");
     } catch {
       data = {};
       const list = (await rpc("backup_table_list", {})) as { table_name: string; row_count: number }[];
       for (const t of list) {
-        if (!t.row_count || t.table_name.startsWith("_")) continue;
+        if (t.table_name.startsWith("_")) continue;
+        const expected = Number(t.row_count);
+        if (!Number.isSafeInteger(expected) || expected < 0) throw new Error(`Invalid row count for ${t.table_name}`);
         const all: unknown[] = [];
-        for (let off = 0; off < t.row_count; off += PAGE) {
-          all.push(...((await rpc("backup_page", { _table: t.table_name, _offset: off, _limit: PAGE })) as unknown[]));
+        for (let off = 0; off < expected; off += PAGE) {
+          const page = await rpc("backup_page", { _table: t.table_name, _offset: off, _limit: PAGE });
+          if (!Array.isArray(page) || page.length !== Math.min(PAGE, expected - off)) throw new Error(`Incomplete backup page for ${t.table_name}`);
+          all.push(...page);
         }
         data[t.table_name] = all;
       }
