@@ -188,7 +188,10 @@ export async function listSuppliers(): Promise<string[]> {
     .limit(2000);
   const set = new Set<string>();
   for (const r of (data ?? []) as any[]) if (r.supplier_name) set.add(r.supplier_name);
-  return [...set].sort();
+  // Companies from Purchase Tax Management → Companies are always in the list too.
+  const { data: companies } = await (supabase as any).rpc("price_compare_company_names");
+  for (const n of (companies ?? []) as any[]) { const name = typeof n === "string" ? n : n?.price_compare_company_names; if (name) set.add(name); }
+  return [...set].sort((a, b) => a.localeCompare(b));
 }
 
 export async function createRecord(input: PCRecordInput): Promise<PCRecord> {

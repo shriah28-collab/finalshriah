@@ -1,5 +1,6 @@
 // Price record form dialog for Price Compare — Add/Edit record.
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +11,7 @@ import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
 import { Camera, X } from "lucide-react";
 import { uploadProductImage } from "@/lib/image-upload";
 import {
-  createRecord, updateRecord, type PCRecord, type PCRecordInput,
+  createRecord, updateRecord, listSuppliers, type PCRecord, type PCRecordInput,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -34,6 +35,7 @@ const emptyFor = (productId: string): PCRecordInput => ({
 
 export function RecordFormDialog({ open, onOpenChange, productId, record, onSaved }: Props) {
   const [form, setForm] = useState<PCRecordInput>(emptyFor(productId));
+  const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers"], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -107,7 +109,8 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
             </Field>
           </div>
           <Field label="Supplier">
-            <Input value={form.supplier_name ?? ""} onChange={(e) => set("supplier_name", e.target.value)} />
+            <Input list="pc-supplier-list" placeholder="Type or pick a company" value={form.supplier_name ?? ""} onChange={(e) => set("supplier_name", e.target.value)} />
+            <datalist id="pc-supplier-list">{(suppliersQ.data ?? []).map((s) => <option key={s} value={s} />)}</datalist>
           </Field>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Purchase *">
