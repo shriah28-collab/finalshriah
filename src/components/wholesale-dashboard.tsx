@@ -23,6 +23,7 @@ import { toast } from "sonner";
 // Invoice templates supported on the Wholesale page: Invoice V2 and 80mm by AM only.
 // They open from PosSaleDetailsDialog. No other invoice systems are wired here.
 import { shareToWhatsApp } from "@/lib/whatsapp-share";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SAR } from "@/lib/format";
 import type { PosCustomer } from "@/lib/pos-ledger";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
@@ -478,18 +479,17 @@ const EntryRow = memo(function EntryRow({ e, onOpen }: { e: Entry; onOpen: (e: E
 
 function SaleWhatsAppButton({ saleId }: { saleId: string }) {
   const [busy, setBusy] = useState(false);
-  const onClick = useCallback(async (ev: React.MouseEvent) => {
-    ev.stopPropagation();
+  const send = useCallback(async (kind: "image" | "pdf") => {
     if (busy) return;
     setBusy(true);
     try {
-      const [{ buildAm80DataFromSaleId }, { shareAm80Image }] = await Promise.all([
+      const [{ buildAm80DataFromSaleId }, { sendAm80ToWhatsApp }] = await Promise.all([
         import("@/lib/invoice-am80/from-sale"),
         import("@/lib/invoice-am80/share"),
       ]);
       const data = await buildAm80DataFromSaleId(saleId);
       if (!data) { toast.error("Sale not found"); return; }
-      await shareAm80Image(data);
+      await sendAm80ToWhatsApp(data, kind);
     } catch (e: any) {
       toast.error(e?.message ?? "Share failed");
     } finally {
@@ -498,16 +498,24 @@ function SaleWhatsAppButton({ saleId }: { saleId: string }) {
   }, [saleId, busy]);
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Share on WhatsApp"
-      title="Share on WhatsApp"
-      disabled={busy}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366]/10 text-[#25D366] transition-colors hover:bg-[#25D366]/20 disabled:opacity-60"
-    >
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          onClick={(ev) => ev.stopPropagation()}
+          aria-label="Share invoice on WhatsApp"
+          title="Share invoice on WhatsApp"
+          disabled={busy}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366]/10 text-[#25D366] transition-colors hover:bg-[#25D366]/20 disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onClick={(ev) => ev.stopPropagation()}>
+        <DropdownMenuItem onSelect={() => send("image")}>Invoice as picture</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => send("pdf")}>Invoice as PDF</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

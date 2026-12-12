@@ -186,3 +186,30 @@ export function openInvoiceAm80(data: InvoiceV2Data) {
     console.error("[AM80] open failed", e);
   }
 }
+
+/**
+ * WhatsApp button in Wholesale → Recent entries: send the invoice as a picture or a PDF.
+ * Phone / app: share sheet (pick WhatsApp). Computer: file is downloaded (picture also copied,
+ * paste with Ctrl+V) and the customer's WhatsApp chat opens.
+ */
+export async function sendAm80ToWhatsApp(data: InvoiceV2Data, kind: "image" | "pdf") {
+  const { blob, fileName } = kind === "image" ? await buildInvoiceAm80Png(data) : await buildInvoiceAm80Pdf(data);
+  const mime = kind === "image" ? "image/png" : "application/pdf";
+  const cap = caption(data);
+  const file = new File([blob], fileName, { type: mime });
+  const nav = navigator as any;
+  const mobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
+  if (mobileUa && typeof nav.canShare === "function" && nav.canShare({ files: [file] }) && typeof nav.share === "function") {
+    try { await nav.share({ files: [file], text: cap, title: cap }); return; }
+    catch (err: any) { if (err?.name === "AbortError") return; }
+  }
+  let copied = false;
+  if (kind === "image") {
+    try { await nav.clipboard.write([new (window as any).ClipboardItem({ "image/png": blob })]); copied = true; } catch { /* not allowed */ }
+  }
+  if (!copied) triggerDownload(blob, fileName);
+  const { normalizeMobile } = await import("@/lib/whatsapp");
+  const digits = normalizeMobile(data.customerMobile ?? "");
+  window.open(`https://wa.me/${digits || ""}?text=${encodeURIComponent(cap)}`, "_blank");
+  toast.success(copied ? "Invoice picture copied — press Ctrl+V in the WhatsApp chat" : `Invoice ${kind === "pdf" ? "PDF" : "picture"} downloaded — attach it in the WhatsApp chat`);
+}

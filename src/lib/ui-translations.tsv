@@ -1117,3 +1117,6 @@ Close	إغلاق	বন্ধ করুন
 Opening Credit / Baki (SAR)	الرصيد الافتتاحي للآجل (ريال)	আগের মোট বাকি / Opening Credit (SAR)
 Total customer baki before this shop started using the app. Credit Sale adds to it, Due Receivable reduces it. Not counted as sale.	إجمالي ديون العملاء قبل بدء استخدام التطبيق. البيع الآجل يزيده، والمحصّل يخفضه. لا يُحسب كمبيعات.	অ্যাপ ব্যবহার শুরুর আগে দোকানের কাস্টমারদের মোট বাকি। Credit Sale এতে যোগ হয়, Due Receivable এ কমে। সেল হিসেবে ধরা হয় না।
 Total customer baki (opening + credit − received)	إجمالي ديون العملاء (افتتاحي + آجل − محصّل)	কাস্টমারদের মোট বাকি (আগের + ক্রেডিট − আদায়)
+Invoice as picture	الفاتورة كصورة	ইনভয়েস ছবি হিসেবে
+Invoice as PDF	الفاتورة كملف PDF	ইনভয়েস PDF হিসেবে
+Share invoice on WhatsApp	مشاركة الفاتورة عبر واتساب	হোয়াটসঅ্যাপে ইনভয়েস শেয়ার
