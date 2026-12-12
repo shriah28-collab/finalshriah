@@ -30,3 +30,4 @@ jobs:
 # rebuild: native back handler
 # rebuild: notification small icon
 # rebuild: WhatsApp file share plugin (1.1)
+# rebuild: camera permission for barcode scanner (1.2)

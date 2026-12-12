@@ -239,7 +239,7 @@ export function BarcodeScanner({
         if (cancelled) return;
         const name = e?.name ?? "";
         const msg = name === "NotAllowedError"
-          ? "Camera permission denied. Enable it in browser settings or use manual entry."
+          ? "Camera permission denied. Allow Camera for this app (or browser) in phone Settings, or type the barcode below."
           : name === "NotFoundError"
           ? "No camera found. Use manual entry below."
           : (e?.message ?? "Failed to start camera.");
