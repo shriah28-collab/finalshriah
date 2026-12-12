@@ -189,8 +189,9 @@ export function openInvoiceAm80(data: InvoiceV2Data) {
 
 /**
  * WhatsApp button in Wholesale → Recent entries: send the invoice as a picture or a PDF.
- * Phone / app: share sheet (pick WhatsApp). Computer: file is downloaded (picture also copied,
- * paste with Ctrl+V) and the customer's WhatsApp chat opens.
+ * Phone browser with file sharing: share sheet (pick WhatsApp, file attached).
+ * App / computer (browsers cannot attach files to a WhatsApp chat): the file is uploaded and
+ * the customer's chat opens with a download link already in the message.
  */
 export async function sendAm80ToWhatsApp(data: InvoiceV2Data, kind: "image" | "pdf") {
   const { blob, fileName } = kind === "image" ? await buildInvoiceAm80Png(data) : await buildInvoiceAm80Pdf(data);
@@ -198,18 +199,30 @@ export async function sendAm80ToWhatsApp(data: InvoiceV2Data, kind: "image" | "p
   const cap = caption(data);
   const file = new File([blob], fileName, { type: mime });
   const nav = navigator as any;
-  const mobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
-  if (mobileUa && typeof nav.canShare === "function" && nav.canShare({ files: [file] }) && typeof nav.share === "function") {
+  const isApp = !!(window as any).Capacitor?.isNativePlatform?.();
+  const mobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (mobileUa && !isApp && typeof nav.canShare === "function" && nav.canShare({ files: [file] }) && typeof nav.share === "function") {
     try { await nav.share({ files: [file], text: cap, title: cap }); return; }
     catch (err: any) { if (err?.name === "AbortError") return; }
   }
-  let copied = false;
-  if (kind === "image") {
-    try { await nav.clipboard.write([new (window as any).ClipboardItem({ "image/png": blob })]); copied = true; } catch { /* not allowed */ }
+  // Open the chat window now (inside the click) so pop-up blockers allow it, then fill it in.
+  const win = isApp ? null : window.open("about:blank", "_blank");
+  const { supabase } = await import("@/integrations/supabase/client");
+  const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}-${fileName.replace(/[^\w.-]+/g, "_")}`;
+  let link = "";
+  const up = await supabase.storage.from("wa-invoices").upload(path, blob, { contentType: mime, upsert: false });
+  if (!up.error) {
+    const sig = await supabase.storage.from("wa-invoices").createSignedUrl(path, 60 * 60 * 24 * 30, { download: fileName });
+    link = sig.data?.signedUrl ?? "";
   }
-  if (!copied) triggerDownload(blob, fileName);
+  if (kind === "image") {
+    try { await nav.clipboard.write([new (window as any).ClipboardItem({ "image/png": blob })]); } catch { /* not allowed */ }
+  }
+  if (!link) triggerDownload(blob, fileName);
   const { normalizeMobile } = await import("@/lib/whatsapp");
   const digits = normalizeMobile(data.customerMobile ?? "");
-  window.open(`https://wa.me/${digits || ""}?text=${encodeURIComponent(cap)}`, "_blank");
-  toast.success(copied ? "Invoice picture copied — press Ctrl+V in the WhatsApp chat" : `Invoice ${kind === "pdf" ? "PDF" : "picture"} downloaded — attach it in the WhatsApp chat`);
+  const text = link ? `${cap}\n${kind === "pdf" ? "PDF" : "Picture"}: ${link}` : cap;
+  const url = `https://wa.me/${digits || ""}?text=${encodeURIComponent(text)}`;
+  if (win) win.location.href = url; else window.open(url, "_blank");
+  toast.success(link ? "WhatsApp opened with the invoice link — press Send" : "Invoice downloaded — attach it in the WhatsApp chat");
 }
