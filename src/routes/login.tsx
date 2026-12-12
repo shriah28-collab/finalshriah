@@ -61,9 +61,15 @@ function LoginPage() {
     try {
       const login = await loginFn({ data: { identifier: id, password } });
       if (!login.ok || !login.email) {
-        toast.error((login as any).reason === "inactive"
+        const l = login as { reason?: string; until?: string; triesLeft?: number };
+        const at = l.until ? new Date(l.until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
+        toast.error(l.reason === "inactive"
           ? "Your employee account is inactive. Please contact an administrator."
-          : "Wrong username or password.");
+          : l.reason === "locked"
+            ? `Too many wrong passwords. Login is locked for 5 minutes${at ? ` (try again after ${at})` : ""}.`
+            : l.triesLeft === 1
+              ? "Wrong username or password. 1 try left before a 5-minute lock."
+              : "Wrong username or password.");
         setBusy(false);
         return;
       }

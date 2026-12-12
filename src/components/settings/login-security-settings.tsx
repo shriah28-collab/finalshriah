@@ -159,6 +159,7 @@ export function LoginSecuritySettings() {
         </div>}
 
         <PasswordView userId={u.user_id} has={!!u.has_password_copy} canSee={access.isSuperAdmin} />
+        {u.locked_until && <p className="text-[11px] font-semibold text-destructive">Login locked until {new Date(u.locked_until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' })} (3 wrong passwords)</p>}
         {u.failed_logins > 0 && <p className="text-[11px] text-warning">Failed password attempts: {u.failed_logins}{u.last_failed_at ? ` (last ${ago(u.last_failed_at)})` : ''}</p>}
 
         {access.isSuperAdmin && <div className="flex gap-2">

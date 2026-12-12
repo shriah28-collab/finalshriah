@@ -10,6 +10,10 @@ export const erpPasswordLogin = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data }) => {
+    // 3 wrong passwords lock the account for 5 minutes, even for the right password.
+    const { data: lockedUntil } = await (supabaseAdmin as any).rpc("erp_login_locked_until", { _identifier: data.identifier });
+    if (lockedUntil) return { ok: false as const, reason: "locked" as const, until: String(lockedUntil) };
+
     const { data: matches, error } = await (supabaseAdmin as any).rpc("verify_erp_login", {
       _identifier: data.identifier,
       _password: data.password,
@@ -19,8 +23,9 @@ export const erpPasswordLogin = createServerFn({ method: "POST" })
 
     const match = Array.isArray(matches) ? matches[0] : null;
     if (!match?.email) {
-      await (supabaseAdmin as any).rpc("bump_failed_login", { _identifier: data.identifier });
-      return { ok: false as const };
+      const { data: fail } = await (supabaseAdmin as any).rpc("erp_login_failed", { _identifier: data.identifier });
+      if (fail?.locked_until) return { ok: false as const, reason: "locked" as const, until: String(fail.locked_until) };
+      return { ok: false as const, triesLeft: typeof fail?.tries_left === "number" ? (fail.tries_left as number) : undefined };
     }
 
     // Inactive employees are archived: correct credentials still may not sign in.

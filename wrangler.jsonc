@@ -10,6 +10,8 @@
   "triggers": { "crons": ["0 0,12 * * *"] },
   // Free Cloudflare Workers AI (used for name translation when no ANTHROPIC_API_KEY secret is set).
   "ai": { "binding": "AI" },
+  // Keep request logs (errors and console output) in the Cloudflare dashboard. Free plan: 200,000 log lines a day, kept 3 days.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 1 } },
   "vars": {
     "SUPABASE_URL": "https://zxhdnvvwzaxjeopcpxqx.supabase.co",
     "CLOUDFLARE_ACCOUNT_ID": "541acf6d4463d5dce3b088fa55f7ef01",
