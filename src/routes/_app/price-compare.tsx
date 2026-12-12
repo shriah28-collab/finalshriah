@@ -689,7 +689,7 @@ function LandingView({
         <div className="flex items-center gap-2">
           <div className="flex-1 min-w-0">
             <div className="text-[11px] font-semibold text-muted-foreground">Price Compare</div>
-            <h1 className="text-xl font-bold leading-tight">Product prices</h1>
+            <div className="text-xl font-bold leading-tight">Product prices</div>
           </div>
           <div className="flex items-center gap-1"><TutorialButton id="price_compare" />{menu}</div>
         </div>
