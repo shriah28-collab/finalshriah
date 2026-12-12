@@ -14,10 +14,12 @@ async function isSuper(userId: string) {
   const { data } = await d.from("user_roles").select("role").eq("user_id", userId);
   return (data ?? []).some((r: any) => r.role === "super_admin");
 }
-async function setPassword(userId: string, password: string) {
+async function setPassword(userId: string, password: string, by?: string) {
   const d = await db();
   const { error } = await d.rpc("set_erp_user_password", { _user_id: userId, _password: password });
   if (error) throw new Error("Could not save the new password");
+  // Encrypted copy so a Super Admin can see the current password later (best effort).
+  try { await d.rpc("pwcopy_store", { _user: userId, _password: password, _by: by ?? userId }); } catch { /* ignore */ }
 }
 
 /** Login page: sends a reset link to the account's email. Always answers the same, so nobody can probe which accounts exist. */
@@ -72,6 +74,19 @@ export const adminSetPassword = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) => z.object({ userId: z.string().uuid(), password: PASSWORD }).parse(i))
   .handler(async ({ context, data }) => {
     if (!(await isSuper(context.userId))) throw new Error("Only a Super Admin can do this");
-    await setPassword(data.userId, data.password);
+    await setPassword(data.userId, data.password, context.userId);
     return { ok: true as const };
+  });
+
+/** Super Admin: shows the password last set in the app for an account (encrypted copy). */
+export const revealUserPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ userId: z.string().uuid() }).parse(i))
+  .handler(async ({ context, data }) => {
+    if (!(await isSuper(context.userId))) throw new Error("Only a Super Admin can do this");
+    const d = await db();
+    const { data: pw, error } = await d.rpc("pwcopy_reveal", { _user: data.userId });
+    if (error) throw new Error("Could not read the password");
+    try { await d.from("app_operation_audit").insert({ module: "login-security", action: "reveal_password", status: "success", user_id: context.userId, details: { target: data.userId } }); } catch { /* best effort */ }
+    return { password: (pw as string | null) ?? null };
   });

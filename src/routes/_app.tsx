@@ -136,6 +136,21 @@ function AppLayout() {
   const t = useT();
   const access = useUserAccess();
 
+  // "Last activity" for Login & Security: mark this user active when they use the app (at most once a minute).
+  useEffect(() => {
+    if (!user) return;
+    let last = 0;
+    const ping = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      last = Date.now();
+      void (supabase as any).rpc("touch_last_active").then(() => {}, () => {});
+    };
+    ping();
+    const ev = ["pointerdown", "keydown", "visibilitychange"] as const;
+    ev.forEach((e) => document.addEventListener(e, ping, { passive: true }));
+    return () => ev.forEach((e) => document.removeEventListener(e, ping));
+  }, [user?.id]);
+
   // Swipe right from the left edge (phones) opens the sidebar drawer; swipe left closes it.
   useEffect(() => {
     if (typeof window === "undefined") return;
