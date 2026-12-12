@@ -181,7 +181,8 @@ export function EmployeeFormDialog({
         catch (e: any) {
           // Roll back a just-created employee so nothing is left half-made.
           if (!editing) {
-            await (supabase as any).from("employees").delete().eq("id", empId);
+            const { error: rbErr } = await (supabase as any).from("employees").delete().eq("id", empId);
+            if (rbErr) throw new Error(`Login could not be created (${e.message}), and the new employee could not be removed — delete it from Employees.`);
             throw new Error(`Nothing was saved — login could not be created: ${e.message}`);
           }
           throw new Error(`Employee details saved, but login was not created: ${e.message}`);

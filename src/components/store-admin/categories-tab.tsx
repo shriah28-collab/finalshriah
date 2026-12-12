@@ -160,10 +160,13 @@ export function CategoriesTab() {
       if (idx < 0 || swap < 0 || swap >= list.length) return;
       const a = list[idx], b = list[swap];
       const aOrder = a.sort_order ?? 0, bOrder = b.sort_order ?? 0;
-      await supabase.from("shop_categories").update({ sort_order: bOrder }).eq("id", a.id);
-      await supabase.from("shop_categories").update({ sort_order: aOrder }).eq("id", b.id);
+      const r1 = await supabase.from("shop_categories").update({ sort_order: bOrder }).eq("id", a.id);
+      if (r1.error) throw r1.error;
+      const r2 = await supabase.from("shop_categories").update({ sort_order: aOrder }).eq("id", b.id);
+      if (r2.error) throw r2.error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-categories"] }),
+    onError: (e: any) => { toast.error(e?.message ?? "Could not change the order"); qc.invalidateQueries({ queryKey: ["admin-categories"] }); },
   });
 
   // Drilldown view

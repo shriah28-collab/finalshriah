@@ -242,7 +242,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
       if (error) throw error;
 
       if (Object.keys(diff).length > 0) {
-        await supabase.from("pos_sale_edits").insert({ sale_id: draft.id, diff, note: "Edited" });
+        const { error: logErr } = await supabase.from("pos_sale_edits").insert({ sale_id: draft.id, diff, note: "Edited" });
+        if (logErr) toast.warning("Sale updated, but the edit history could not be saved.");
       }
       return { oldCustomerId: orig.customer_id, newCustomerId: draft.customer_id };
     },

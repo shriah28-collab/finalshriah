@@ -567,7 +567,9 @@ export function TransactionDialog({
       }
       if (error) throw error;
       if (kind === "sale" && initial?.orderId) {
-        await supabase.from("shop_orders").update({ status: "delivered" }).eq("id", initial.orderId);
+        // The sale is already saved: never throw here (a retry would save the sale twice), just warn.
+        const { error: oErr } = await supabase.from("shop_orders").update({ status: "delivered" }).eq("id", initial.orderId);
+        if (oErr) toast.warning("Sale saved, but the website order could not be marked Delivered — mark it from Orders.");
       }
       return { row: data, action };
     },

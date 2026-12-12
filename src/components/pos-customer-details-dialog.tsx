@@ -166,12 +166,13 @@ export function PosCustomerDetailsDialog({
       if (error) throw error;
 
       if (openingChanged) {
-        await supabase.from("pos_customer_opening_edits").insert({
+        const { error: logErr } = await supabase.from("pos_customer_opening_edits").insert({
           customer_id: orig.id,
           old_value: oldOpening,
           new_value: nextOpening,
           note: "Updated from customer details",
         } as any);
+        if (logErr) toast.warning("Customer saved, but the opening balance history could not be saved.");
       }
     },
     onSuccess: () => {

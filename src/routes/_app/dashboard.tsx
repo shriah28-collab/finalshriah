@@ -56,15 +56,17 @@ function Dashboard() {
   // queryClient.invalidateQueries(['txns'|'shop_entries'|...]) which refreshes immediately.
   const DASH_CACHE = { staleTime: 5 * 60_000, gcTime: 10 * 60_000, refetchInterval: 5 * 60_000, refetchOnWindowFocus: false } as const;
 
-  const { data: txns = [] } = useQuery({
+  const { data: txns = [], isError: txnsErr } = useQuery({
     queryKey: ["txns"],
     queryFn: async () => {
-      const { data } = await supabase
+      // All rows (Supabase sends at most 1000 per request); a failed read shows an error instead of 0.
+      const { data, error } = await fetchAllRows<Txn>(() => supabase
         .from("transactions")
         .select("*")
         .eq("is_deleted", false)
-        .order("created_at", { ascending: false });
-      return (data ?? []) as Txn[];
+        .order("created_at", { ascending: false }));
+      if (error) throw new Error(error.message);
+      return data ?? [];
     },
     ...DASH_CACHE,
   });
@@ -82,16 +84,16 @@ function Dashboard() {
       (await supabase.from("app_settings").select("*").eq("id", 1).single()).data,
     ...DASH_CACHE,
   });
-  const { data: shopEntries = [] } = useQuery<any[]>({
+  const { data: shopEntries = [], isError: entriesErr } = useQuery<any[]>({
     queryKey: ["shop_entries", "all"],
     queryFn: async () =>
-      (await fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false))).data ?? [],
+      { const { data, error } = await fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false)); if (error) throw new Error(error.message); return data ?? []; },
     ...DASH_CACHE,
   });
-  const { data: whLedger = [] } = useQuery<any[]>({
+  const { data: whLedger = [], isError: whErr } = useQuery<any[]>({
     queryKey: ["wh_ledger"],
     queryFn: async () =>
-      (await supabase.from("warehouse_ledger").select("*").eq("is_deleted", false)).data ?? [],
+      { const { data, error } = await fetchAllRows(() => supabase.from("warehouse_ledger").select("*").eq("is_deleted", false)); if (error) throw new Error(error.message); return data ?? []; },
     ...DASH_CACHE,
   });
   const { data: parties = [] } = useQuery<any[]>({
@@ -212,6 +214,11 @@ function Dashboard() {
 
   return (
     <div className="space-y-7 animate-fade-in">
+      {(txnsErr || entriesErr || whErr) && (
+        <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          Some figures could not be loaded, so the numbers below may be too low. Check the internet and press Refresh.
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight md:text-3xl">Dashboard</h1>

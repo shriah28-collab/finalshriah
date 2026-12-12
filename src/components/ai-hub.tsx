@@ -55,7 +55,8 @@ export function AiHubPanel({ tab, onAsk }: { tab: HubTab; onAsk: (q: string) => 
     setNotes((n) => [...n, data]); setScA(""); setScB(""); toast.success("Shortcut saved");
   }
   async function delNote(id: string) {
-    await (supabase as any).from("ai_memory").delete().eq("id", id);
+    const { error } = await (supabase as any).from("ai_memory").delete().eq("id", id);
+    if (error) return toast.error(error.message);
     setNotes((n) => n.filter((x) => x.id !== id));
   }
 

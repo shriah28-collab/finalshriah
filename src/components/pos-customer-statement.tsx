@@ -63,12 +63,13 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
         .update({ opening_due: next })
         .eq("id", customer.id);
       if (error) throw error;
-      await supabase.from("pos_customer_opening_edits").insert({
+      const { error: logErr } = await supabase.from("pos_customer_opening_edits").insert({
         customer_id: customer.id,
         old_value: old,
         new_value: next,
         note: editNote || null,
       });
+      if (logErr) toast.warning("Opening balance saved, but its change history could not be saved.");
       toast.success("Opening balance updated");
       setEditOpen(false);
       await Promise.all([
