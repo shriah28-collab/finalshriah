@@ -205,6 +205,16 @@ export async function sendAm80ToWhatsApp(data: InvoiceV2Data, kind: "image" | "p
     try { await nav.share({ files: [file], text: cap, title: cap }); return; }
     catch (err: any) { if (err?.name === "AbortError") return; }
   }
+  if (isApp) {
+    // New app (1.1+): native plugin attaches the file straight into the customer's WhatsApp chat.
+    const plugin = (window as any).Capacitor?.Plugins?.WaShare;
+    if (plugin?.share) {
+      const { normalizeMobile } = await import("@/lib/whatsapp");
+      const b64 = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] ?? ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+      try { await plugin.share({ data: b64, fileName, mime, text: cap, phone: normalizeMobile(data.customerMobile ?? "") }); return; }
+      catch (e) { console.warn("[AM80] native WhatsApp share failed, using link", e); }
+    }
+  }
   // Open the chat window now (inside the click) so pop-up blockers allow it, then fill it in.
   const win = isApp ? null : window.open("about:blank", "_blank");
   const { supabase } = await import("@/integrations/supabase/client");
