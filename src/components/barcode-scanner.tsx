@@ -167,8 +167,8 @@ export function BarcodeScanner({
         // which leaves the <video> black. We apply focusMode/zoom AFTER the track starts.
         const videoBase: MediaTrackConstraints = {
           facingMode: { ideal: "environment" },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
         };
         const constraints: MediaStreamConstraints = back?.deviceId
           ? { video: { ...videoBase, deviceId: { exact: back.deviceId } }, audio: false }
@@ -176,6 +176,57 @@ export function BarcodeScanner({
 
         if (cancelled) return;
         if (!videoRef.current) return;
+
+        // EAN/UPC carry a check digit (already verified by the decoder), so one read is enough.
+        // Other formats must be read twice within 1.5 s.
+        const accept = (text: string, checked: boolean) => {
+          if (checked) { candidateRef.current = { code: "", count: 0, firstAt: 0 }; handleHit(text); return; }
+          const now = Date.now();
+          const cand = candidateRef.current;
+          if (cand.code === text && now - cand.firstAt < 1500) cand.count += 1;
+          else { candidateRef.current = { code: text, count: 1, firstAt: now }; return; }
+          if (cand.count < 2) return;
+          candidateRef.current = { code: "", count: 0, firstAt: 0 };
+          handleHit(text);
+        };
+
+        // Phone's own barcode reader (Android Chrome / app) — much faster and more reliable than the JS decoder.
+        const BD = (window as any).BarcodeDetector;
+        const nativeFormats = BD ? await BD.getSupportedFormats?.().catch(() => []) : [];
+        if (BD && Array.isArray(nativeFormats) && nativeFormats.includes("ean_13")) {
+          const want = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39"].filter((f) => nativeFormats.includes(f));
+          const detector = new BD({ formats: want });
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
+          const video = videoRef.current!;
+          video.srcObject = stream;
+          video.setAttribute("playsinline", "true");
+          try { await video.play(); } catch { /* ignore */ }
+          let stopped = false;
+          const loop = async () => {
+            if (stopped || cancelled) return;
+            try {
+              if (video.readyState >= 2) {
+                const found = await detector.detect(video);
+                for (const b of found ?? []) {
+                  const text = String(b.rawValue ?? "");
+                  if (!text) continue;
+                  const box = b.boundingBox; const vw = video.videoWidth, vh = video.videoHeight;
+                  if (box && vw && vh) {
+                    const mx = box.x + box.width / 2, my = box.y + box.height / 2;
+                    if (Math.abs(mx - vw / 2) > vw * 0.45 || Math.abs(my - vh / 2) > vh * 0.45) continue;
+                  }
+                  accept(text, /^(ean|upc)/.test(String(b.format)));
+                  break;
+                }
+              }
+            } catch { /* frame not ready */ }
+            setTimeout(loop, 100);
+          };
+          controlsRef.current = { stop: () => { stopped = true; } } as any;
+          streamRef.current = stream;
+          void loop();
+        } else {
         const controls = await reader.decodeFromConstraints(constraints, videoRef.current, (result) => {
           if (!result) return;
           // Drop any non-allowed format (e.g. QR) before passing to handler.
@@ -195,31 +246,21 @@ export function BarcodeScanner({
               // Accept if mean point lies within central 55% horizontally and 65% vertically.
               const mx = pts.reduce((s, p) => s + p.getX(), 0) / pts.length;
               const my = pts.reduce((s, p) => s + p.getY(), 0) / pts.length;
-              if (Math.abs(mx - cx) > vw * 0.275) return;
-              if (Math.abs(my - cy) > vh * 0.325) return;
+              if (Math.abs(mx - cx) > vw * 0.42) return;
+              if (Math.abs(my - cy) > vh * 0.45) return;
             }
           } catch { /* ignore — fall through */ }
 
-          // Stability: require the same code to appear in >=2 frames within 500ms.
           const text = result.getText();
-          const now = Date.now();
-          const cand = candidateRef.current;
-          if (cand.code === text && now - cand.firstAt < 500) {
-            cand.count += 1;
-          } else {
-            candidateRef.current = { code: text, count: 1, firstAt: now };
-            return;
-          }
-          if (cand.count < 2) return;
-          // Reset candidate after acceptance.
-          candidateRef.current = { code: "", count: 0, firstAt: 0 };
-          handleHit(text);
+          const name = String((BarcodeFormat as any)[fmt] ?? "");
+          accept(text, /^(EAN|UPC)/.test(name));
         });
         if (cancelled) { controls.stop(); return; }
         controlsRef.current = controls;
         streamRef.current = (videoRef.current.srcObject as MediaStream) ?? null;
         // Ensure the preview is actually playing (some browsers don't auto-play after srcObject assign).
         try { await videoRef.current.play?.(); } catch { /* ignore */ }
+        }
 
         // Apply continuous autofocus + modest zoom for small/far barcodes; detect torch.
         try {
