@@ -20,5 +20,5 @@ export function normalizeBackupPayload(payload: unknown): Record<string, Record<
   return result;
 }
 
-export const recoveryBlockReason = 'In-app restoration is unavailable until an isolated recovery test verifies relationships and accounting; use Lovable Cloud backup restoration.';
+export const recoveryBlockReason = 'In-app restoration is turned off. A full restore is done by the developer from the Google Drive backup file into a new database (see supabase/README.md).';
 export const purgeBlockReason = 'Permanent deletion is unavailable until a verified recoverable backup and isolated dependency tests are supplied.';
