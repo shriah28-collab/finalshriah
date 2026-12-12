@@ -6,14 +6,23 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { companyLines, findCompany, useCompanyDirectory, type DirCompany } from "@/lib/company-directory";
 import { cn } from "@/lib/utils";
+import { useLocalName } from "@/lib/local-names";
+
+/** Short company label (Short Name, else the name) in the user's language. */
+export function useCompanyLabel() {
+  const dir = useCompanyDirectory();
+  const ln = useLocalName();
+  return (name?: string | null) => ln(companyLines(findCompany(dir.data, name), name).top);
+}
 
 export function CompanyName({ name, className }: { name?: string | null; className?: string }) {
   const dir = useCompanyDirectory();
+  const ln = useLocalName();
   const l = companyLines(findCompany(dir.data, name), name);
   return (
     <span className={cn("block min-w-0", className)}>
-      <span className="block truncate font-semibold">{l.top}</span>
-      {l.sub && <span className="block truncate text-[11px] font-normal text-muted-foreground">{l.sub}</span>}
+      <span className="block truncate font-semibold">{ln(l.top)}</span>
+      {l.sub && <span className="block truncate text-[11px] font-normal text-muted-foreground">{ln(l.sub)}</span>}
     </span>
   );
 }
@@ -29,6 +38,7 @@ export function CompanyCombo({ value, onChange, placeholder = "Search or type co
   className?: string;
 }) {
   const dir = useCompanyDirectory();
+  const ln = useLocalName();
   const [focus, setFocus] = useState(false);
   const q = value.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -56,7 +66,7 @@ export function CompanyCombo({ value, onChange, placeholder = "Search or type co
             <button type="button" aria-label="Clear" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange("")}
               className="absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
           )}
-          {curL?.sub && !focus && <p className="mt-1 truncate px-1 text-[11px] text-muted-foreground">{curL.top} · {curL.sub}</p>}
+          {curL && !focus && <p className="mt-1 truncate px-1 text-[11px] text-muted-foreground">{ln(curL.top)}{curL.sub ? ` · ${ln(curL.sub)}` : ""}</p>}
         </div>
       </PopoverAnchor>
       <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-64 w-[var(--radix-popover-trigger-width)] overflow-y-auto overscroll-contain p-1">
@@ -66,14 +76,14 @@ export function CompanyCombo({ value, onChange, placeholder = "Search or type co
             <button key={c.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(c.name); setFocus(false); }}
               className={cn("flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent", cur?.id === c.id && "bg-primary/5")}>
               <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{l.top}</span>{l.sub && <span className="block truncate text-[11px] text-muted-foreground">{l.sub}</span>}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{ln(l.top)}</span>{l.sub && <span className="block truncate text-[11px] text-muted-foreground">{ln(l.sub)}</span>}</span>
             </button>
           );
         })}
         {rows.others.map((s) => (
           <button key={s} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(s); setFocus(false); }}
             className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent">
-            <Building2 className="h-4 w-4 shrink-0 opacity-50" /><span className="truncate">{s}</span>
+            <Building2 className="h-4 w-4 shrink-0 opacity-50" /><span className="truncate">{ln(s)}</span>
           </button>
         ))}
         {onAddNew && (

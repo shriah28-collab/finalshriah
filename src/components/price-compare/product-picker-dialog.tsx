@@ -18,6 +18,7 @@ import {
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
 import { toast } from "sonner";
+import { LName } from "@/lib/local-names";
 
 type Props = {
   open: boolean;
@@ -268,7 +269,7 @@ function ProductRow({
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium truncate">{p.name}</div>
+          <div className="text-sm font-medium truncate"><LName text={p.name} /></div>
           <div className="text-[11px] text-muted-foreground truncate">
             {p.barcode ? `Barcode: ${p.barcode}` : "No barcode"}
             {p.brand ? ` · ${p.brand}` : ""}

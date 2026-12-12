@@ -29,7 +29,8 @@ import {
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
 import { RecordFormDialog } from "@/components/price-compare/record-form-dialog";
-import { CompanyCombo, CompanyName } from "@/components/company/company-combo";
+import { CompanyCombo, CompanyName, useCompanyLabel } from "@/components/company/company-combo";
+import { LName } from "@/lib/local-names";
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
@@ -102,6 +103,7 @@ function PriceCompareInner() {
   const [customFrom, setCustomFrom] = useState<string>("");
   const [customTo, setCustomTo] = useState<string>("");
   const [supplier, setSupplier] = useState<string>("");
+  const coLabel = useCompanyLabel();
   const [addCompanyOpen, setAddCompanyOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -270,7 +272,7 @@ function PriceCompareInner() {
                   </button>
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div className="min-w-0">
-                      <div className="text-base sm:text-lg font-bold leading-tight line-clamp-2">{product.name}</div>
+                      <div className="text-base sm:text-lg font-bold leading-tight line-clamp-2"><LName text={product.name} /></div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                         {product.barcode && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5">
@@ -346,15 +348,15 @@ function PriceCompareInner() {
                 value={SAR(summary.currentSell || product.sale_price || 0)} tone="primary" />
               <StatCard icon={<Wallet className="h-4 w-4" />} label="Latest Purchase"
                 value={SAR(latestRow?.purchase_price ?? 0)}
-                sub={latestRow ? (latestRow.supplier_name || latestRow.market_name || "—") : "—"}
+                sub={latestRow ? coLabel(latestRow.supplier_name || latestRow.market_name) || "—" : "—"}
                 date={latestRow?.record_date || null} tone="indigo" />
               <StatCard icon={<ArrowDown className="h-4 w-4" />} label="Lowest Purchase"
                 value={SAR(summary.lowest)}
-                sub={lowestRow ? (lowestRow.supplier_name || lowestRow.market_name || "—") : "—"}
+                sub={lowestRow ? coLabel(lowestRow.supplier_name || lowestRow.market_name) || "—" : "—"}
                 date={lowestRow?.record_date || null} tone="green" />
               <StatCard icon={<ArrowUp className="h-4 w-4" />} label="Highest Purchase"
                 value={SAR(summary.highest)}
-                sub={highestRow ? (highestRow.supplier_name || highestRow.market_name || "—") : "—"}
+                sub={highestRow ? coLabel(highestRow.supplier_name || highestRow.market_name) || "—" : "—"}
                 date={highestRow?.record_date || null} tone="red" />
             </div>
 
@@ -786,6 +788,7 @@ function ProductListCard({
 }: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void }) {
   const profiles = useProfileMap();
   const lowest = summary?.lowest ?? 0;
+  const coLabel = useCompanyLabel();
   const lowestCompany = summary?.lowestCompany || summary?.lowestMarket || null;
   const lowestDate = summary?.lowestCompanyLastDate ?? "";
   const hasRecords = lowest > 0;
@@ -816,7 +819,7 @@ function ProductListCard({
           Added by • {product.created_by_name || displayProfile(profiles[product.user_id])}
         </span>
         <div className="font-bold text-[13px] leading-tight line-clamp-1 text-foreground">
-          {product.name}
+          <LName text={product.name} />
         </div>
 
         {hasRecords ? (
@@ -831,7 +834,7 @@ function ProductListCard({
 
         <div className="text-[11px] leading-tight text-muted-foreground truncate inline-flex items-center gap-1">
           <Building2 className="h-3 w-3 shrink-0" />
-          <span className="truncate">{lowestCompany || "—"}</span>
+          <span className="truncate">{lowestCompany ? <LName text={coLabel(lowestCompany)} /> : "—"}</span>
         </div>
 
         <div className="text-[11px] leading-tight text-muted-foreground truncate inline-flex items-center gap-1">
