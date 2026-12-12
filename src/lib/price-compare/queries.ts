@@ -36,9 +36,14 @@ export type PCRecord = {
   notes: string | null;
   image_url: string | null;
   created_at: string;
+  /** Who added this price. */
+  user_id?: string | null;
+  /** Who last changed it (saved from 12 Dec 2026). */
+  updated_by?: string | null;
+  updated_at?: string | null;
 };
 
-export type PCRecordInput = Omit<PCRecord, "id" | "created_at">;
+export type PCRecordInput = Omit<PCRecord, "id" | "created_at" | "user_id" | "updated_by" | "updated_at">;
 
 export type PCFilters = {
   from: string | null;
@@ -162,6 +167,9 @@ function mapRecord(r: any): PCRecord {
     notes: r.notes ?? null,
     image_url: r.image_url ?? null,
     created_at: r.created_at,
+    user_id: r.user_id ?? null,
+    updated_by: r.updated_by ?? null,
+    updated_at: r.updated_at ?? null,
   };
 }
 
