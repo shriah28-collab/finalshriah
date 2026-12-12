@@ -1,6 +1,7 @@
 import { useUserAccess } from "@/hooks/use-user-access";
 import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { useBackClose } from "@/hooks/use-back-close";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
@@ -11,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   ScanLine, Search, Plus, Pencil, Trash2,
-  Tag, Wallet, ArrowDown, ArrowUp, Building2,
+  Tag, Wallet, ArrowDown, ArrowUp, Building2, ArrowLeft,
   SlidersHorizontal, Calendar, Image as ImageIcon, FileIcon, X, User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,8 @@ function PriceCompareInner() {
   const qc = useQueryClient();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [product, setProduct] = useState<PCProduct | null>(null);
+  // Phone Back / swipe while a product is open: go back to the product list, not to the previous page.
+  useBackClose(!!product, (o) => { if (!o) setProduct(null); });
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [recordFormOpen, setRecordFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<PCRecord | null>(null);
@@ -236,6 +239,7 @@ function PriceCompareInner() {
       {/* Top bar */}
       <div className={cn("sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
         <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-2.5">
+          <Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to products" onClick={() => setProduct(null)}><ArrowLeft className="h-5 w-5" /></Button>
           <h1 className="text-base sm:text-lg font-semibold flex-1 truncate">Price Compare</h1>
           <TutorialButton id="price_compare" />
           {moreMenu}
