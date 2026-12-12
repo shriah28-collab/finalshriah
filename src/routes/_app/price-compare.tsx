@@ -528,10 +528,15 @@ function shortDate(ymd?: string | null): string {
   const [, m, d] = ymd.slice(0, 10).split("-");
   return m && d ? `${d} ${MONTHS[Number(m) - 1] ?? m}` : ymd;
 }
-/** ISO time → "4:20 PM" in Saudi time. */
+/** ISO time → "11 Dec 4:20 PM" in Saudi time. */
 function riyadhClock(iso?: string | null): string {
   if (!iso) return "";
-  try { return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }); } catch { return ""; }
+  try {
+    const d = new Date(iso);
+    const day = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Asia/Riyadh" });
+    const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" });
+    return `${day} ${time}`;
+  } catch { return ""; }
 }
 
 /** Small person icon + user name (who added it). */
