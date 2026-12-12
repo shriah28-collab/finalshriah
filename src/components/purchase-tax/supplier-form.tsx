@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { COMPANY_DIR_KEY, companyLines, searchCompanies, type DirCompany } from "@/lib/company-directory";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FeatureHint } from "@/components/feature-hint";
 import { useConfirm } from "@/hooks/use-confirm";
@@ -175,10 +176,39 @@ function useDuplicates(f: Form, selfId?: string) {
   return matches;
 }
 
-export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
+/** As you type a name, lists existing companies whose name contains those letters (Short Name on top, English name below). */
+function NameMatches({ field, value, selfId, onOpen }: { field: "code" | "name" | "arabic_name"; value: string; selfId?: string; onOpen?: (id: string) => void }) {
+  const [rows, setRows] = useState<DirCompany[]>([]);
+  const q = value.trim();
+  useEffect(() => {
+    if (!q) { setRows([]); return; }
+    const t = setTimeout(() => { searchCompanies(q, field).then((r) => setRows(r.filter((x) => x.id !== selfId))).catch(() => setRows([])); }, 250);
+    return () => clearTimeout(t);
+  }, [q, field, selfId]);
+  if (!q || !rows.length) return null;
+  const exact = rows.some((r) => [r.code, r.name, r.arabic_name].some((v) => (v ?? "").trim().toLowerCase() === q.toLowerCase()));
+  return (
+    <div className={cn("mt-1.5 rounded-xl border p-1.5", exact ? "border-destructive/40 bg-destructive/5" : "border-amber-300/60 bg-amber-50/60 dark:bg-amber-500/10")}>
+      <p className={cn("px-1 pb-1 text-[11px] font-semibold", exact ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>{exact ? "This name already exists" : `Existing companies with “${q}”`}</p>
+      <div className="max-h-40 space-y-0.5 overflow-y-auto">
+        {rows.map((r) => { const l = companyLines(r); return (
+          <div key={r.id} className="flex items-center gap-2 rounded-lg bg-background/70 px-2 py-1">
+            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{l.top}</span>{l.sub && <span className="block truncate text-[10.5px] text-muted-foreground">{l.sub}</span>}</span>
+            {!r.is_active && <span className="text-[10px] text-muted-foreground">inactive</span>}
+            {onOpen && <Button type="button" size="sm" variant="outline" className="h-6 rounded-lg px-2 text-[10px]" onClick={() => onOpen(r.id)}>Open</Button>}
+          </div>
+        ); })}
+      </div>
+    </div>
+  );
+}
+
+export function SupplierFormDialog({ value, onClose, onOpenExisting, onSaved }: {
   value: SupplierRow | "new" | null;
   onClose: () => void;
   onOpenExisting?: (row: SupplierRow) => void;
+  /** Called with the saved company's English name (used by Price Compare to fill the picker). */
+  onSaved?: (name: string) => void;
 }) {
   const erRulesRev = useEntryRules();
   const isAdminRev = !!erRulesRev.isAdminUser;
@@ -312,9 +342,18 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
     }
     toast.success(!isAdminRev && needsRev ? "Saved — waiting for admin review. Entries can be added after approval." : isNew ? "Company saved" : "Company updated");
     qc.invalidateQueries({ queryKey: ["pt", "companies"] });
+    qc.invalidateQueries({ queryKey: COMPANY_DIR_KEY });
+    qc.invalidateQueries({ queryKey: ["price-compare-suppliers"] });
+    onSaved?.(String(row.name ?? ""));
     if (addAnother) { setForm(EMPTY); setInitial(EMPTY); setKey("new"); setOpenSection("business"); }
     else onClose();
   }
+
+  // "Open" on a matching company: load its full record and show it in this form (only where Purchase Tax opens companies).
+  const openById = onOpenExisting ? async (id: string) => {
+    const { data } = await sb.from("purchaser_companies").select("*").eq("id", id).maybeSingle();
+    if (data) onOpenExisting(data as any); else toast.error("You can't open this company");
+  } : undefined;
 
   async function tryClose() {
     if (dirty) {
@@ -346,18 +385,21 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
         <SupplierSection id="business" title="Business Information" hint="pt.s.business" openSection={openSection} onOpenChange={setOpenSection}>
           <F label="Short Name" required hint="pt.s.code" error={errors.code}>
             <Input className={inputCls} maxLength={40} placeholder="e.g. ALM" value={form.code} onChange={(e) => set("code", e.target.value)} />
+            <NameMatches field="code" value={form.code} selfId={c?.id} onOpen={openById} />
           </F>
           <F label="English Legal Name" required hint="pt.s.legal" error={errors.legal_name}>
             <div className="flex gap-2">
               <Input className={cn(inputCls, "min-w-0 flex-1")} dir="ltr" maxLength={300} value={form.legal_name} onChange={(e) => set("legal_name", e.target.value)} />
               <TranslateBtn target="en" hint="pt.s.translate" />
             </div>
+            <NameMatches field="name" value={form.legal_name} selfId={c?.id} onOpen={openById} />
           </F>
           <F label="Arabic Legal Name" hint="pt.s.arabic">
             <div className="flex gap-2">
               <Input className={cn(inputCls, "min-w-0 flex-1")} dir="rtl" maxLength={300} value={form.arabic_name} onChange={(e) => set("arabic_name", e.target.value)} />
               <TranslateBtn target="ar" hint="pt.s.translate" />
             </div>
+            <NameMatches field="arabic_name" value={form.arabic_name} selfId={c?.id} onOpen={openById} />
           </F>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <F label="Company Type" required hint="pt.s.type" error={errors.supplier_type}>
@@ -388,7 +430,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting }: {
             <div className="space-y-1">
               {dupes.slice(0, 4).map((d) => (
                 <div key={d.row.id} className="flex items-center gap-2 text-xs">
-                  <span className="min-w-0 flex-1 truncate font-medium">{d.row.name}{d.row.code ? ` (${d.row.code})` : ""}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{d.row.code || d.row.name}</span>{d.row.code && <span className="block truncate text-[10.5px] text-muted-foreground">{d.row.name}</span>}</span>
                   <span className="shrink-0 text-amber-700/80 dark:text-amber-400/80">{d.fields.join(", ")}</span>
                   {onOpenExisting && <Button type="button" size="sm" variant="outline" className="h-6 rounded-lg px-2 text-[10px]" onClick={() => onOpenExisting(d.row)}>Open</Button>}
                 </div>

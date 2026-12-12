@@ -96,9 +96,10 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
           <div className="space-y-2">
             {list.map((c) => (
               <div key={c.id} className={cn("flex items-center gap-3 rounded-2xl border border-border/60 bg-card p-3", !c.is_active && "opacity-70")}>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">{c.name.slice(0, 2).toUpperCase()}</div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">{(c.code || c.name).slice(0, 2).toUpperCase()}</div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{c.name} {c.code && <span className="text-xs font-normal text-muted-foreground">· {c.code}</span>}</p>
+                  <p className="truncate text-sm font-semibold">{c.code || c.name}</p>
+                  {c.code && <p className="truncate text-xs text-foreground/80">{c.name}</p>}
                   <p className="truncate text-xs text-muted-foreground">{c.phone || "No phone"} · Added {new Date(c.created_at).toLocaleDateString()}</p>
                 </div>
                 {c.review_status && c.review_status !== "approved" && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", c.review_status === "pending" ? "bg-amber-500/15 text-amber-700" : "bg-destructive/10 text-destructive")}>{c.review_status === "pending" ? "Pending review" : "Rejected"}</span>}

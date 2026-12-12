@@ -44,7 +44,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
     queryFn: async () => {
       const out: Row[] = [];
       for (let i = 0; ; i += 1000) {
-        const { data, error } = await sb.from("pt_entries").select("*, purchaser_companies(name, vat_number, legal_name, arabic_name, cr_number)").eq("entry_type", "purchase").eq("status", "verified").eq("is_deleted", false)
+        const { data, error } = await sb.from("pt_entries").select("*, purchaser_companies(name, code, vat_number, legal_name, arabic_name, cr_number)").eq("entry_type", "purchase").eq("status", "verified").eq("is_deleted", false)
           .gte("entry_date", range[0]).lte("entry_date", range[1]).order("entry_date").order("created_at").range(i, i + 999);
         if (error) throw error; out.push(...(data ?? [])); if (!data || data.length < 1000) break;
       }
@@ -71,7 +71,8 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   const Line = ({ r }: { r: Row }) => (
     <button type="button" onClick={() => setOpen(r)} className="block w-full rounded-2xl border border-border bg-card p-3 text-left text-sm hover:bg-muted/40">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0"><div className="truncate font-semibold">{r.purchaser_companies?.name ?? "—"}</div>
+        <div className="min-w-0"><div className="truncate font-semibold">{(r.purchaser_companies as any)?.code || r.purchaser_companies?.name || "—"}</div>
+          {(r.purchaser_companies as any)?.code && <div className="truncate text-[11px] text-foreground/80">{r.purchaser_companies?.name}</div>}
           <div className="text-[11px] text-muted-foreground">{r.entry_date} · VAT No. {r.supplier_vat_no || "—"} · Inv {r.invoice_no || "—"}</div></div>
         <div className="text-right"><div className="font-semibold tabular-nums">{formatSAR(r.gross_halalas)}</div><div className="text-[11px] tabular-nums text-muted-foreground">VAT {formatSAR(r.vat_halalas)}</div></div>
       </div>

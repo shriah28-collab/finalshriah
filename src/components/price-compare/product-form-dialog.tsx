@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverAnchor } from "@/components/ui/popover";
+import { CompanyCombo } from "@/components/company/company-combo";
+import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { toast } from "sonner";
 import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
 import {
@@ -91,6 +93,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
 
   // Autocomplete: suppliers list (loaded once when dialog opens)
   const [suppliers, setSuppliers] = useState<string[]>([]);
+  const [addCoFor, setAddCoFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -447,6 +450,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
                   onToggle={() => toggleCollapse(b.key)}
                   onChange={(patch) => updateBlock(b.key, patch)}
                   onRemove={() => removeBlock(b.key)}
+                  onAddCompany={() => setAddCoFor(b.key)}
                   onFile={(f) => onMemoFile(b.key, f)}
                 />
               ))}
@@ -476,6 +480,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {addCoFor && <SupplierFormDialog value="new" onClose={() => setAddCoFor(null)} onSaved={(n) => { updateBlock(addCoFor, { company_name: n }); }} />}
 
       <BarcodeScanner
         open={scanOpen}
@@ -501,7 +506,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
 
 function PurchaseCard({
   block, index, canRemove, suppliers,
-  onToggle, onChange, onRemove, onFile,
+  onToggle, onChange, onRemove, onFile, onAddCompany,
 }: {
   block: PurchaseBlock;
   index: number;
@@ -511,15 +516,11 @@ function PurchaseCard({
   onChange: (p: Partial<PurchaseBlock>) => void;
   onRemove: () => void;
   onFile: (f: File | null) => void;
+  onAddCompany?: () => void;
 }) {
-  const [companyFocused, setCompanyFocused] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const companyMatches = useMemo(() => {
-    const q = block.company_name.trim().toLowerCase();
-    if (!companyFocused || q.length < 1) return [];
-    return suppliers.filter((s) => s.toLowerCase().includes(q)).slice(0, 8);
-  }, [suppliers, block.company_name, companyFocused]);
+
 
   const isPdf = !!(block.memo_url && (block.memo_mime === "application/pdf" || /\.pdf(\?|$)/i.test(block.memo_url)));
   const summary = block.company_name || `Purchase #${index + 1}`;
@@ -567,36 +568,7 @@ function PurchaseCard({
             {/* Company autocomplete */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Company Name</Label>
-              <Popover open={companyFocused && companyMatches.length > 0}>
-                <PopoverAnchor asChild>
-                  <Input
-                    value={block.company_name}
-                    onChange={(e) => onChange({ company_name: e.target.value })}
-                    onFocus={() => setCompanyFocused(true)}
-                    onBlur={() => setTimeout(() => setCompanyFocused(false), 150)}
-                    placeholder="Search or type new company"
-                    className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-                  />
-                </PopoverAnchor>
-                <PopoverContent
-                  align="start"
-                  onOpenAutoFocus={(e) => e.preventDefault()}
-                  className="p-1 w-[var(--radix-popover-trigger-width)] max-h-56 overflow-y-auto"
-                >
-                  {companyMatches.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => { onChange({ company_name: s }); setCompanyFocused(false); }}
-                      className="w-full flex items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-accent text-sm"
-                    >
-                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span className="truncate">{s}</span>
-                    </button>
-                  ))}
-                </PopoverContent>
-              </Popover>
+              <CompanyCombo value={block.company_name} onChange={(v) => onChange({ company_name: v })} extra={suppliers} onAddNew={onAddCompany} />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

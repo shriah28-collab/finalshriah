@@ -29,6 +29,8 @@ import {
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
 import { RecordFormDialog } from "@/components/price-compare/record-form-dialog";
+import { CompanyCombo, CompanyName } from "@/components/company/company-combo";
+import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
   loadRecords, computeSummary, bySupplier, withDeltas,
@@ -100,6 +102,7 @@ function PriceCompareInner() {
   const [customFrom, setCustomFrom] = useState<string>("");
   const [customTo, setCustomTo] = useState<string>("");
   const [supplier, setSupplier] = useState<string>("");
+  const [addCompanyOpen, setAddCompanyOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
@@ -215,6 +218,9 @@ function PriceCompareInner() {
                 onClick={() => pcExport().then((m) => m.sharePriceCompareWhatsApp(product!.name, summary, suppliers))}
               ><Share2 className="h-4 w-4 mr-2" />Share on WhatsApp</DropdownMenuItem>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setAddCompanyOpen(true)}>
+                <Building2 className="h-4 w-4 mr-2" />Add Company
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => historyQuery.refetch()}>
                 <RefreshCcw className="h-4 w-4 mr-2" />Refresh
               </DropdownMenuItem>
@@ -224,6 +230,7 @@ function PriceCompareInner() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-muted/30 to-background print:bg-white pb-28">
+      {addCompanyOpen && <SupplierFormDialog value="new" onClose={() => setAddCompanyOpen(false)} />}
       {/* Top bar */}
       <div className={cn("sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
         <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-2.5">
@@ -367,9 +374,7 @@ function PriceCompareInner() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="font-semibold text-sm truncate">
-                              {r.supplier_name || r.market_name || "—"}
-                            </div>
+                            <CompanyName name={r.supplier_name || r.market_name} className="text-sm" />
                             <div className="text-base font-bold tabular-nums text-right shrink-0">
                               {SAR(r.purchase_price)}
                             </div>
@@ -467,16 +472,7 @@ function PriceCompareInner() {
           <div className="mt-4 space-y-4">
             <div>
               <div className="text-xs font-medium text-muted-foreground mb-1.5">Company</div>
-              <select
-                value={supplier}
-                onChange={(e) => setSupplier(e.target.value)}
-                className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm"
-              >
-                <option value="">All companies</option>
-                {(supplierListQuery.data ?? []).map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+              <CompanyCombo value={supplier} onChange={setSupplier} placeholder="All companies" allowClear extra={supplierListQuery.data ?? []} />
             </div>
             <div className="flex gap-2 pt-2">
               <Button variant="outline" className="flex-1" onClick={() => { setSupplier(""); setPreset("all"); }}>

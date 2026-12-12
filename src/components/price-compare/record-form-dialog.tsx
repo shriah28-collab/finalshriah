@@ -1,6 +1,8 @@
 // Price record form dialog for Price Compare — Add/Edit record.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CompanyCombo } from "@/components/company/company-combo";
+import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +37,7 @@ const emptyFor = (productId: string): PCRecordInput => ({
 
 export function RecordFormDialog({ open, onOpenChange, productId, record, onSaved }: Props) {
   const [form, setForm] = useState<PCRecordInput>(emptyFor(productId));
+  const [addCo, setAddCo] = useState(false);
   const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers"], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -109,8 +112,8 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
             </Field>
           </div>
           <Field label="Company">
-            <Input list="pc-supplier-list" placeholder="Type or pick a company" value={form.supplier_name ?? ""} onChange={(e) => set("supplier_name", e.target.value)} />
-            <datalist id="pc-supplier-list">{(suppliersQ.data ?? []).map((s) => <option key={s} value={s} />)}</datalist>
+            <CompanyCombo value={form.supplier_name ?? ""} onChange={(v) => set("supplier_name", v)} extra={suppliersQ.data ?? []} onAddNew={() => setAddCo(true)} />
+            {addCo && <SupplierFormDialog value="new" onClose={() => setAddCo(false)} onSaved={(n) => set("supplier_name", n)} />}
           </Field>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Purchase *">
