@@ -14,7 +14,7 @@ export function exportPriceCompareExcel(
     history.map((r) => ({
       Date: r.record_date,
       Market: r.market_name ?? "—",
-      Supplier: r.supplier_name ?? "—",
+      Company: r.supplier_name ?? "—",
       Purchase: r.purchase_price,
       Selling: r.selling_price ?? "",
       Offer: r.offer_price ?? "",
@@ -26,7 +26,7 @@ export function exportPriceCompareExcel(
   );
   const supplierSheet = XLSX.utils.json_to_sheet(
     suppliers.map((s) => ({
-      Supplier: s.supplier,
+      Company: s.supplier,
       "Last Price": s.last,
       "Lowest Price": s.lowest,
       "Highest Price": s.highest,
@@ -36,7 +36,7 @@ export function exportPriceCompareExcel(
     })),
   );
   XLSX.utils.book_append_sheet(wb, historySheet, "History");
-  XLSX.utils.book_append_sheet(wb, supplierSheet, "Suppliers");
+  XLSX.utils.book_append_sheet(wb, supplierSheet, "Companies");
   const safe = productName.replace(/[^\w\-]+/g, "_").slice(0, 40);
   XLSX.writeFile(wb, `price-compare-${safe}-${riyadhToday()}.xlsx`);
 }
@@ -71,7 +71,7 @@ export function exportPriceComparePDF(
   y += 6;
   doc.setFont("helvetica", "bold");
   doc.text("Price Records", 40, y); y += 14;
-  const headers = ["Date", "Market", "Supplier", "Purchase", "Sell", "Offer", "Δ"];
+  const headers = ["Date", "Market", "Company", "Purchase", "Sell", "Offer", "Δ"];
   const cols = [40, 110, 200, 290, 350, 400, 450];
   headers.forEach((h, i) => doc.text(h, cols[i], y));
   doc.setFont("helvetica", "normal");
@@ -91,8 +91,8 @@ export function exportPriceComparePDF(
   y += 10;
   if (y > 740) { doc.addPage(); y = 60; }
   doc.setFont("helvetica", "bold");
-  doc.text("Suppliers (sorted by lowest price)", 40, y); y += 14;
-  const sh = ["Supplier", "Last", "Low", "High", "Avg", "Records", "Last Date"];
+  doc.text("Companies (sorted by lowest price)", 40, y); y += 14;
+  const sh = ["Company", "Last", "Low", "High", "Avg", "Records", "Last Date"];
   const sc = [40, 200, 250, 300, 350, 400, 460];
   sh.forEach((h, i) => doc.text(h, sc[i], y));
   doc.setFont("helvetica", "normal");
@@ -124,7 +124,7 @@ export function sharePriceCompareWhatsApp(productName: string, summary: PCSummar
     `Low: SAR ${s.lowest.toFixed(2)}  •  High: SAR ${s.highest.toFixed(2)}  •  Avg: SAR ${s.average.toFixed(2)}`,
     `Records: ${s.totalRecords}`,
     "",
-    "*Best Suppliers:*",
+    "*Best Companies:*",
     top || "(no data)",
   ].join("\n");
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");

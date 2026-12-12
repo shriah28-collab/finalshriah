@@ -108,7 +108,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
               <Input value={form.market_name ?? ""} onChange={(e) => set("market_name", e.target.value)} />
             </Field>
           </div>
-          <Field label="Supplier">
+          <Field label="Company">
             <Input list="pc-supplier-list" placeholder="Type or pick a company" value={form.supplier_name ?? ""} onChange={(e) => set("supplier_name", e.target.value)} />
             <datalist id="pc-supplier-list">{(suppliersQ.data ?? []).map((s) => <option key={s} value={s} />)}</datalist>
           </Field>

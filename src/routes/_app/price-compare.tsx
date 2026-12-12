@@ -51,7 +51,7 @@ export const Route = createFileRoute("/_app/price-compare")({
   head: () => ({
     meta: [
       { title: "Price Compare — Independent Product Price Tracker" },
-      { name: "description", content: "Track and compare purchase, selling and offer prices of your products across markets and suppliers." },
+      { name: "description", content: "Track and compare purchase, selling and offer prices of your products across markets and companies." },
     ],
   }),
   component: PriceComparePage,
@@ -354,7 +354,7 @@ function PriceCompareInner() {
             {/* Supplier records — flat, fully visible */}
             <div className="mt-5">
               <div className="flex items-center justify-between mb-2 px-1">
-                <h2 className="text-sm font-semibold">Suppliers</h2>
+                <h2 className="text-sm font-semibold">Companies</h2>
                 <span className="text-[11px] text-muted-foreground">Cheapest first</span>
               </div>
               {rows.length ? (
@@ -466,13 +466,13 @@ function PriceCompareInner() {
           </SheetHeader>
           <div className="mt-4 space-y-4">
             <div>
-              <div className="text-xs font-medium text-muted-foreground mb-1.5">Supplier</div>
+              <div className="text-xs font-medium text-muted-foreground mb-1.5">Company</div>
               <select
                 value={supplier}
                 onChange={(e) => setSupplier(e.target.value)}
                 className="h-10 w-full rounded-lg border bg-transparent px-3 text-sm"
               >
-                <option value="">All suppliers</option>
+                <option value="">All companies</option>
                 {(supplierListQuery.data ?? []).map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
