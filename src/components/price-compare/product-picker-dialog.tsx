@@ -99,7 +99,7 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-full sm:max-w-3xl h-[100dvh] sm:h-[90dvh] p-0 flex flex-col gap-0">
+        <DialogContent className="max-w-full sm:max-w-3xl h-[100dvh] sm:h-[90dvh] p-0 flex flex-col gap-0" onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader className="p-4 pb-2 border-b">
             <div className="flex items-center gap-2">
               <DialogTitle className="text-base">Select Product</DialogTitle>
@@ -114,7 +114,6 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  autoFocus
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search name, barcode, brand…"

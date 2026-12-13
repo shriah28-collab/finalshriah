@@ -401,7 +401,7 @@ function PriceCompareInner() {
               onClick={() => { setEditingRecord(null); setRecordFormOpen(true); }}
               className="w-full h-12 rounded-2xl gap-2 text-sm font-bold shadow-lg"
             >
-              <Plus className="h-5 w-5" /> Add Price Record
+              <Plus className="h-5 w-5" /> Add Another Company Price
             </Button>
           </div>
         </div>

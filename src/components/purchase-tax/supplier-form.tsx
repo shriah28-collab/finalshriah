@@ -375,7 +375,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting, onSaved }: 
 
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && tryClose()}>
-      <DialogContent ref={dialogRef} className="max-h-[92dvh] max-w-lg overflow-y-auto rounded-2xl p-4 sm:p-6">
+      <DialogContent ref={dialogRef} className="max-h-[92dvh] max-w-lg overflow-y-auto rounded-2xl p-4 sm:p-6" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-emerald-600" />{isNew ? "Add Company" : "Edit Company"}<FeatureHint id="pt.s.form" /></DialogTitle>
           <DialogDescription>Company master record for Saudi VAT recordkeeping and tax invoice verification.</DialogDescription>

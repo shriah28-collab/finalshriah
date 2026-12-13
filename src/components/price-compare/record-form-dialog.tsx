@@ -1,4 +1,5 @@
-// Price record form dialog for Price Compare — Add/Edit record.
+// Price Compare — Add Another Company Price / Edit Company Price for an open product.
+// Same fields as the "Add Another Company" card in the product form: Company, Purchase Price, Memo Date, Memo.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CompanyCombo } from "@/components/company/company-combo";
@@ -6,12 +7,11 @@ import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
-import { Camera, X } from "lucide-react";
-import { uploadProductImage } from "@/lib/image-upload";
+import { Camera, FileText, Loader2, X } from "lucide-react";
+import { uploadAttachmentFile } from "@/lib/image-upload";
 import {
   createRecord, updateRecord, listSuppliers, type PCRecord, type PCRecordInput,
 } from "@/lib/price-compare/queries";
@@ -25,153 +25,131 @@ type Props = {
   onSaved: (r: PCRecord) => void;
 };
 
-function todayIso() { return riyadhToday(); }
+type Form = { company: string; price: string; date: string; memo: string | null; mime: string | null };
 
-const emptyFor = (productId: string): PCRecordInput => ({
-  product_id: productId,
-  record_date: todayIso(),
-  market_name: null, supplier_name: null,
-  purchase_price: 0, selling_price: null, offer_price: null,
-  notes: null, image_url: null,
-});
+const isPdfUrl = (u: string | null, mime: string | null) => !!u && (mime === "application/pdf" || /\.pdf(\?|$)/i.test(u));
 
 export function RecordFormDialog({ open, onOpenChange, productId, record, onSaved }: Props) {
-  const [form, setForm] = useState<PCRecordInput>(emptyFor(productId));
+  const [form, setForm] = useState<Form>({ company: "", price: "", date: riyadhToday(), memo: null, mime: null });
   const [addCo, setAddCo] = useState(false);
-  const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers"], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers"], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
 
   useEffect(() => {
     if (!open) return;
-    if (record) {
-      const { id: _id, created_at: _c, ...rest } = record;
-      setForm(rest);
-    } else setForm(emptyFor(productId));
-  }, [open, record, productId]);
+    setForm(record
+      ? { company: record.supplier_name ?? "", price: record.purchase_price ? String(record.purchase_price) : "", date: record.record_date, memo: record.image_url, mime: null }
+      : { company: "", price: "", date: riyadhToday(), memo: null, mime: null });
+  }, [open, record]);
 
-  function set<K extends keyof PCRecordInput>(k: K, v: PCRecordInput[K]) {
-    setForm((f) => ({ ...f, [k]: v }));
-  }
+  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
 
   async function onFile(f: File | null) {
     if (!f) return;
     setUploading(true);
     try {
-      const url = await uploadProductImage(f);
-      set("image_url", url);
-      toast.success("Photo uploaded");
+      const url = await uploadAttachmentFile(f);
+      set({ memo: url, mime: f.type || null });
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
     } finally { setUploading(false); }
   }
 
   async function submit() {
-    if (!form.record_date) { toast.error("Date is required"); return; }
-    if (!(Number(form.purchase_price) > 0)) { toast.error("Purchase price is required"); return; }
+    if (!form.company.trim()) { toast.error("Company name is required"); return; }
+    if (!(Number(form.price) > 0)) { toast.error("Purchase price is required"); return; }
+    if (!form.date) { toast.error("Memo date is required"); return; }
     setSaving(true);
     try {
+      // Fields not shown here (market, selling, offer, notes) are kept as they were on old records.
       const payload: PCRecordInput = {
         product_id: productId,
-        record_date: form.record_date,
-        market_name: form.market_name?.toString().trim() || null,
-        supplier_name: form.supplier_name?.toString().trim() || null,
-        purchase_price: Number(form.purchase_price) || 0,
-        selling_price: form.selling_price != null && form.selling_price !== ("" as any)
-          ? Number(form.selling_price) : null,
-        offer_price: form.offer_price != null && form.offer_price !== ("" as any)
-          ? Number(form.offer_price) : null,
-        notes: form.notes?.toString().trim() || null,
-        image_url: form.image_url || null,
+        record_date: form.date,
+        market_name: record?.market_name ?? null,
+        supplier_name: form.company.trim(),
+        purchase_price: Number(form.price),
+        selling_price: record?.selling_price ?? null,
+        offer_price: record?.offer_price ?? null,
+        notes: record?.notes ?? null,
+        image_url: form.memo || null,
       };
-      const saved = record
-        ? await updateRecord(record.id, payload)
-        : await createRecord(payload);
+      const saved = record ? await updateRecord(record.id, payload) : await createRecord(payload);
       onSaved(saved);
       onOpenChange(false);
-      toast.success(record ? "Record updated" : "Record added");
+      toast.success(record ? "Company price updated" : "Company price added");
     } catch (e: any) {
       if (handleEntryRuleError(e, submit)) { if (parseEntryRuleError(e)?.kind === "approval") onOpenChange(false); } else toast.error(e?.message ?? "Failed to save");
     } finally { setSaving(false); }
   }
 
+  const pdf = isPdfUrl(form.memo, form.mime);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>{record ? "Edit Price Record" : "Add Price Record"}</DialogTitle>
+          <DialogTitle>{record ? "Edit Company Price" : "Add Another Company Price"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">Company Name *</Label>
+            <CompanyCombo value={form.company} onChange={(v) => set({ company: v })} extra={suppliersQ.data ?? []} onAddNew={() => setAddCo(true)} />
+            {addCo && <SupplierFormDialog value="new" onClose={() => setAddCo(false)} onSaved={(n) => set({ company: n })} />}
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Date *">
-              <Input type="date" value={form.record_date}
-                onChange={(e) => set("record_date", e.target.value)} />
-            </Field>
-            <Field label="Market / Shop">
-              <Input value={form.market_name ?? ""} onChange={(e) => set("market_name", e.target.value)} />
-            </Field>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Purchase Price *</Label>
+              <Input type="number" inputMode="decimal" step="0.01" placeholder="0.00"
+                value={form.price} onChange={(e) => set({ price: e.target.value })}
+                className="h-11 rounded-xl" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Memo Date *</Label>
+              <Input type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} className="h-11 rounded-xl" />
+            </div>
           </div>
-          <Field label="Company">
-            <CompanyCombo value={form.supplier_name ?? ""} onChange={(v) => set("supplier_name", v)} extra={suppliersQ.data ?? []} onAddNew={() => setAddCo(true)} />
-            {addCo && <SupplierFormDialog value="new" onClose={() => setAddCo(false)} onSaved={(n) => set("supplier_name", n)} />}
-          </Field>
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Purchase *">
-              <Input type="number" inputMode="decimal" step="0.01"
-                value={form.purchase_price || ""}
-                onChange={(e) => set("purchase_price", Number(e.target.value) || 0)} />
-            </Field>
-            <Field label="Selling">
-              <Input type="number" inputMode="decimal" step="0.01"
-                value={form.selling_price ?? ""}
-                onChange={(e) => set("selling_price", e.target.value === "" ? null : Number(e.target.value))} />
-            </Field>
-            <Field label="Offer">
-              <Input type="number" inputMode="decimal" step="0.01"
-                value={form.offer_price ?? ""}
-                onChange={(e) => set("offer_price", e.target.value === "" ? null : Number(e.target.value))} />
-            </Field>
-          </div>
-          <Field label="Notes">
-            <Textarea rows={2} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
-          </Field>
-          <Field label="Product Photo">
-            {form.image_url ? (
-              <div className="relative w-24 h-24 rounded-md overflow-hidden border">
-                <img src={form.image_url} alt="" className="w-full h-full object-cover" />
-                <button
-                  onClick={() => set("image_url", null)}
-                  className="absolute top-1 right-1 bg-black/60 rounded-full p-1"
-                >
-                  <X className="h-3 w-3 text-white" />
-                </button>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">Memo (Image or PDF)</Label>
+            {form.memo ? (
+              <div className="flex items-center gap-3 rounded-xl border bg-background p-2.5">
+                {pdf ? (
+                  <div className="flex-1 flex items-center gap-2 min-w-0">
+                    <div className="h-12 w-12 rounded-lg bg-muted grid place-items-center shrink-0">
+                      <FileText className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                    <a href={form.memo} target="_blank" rel="noreferrer" className="text-xs text-primary truncate hover:underline">View PDF</a>
+                  </div>
+                ) : (
+                  <>
+                    <a href={form.memo} target="_blank" rel="noreferrer" className="shrink-0">
+                      <img src={form.memo} alt="" className="h-14 w-14 rounded-lg object-cover border" />
+                    </a>
+                    <div className="text-xs text-muted-foreground flex-1">Attached</div>
+                  </>
+                )}
+                <Button type="button" size="icon" variant="ghost" onClick={() => set({ memo: null, mime: null })} className="h-8 w-8 rounded-lg">
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 rounded-md border-2 border-dashed h-20 cursor-pointer hover:bg-accent/40">
-                <Camera className="h-4 w-4" />
-                <span className="text-xs">{uploading ? "Uploading…" : "Add photo"}</span>
-                <input type="file" accept="image/*" className="hidden"
-                  onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
+              <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed h-20 cursor-pointer bg-muted/40 hover:bg-accent/40 hover:border-primary/40 transition">
+                {uploading
+                  ? (<><Loader2 className="h-4 w-4 animate-spin" /><span className="text-xs">Uploading…</span></>)
+                  : (<><Camera className="h-4 w-4 text-muted-foreground" /><span className="text-xs font-medium">Attach image or PDF</span></>)}
+                <input type="file" accept="image/*,application/pdf" className="hidden"
+                  onChange={(e) => { onFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
               </label>
             )}
-          </Field>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
           <Button onClick={submit} disabled={saving || uploading}>
-            {saving ? "Saving…" : record ? "Update" : "Add Record"}
+            {saving ? "Saving…" : record ? "Update" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
-      {children}
-    </div>
   );
 }

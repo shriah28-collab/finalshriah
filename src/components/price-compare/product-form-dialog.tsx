@@ -252,7 +252,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden">
+        <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader className="px-5 py-4 border-b bg-gradient-to-b from-muted/40 to-transparent">
             <DialogTitle className="text-lg font-semibold tracking-tight">
               {editingId ? "Edit Product" : "Add Product"}
@@ -289,7 +289,6 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
                           onFocus={() => setNameFocused(true)}
                           onBlur={() => setTimeout(() => setNameFocused(false), 150)}
                           placeholder="Search or type new name"
-                          autoFocus
                           className="h-11 pl-9 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
                         />
                         {nameLoading && (
