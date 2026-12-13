@@ -1,7 +1,7 @@
-# Deploying ShRiAh ERP on Cloudflare Workers (without Lovable)
+# Deploying ShRiAh ERP on Cloudflare Workers
 
-This branch removes the Lovable build wrapper and points the app at its own Supabase project.
-`main` is untouched, so the Lovable-hosted app keeps working until this branch is verified.
+The app has no Lovable dependency any more (Dec 2026): own Vite config, packages from the public npm
+registry (`bun.lock`), no Lovable login broker, no Lovable AI/connector gateways.
 
 ## Cloudflare Workers Builds settings
 - Connect the GitHub repo `shriah28-collab/finalshriah`
@@ -22,14 +22,8 @@ Secrets (type "Secret"; never commit these):
 - `LOVABLE_CRON_SECRET` - any long random string; used by the scheduled job endpoints
 - `FIREBASE_SERVICE_ACCOUNT_JSON` - only for push notifications (optional for first launch)
 
-## Features that still depend on Lovable services (not working until replaced)
-These read `LOVABLE_API_KEY` or call `connector-gateway.lovable.dev` / `ai.gateway.lovable.dev`:
-- Slip scan and invoice scan (`src/lib/slip-scan.functions.ts`, `src/lib/ai-scan.functions.ts`)
-- Purchase tax translation (`src/lib/purchase-tax/translate.functions.ts`)
-- Order / audit emails via Gmail (`src/routes/api/public/send-order-email.ts`, `send-audit-email.ts`)
-- Google Sheets sync (`src/lib/google-sheets-sync*.ts`, `gs_dispatch_*` database functions, cron job)
-
-The rest of the app does not need them. Each of the above fails with a clear error message when used.
+Note: `LOVABLE_CRON_SECRET` is only an old name for the cron secret; it does not talk to Lovable.
+Renaming it needs the same rename in the Cloudflare dashboard at the same time.
 
 ## After the first successful deploy
 1. Sign up the first user in the app (the first account becomes `admin` automatically).
