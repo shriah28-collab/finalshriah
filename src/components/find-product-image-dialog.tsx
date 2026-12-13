@@ -80,7 +80,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
   const handlePick = async (s: Suggestion) => {
     setPicking(s.image);
     try {
-      const res: any = await save({ data: { url: s.image, queryText: query.trim() || undefined, title: s.title || undefined } });
+      const res: any = await save({ data: { url: s.image, fallbackUrl: s.thumbnail && s.thumbnail !== s.image && /^https?:/i.test(s.thumbnail) ? s.thumbnail : undefined, queryText: query.trim() || undefined, title: s.title || undefined } });
       onPicked(res.url);
       toast.success("Image attached");
       onOpenChange(false);

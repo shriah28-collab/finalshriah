@@ -30,18 +30,61 @@ export const searchProductImages = createServerFn({ method: "POST" })
     return { ...res, report: res.note };
   });
 
+/** Picture type from the first bytes, for servers that send a wrong content-type. */
+function sniffImage(b: Uint8Array): string | null {
+  if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return "image/gif";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45) return "image/webp";
+  return null;
+}
+
+/** Only public web addresses (no local or private network). */
+function publicUrl(u: string): boolean {
+  try {
+    const x = new URL(u);
+    if (x.protocol !== "https:" && x.protocol !== "http:") return false;
+    const h = x.hostname.toLowerCase();
+    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "[::1]") return false;
+    if (/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(h)) return false;
+    return true;
+  } catch { return false; }
+}
+
+/** Download a picture; null when the address gives no picture (blocked page, HTML, error). */
+async function fetchImage(url: string): Promise<{ buf: Uint8Array; type: string } | null> {
+  if (!publicUrl(url)) return null;
+  try {
+    const origin = new URL(url).origin;
+    const res = await fetch(url, {
+      headers: { "User-Agent": UA, "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", "Referer": origin + "/" },
+      redirect: "follow",
+    });
+    if (!res.ok) return null;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (!buf.byteLength || buf.byteLength > 8 * 1024 * 1024) return null;
+    const header = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const type = header.startsWith("image/") && header !== "image/svg+xml" ? header : sniffImage(buf);
+    return type ? { buf, type } : null;
+  } catch { return null; }
+}
+
 export const saveRemoteProductImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    z.object({ url: z.string().url().max(2000), queryText: z.string().max(200).optional(), title: z.string().max(200).optional() }).parse(input),
+    z.object({
+      url: z.string().url().max(2000),
+      fallbackUrl: z.string().url().max(2000).optional(),
+      queryText: z.string().max(200).optional(),
+      title: z.string().max(200).optional(),
+    }).parse(input),
   )
   .handler(async ({ data }) => {
-    const res = await fetch(data.url, { headers: { "User-Agent": UA, "Referer": "https://duckduckgo.com/" } });
-    if (!res.ok) throw new Error(`Failed to fetch image (${res.status})`);
-    const contentType = res.headers.get("content-type") || "image/jpeg";
-    if (!contentType.startsWith("image/")) throw new Error("URL did not return an image");
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.byteLength > 8 * 1024 * 1024) throw new Error("Image too large");
+    // Many shop sites block downloads of the full picture; then the search engine's preview copy is used.
+    const got = (await fetchImage(data.url)) ?? (data.fallbackUrl ? await fetchImage(data.fallbackUrl) : null);
+    if (!got) throw new Error("This picture's website blocks downloads. Please pick another picture.");
+    const buf = got.buf;
+    const contentType = got.type;
 
     const extGuess = contentType.split("/")[1]?.split(";")[0]?.toLowerCase() || "jpg";
     const ext = ["jpeg", "jpg", "png", "webp", "gif"].includes(extGuess) ? (extGuess === "jpeg" ? "jpg" : extGuess) : "jpg";
