@@ -195,7 +195,7 @@ function ShopPage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const { data: entriesRaw = [] } = useQuery<any[]>({
+  const { data: entriesRaw = [], isFetched: entriesFetched } = useQuery<any[]>({
     queryKey: ["shop_entries"],
     queryFn: async () =>
       (((await fetchAllRows(() => (supabase as any).from("shop_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false }).order("created_at", { ascending: false }))).data) ?? []) as any[],
@@ -372,10 +372,19 @@ function ShopPage() {
   useEffect(() => {
     if (cashierId && !filteredCashiers.some((c) => c.id === cashierId)) setCashierId("");
   }, [filteredCashiers, cashierId]);
-  // A cashier-restricted user with exactly one allowed cashier gets it picked automatically (needed for every entry type).
+  // New entry: pre-select the shop's cashier (the most-used one when there are several). Done once per shop, so the user can still change it or pick None.
+  const autoCashierShop = useRef<string | null>(null);
   useEffect(() => {
-    if (!editing && !cashierId && access.rbaActive && !isAdmin && filteredCashiers.length === 1) setCashierId(filteredCashiers[0].id);
-  }, [editing, cashierId, access.rbaActive, isAdmin, filteredCashiers]);
+    if (editing || !shopId || !entriesFetched || filteredCashiers.length === 0) return;
+    if (autoCashierShop.current === shopId) return;
+    autoCashierShop.current = shopId;
+    if (cashierId && filteredCashiers.some((c) => c.id === cashierId)) return;
+    const counts = new Map<string, number>();
+    for (const e of entriesRaw) if (e.shop_id === shopId && e.cashier_id) counts.set(e.cashier_id, (counts.get(e.cashier_id) ?? 0) + 1);
+    let best = filteredCashiers[0];
+    for (const c of filteredCashiers) if ((counts.get(c.id) ?? 0) > (counts.get(best.id) ?? 0)) best = c;
+    setCashierId(best.id);
+  }, [editing, shopId, entriesFetched, entriesRaw, filteredCashiers, cashierId]);
 
   // Shop type awareness — Simple Cash shops use a stripped-down workflow.
   const currentShop = shops.find((s) => s.id === shopId) ?? null;
@@ -414,6 +423,7 @@ function ShopPage() {
     setDate(today);
     if (!keepShop) setShopId("");
     setCashierId("");
+    autoCashierShop.current = null;
     setPos(""); setCashSale(""); setBankSale(""); setCreditSale(""); setDueReceivable("");
     setPurchaseAmt(""); setExpenseAmt(""); setWithdrawAmt("");
     setNotes(""); setFile(null); setAttachmentUrl(null);
@@ -1610,13 +1620,13 @@ function ShopPage() {
           {kind === "sale" && !simpleMode && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <AmountField label="POS Sale" value={pos} onChange={setPos} infoKey="pos_sale" hint="Z-report / printed POS total" />
-                <AmountField label="Cash Sale" value={cashSale} onChange={setCashSale} infoKey="cash_sale" hint="Paid in physical cash" />
-                <AmountField label="Bank Sale" value={bankSale} onChange={setBankSale} infoKey="bank_sale" hint="Card / transfer" />
-                <AmountField label="Credit Sale" value={creditSale} onChange={setCreditSale} infoKey="credit_sale" hint="Sale given on due / baki" />
+                <AmountField label="POS Sale" value={pos} onChange={setPos} infoKey="pos_sale" />
+                <AmountField label="Cash Sale" value={cashSale} onChange={setCashSale} infoKey="cash_sale" />
+                <AmountField label="Bank Sale" value={bankSale} onChange={setBankSale} infoKey="bank_sale" />
+                <AmountField label="Credit Sale" value={creditSale} onChange={setCreditSale} infoKey="credit_sale" />
               </div>
 
-              <AmountField label="Due Receivable" value={dueReceivable} onChange={setDueReceivable} infoKey="due_receivable" hint="Received from previous due / baki" />
+              <AmountField label="Due Receivable" value={dueReceivable} onChange={setDueReceivable} infoKey="due_receivable" />
               {creditBalQ.data != null && (
                 <div className="flex items-center justify-between rounded-xl border bg-muted/40 px-3 py-2 text-xs">
                   <span className="text-muted-foreground">Total customer baki (opening + credit − received)</span>
