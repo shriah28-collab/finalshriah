@@ -31,6 +31,8 @@ type Props = {
   onOpenChange: (o: boolean) => void;
   product?: PCProduct | null;
   onSaved: (p: PCProduct) => void;
+  /** Shown as a red button at the bottom when editing (only pass when the user may delete). */
+  onDelete?: () => void;
 };
 
 type PurchaseBlock = {
@@ -74,7 +76,7 @@ function recordToBlock(r: PCRecord): PurchaseBlock {
   };
 }
 
-export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Props) {
+export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDelete }: Props) {
   const [form, setForm] = useState<PCProductInput>(EMPTY_PRODUCT);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<PurchaseBlock[]>([newBlock()]);
@@ -467,6 +469,17 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
                 <Plus className="h-4 w-4 mr-1.5" /> Add Another Company
               </Button>
             </section>
+
+            {editingId && product && editingId === product.id && onDelete && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onDelete}
+                className="w-full h-12 rounded-xl border-destructive/40 text-destructive hover:bg-destructive/5 font-semibold"
+              >
+                <Trash2 className="h-4 w-4 mr-1.5" /> Delete Product
+              </Button>
+            )}
           </div>
 
           <DialogFooter className="p-3 border-t bg-background sm:justify-end gap-2">

@@ -247,7 +247,7 @@ function PriceCompareInner() {
               {product && (canEdit || canDel) && <DropdownMenuSeparator />}
               {product && canEdit && (
                 <DropdownMenuItem onClick={() => setProductFormOpen(true)}>
-                  <Pencil className="h-4 w-4 mr-2" />Edit Product
+                  <Pencil className="h-4 w-4 mr-2" />Edit Full Product
                 </DropdownMenuItem>
               )}
               {product && canDel && (
@@ -487,6 +487,7 @@ function PriceCompareInner() {
         onOpenChange={setProductFormOpen}
         product={product}
         onSaved={(p) => setProduct(p)}
+        onDelete={canDel ? () => { setProductFormOpen(false); setConfirmDelProduct(true); } : undefined}
       />
       <ProductFormDialog
         open={newProductOpen}
