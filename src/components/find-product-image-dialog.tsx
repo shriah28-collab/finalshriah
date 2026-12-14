@@ -26,6 +26,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
   const [items, setItems] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
   const [shown, setShown] = useState(6);
   const [next, setNext] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -127,7 +128,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
 
         {!loading && items.length > 0 && (
           <div className="grid grid-cols-2 gap-2 pt-3">
-            {visible.slice(0, shown).map((s) => (
+            {visible.filter((s) => !broken.has(s.image)).slice(0, shown).map((s) => (
               <button
                 key={s.image}
                 type="button"
@@ -135,7 +136,7 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
                 disabled={!!picking}
                 className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted/30 transition-all active:scale-[0.97] hover:border-primary disabled:opacity-60"
               >
-                <img src={s.thumbnail} alt={s.title} loading="lazy" className="h-full w-full object-cover" />
+                <img src={s.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setBroken((prev) => new Set(prev).add(s.image))} />
                 {picking === s.image && (
                   <div className="absolute inset-0 flex items-center justify-center bg-background/70 backdrop-blur-sm">
                     <Loader2 className="h-5 w-5 animate-spin text-primary" />
