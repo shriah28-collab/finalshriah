@@ -32,6 +32,7 @@ import { ProductFormDialog } from "@/components/price-compare/product-form-dialo
 import { RecordFormDialog } from "@/components/price-compare/record-form-dialog";
 import { CompanyCombo, useCompanyLabel } from "@/components/company/company-combo";
 import { companyLines, findCompany, useCompanyDirectory } from "@/lib/company-directory";
+import { useAuth } from "@/hooks/use-auth";
 import { LName, useLocalName } from "@/lib/local-names";
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { BarcodeScanner } from "@/components/barcode-scanner";
@@ -108,6 +109,9 @@ function PriceCompareInner() {
   const [customTo, setCustomTo] = useState<string>("");
   const [supplier, setSupplier] = useState<string>("");
   const coLabel = useCompanyLabel();
+  const { user } = useAuth();
+  const myProfiles = useProfileMap();
+  const companyDir = useCompanyDirectory();
   const [addCompanyOpen, setAddCompanyOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -222,7 +226,23 @@ function PriceCompareInner() {
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => pcExport().then((m) => m.sharePriceCompareWhatsApp(product!.name, summary, suppliers))}
+                onClick={() => {
+                  const lbl = (r: PCRecord | null) => (r ? coLabel(r.supplier_name || r.market_name) : "");
+                  void import("@/lib/price-compare/share-image").then((m) => m.sharePriceCompareImage({
+                    productName: product!.name,
+                    imageUrl: product!.image_url,
+                    salePrice: summary.currentSell || product!.sale_price || 0,
+                    lowest: { price: summary.lowest, sub: lbl(lowestRow) },
+                    latest: { price: latestRow?.purchase_price ?? 0, sub: latestRow?.record_date ? shortDate(latestRow.record_date) : "" },
+                    highest: { price: summary.highest, sub: lbl(highestRow) },
+                    companies: sortedRows.map((r) => {
+                      const raw = r.supplier_name || r.market_name || "—";
+                      const l = companyLines(findCompany(companyDir.data, raw), raw);
+                      return { name: l.top || raw, full: l.sub || null, price: r.purchase_price, date: r.record_date };
+                    }),
+                    sharedBy: user?.id ? displayProfile(myProfiles[user.id]) : "",
+                  }));
+                }}
               ><Share2 className="h-4 w-4 mr-2" />Share on WhatsApp</DropdownMenuItem>
               {product && (canEdit || canDel) && <DropdownMenuSeparator />}
               {product && canEdit && (
