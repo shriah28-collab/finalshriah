@@ -200,7 +200,7 @@ function PriceCompareInner() {
       setProduct(null);
       setConfirmDelProduct(false);
       qc.invalidateQueries({ queryKey: ["price-compare"] });
-      setPickerOpen(true);
+      qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
     } catch (e: any) {
       { if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Delete failed"); }
     }
