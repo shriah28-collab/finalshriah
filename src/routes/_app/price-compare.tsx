@@ -213,6 +213,7 @@ function PriceCompareInner() {
             </DropdownMenuTrigger>
             <FeatureHint id="g:/price-compare|Export & share" />
             <DropdownMenuContent align="end">
+              {product && (<>
               <DropdownMenuItem
                 disabled={!product || !history.length}
                 onClick={() => pcExport().then((m) => m.exportPriceComparePDF(product!.name, summary, history, suppliers))}
@@ -244,6 +245,7 @@ function PriceCompareInner() {
                   }));
                 }}
               ><Share2 className="h-4 w-4 mr-2" />Share on WhatsApp</DropdownMenuItem>
+              </>)}
               {product && (canEdit || canDel) && <DropdownMenuSeparator />}
               {product && canEdit && (
                 <DropdownMenuItem onClick={() => setProductFormOpen(true)}>
@@ -321,7 +323,7 @@ function PriceCompareInner() {
                     <UserTag id={product.user_id} name={product.created_by_name} />
                   </div>
                   <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="truncate">{lastUpdated ? `Updated ${lastUpdated}` : "No price records yet."}</span>
+                    <span className="truncate">{lastUpdated ? `Updated ${shortDate(lastUpdated)}` : "No price records yet."}</span>
                     {product.barcode && <span className="inline-flex items-center gap-1 truncate"><Tag className="h-3 w-3" />{product.barcode}</span>}
                     {canEdit && (
                       <button onClick={() => setProductFormOpen(true)} className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary active:scale-95">
