@@ -251,15 +251,18 @@ function PriceCompareInner() {
       {addCompanyOpen && <SupplierFormDialog value="new" onClose={() => setAddCompanyOpen(false)} />}
       {/* Top bar */}
       <div className={cn("sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
-        <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-2.5">
-          <Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to products" onClick={() => setProduct(null)}><ArrowLeft className="h-5 w-5" /></Button>
-          <h1 className="text-base sm:text-lg font-semibold flex-1 truncate">Price Compare</h1>
-          <TutorialButton id="price_compare" />
+        <div className="max-w-3xl -mx-1.5 sm:mx-auto flex items-center gap-2 sm:px-4 py-2.5">
+          <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0 rounded-full" aria-label="Back to products" onClick={() => setProduct(null)}><ArrowLeft className="h-5 w-5" /></Button>
+          <div className="h-10 w-10 shrink-0 rounded-[13px] bg-primary/10 text-primary grid place-items-center">
+            <Database className="h-5 w-5" />
+          </div>
+          <div role="heading" aria-level={1} className="flex-1 min-w-0 truncate text-xl font-extrabold leading-tight tracking-tight">Product Prices</div>
+          <TutorialButton id="price_compare" className="h-10 px-3 text-sm gap-1.5" />
           {moreMenu}
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-3 sm:px-4">
+      <div className="max-w-3xl -mx-1.5 sm:mx-auto sm:px-4">
         {!product ? (
           <LandingView
             query={listQuery}
@@ -681,7 +684,7 @@ function LandingView({
   const summaries = summariesQuery.data;
 
   return (
-    <div className="-mx-4.5 sm:mx-0 pt-4 pb-8 space-y-4">
+    <div className="pt-4 pb-8 space-y-4">
       {/* Title + search (barcode scan inside the search box) */}
       <div>
         <div className="flex items-center gap-2.5">
