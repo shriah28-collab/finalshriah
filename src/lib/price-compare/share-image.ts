@@ -1,5 +1,5 @@
 // Price Compare → "Share on WhatsApp": the product details as one picture (logo, product, Lowest/Latest/Highest, companies cheapest first).
-// Rendered with html2canvas on a plain-hex host (app CSS uses oklab colours html2canvas cannot read).
+// Drawn straight on a canvas (html2canvas dropped spaces and dots on Android phones).
 import { toast } from "sonner";
 import { riyadhTimeOf } from "@/lib/riyadh-time";
 
@@ -15,7 +15,6 @@ export type PCShareData = {
   sharedBy: string;
 };
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const money = (n: number) => n.toFixed(2);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const longDate = (ymd: string) => {
@@ -41,78 +40,150 @@ function loadImage(src: string): Promise<string | null> {
   });
 }
 
-function html(d: PCShareData, photo: string | null, logo: string | null) {
-  const stat = (label: string, v: { price: number; sub: string }, color: string, border: boolean) => `
-    <div style="padding:10px 12px;${border ? "border-left:1px solid #e1e9ea;" : ""}min-width:0">
-      <div style="font:600 12px/16px Inter,Arial,sans-serif;color:#6b7884">${label}</div>
-      <div style="font:800 20px/26px Inter,Arial,sans-serif;color:${color};margin-top:3px">${v.price ? money(v.price) : "—"}</div>
-      <div style="font:500 11.5px/15px Inter,Arial,sans-serif;color:#6b7884;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(v.sub || "—")}</div>
-    </div>`;
-  const rows = d.companies.map((c, i) => {
-    const best = i === 0;
-    return `
-    <div style="margin:0 18px 8px;border:1px solid ${best ? "#9fd6b9" : "#e1e9ea"};background:${best ? "#f3fbf6" : "#ffffff"};border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px">
-      <div style="width:28px;height:28px;border-radius:9px;background:${best ? "#e6f4ec" : "#f1f4f5"};color:${best ? "#2e9a63" : "#6b7884"};font:800 14px/28px Inter,Arial,sans-serif;text-align:center;flex-shrink:0">${i + 1}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font:700 14px/18px Inter,Arial,sans-serif;color:#1b2533">${esc(c.name)}</div>
-        ${c.full && c.full !== c.name ? `<div style="font:500 11.5px/15px Inter,Arial,sans-serif;color:#6b7884">${esc(c.full)}</div>` : ""}
-        <div style="font:500 11.5px/15px Inter,Arial,sans-serif;color:#6b7884;margin-top:2px">Memo date: ${esc(longDate(c.date))}</div>
-      </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div style="font:800 17px/22px Inter,Arial,sans-serif;color:#1b2533"><span style="font:700 10px Inter,Arial,sans-serif;color:#6b7884;margin-right:2px">SAR</span>${money(c.price)}</div>
-        ${best ? `<div style="margin-top:3px;display:inline-block;background:#dcf2e6;color:#2e9a63;font:700 11px/16px Inter,Arial,sans-serif;border-radius:999px;padding:2px 8px">Best price</div>` : ""}
-      </div>
-    </div>`;
-  }).join("");
-  const thumb = photo
-    ? `<img src="${photo}" style="width:84px;height:84px;border-radius:16px;object-fit:cover;background:#f1f4f5;flex-shrink:0" />`
-    : `<div style="width:84px;height:84px;border-radius:16px;background:#f1f4f5;flex-shrink:0;font:400 34px/84px Arial;text-align:center">&#128230;</div>`;
-  return `
-  <div style="width:420px;background:#ffffff;color:#1b2533;font-family:Inter,Arial,sans-serif;overflow:hidden">
-    <div style="background:linear-gradient(135deg,#3d767f,#66aab7);padding:14px 18px;display:flex;align-items:center;gap:12px;color:#ffffff">
-      ${logo ? `<img src="${logo}" style="width:48px;height:48px;border-radius:50%;background:#ffffff;padding:3px" />` : ""}
-      <div><div style="font:800 18px/22px Inter,Arial,sans-serif">ShRiAh Group</div><div style="font:500 12.5px/17px Inter,Arial,sans-serif;opacity:.9">Product Price Compare</div></div>
-    </div>
-    <div style="display:flex;gap:14px;padding:16px 18px 10px;align-items:center">
-      ${thumb}
-      <div style="min-width:0">
-        <div style="font:800 19px/24px Inter,Arial,sans-serif">${esc(d.productName)}</div>
-        ${d.salePrice ? `<div style="margin-top:8px;display:inline-block;background:#e3f0ef;color:#2f6f78;border-radius:10px;padding:5px 10px;font:500 13px/18px Inter,Arial,sans-serif">Sale price <b style="font-weight:800">SAR ${money(d.salePrice)}</b></div>` : ""}
-      </div>
-    </div>
-    <div style="margin:8px 18px;border:1px solid #e1e9ea;border-radius:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">
-      ${stat("&#8595; Lowest", d.lowest, "#2e9a63", false)}${stat("Latest", d.latest, "#1b2533", true)}${stat("&#8593; Highest", d.highest, "#d23c3c", true)}
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 18px 6px">
-      <div style="font:800 15px/20px Inter,Arial,sans-serif">Companies</div>
-      <div style="font:500 12px/16px Inter,Arial,sans-serif;color:#6b7884">${d.companies.length} &#183; cheapest first</div>
-    </div>
-    ${rows}
-    <div style="margin-top:6px;padding:12px 18px 14px;border-top:1px dashed #d6e2e4;text-align:center;font:500 11.5px/18px Inter,Arial,sans-serif;color:#7c8a96">
-      Shared ${esc(longDate(riyadhYmd()))} &#183; ${riyadhTimeOf()} (KSA) &#183; by ${esc(d.sharedBy)}<br><b style="color:#3d767f">shriah.shop</b>
-    </div>
-  </div>`;
+function loadImg(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+}
+
+const FONT = 'Inter, "Plus Jakarta Sans", Arial, sans-serif';
+const C = { ink: "#1b2533", muted: "#6b7884", line: "#e1e9ea", green: "#2e9a63", red: "#d23c3c", teal: "#2f6f78", chip: "#e3f0ef" };
+
+function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function fit(ctx: CanvasRenderingContext2D, t: string, w: number) {
+  if (ctx.measureText(t).width <= w) return t;
+  let s = t;
+  while (s.length > 1 && ctx.measureText(s + "…").width > w) s = s.slice(0, -1);
+  return s.trimEnd() + "…";
+}
+function wrap(ctx: CanvasRenderingContext2D, t: string, w: number, max: number) {
+  const words = t.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let cur = "";
+  for (const wd of words) {
+    const next = cur ? cur + " " + wd : wd;
+    if (ctx.measureText(next).width <= w || !cur) cur = next; else { out.push(cur); cur = wd; }
+  }
+  if (cur) out.push(cur);
+  if (out.length > max) { const keep = out.slice(0, max); keep[max - 1] = fit(ctx, out.slice(max - 1).join(" "), w); return keep; }
+  return out.map((l) => fit(ctx, l, w));
 }
 
 export async function buildPriceCompareImage(d: PCShareData): Promise<Blob> {
-  const [photo, logo] = await Promise.all([
-    d.imageUrl ? loadImage(d.imageUrl) : Promise.resolve(null),
-    loadImage("/icon-192.png"),
-  ]);
-  const host = document.createElement("div");
-  host.style.cssText = "position:fixed;left:-10000px;top:0;z-index:-1;background:#ffffff";
-  host.innerHTML = html(d, photo, logo);
-  document.body.appendChild(host);
-  try {
-    const { default: html2canvas } = await import("html2canvas");
-    const canvas = await html2canvas(host.firstElementChild as HTMLElement, {
-      scale: 2.5, backgroundColor: "#ffffff", useCORS: true, logging: false,
-      onclone: (doc) => { doc.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => n.remove()); },
-    });
-    return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Image failed"))), "image/png"));
-  } finally {
-    host.remove();
+  try { await (document as any).fonts?.ready; } catch { /* ignore */ }
+  const [photoUrl, logoUrl] = await Promise.all([d.imageUrl ? loadImage(d.imageUrl) : Promise.resolve(null), loadImage("/icon-192.png")]);
+  const [photo, logo] = await Promise.all([photoUrl ? loadImg(photoUrl) : null, logoUrl ? loadImg(logoUrl) : null]);
+
+  const W = 420, P = 18, IW = W - P * 2, S = 2.5;
+  const m = document.createElement("canvas").getContext("2d")!;
+  m.font = `800 19px ${FONT}`;
+  const nameLines = wrap(m, d.productName, IW - 84 - 14, 3);
+  const textBlock = nameLines.length * 24 + (d.salePrice ? 40 : 0);
+  const prodH = Math.max(84, textBlock);
+  const priceW = (n: number) => {
+    m.font = `800 17px ${FONT}`; const a = m.measureText(money(n)).width;
+    m.font = `700 10px ${FONT}`; return a + m.measureText("SAR ").width;
+  };
+  const rows = d.companies.map((c, i) => {
+    const pw = Math.max(priceW(c.price), i === 0 ? 76 : 0);
+    const hasFull = !!c.full && c.full !== c.name;
+    return { c, tw: IW - 12 - 28 - 10 - pw - 22, hasFull, h: 20 + 18 + (hasFull ? 16 : 0) + 18 };
+  });
+  const top = 96, statY = top + prodH + 16, statH = 78, compY = statY + statH + 20;
+  let y = compY + 26;
+  for (const r of rows) y += r.h + 8;
+  const H = y + 64;
+
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(W * S); cv.height = Math.round(H * S);
+  const ctx = cv.getContext("2d")!;
+  ctx.scale(S, S);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+
+  // Header band
+  const g = ctx.createLinearGradient(0, 0, W, 80); g.addColorStop(0, "#3d767f"); g.addColorStop(1, "#66aab7");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 80);
+  ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(P + 24, 40, 24, 0, Math.PI * 2); ctx.fill();
+  if (logo) { ctx.save(); ctx.beginPath(); ctx.arc(P + 24, 40, 21, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(logo, P + 3, 19, 42, 42); ctx.restore(); }
+  ctx.fillStyle = "#ffffff"; ctx.font = `800 18px ${FONT}`; ctx.fillText("ShRiAh Group", P + 60, 37);
+  ctx.globalAlpha = 0.92; ctx.font = `500 12.5px ${FONT}`; ctx.fillText("Product Price Compare", P + 60, 56); ctx.globalAlpha = 1;
+
+  // Product
+  rr(ctx, P, top, 84, 84, 16); ctx.fillStyle = "#f1f4f5"; ctx.fill();
+  if (photo) {
+    ctx.save(); rr(ctx, P, top, 84, 84, 16); ctx.clip();
+    const sc = Math.max(84 / photo.width, 84 / photo.height);
+    const pw = photo.width * sc, ph = photo.height * sc;
+    ctx.drawImage(photo, P + (84 - pw) / 2, top + (84 - ph) / 2, pw, ph); ctx.restore();
+  } else {
+    ctx.font = `34px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("📦", P + 42, top + 54); ctx.textAlign = "left";
   }
+  const tx = P + 84 + 14;
+  let ty = top + (prodH - textBlock) / 2;
+  ctx.fillStyle = C.ink; ctx.font = `800 19px ${FONT}`;
+  for (const l of nameLines) { ty += 24; ctx.fillText(l, tx, ty - 5); }
+  if (d.salePrice) {
+    const a = "Sale price ", b = `SAR ${money(d.salePrice)}`;
+    ctx.font = `500 13px ${FONT}`; const aw = ctx.measureText(a).width;
+    ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(b).width;
+    rr(ctx, tx, ty + 8, aw + bw + 20, 28, 10); ctx.fillStyle = C.chip; ctx.fill();
+    ctx.fillStyle = C.teal; ctx.font = `500 13px ${FONT}`; ctx.fillText(a, tx + 10, ty + 27);
+    ctx.font = `800 13px ${FONT}`; ctx.fillText(b, tx + 10 + aw, ty + 27);
+  }
+
+  // Lowest / Latest / Highest
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line;
+  rr(ctx, P, statY, IW, statH, 16); ctx.stroke();
+  const cw = IW / 3;
+  const stats: [string, { price: number; sub: string }, string][] = [["↓ Lowest", d.lowest, C.green], ["Latest", d.latest, C.ink], ["↑ Highest", d.highest, C.red]];
+  stats.forEach(([label, v, col], i) => {
+    const x = P + cw * i + 12;
+    if (i) { ctx.beginPath(); ctx.moveTo(P + cw * i, statY); ctx.lineTo(P + cw * i, statY + statH); ctx.stroke(); }
+    ctx.fillStyle = C.muted; ctx.font = `600 12px ${FONT}`; ctx.fillText(label, x, statY + 21);
+    ctx.fillStyle = col; ctx.font = `800 20px ${FONT}`; ctx.fillText(v.price ? money(v.price) : "—", x, statY + 46);
+    ctx.fillStyle = C.muted; ctx.font = `500 11.5px ${FONT}`; ctx.fillText(fit(ctx, v.sub || "—", cw - 20), x, statY + 66);
+  });
+
+  // Companies
+  ctx.fillStyle = C.ink; ctx.font = `800 15px ${FONT}`; ctx.fillText("Companies", P, compY + 14);
+  ctx.fillStyle = C.muted; ctx.font = `500 12px ${FONT}`; ctx.textAlign = "right";
+  ctx.fillText(`${d.companies.length} · cheapest first`, P + IW, compY + 14); ctx.textAlign = "left";
+  y = compY + 26;
+  rows.forEach((r, i) => {
+    const best = i === 0;
+    rr(ctx, P, y, IW, r.h, 14); ctx.fillStyle = best ? "#f3fbf6" : "#ffffff"; ctx.fill();
+    ctx.strokeStyle = best ? "#9fd6b9" : C.line; ctx.stroke();
+    rr(ctx, P + 12, y + r.h / 2 - 14, 28, 28, 9); ctx.fillStyle = best ? "#e6f4ec" : "#f1f4f5"; ctx.fill();
+    ctx.fillStyle = best ? C.green : C.muted; ctx.font = `800 14px ${FONT}`; ctx.textAlign = "center";
+    ctx.fillText(String(i + 1), P + 26, y + r.h / 2 + 5); ctx.textAlign = "left";
+    const x = P + 50;
+    let ly = y + 24;
+    ctx.fillStyle = C.ink; ctx.font = `700 14px ${FONT}`; ctx.fillText(fit(ctx, r.c.name, r.tw), x, ly);
+    ctx.fillStyle = C.muted; ctx.font = `500 11.5px ${FONT}`;
+    if (r.hasFull) { ly += 16; ctx.fillText(fit(ctx, r.c.full!, r.tw), x, ly); }
+    ly += 18; ctx.fillText(fit(ctx, `Memo date: ${longDate(r.c.date)}`, r.tw), x, ly);
+    const right = P + IW - 12;
+    const py = best ? y + r.h / 2 - 3 : y + r.h / 2 + 6;
+    ctx.textAlign = "right"; ctx.fillStyle = C.ink; ctx.font = `800 17px ${FONT}`; ctx.fillText(money(r.c.price), right, py);
+    const nw = ctx.measureText(money(r.c.price)).width;
+    ctx.fillStyle = C.muted; ctx.font = `700 10px ${FONT}`; ctx.fillText("SAR ", right - nw, py); ctx.textAlign = "left";
+    if (best) {
+      ctx.font = `700 11px ${FONT}`; const bw = ctx.measureText("Best price").width + 16;
+      rr(ctx, right - bw, py + 6, bw, 20, 10); ctx.fillStyle = "#dcf2e6"; ctx.fill();
+      ctx.fillStyle = C.green; ctx.fillText("Best price", right - bw + 8, py + 20);
+    }
+    y += r.h + 8;
+  });
+
+  // Footer
+  ctx.setLineDash([4, 3]); ctx.strokeStyle = "#d6e2e4";
+  ctx.beginPath(); ctx.moveTo(0, y + 6); ctx.lineTo(W, y + 6); ctx.stroke(); ctx.setLineDash([]);
+  ctx.textAlign = "center"; ctx.fillStyle = "#7c8a96"; ctx.font = `500 11.5px ${FONT}`;
+  ctx.fillText(fit(ctx, `Shared ${longDate(riyadhYmd())} · ${riyadhTimeOf()} (KSA) · by ${d.sharedBy}`, IW), W / 2, y + 30);
+  ctx.fillStyle = "#3d767f"; ctx.font = `700 12px ${FONT}`; ctx.fillText("shriah.shop", W / 2, y + 48); ctx.textAlign = "left";
+
+  return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Image failed"))), "image/png"));
 }
 
 export async function sharePriceCompareImage(d: PCShareData) {
