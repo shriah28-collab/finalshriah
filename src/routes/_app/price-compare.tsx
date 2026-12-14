@@ -13,7 +13,7 @@ import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
-  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User, Database, Store, ChevronRight, ScanBarcode,
+  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User, Database, Store, ScanBarcode,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -779,7 +779,7 @@ function ProductListCard({
         </div>
       </div>
 
-      <div className="shrink-0 flex items-center gap-1">
+      <div className="shrink-0">
         {hasRecords ? (
           <div className="rounded-[14px] bg-primary/10 px-2 py-1.5 text-[15px] font-extrabold tabular-nums text-foreground">
             <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}
@@ -787,7 +787,6 @@ function ProductListCard({
         ) : (
           <div className="max-w-[84px] text-right text-[11px] font-semibold text-muted-foreground">No price records yet.</div>
         )}
-        <ChevronRight className="h-5 w-5 text-muted-foreground/70" />
       </div>
     </button>
   );
