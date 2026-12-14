@@ -11,9 +11,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
-  ScanLine, Search, Plus, Pencil, Trash2,
+  Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
-  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User, Database, Store, ChevronRight,
+  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User, Database, Store, ChevronRight, ScanBarcode,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -681,14 +681,14 @@ function LandingView({
   const summaries = summariesQuery.data;
 
   return (
-    <div className="pt-4 pb-8 space-y-4">
+    <div className="-mx-4.5 sm:mx-0 pt-4 pb-8 space-y-4">
       {/* Title + search (barcode scan inside the search box) */}
       <div>
         <div className="flex items-center gap-2.5">
           <div className="h-11 w-11 shrink-0 rounded-[14px] bg-primary/10 text-primary grid place-items-center">
             <Database className="h-5.5 w-5.5" />
           </div>
-          <h1 className="flex-1 min-w-0 truncate text-[22px] font-extrabold leading-tight tracking-tight">Product Prices</h1>
+          <div role="heading" aria-level={1} className="flex-1 min-w-0 truncate text-[22px] font-extrabold leading-tight tracking-tight">Product Prices</div>
           <div className="flex items-center gap-1">
             <TutorialButton id="price_compare" className="h-10 px-3.5 text-sm gap-1.5" />
             {menu}
@@ -707,9 +707,9 @@ function LandingView({
             size="icon"
             onClick={onScan}
             aria-label="Scan Barcode"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-12 w-[52px] rounded-[15px] shadow-sm"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-12 w-[52px] rounded-[15px] shadow-sm [&_svg]:size-6"
           >
-            <ScanLine className="h-6 w-6" />
+            <ScanBarcode />
           </Button>
         </div>
       </div>
@@ -770,18 +770,18 @@ function ProductListCard({
         {local && local !== product.name && <div className="mt-0.5 text-xs text-muted-foreground truncate">{local}</div>}
         <div className="mt-1 flex items-center gap-1 whitespace-nowrap overflow-hidden text-xs text-muted-foreground">
           {lowestCompany && (
-            <span className="inline-flex min-w-0 items-center gap-1 font-medium text-foreground/80">
+            <span className="inline-flex min-w-0 max-w-[55%] shrink-0 items-center gap-1 font-medium text-foreground/80">
               <Store className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{coLabel(lowestCompany)}</span>
             </span>
           )}
           {lowestDate && <span className="shrink-0">· {shortDate(lowestDate)}</span>}
-          <UserTag id={product.user_id} name={product.created_by_name} className="min-w-0 before:content-['·'] before:mr-0.5" />
+          <UserTag id={product.user_id} name={product.created_by_name} className="min-w-0 flex-1 before:content-['·'] before:mr-0.5" />
         </div>
       </div>
 
       <div className="shrink-0 flex items-center gap-1">
         {hasRecords ? (
-          <div className="rounded-[14px] bg-primary/10 px-2.5 py-1.5 text-base font-extrabold tabular-nums text-foreground">
+          <div className="rounded-[14px] bg-primary/10 px-2 py-1.5 text-[15px] font-extrabold tabular-nums text-foreground">
             <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}
           </div>
         ) : (
