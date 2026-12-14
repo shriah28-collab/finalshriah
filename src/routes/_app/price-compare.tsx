@@ -323,7 +323,11 @@ function PriceCompareInner() {
                   <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span className="truncate">{lastUpdated ? `Updated ${lastUpdated}` : "No price records yet."}</span>
                     {product.barcode && <span className="inline-flex items-center gap-1 truncate"><Tag className="h-3 w-3" />{product.barcode}</span>}
-                    <button onClick={() => setPickerOpen(true)} className="ml-auto shrink-0 font-medium text-primary hover:underline">Change</button>
+                    {canEdit && (
+                      <button onClick={() => setProductFormOpen(true)} className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary active:scale-95">
+                        <Pencil className="h-3.5 w-3.5" />Edit Full Product
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -637,8 +641,8 @@ function CompanyRow({ r, rank, best, canEdit, canDel, onEdit, onDelete, onOpenFi
       {(canEdit || canDel) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="-mr-1 h-8 w-7 shrink-0 grid place-items-center text-muted-foreground" aria-label="More">
-              <MoreVertical className="h-4 w-4" />
+            <button className="-mr-1 h-10 w-10 shrink-0 grid place-items-center rounded-xl bg-muted text-foreground active:scale-95" aria-label="More">
+              <MoreVertical className="h-5 w-5" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
