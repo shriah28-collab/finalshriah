@@ -13,7 +13,7 @@ import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   ScanLine, Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
-  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User,
+  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User, Database, Store, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,7 @@ import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
   loadRecords, computeSummary, bySupplier, withDeltas,
   listSuppliers, findProductByBarcode, deleteRecord, deleteProduct,
-  searchProducts, listCategories, loadProductSummaries,
+  searchProducts, loadProductSummaries,
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
@@ -648,7 +648,7 @@ function CompanyLine({ name, userId }: { name?: string | null; userId?: string |
 /* ---------- Landing (home) view ---------- */
 
 function LandingView({
-  query, onQueryChange, debouncedQuery, category, onCategoryChange,
+  query, onQueryChange, debouncedQuery, category,
   onSelect, onScan, onAdd, canAdd = true, menu,
 }: {
   query: string;
@@ -662,12 +662,6 @@ function LandingView({
   canAdd?: boolean;
   menu?: React.ReactNode;
 }) {
-  const categoriesQuery = useQuery({
-    queryKey: ["pc-landing-categories"],
-    queryFn: listCategories,
-    staleTime: 5 * 60_000,
-  });
-
   const productsQuery = useQuery({
     queryKey: ["pc-landing-products", debouncedQuery, category],
     queryFn: () => searchProducts({ q: debouncedQuery, category, limit: 200 }),
@@ -685,59 +679,43 @@ function LandingView({
   });
 
   const summaries = summariesQuery.data;
-  const cats = categoriesQuery.data ?? [];
 
   return (
     <div className="pt-4 pb-8 space-y-4">
       {/* Title + search (barcode scan inside the search box) */}
       <div>
-        <div className="flex items-center gap-2">
-          <div className="flex-1 min-w-0">
-            <div className="text-[11px] font-semibold text-muted-foreground">Price Compare</div>
-            <div className="text-xl font-bold leading-tight">Product prices</div>
+        <div className="flex items-center gap-2.5">
+          <div className="h-11 w-11 shrink-0 rounded-[14px] bg-primary/10 text-primary grid place-items-center">
+            <Database className="h-5.5 w-5.5" />
           </div>
-          <div className="flex items-center gap-1"><TutorialButton id="price_compare" />{menu}</div>
+          <h1 className="flex-1 min-w-0 truncate text-[22px] font-extrabold leading-tight tracking-tight">Product Prices</h1>
+          <div className="flex items-center gap-1">
+            <TutorialButton id="price_compare" className="h-10 px-3.5 text-sm gap-1.5" />
+            {menu}
+          </div>
         </div>
-        <div className="mt-3 relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
+        <div className="mt-4 relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
           <Input
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search by name or barcode…"
-            className="h-12 pl-10 pr-14 rounded-2xl bg-card border-border/70 text-base"
+            placeholder="Search name, barcode, SKU…"
+            className="h-[60px] pl-12 pr-[68px] rounded-[20px] bg-card border-border/80 text-base shadow-sm"
           />
-          <button
+          <Button
+            type="button"
+            size="icon"
             onClick={onScan}
             aria-label="Scan Barcode"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-xl bg-primary/10 text-primary grid place-items-center"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-12 w-[52px] rounded-[15px] shadow-sm"
           >
-            <ScanLine className="h-4.5 w-4.5" />
-          </button>
+            <ScanLine className="h-6 w-6" />
+          </Button>
         </div>
       </div>
 
-      {/* Category chips */}
-      {cats.length > 0 && (
-        <div className="-mx-1 px-1 flex gap-1.5 overflow-x-auto no-scrollbar">
-          <CategoryChip active={!category} onClick={() => onCategoryChange(null)}>All</CategoryChip>
-          {cats.map((c) => (
-            <CategoryChip key={c} active={category === c} onClick={() => onCategoryChange(c)}>
-              {c}
-            </CategoryChip>
-          ))}
-        </div>
-      )}
-
       {/* Product list */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-bold">
-            {debouncedQuery ? "Results" : category ? category : "All Products"}
-            {!productsQuery.isLoading && <span> · {products.length}</span>}
-          </h2>
-          <span className="text-[11px] text-muted-foreground">Lowest purchase price</span>
-        </div>
-
         {productsQuery.isLoading ? (
           <div className="space-y-2.5">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -747,7 +725,7 @@ function LandingView({
         ) : products.length === 0 ? (
           <EmptyState hasQuery={!!debouncedQuery || !!category} />
         ) : (
-          <div className="rounded-[20px] border bg-card overflow-hidden divide-y">
+          <div className="space-y-2.5">
             {products.map((p) => (
               <ProductListCard
                 key={p.id}
@@ -760,24 +738,6 @@ function LandingView({
         )}
       </div>
     </div>
-  );
-}
-
-function CategoryChip({
-  active, onClick, children,
-}: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "shrink-0 text-xs font-medium rounded-full px-3.5 py-1.5 border transition-colors",
-        active
-          ? "bg-primary text-primary-foreground border-primary shadow-sm"
-          : "bg-card hover:bg-accent border-border/70",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -795,34 +755,39 @@ function ProductListCard({
   return (
     <button
       onClick={onSelect}
-      className="w-full text-left flex items-center gap-3 p-3 transition-colors hover:bg-accent/40 active:bg-accent/60"
+      className="w-full text-left flex items-center gap-3 p-2.5 rounded-[20px] border bg-card shadow-sm transition-colors hover:bg-accent/40 active:bg-accent/60"
     >
-      <div className="h-[52px] w-[52px] shrink-0 rounded-[14px] bg-muted overflow-hidden grid place-items-center">
+      <div className="h-[54px] w-[54px] shrink-0 rounded-[14px] bg-muted overflow-hidden grid place-items-center">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy" />
         ) : (
-          <Package className="h-5 w-5 text-muted-foreground" />
+          <Package className="h-6 w-6 text-muted-foreground" />
         )}
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-semibold leading-tight truncate">{product.name}</div>
+        <div className="text-[15px] font-bold leading-snug line-clamp-2">{product.name}</div>
         {local && local !== product.name && <div className="mt-0.5 text-xs text-muted-foreground truncate">{local}</div>}
-        <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-[11.5px] text-muted-foreground">
-          {lowestCompany && <span className="truncate">{coLabel(lowestCompany)}</span>}
-          {lowestDate && <span className="shrink-0">{shortDate(lowestDate)}</span>}
-          <UserTag id={product.user_id} name={product.created_by_name} className="min-w-0" />
+        <div className="mt-1 flex items-center gap-1 whitespace-nowrap overflow-hidden text-xs text-muted-foreground">
+          {lowestCompany && (
+            <span className="inline-flex min-w-0 items-center gap-1 font-medium text-foreground/80">
+              <Store className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{coLabel(lowestCompany)}</span>
+            </span>
+          )}
+          {lowestDate && <span className="shrink-0">· {shortDate(lowestDate)}</span>}
+          <UserTag id={product.user_id} name={product.created_by_name} className="min-w-0 before:content-['·'] before:mr-0.5" />
         </div>
       </div>
 
-      <div className="shrink-0 self-start pt-0.5 text-right">
+      <div className="shrink-0 flex items-center gap-1">
         {hasRecords ? (
-          <div className="text-[15px] font-bold tabular-nums">
-            <span className="mr-0.5 text-[10.5px] font-semibold text-muted-foreground">SAR</span>{lowest.toFixed(2)}
+          <div className="rounded-[14px] bg-primary/10 px-2.5 py-1.5 text-base font-extrabold tabular-nums text-foreground">
+            <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}
           </div>
         ) : (
-          <div className="text-xs font-semibold text-muted-foreground">No price records yet.</div>
+          <div className="max-w-[84px] text-right text-[11px] font-semibold text-muted-foreground">No price records yet.</div>
         )}
+        <ChevronRight className="h-5 w-5 text-muted-foreground/70" />
       </div>
     </button>
   );
