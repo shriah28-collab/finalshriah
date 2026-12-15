@@ -139,11 +139,14 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     product: z.string().max(200).optional(),
     /** "invoice_no": the ZATCA QR already gave the rest — read only the invoice number (faster, cheaper). */
     mode: z.enum(["full", "invoice_no"]).optional(),
+    /** What the phone's QR search did — logged to find QR problems. */
+    qr_note: z.string().max(400).optional(),
     companies: z.array(z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional() })).max(600),
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
+    if (data.qr_note) await logAiNote({ system: "", user: "", feature: "QR search", userId: (context as any).userId } as any, "phone", `qr: ${data.qr_note}`);
     if (data.mode === "invoice_no") {
-      const req = { system: 'You read a photo of a Saudi supplier tax invoice. Find the INVOICE NUMBER: the value next to "Invoice No" / "رقم الفاتورة" / "Inv #". It is NOT a printed paper serial number, NOT a customer number, NOT a VAT or CR number. Answer ONLY JSON: {"invoice_no":"..." or null}', user: "Read the invoice number.", imageDataUrl: data.image, maxTokens: 100, feature: "Invoice scan (QR)", userId: (context as any).userId };
+      const req = { system: 'You read a photo of a Saudi supplier tax invoice. Find the INVOICE NUMBER: the value printed next to the label "Invoice No" / "Invoice Number" / "Inv #" / "رقم الفاتورة" (often like #V102025 or 378071). It is NOT a salesman / sales rep name or number (e.g. "WASEEM - 0544…", عداد المبيعات / مندوب), NOT a phone or mobile number, NOT a customer or account number, NOT a VAT / CR number, NOT the pre-printed paper serial. Copy it exactly, without the # sign. Answer ONLY JSON: {"invoice_no":"..." or null}', user: "Read the invoice number.", imageDataUrl: data.image, maxTokens: 100, feature: "Invoice scan (QR)", userId: (context as any).userId };
       let no: string | null = null, by: "free" | "claude" = "free", reason = "";
       try {
         const t = await Promise.race([aiComplete({ ...req, provider: "free" }), new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 9s")), 9000))]);
@@ -160,7 +163,7 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     const system =
       "You read a photo of a supplier memo / tax invoice from Saudi Arabia (Arabic and/or English, SAR). Answer ONLY JSON, no text around it:\n" +
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
-      '"invoice_no":"invoice number or null","invoice_date":"YYYY-MM-DD or null","total_before_tax":<number or null>,"vat_amount":<number or null>,"total_after_tax":<number or null>,' +
+      '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial number) or null","invoice_date":"YYYY-MM-DD or null","total_before_tax":<number or null>,"vat_amount":<number or null>,"total_after_tax":<number or null>,' +
       '"item":{"name":"line as printed","qty":<number or null>,"unit_price_before_vat":<number or null>,"unit_price_after_vat":<number or null>} or null,' +
       '"seller":{"short_name":"1-2 word brand","name_en":"English legal name","name_ar":"Arabic legal name","cr_number":"CR no.","city":"","district":"","street":"","building_number":"","postal_code":"5 digits","phone":""} or null}\n' +
       "Rules: the seller is the company that issued the memo, NOT the buyer (the buyer is ShRiAh / the shop). " +

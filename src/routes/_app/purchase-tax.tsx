@@ -715,10 +715,13 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     const mark = (k: string, q: string) => marks.set(k, qr.has(q) ? "QR" : "AI");
     const n: any = {};
     if (co) { Object.assign(n, { company_id: co.id, supplier_vat_no: co.vat_number || "", save_vat: false }); mark("company_id", "company"); filled.push("Company"); }
+    else Object.assign(n, { company_id: "", supplier_vat_no: "", save_vat: false }); // never keep the company from an earlier scan
     if (r.invoice_no) { n.invoice_no = r.invoice_no; mark("invoice_no", "invoice_no"); filled.push("Invoice No."); }
+    else n.invoice_no = "";
     if (r.invoice_date) { n.invoice_date = r.invoice_date; mark("invoice_date", "invoice_date"); filled.push("Date"); }
     if (r.total_after_tax) { Object.assign(n, { amount: r.total_after_tax.toFixed(2), amount_mode: "inclusive" }); mark("amount", "amount"); filled.push("Amount"); }
     else if (r.total_before_tax) { Object.assign(n, { amount: r.total_before_tax.toFixed(2), amount_mode: "exclusive" }); mark("amount", "amount"); filled.push("Amount"); }
+    else n.amount = "";
     setF((p) => ({ ...p, ...n }));
     setAiF(marks);
     if (r.invoice_no) setInvErr(false);

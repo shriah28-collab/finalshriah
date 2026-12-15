@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { aiScanMemo, type MemoScanResult } from "@/lib/ai.functions";
 import { cn } from "@/lib/utils";
-import { fileToCanvas, findQR, parseZatca } from "@/lib/scan-proto/engine";
+import { fileToCanvas, findQR, parseZatca, qrInfo } from "@/lib/scan-proto/engine";
 
 export type MemoScanCompany = { k: string; n: string; a?: string; v?: string };
 export type { MemoScanResult };
@@ -62,7 +62,7 @@ export function MemoScanButton({ companies, product, onResult, className, label 
         const co = vat.length >= 10 ? companies.find((c) => digitsOnly(c.v) === vat) : undefined;
         // 2) AI reads only the invoice number
         let invoice_no: string | null = null, by: MemoScanResult["by"] = "free";
-        try { const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [] } }); invoice_no = r.invoice_no; by = r.by; } catch { /* QR fields still fill */ }
+        try { const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [], qr_note: `${qrInfo.note} | file ${file.type || "?"} ${Math.round(file.size / 1024)}KB` } }); invoice_no = r.invoice_no; by = r.by; } catch { /* QR fields still fill */ }
         const total = money(q[4]), vatAmt = money(q[5]);
         const from_qr = ["company", "invoice_date", "amount"].filter((k) => (k === "company" ? !!co : k === "invoice_date" ? !!q[3] : !!total));
         onResult({
@@ -75,7 +75,7 @@ export function MemoScanButton({ companies, product, onResult, className, label 
         return;
       }
       // 3) No QR → AI reads the whole invoice (as before)
-      const r = await aiScanMemo({ data: { image, product: product?.trim() || undefined, companies: companies.slice(0, 600) } });
+      const r = await aiScanMemo({ data: { image, product: product?.trim() || undefined, companies: companies.slice(0, 600), qr_note: `${qrInfo.note} | file ${file.type || "?"} ${Math.round(file.size / 1024)}KB${q ? " | qr not zatca" : ""}` } });
       const found = r.company_text || r.invoice_no || r.invoice_date || r.total_after_tax || r.total_before_tax || r.item;
       if (!found) { toast.error("Could not read this invoice. Take a clearer photo, straight and in good light."); return; }
       onResult({ ...r, from_qr: [] }, file);

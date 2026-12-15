@@ -14,10 +14,16 @@ function gray(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).d
   for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;return g}
 function crop(c,x,y,w,h,z){const o=document.createElement('canvas');o.width=Math.round(w*z);o.height=Math.round(h*z);const k=o.getContext('2d');k.imageSmoothingQuality='high';k.drawImage(c,x,y,w,h,0,0,o.width,o.height);return o}
 function scaled(c, max) { const s = Math.min(1, max / Math.max(c.width, c.height)); return s === 1 ? c : crop(c, 0, 0, c.width, c.height, s); }
+/** What the last QR search did (sent to the server log to find phone problems). */
+export const qrInfo = { note: "" };
 export async function findQR(cands){
+  const t0 = performance.now(), log = [];
+  log.push(`img ${cands.map((c) => `${c.width}x${c.height}`).join(",")}`);
+  const done = (r, how) => { log.push(`${how} ${Math.round(performance.now() - t0)}ms`); qrInfo.note = log.join(" | "); return r; };
   // 1) phone's own detector (fast, Android Chrome / WebView)
   if ('BarcodeDetector' in window) { try { const bd = new BarcodeDetector({ formats: ['qr_code'] });
-    for (const c of cands) { const r = await bd.detect(c); if (r[0]?.rawValue) return r[0].rawValue; } } catch (e) {} }
+    for (const c of cands) { const r = await bd.detect(c); log.push(`bd ${r.length}`); if (r[0]?.rawValue) return done(r[0].rawValue, "found by bd"); } } catch (e) { log.push(`bd err ${String(e?.message ?? e).slice(0, 60)}`); } }
+  else log.push("no bd");
   // 2) zxing: whole photo, then overlapping zoomed pieces (a QR is often small in a full-invoice photo)
   const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.QR_CODE]);
   const reader = new ZXing.QRCodeReader();
@@ -34,9 +40,11 @@ export async function findQR(cands){
         pieces.push(crop(c, x, y, tw, th, Math.min(2, 1100 / Math.max(tw, th))));
       }
     }
-    for (const p of pieces) { const r = tryC(p); if (r) return r; await new Promise((r) => setTimeout(r, 0)); }
+    let n = 0;
+    for (const p of pieces) { n++; const r = tryC(p); if (r) return done(r, `found by zxing piece ${n}/${pieces.length}`); await new Promise((r) => setTimeout(r, 0)); }
+    log.push(`zxing ${pieces.length} pieces`);
   }
-  return null;
+  return done(null, "not found");
 }
 export function parseZatca(txt){
   let b;try{b=Uint8Array.from(atob(txt.trim()),c=>c.charCodeAt(0))}catch(e){return{raw:txt,bad:true}}
