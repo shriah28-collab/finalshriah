@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { aiScanMemo, type MemoScanResult } from "@/lib/ai.functions";
 import { cn } from "@/lib/utils";
-import { fileToCanvas, findQR, parseZatca, qrInfo } from "@/lib/scan-proto/engine";
+import { fileToCanvas, findQR, parseZatca, qrInfo, toJpegIfHeic } from "@/lib/scan-proto/engine";
 
 export type MemoScanCompany = { k: string; n: string; a?: string; v?: string };
 export type { MemoScanResult };
@@ -42,11 +42,15 @@ export function MemoScanButton({ companies, product, onResult, className, label 
   const gal = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { toast.error("Only a photo can be scanned (not PDF)."); return; }
-    let photo: HTMLCanvasElement;
-    try { photo = await fileToCanvas(file, 4000); } catch { toast.error("This photo could not be opened. Use a JPG or PNG photo."); return; }
+  async function pick(picked: File | undefined) {
+    if (!picked) return;
+    if (picked.type && !picked.type.startsWith("image/")) { toast.error("Only a photo can be scanned (not PDF)."); return; }
+    setBusy(true);
+    let photo: HTMLCanvasElement, file: File;
+    try {
+      file = await toJpegIfHeic(picked);           // HEIC (phone camera) → JPEG, also used as the attachment
+      photo = await fileToCanvas(file, 4000);
+    } catch { setBusy(false); toast.error("This photo could not be opened. Use a JPG or PNG photo."); return; }
     await read(photo, file);
   }
 
