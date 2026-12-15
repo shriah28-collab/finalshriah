@@ -30,6 +30,8 @@ export type AiRequest = {
 const PRICE_PER_MTOK: Record<string, { in: number; out: number }> = {
   "claude-haiku-5-5": { in: 1, out: 5 },
   "claude-sonnet-5-5": { in: 3, out: 15 },
+  "@cf/meta/llama-4-scout-17b-16e-instruct": { in: 0, out: 0 },
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast": { in: 0, out: 0 },
 };
 
 async function logUsage(r: AiRequest, model: string, inTok: number, outTok: number, ok: boolean, error?: string) {
@@ -59,6 +61,8 @@ async function checkBudget() {
 
 const ANTHROPIC_MODEL = { fast: "claude-haiku-5-5", smart: "claude-sonnet-5-5" } as const;
 const WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+// Free model that can also read photos (used for memo scan when no Claude key is set).
+const WORKERS_AI_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 async function workersAiBinding(): Promise<any | null> {
   try {
@@ -97,13 +101,17 @@ async function viaAnthropic(key: string, r: AiRequest): Promise<string> {
 }
 
 async function viaWorkersAi(ai: any, r: AiRequest): Promise<string> {
-  if (r.imageDataUrl) throw new AiError("Reading photos needs the ANTHROPIC_API_KEY secret to be added in Cloudflare.", "IMAGE_UNSUPPORTED");
+  const model = r.imageDataUrl ? WORKERS_AI_VISION_MODEL : WORKERS_AI_MODEL;
+  const userContent = r.imageDataUrl
+    ? [{ type: "text", text: r.user }, { type: "image_url", image_url: { url: r.imageDataUrl } }]
+    : r.user;
   try {
-    const out = await ai.run(WORKERS_AI_MODEL, {
-      messages: [{ role: "system", content: r.system }, { role: "user", content: r.user }],
+    const out = await ai.run(model, {
+      messages: [{ role: "system", content: r.system }, { role: "user", content: userContent }],
       max_tokens: r.maxTokens ?? 400,
       temperature: 0.1,
     });
+    if (r.imageDataUrl) await logUsage(r, model, Number(out?.usage?.prompt_tokens ?? 0), Number(out?.usage?.completion_tokens ?? 0), true);
     const raw = typeof out === "string" ? out : out?.response ?? out?.result?.response ?? "";
     // Workers AI hands back an already-parsed object when the answer looks like JSON.
     return (typeof raw === "string" ? raw : JSON.stringify(raw ?? "")).trim();

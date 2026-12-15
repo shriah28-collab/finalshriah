@@ -92,3 +92,83 @@ export const aiInterpretCommand = createServerFn({ method: "POST" })
     );
     return { result: parseJsonLoose(r.text) as any, by: r.by };
   }));
+
+export type MemoScanResult = {
+  company_text: string | null;
+  company_key: string | null;
+  vat_number: string | null;
+  invoice_no: string | null;
+  invoice_date: string | null;
+  total_before_tax: number | null;
+  vat_amount: number | null;
+  total_after_tax: number | null;
+  item: { name: string; qty: number | null; unit_price_before_vat: number | null; unit_price_after_vat: number | null } | null;
+  by: "claude" | "free";
+};
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
+const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+const coIndex = (v: unknown, len: number): number | null => {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n < len ? n : null;
+};
+const txt = (v: unknown) => { const s = String(v ?? "").trim(); return s && s.toLowerCase() !== "null" ? s.slice(0, 200) : null; };
+
+/** Reads a company memo / tax invoice photo and returns the fields to fill a form. Never saves anything. */
+export const aiScanMemo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    image: z.string().startsWith("data:image/").max(8_000_000),
+    product: z.string().max(200).optional(),
+    companies: z.array(z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional() })).max(600),
+  }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const list = data.companies.map((c, i) => `${i}|${c.n}${c.a ? ` / ${c.a}` : ""}${c.v ? ` | VAT ${c.v}` : ""}`).join("\n");
+    const system =
+      "You read a photo of a supplier memo / tax invoice from Saudi Arabia (Arabic and/or English, SAR). Answer ONLY JSON, no text around it:\n" +
+      '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
+      '"invoice_no":"invoice number or null","invoice_date":"YYYY-MM-DD or null","total_before_tax":<number or null>,"vat_amount":<number or null>,"total_after_tax":<number or null>,' +
+      '"item":{"name":"line as printed","qty":<number or null>,"unit_price_before_vat":<number or null>,"unit_price_after_vat":<number or null>} or null}\n' +
+      "Rules: the seller is the company that issued the memo, NOT the buyer (the buyer is ShRiAh / the shop). " +
+      "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none is clearly the same. " +
+      "Dates: convert Hijri to Gregorian; use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits), no commas. " +
+      "item: only when PRODUCT is given — the memo line for that product; null if it is not on the memo. " +
+      "Never guess: use null for anything you cannot read.\nCOMPANIES:\n" + (list || "(none)");
+    const user = data.product ? `PRODUCT: ${data.product}` : "PRODUCT: (none)";
+    // Free AI first; its answer is used only if it found the invoice number, a total and the seller. Otherwise Claude reads it.
+    const good = (t: string) => {
+      try {
+        const x = parseJsonLoose(t) as any;
+        const co = coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15;
+        return !!txt(x?.invoice_no) && !!(num(x?.total_after_tax) || num(x?.total_before_tax)) && co;
+      } catch { return false; }
+    };
+    const r = await aiFreeThenClaude({ system, user, imageDataUrl: data.image, maxTokens: 700, tier: "smart", feature: "Invoice scan", userId: (context as any).userId }, good);
+    const by = r.by;
+    const j = parseJsonLoose(r.text) as any;
+    const vat = digits(j?.vat_number);
+    let key: string | null = null;
+    if (vat.length >= 10) key = data.companies.find((c) => digits(c.v) === vat)?.k ?? null;
+    const idx = coIndex(j?.company_index, data.companies.length);
+    // Name match is used only if the VAT number on the invoice does not belong to a different company.
+    if (!key && idx !== null) { const c = data.companies[idx]; if (!(vat.length === 15 && digits(c.v).length === 15 && digits(c.v) !== vat)) key = c.k; }
+    const date = txt(j?.invoice_date);
+    const it = j?.item && typeof j.item === "object" ? j.item : null;
+    const res: MemoScanResult = {
+      company_text: txt(j?.company),
+      company_key: key,
+      vat_number: vat.length >= 10 ? vat : null,
+      invoice_no: txt(j?.invoice_no),
+      invoice_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+      total_before_tax: num(j?.total_before_tax),
+      vat_amount: num(j?.vat_amount),
+      total_after_tax: num(j?.total_after_tax),
+      item: it && txt(it.name) ? { name: txt(it.name)!, qty: num(it.qty), unit_price_before_vat: num(it.unit_price_before_vat), unit_price_after_vat: num(it.unit_price_after_vat) } : null,
+      by,
+    };
+    return res;
+  }));

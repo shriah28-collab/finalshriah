@@ -15,99 +15,49 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
-import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
 import { Route as AppAiCenterRouteImport } from './routes/_app/ai-center'
-import { Route as AppBackupCenterRouteImport } from './routes/_app/backup-center'
+import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
+import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppBannerAdsRouteImport } from './routes/_app/banner-ads'
-import { Route as AppBusinessExportRouteImport } from './routes/_app/business-export'
 import { Route as AppCompanyTransactionsRouteImport } from './routes/_app/company-transactions'
 import { Route as AppCompanyVaultRouteImport } from './routes/_app/company-vault'
 import { Route as AppDailyClosingRouteImport } from './routes/_app/daily-closing'
 import { Route as AppDailyReportRouteImport } from './routes/_app/daily-report'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
-import { Route as AppExportsRouteImport } from './routes/_app/exports'
-import { Route as AppHelpRouteImport } from './routes/_app/help'
 import { Route as AppInvoiceSettingsRouteImport } from './routes/_app/invoice-settings'
+import { Route as AppLiveTrackingRouteImport } from './routes/_app/live-tracking'
 import { Route as AppLowStockRouteImport } from './routes/_app/low-stock'
 import { Route as AppMonthlyClosingRouteImport } from './routes/_app/monthly-closing'
 import { Route as AppMonthlySnapshotRouteImport } from './routes/_app/monthly-snapshot'
 import { Route as AppMyExpensesRouteImport } from './routes/_app/my-expenses'
-import { Route as AppOverviewRouteImport } from './routes/_app/overview'
+import { Route as AppPayrollRouteImport } from './routes/_app/payroll'
 import { Route as AppPriceCompareRouteImport } from './routes/_app/price-compare'
 import { Route as AppProfitSummaryRouteImport } from './routes/_app/profit-summary'
 import { Route as AppPurchaseTaxRouteImport } from './routes/_app/purchase-tax'
-import { Route as AppPushTestRouteImport } from './routes/_app/push-test'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppRulesByAhsanRouteImport } from './routes/_app/rules-by-ahsan'
 import { Route as AppSalesReturnRouteImport } from './routes/_app/sales-return'
-import { Route as AppSalesmanRouteImport } from './routes/_app/salesman'
-import { Route as AppSalesmanManagementRouteImport } from './routes/_app/salesman-management'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppShopRouteImport } from './routes/_app/shop'
 import { Route as AppShopManagementRouteImport } from './routes/_app/shop-management'
-import { Route as AppLiveTrackingRouteImport } from './routes/_app/live-tracking'
 import { Route as AppStoreAdminRouteImport } from './routes/_app/store-admin'
 import { Route as AppSummaryRouteImport } from './routes/_app/summary'
-import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as AppWebsiteBannersRouteImport } from './routes/_app/website-banners'
 import { Route as AppWebsiteSettingsRouteImport } from './routes/_app/website-settings'
 import { Route as AppEmployeesIndexRouteImport } from './routes/_app/employees.index'
 import { Route as AppEmployeesEmployeeIdRouteImport } from './routes/_app/employees.$employeeId'
 import { Route as AppEmployeesExpensesRouteImport } from './routes/_app/employees.expenses'
-import { Route as AppPayrollRouteImport } from './routes/_app/payroll'
-import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
-import { Route as AppSalesmanManagementIndexRouteImport } from './routes/_app/salesman-management.index'
-import { Route as AppSalesmanManagementSalesmanIdRouteImport } from './routes/_app/salesman-management.$salesmanId'
-import { Route as AppSalesmanIndexRouteImport } from './routes/_app/salesman.index'
-import { Route as AppSalesmanCashDepositRouteImport } from './routes/_app/salesman.cash-deposit'
-import { Route as AppSalesmanCollectionsRouteImport } from './routes/_app/salesman.collections'
-import { Route as AppSalesmanCustomersRouteImport } from './routes/_app/salesman.customers'
-import { Route as AppSalesmanExpensesRouteImport } from './routes/_app/salesman.expenses'
-import { Route as AppSalesmanGalleryPermissionRouteImport } from './routes/_app/salesman.gallery-permission'
-import { Route as AppSalesmanNotificationsRouteImport } from './routes/_app/salesman.notifications'
-import { Route as AppSalesmanPendingTransfersRouteImport } from './routes/_app/salesman.pending-transfers'
-import { Route as AppSalesmanPerformanceRouteImport } from './routes/_app/salesman.performance'
-import { Route as AppSalesmanPersonalProductsRouteImport } from './routes/_app/salesman.personal-products'
-import { Route as AppSalesmanPriceCompareRouteImport } from './routes/_app/salesman.price-compare'
-import { Route as AppSalesmanProductsRouteImport } from './routes/_app/salesman.products'
-import { Route as AppSalesmanProfileRouteImport } from './routes/_app/salesman.profile'
-import { Route as AppSalesmanSalesRouteImport } from './routes/_app/salesman.sales'
-import { Route as AppSalesmanShopVisitV2RouteImport } from './routes/_app/salesman.shop-visit-v2'
-import { Route as AppSalesmanStockRouteImport } from './routes/_app/salesman.stock'
-import { Route as AppSalesmanStockRequestRouteImport } from './routes/_app/salesman.stock-request'
-import { Route as AppSalesmanTargetRouteImport } from './routes/_app/salesman.target'
-import { Route as AppSalesmanVisitShopRouteImport } from './routes/_app/salesman.visit-shop'
-import { Route as AppSalesmanWalletRouteImport } from './routes/_app/salesman.wallet'
-import { Route as AppSalesmanWarehouseSettlementRouteImport } from './routes/_app/salesman.warehouse-settlement'
 import { Route as AppStockCountIndexRouteImport } from './routes/_app/stock-count.index'
 import { Route as AppStockCountSessionIdRouteImport } from './routes/_app/stock-count.$sessionId'
 import { Route as AppStoreAdminExpensesRouteImport } from './routes/_app/store-admin_.expenses'
-import { Route as ApiPublicSendAuditEmailRouteImport } from './routes/api/public/send-audit-email'
-import { Route as ApiPublicSendOrderEmailRouteImport } from './routes/api/public/send-order-email'
-import { Route as ApiPublicSendOrderPushRouteImport } from './routes/api/public/send-order-push'
-import { Route as ApiPublicSendSalesmanPushRouteImport } from './routes/api/public/send-salesman-push'
-import { Route as ApiPublicSendTestPushRouteImport } from './routes/api/public/send-test-push'
-import { Route as AppSalesmanManagementGallerySalesmanIdRouteImport } from './routes/_app/salesman-management.gallery.$salesmanId'
-import { Route as AppSalesmanManagementNotificationsComposeRouteImport } from './routes/_app/salesman-management.notifications.compose'
-import { Route as AppSalesmanManagementStockTransfersIndexRouteImport } from './routes/_app/salesman-management.stock-transfers.index'
-import { Route as AppSalesmanManagementStockTransfersTransferIdRouteImport } from './routes/_app/salesman-management.stock-transfers.$transferId'
-import { Route as AppSalesmanManagementStockTransfersNewRouteImport } from './routes/_app/salesman-management.stock-transfers.new'
-import { Route as AppSalesmanVisitShopIndexRouteImport } from './routes/_app/salesman.visit-shop.index'
-import { Route as AppSalesmanVisitShopPickRouteImport } from './routes/_app/salesman.visit-shop.pick'
-import { Route as ApiPublicGoogleSheetsReturnRouteImport } from './routes/api/public/google-sheets/return'
+import { Route as ApiPublicJobsBackupRunRouteImport } from './routes/api/public/jobs/backup-run'
 import { Route as ApiPublicJobsGoogleSheetsSyncRouteImport } from './routes/api/public/jobs/google-sheets-sync'
+import { Route as ApiPublicJobsPushEventRouteImport } from './routes/api/public/jobs/push-event'
 import { Route as ApiPublicJobsShopReportEventRouteImport } from './routes/api/public/jobs/shop-report-event'
-import { Route as AppSalesmanManagementNotificationsTemplatesIndexRouteImport } from './routes/_app/salesman-management.notifications.templates.index'
-import { Route as AppSalesmanManagementNotificationsTemplatesTemplateIdRouteImport } from './routes/_app/salesman-management.notifications.templates.$templateId'
-import { Route as AppSalesmanManagementRouteHistorySalesmanIdIndexRouteImport } from './routes/_app/salesman-management.route-history.$salesmanId.index'
-import { Route as AppSalesmanManagementRouteHistorySalesmanIdDateRouteImport } from './routes/_app/salesman-management.route-history.$salesmanId.$date'
-import { Route as AppSalesmanManagementTravelHistorySalesmanIdIndexRouteImport } from './routes/_app/salesman-management.travel-history.$salesmanId.index'
-import { Route as AppSalesmanManagementTravelHistorySalesmanIdDateRouteImport } from './routes/_app/salesman-management.travel-history.$salesmanId.$date'
-import { Route as AppSalesmanManagementVisitShopSalesmanIdIndexRouteImport } from './routes/_app/salesman-management.visit-shop.$salesmanId.index'
-import { Route as AppSalesmanManagementVisitShopSalesmanIdVisitIdRouteImport } from './routes/_app/salesman-management.visit-shop.$salesmanId.$visitId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -138,6 +88,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
@@ -153,29 +108,24 @@ const AppActivityRoute = AppActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAiInsightsRoute = AppAiInsightsRouteImport.update({
-  id: '/ai-insights',
-  path: '/ai-insights',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppAiCenterRoute = AppAiCenterRouteImport.update({
   id: '/ai-center',
   path: '/ai-center',
   getParentRoute: () => AppRoute,
 } as any)
-const AppBackupCenterRoute = AppBackupCenterRouteImport.update({
-  id: '/backup-center',
-  path: '/backup-center',
+const AppAiInsightsRoute = AppAiInsightsRouteImport.update({
+  id: '/ai-insights',
+  path: '/ai-insights',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApprovalsRoute = AppApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBannerAdsRoute = AppBannerAdsRouteImport.update({
   id: '/banner-ads',
   path: '/banner-ads',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppBusinessExportRoute = AppBusinessExportRouteImport.update({
-  id: '/business-export',
-  path: '/business-export',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCompanyTransactionsRoute = AppCompanyTransactionsRouteImport.update({
@@ -203,19 +153,14 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
-const AppExportsRoute = AppExportsRouteImport.update({
-  id: '/exports',
-  path: '/exports',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppHelpRoute = AppHelpRouteImport.update({
-  id: '/help',
-  path: '/help',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppInvoiceSettingsRoute = AppInvoiceSettingsRouteImport.update({
   id: '/invoice-settings',
   path: '/invoice-settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLiveTrackingRoute = AppLiveTrackingRouteImport.update({
+  id: '/live-tracking',
+  path: '/live-tracking',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLowStockRoute = AppLowStockRouteImport.update({
@@ -238,9 +183,9 @@ const AppMyExpensesRoute = AppMyExpensesRouteImport.update({
   path: '/my-expenses',
   getParentRoute: () => AppRoute,
 } as any)
-const AppOverviewRoute = AppOverviewRouteImport.update({
-  id: '/overview',
-  path: '/overview',
+const AppPayrollRoute = AppPayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPriceCompareRoute = AppPriceCompareRouteImport.update({
@@ -258,11 +203,6 @@ const AppPurchaseTaxRoute = AppPurchaseTaxRouteImport.update({
   path: '/purchase-tax',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPushTestRoute = AppPushTestRouteImport.update({
-  id: '/push-test',
-  path: '/push-test',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -276,16 +216,6 @@ const AppRulesByAhsanRoute = AppRulesByAhsanRouteImport.update({
 const AppSalesReturnRoute = AppSalesReturnRouteImport.update({
   id: '/sales-return',
   path: '/sales-return',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSalesmanRoute = AppSalesmanRouteImport.update({
-  id: '/salesman',
-  path: '/salesman',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSalesmanManagementRoute = AppSalesmanManagementRouteImport.update({
-  id: '/salesman-management',
-  path: '/salesman-management',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -303,11 +233,6 @@ const AppShopManagementRoute = AppShopManagementRouteImport.update({
   path: '/shop-management',
   getParentRoute: () => AppRoute,
 } as any)
-const AppLiveTrackingRoute = AppLiveTrackingRouteImport.update({
-  id: '/live-tracking',
-  path: '/live-tracking',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppStoreAdminRoute = AppStoreAdminRouteImport.update({
   id: '/store-admin',
   path: '/store-admin',
@@ -316,11 +241,6 @@ const AppStoreAdminRoute = AppStoreAdminRouteImport.update({
 const AppSummaryRoute = AppSummaryRouteImport.update({
   id: '/summary',
   path: '/summary',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTeamRoute = AppTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
   getParentRoute: () => AppRoute,
 } as any)
 const AppWebsiteBannersRoute = AppWebsiteBannersRouteImport.update({
@@ -348,138 +268,6 @@ const AppEmployeesExpensesRoute = AppEmployeesExpensesRouteImport.update({
   path: '/employees/expenses',
   getParentRoute: () => AppRoute,
 } as any)
-const AppApprovalsRoute = AppApprovalsRouteImport.update({
-  id: '/approvals',
-  path: '/approvals',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPayrollRoute = AppPayrollRouteImport.update({
-  id: '/payroll',
-  path: '/payroll',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSalesmanManagementIndexRoute =
-  AppSalesmanManagementIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementSalesmanIdRoute =
-  AppSalesmanManagementSalesmanIdRouteImport.update({
-    id: '/$salesmanId',
-    path: '/$salesmanId',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanIndexRoute = AppSalesmanIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanCashDepositRoute = AppSalesmanCashDepositRouteImport.update({
-  id: '/cash-deposit',
-  path: '/cash-deposit',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanCollectionsRoute = AppSalesmanCollectionsRouteImport.update({
-  id: '/collections',
-  path: '/collections',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanCustomersRoute = AppSalesmanCustomersRouteImport.update({
-  id: '/customers',
-  path: '/customers',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanExpensesRoute = AppSalesmanExpensesRouteImport.update({
-  id: '/expenses',
-  path: '/expenses',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanGalleryPermissionRoute =
-  AppSalesmanGalleryPermissionRouteImport.update({
-    id: '/gallery-permission',
-    path: '/gallery-permission',
-    getParentRoute: () => AppSalesmanRoute,
-  } as any)
-const AppSalesmanNotificationsRoute =
-  AppSalesmanNotificationsRouteImport.update({
-    id: '/notifications',
-    path: '/notifications',
-    getParentRoute: () => AppSalesmanRoute,
-  } as any)
-const AppSalesmanPendingTransfersRoute =
-  AppSalesmanPendingTransfersRouteImport.update({
-    id: '/pending-transfers',
-    path: '/pending-transfers',
-    getParentRoute: () => AppSalesmanRoute,
-  } as any)
-const AppSalesmanPerformanceRoute = AppSalesmanPerformanceRouteImport.update({
-  id: '/performance',
-  path: '/performance',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanPersonalProductsRoute =
-  AppSalesmanPersonalProductsRouteImport.update({
-    id: '/personal-products',
-    path: '/personal-products',
-    getParentRoute: () => AppSalesmanRoute,
-  } as any)
-const AppSalesmanPriceCompareRoute = AppSalesmanPriceCompareRouteImport.update({
-  id: '/price-compare',
-  path: '/price-compare',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanProductsRoute = AppSalesmanProductsRouteImport.update({
-  id: '/products',
-  path: '/products',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanProfileRoute = AppSalesmanProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanSalesRoute = AppSalesmanSalesRouteImport.update({
-  id: '/sales',
-  path: '/sales',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanShopVisitV2Route = AppSalesmanShopVisitV2RouteImport.update({
-  id: '/shop-visit-v2',
-  path: '/shop-visit-v2',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanStockRoute = AppSalesmanStockRouteImport.update({
-  id: '/stock',
-  path: '/stock',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanStockRequestRoute = AppSalesmanStockRequestRouteImport.update({
-  id: '/stock-request',
-  path: '/stock-request',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanTargetRoute = AppSalesmanTargetRouteImport.update({
-  id: '/target',
-  path: '/target',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanVisitShopRoute = AppSalesmanVisitShopRouteImport.update({
-  id: '/visit-shop',
-  path: '/visit-shop',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanWalletRoute = AppSalesmanWalletRouteImport.update({
-  id: '/wallet',
-  path: '/wallet',
-  getParentRoute: () => AppSalesmanRoute,
-} as any)
-const AppSalesmanWarehouseSettlementRoute =
-  AppSalesmanWarehouseSettlementRouteImport.update({
-    id: '/warehouse-settlement',
-    path: '/warehouse-settlement',
-    getParentRoute: () => AppSalesmanRoute,
-  } as any)
 const AppStockCountIndexRoute = AppStockCountIndexRouteImport.update({
   id: '/stock-count/',
   path: '/stock-count/',
@@ -495,139 +283,27 @@ const AppStoreAdminExpensesRoute = AppStoreAdminExpensesRouteImport.update({
   path: '/store-admin/expenses',
   getParentRoute: () => AppRoute,
 } as any)
-const ApiPublicSendAuditEmailRoute = ApiPublicSendAuditEmailRouteImport.update({
-  id: '/api/public/send-audit-email',
-  path: '/api/public/send-audit-email',
+const ApiPublicJobsBackupRunRoute = ApiPublicJobsBackupRunRouteImport.update({
+  id: '/api/public/jobs/backup-run',
+  path: '/api/public/jobs/backup-run',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicSendOrderEmailRoute = ApiPublicSendOrderEmailRouteImport.update({
-  id: '/api/public/send-order-email',
-  path: '/api/public/send-order-email',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSendOrderPushRoute = ApiPublicSendOrderPushRouteImport.update({
-  id: '/api/public/send-order-push',
-  path: '/api/public/send-order-push',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSendSalesmanPushRoute =
-  ApiPublicSendSalesmanPushRouteImport.update({
-    id: '/api/public/send-salesman-push',
-    path: '/api/public/send-salesman-push',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicSendTestPushRoute = ApiPublicSendTestPushRouteImport.update({
-  id: '/api/public/send-test-push',
-  path: '/api/public/send-test-push',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppSalesmanManagementGallerySalesmanIdRoute =
-  AppSalesmanManagementGallerySalesmanIdRouteImport.update({
-    id: '/gallery/$salesmanId',
-    path: '/gallery/$salesmanId',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementNotificationsComposeRoute =
-  AppSalesmanManagementNotificationsComposeRouteImport.update({
-    id: '/notifications/compose',
-    path: '/notifications/compose',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementStockTransfersIndexRoute =
-  AppSalesmanManagementStockTransfersIndexRouteImport.update({
-    id: '/stock-transfers/',
-    path: '/stock-transfers/',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementStockTransfersTransferIdRoute =
-  AppSalesmanManagementStockTransfersTransferIdRouteImport.update({
-    id: '/stock-transfers/$transferId',
-    path: '/stock-transfers/$transferId',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementStockTransfersNewRoute =
-  AppSalesmanManagementStockTransfersNewRouteImport.update({
-    id: '/stock-transfers/new',
-    path: '/stock-transfers/new',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanVisitShopIndexRoute =
-  AppSalesmanVisitShopIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AppSalesmanVisitShopRoute,
-  } as any)
-const AppSalesmanVisitShopPickRoute =
-  AppSalesmanVisitShopPickRouteImport.update({
-    id: '/pick',
-    path: '/pick',
-    getParentRoute: () => AppSalesmanVisitShopRoute,
-  } as any)
-const ApiPublicGoogleSheetsReturnRoute =
-  ApiPublicGoogleSheetsReturnRouteImport.update({
-    id: '/api/public/google-sheets/return',
-    path: '/api/public/google-sheets/return',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicJobsGoogleSheetsSyncRoute =
   ApiPublicJobsGoogleSheetsSyncRouteImport.update({
     id: '/api/public/jobs/google-sheets-sync',
     path: '/api/public/jobs/google-sheets-sync',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsPushEventRoute = ApiPublicJobsPushEventRouteImport.update({
+  id: '/api/public/jobs/push-event',
+  path: '/api/public/jobs/push-event',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsShopReportEventRoute =
   ApiPublicJobsShopReportEventRouteImport.update({
     id: '/api/public/jobs/shop-report-event',
     path: '/api/public/jobs/shop-report-event',
     getParentRoute: () => rootRouteImport,
-  } as any)
-const AppSalesmanManagementNotificationsTemplatesIndexRoute =
-  AppSalesmanManagementNotificationsTemplatesIndexRouteImport.update({
-    id: '/notifications/templates/',
-    path: '/notifications/templates/',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementNotificationsTemplatesTemplateIdRoute =
-  AppSalesmanManagementNotificationsTemplatesTemplateIdRouteImport.update({
-    id: '/notifications/templates/$templateId',
-    path: '/notifications/templates/$templateId',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementRouteHistorySalesmanIdIndexRoute =
-  AppSalesmanManagementRouteHistorySalesmanIdIndexRouteImport.update({
-    id: '/route-history/$salesmanId/',
-    path: '/route-history/$salesmanId/',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementRouteHistorySalesmanIdDateRoute =
-  AppSalesmanManagementRouteHistorySalesmanIdDateRouteImport.update({
-    id: '/route-history/$salesmanId/$date',
-    path: '/route-history/$salesmanId/$date',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementTravelHistorySalesmanIdIndexRoute =
-  AppSalesmanManagementTravelHistorySalesmanIdIndexRouteImport.update({
-    id: '/travel-history/$salesmanId/',
-    path: '/travel-history/$salesmanId/',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementTravelHistorySalesmanIdDateRoute =
-  AppSalesmanManagementTravelHistorySalesmanIdDateRouteImport.update({
-    id: '/travel-history/$salesmanId/$date',
-    path: '/travel-history/$salesmanId/$date',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementVisitShopSalesmanIdIndexRoute =
-  AppSalesmanManagementVisitShopSalesmanIdIndexRouteImport.update({
-    id: '/visit-shop/$salesmanId/',
-    path: '/visit-shop/$salesmanId/',
-    getParentRoute: () => AppSalesmanManagementRoute,
-  } as any)
-const AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute =
-  AppSalesmanManagementVisitShopSalesmanIdVisitIdRouteImport.update({
-    id: '/visit-shop/$salesmanId/$visitId',
-    path: '/visit-shop/$salesmanId/$visitId',
-    getParentRoute: () => AppSalesmanManagementRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -636,99 +312,49 @@ export interface FileRoutesByFullPath {
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
-  '/ai-insights': typeof AppAiInsightsRoute
   '/ai-center': typeof AppAiCenterRoute
-  '/backup-center': typeof AppBackupCenterRoute
+  '/ai-insights': typeof AppAiInsightsRoute
+  '/approvals': typeof AppApprovalsRoute
   '/banner-ads': typeof AppBannerAdsRoute
-  '/business-export': typeof AppBusinessExportRoute
   '/company-transactions': typeof AppCompanyTransactionsRoute
   '/company-vault': typeof AppCompanyVaultRoute
   '/daily-closing': typeof AppDailyClosingRoute
   '/daily-report': typeof AppDailyReportRoute
   '/dashboard': typeof AppDashboardRoute
-  '/exports': typeof AppExportsRoute
-  '/help': typeof AppHelpRoute
   '/invoice-settings': typeof AppInvoiceSettingsRoute
+  '/live-tracking': typeof AppLiveTrackingRoute
   '/low-stock': typeof AppLowStockRoute
   '/monthly-closing': typeof AppMonthlyClosingRoute
   '/monthly-snapshot': typeof AppMonthlySnapshotRoute
   '/my-expenses': typeof AppMyExpensesRoute
-  '/overview': typeof AppOverviewRoute
+  '/payroll': typeof AppPayrollRoute
   '/price-compare': typeof AppPriceCompareRoute
   '/profit-summary': typeof AppProfitSummaryRoute
   '/purchase-tax': typeof AppPurchaseTaxRoute
-  '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
   '/rules-by-ahsan': typeof AppRulesByAhsanRoute
   '/sales-return': typeof AppSalesReturnRoute
-  '/salesman': typeof AppSalesmanRouteWithChildren
-  '/salesman-management': typeof AppSalesmanManagementRouteWithChildren
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
   '/shop-management': typeof AppShopManagementRoute
-  '/live-tracking': typeof AppLiveTrackingRoute
   '/store-admin': typeof AppStoreAdminRoute
   '/summary': typeof AppSummaryRoute
-  '/team': typeof AppTeamRoute
   '/website-banners': typeof AppWebsiteBannersRoute
   '/website-settings': typeof AppWebsiteSettingsRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/expenses': typeof AppEmployeesExpensesRoute
-  '/payroll': typeof AppPayrollRoute
-  '/approvals': typeof AppApprovalsRoute
-  '/salesman-management/$salesmanId': typeof AppSalesmanManagementSalesmanIdRoute
-  '/salesman/cash-deposit': typeof AppSalesmanCashDepositRoute
-  '/salesman/collections': typeof AppSalesmanCollectionsRoute
-  '/salesman/customers': typeof AppSalesmanCustomersRoute
-  '/salesman/expenses': typeof AppSalesmanExpensesRoute
-  '/salesman/gallery-permission': typeof AppSalesmanGalleryPermissionRoute
-  '/salesman/notifications': typeof AppSalesmanNotificationsRoute
-  '/salesman/pending-transfers': typeof AppSalesmanPendingTransfersRoute
-  '/salesman/performance': typeof AppSalesmanPerformanceRoute
-  '/salesman/personal-products': typeof AppSalesmanPersonalProductsRoute
-  '/salesman/price-compare': typeof AppSalesmanPriceCompareRoute
-  '/salesman/products': typeof AppSalesmanProductsRoute
-  '/salesman/profile': typeof AppSalesmanProfileRoute
-  '/salesman/sales': typeof AppSalesmanSalesRoute
-  '/salesman/shop-visit-v2': typeof AppSalesmanShopVisitV2Route
-  '/salesman/stock': typeof AppSalesmanStockRoute
-  '/salesman/stock-request': typeof AppSalesmanStockRequestRoute
-  '/salesman/target': typeof AppSalesmanTargetRoute
-  '/salesman/visit-shop': typeof AppSalesmanVisitShopRouteWithChildren
-  '/salesman/wallet': typeof AppSalesmanWalletRoute
-  '/salesman/warehouse-settlement': typeof AppSalesmanWarehouseSettlementRoute
   '/stock-count/$sessionId': typeof AppStockCountSessionIdRoute
   '/store-admin/expenses': typeof AppStoreAdminExpensesRoute
-  '/api/public/send-audit-email': typeof ApiPublicSendAuditEmailRoute
-  '/api/public/send-order-email': typeof ApiPublicSendOrderEmailRoute
-  '/api/public/send-order-push': typeof ApiPublicSendOrderPushRoute
-  '/api/public/send-salesman-push': typeof ApiPublicSendSalesmanPushRoute
-  '/api/public/send-test-push': typeof ApiPublicSendTestPushRoute
   '/employees/': typeof AppEmployeesIndexRoute
-  '/salesman-management/': typeof AppSalesmanManagementIndexRoute
-  '/salesman/': typeof AppSalesmanIndexRoute
   '/stock-count/': typeof AppStockCountIndexRoute
-  '/salesman-management/gallery/$salesmanId': typeof AppSalesmanManagementGallerySalesmanIdRoute
-  '/salesman-management/notifications/compose': typeof AppSalesmanManagementNotificationsComposeRoute
-  '/salesman-management/stock-transfers/$transferId': typeof AppSalesmanManagementStockTransfersTransferIdRoute
-  '/salesman-management/stock-transfers/new': typeof AppSalesmanManagementStockTransfersNewRoute
-  '/salesman/visit-shop/pick': typeof AppSalesmanVisitShopPickRoute
-  '/api/public/google-sheets/return': typeof ApiPublicGoogleSheetsReturnRoute
+  '/api/public/jobs/backup-run': typeof ApiPublicJobsBackupRunRoute
   '/api/public/jobs/google-sheets-sync': typeof ApiPublicJobsGoogleSheetsSyncRoute
+  '/api/public/jobs/push-event': typeof ApiPublicJobsPushEventRoute
   '/api/public/jobs/shop-report-event': typeof ApiPublicJobsShopReportEventRoute
-  '/salesman-management/stock-transfers/': typeof AppSalesmanManagementStockTransfersIndexRoute
-  '/salesman/visit-shop/': typeof AppSalesmanVisitShopIndexRoute
-  '/salesman-management/notifications/templates/$templateId': typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
-  '/salesman-management/route-history/$salesmanId/$date': typeof AppSalesmanManagementRouteHistorySalesmanIdDateRoute
-  '/salesman-management/travel-history/$salesmanId/$date': typeof AppSalesmanManagementTravelHistorySalesmanIdDateRoute
-  '/salesman-management/visit-shop/$salesmanId/$visitId': typeof AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute
-  '/salesman-management/notifications/templates/': typeof AppSalesmanManagementNotificationsTemplatesIndexRoute
-  '/salesman-management/route-history/$salesmanId/': typeof AppSalesmanManagementRouteHistorySalesmanIdIndexRoute
-  '/salesman-management/travel-history/$salesmanId/': typeof AppSalesmanManagementTravelHistorySalesmanIdIndexRoute
-  '/salesman-management/visit-shop/$salesmanId/': typeof AppSalesmanManagementVisitShopSalesmanIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -736,96 +362,49 @@ export interface FileRoutesByTo {
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
-  '/ai-insights': typeof AppAiInsightsRoute
   '/ai-center': typeof AppAiCenterRoute
-  '/backup-center': typeof AppBackupCenterRoute
+  '/ai-insights': typeof AppAiInsightsRoute
+  '/approvals': typeof AppApprovalsRoute
   '/banner-ads': typeof AppBannerAdsRoute
-  '/business-export': typeof AppBusinessExportRoute
   '/company-transactions': typeof AppCompanyTransactionsRoute
   '/company-vault': typeof AppCompanyVaultRoute
   '/daily-closing': typeof AppDailyClosingRoute
   '/daily-report': typeof AppDailyReportRoute
   '/dashboard': typeof AppDashboardRoute
-  '/exports': typeof AppExportsRoute
-  '/help': typeof AppHelpRoute
   '/invoice-settings': typeof AppInvoiceSettingsRoute
+  '/live-tracking': typeof AppLiveTrackingRoute
   '/low-stock': typeof AppLowStockRoute
   '/monthly-closing': typeof AppMonthlyClosingRoute
   '/monthly-snapshot': typeof AppMonthlySnapshotRoute
   '/my-expenses': typeof AppMyExpensesRoute
-  '/overview': typeof AppOverviewRoute
+  '/payroll': typeof AppPayrollRoute
   '/price-compare': typeof AppPriceCompareRoute
   '/profit-summary': typeof AppProfitSummaryRoute
   '/purchase-tax': typeof AppPurchaseTaxRoute
-  '/push-test': typeof AppPushTestRoute
   '/reports': typeof AppReportsRoute
   '/rules-by-ahsan': typeof AppRulesByAhsanRoute
   '/sales-return': typeof AppSalesReturnRoute
   '/settings': typeof AppSettingsRoute
   '/shop': typeof AppShopRoute
   '/shop-management': typeof AppShopManagementRoute
-  '/live-tracking': typeof AppLiveTrackingRoute
   '/store-admin': typeof AppStoreAdminRoute
   '/summary': typeof AppSummaryRoute
-  '/team': typeof AppTeamRoute
   '/website-banners': typeof AppWebsiteBannersRoute
   '/website-settings': typeof AppWebsiteSettingsRoute
   '/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/employees/expenses': typeof AppEmployeesExpensesRoute
-  '/payroll': typeof AppPayrollRoute
-  '/approvals': typeof AppApprovalsRoute
-  '/salesman-management/$salesmanId': typeof AppSalesmanManagementSalesmanIdRoute
-  '/salesman/cash-deposit': typeof AppSalesmanCashDepositRoute
-  '/salesman/collections': typeof AppSalesmanCollectionsRoute
-  '/salesman/customers': typeof AppSalesmanCustomersRoute
-  '/salesman/expenses': typeof AppSalesmanExpensesRoute
-  '/salesman/gallery-permission': typeof AppSalesmanGalleryPermissionRoute
-  '/salesman/notifications': typeof AppSalesmanNotificationsRoute
-  '/salesman/pending-transfers': typeof AppSalesmanPendingTransfersRoute
-  '/salesman/performance': typeof AppSalesmanPerformanceRoute
-  '/salesman/personal-products': typeof AppSalesmanPersonalProductsRoute
-  '/salesman/price-compare': typeof AppSalesmanPriceCompareRoute
-  '/salesman/products': typeof AppSalesmanProductsRoute
-  '/salesman/profile': typeof AppSalesmanProfileRoute
-  '/salesman/sales': typeof AppSalesmanSalesRoute
-  '/salesman/shop-visit-v2': typeof AppSalesmanShopVisitV2Route
-  '/salesman/stock': typeof AppSalesmanStockRoute
-  '/salesman/stock-request': typeof AppSalesmanStockRequestRoute
-  '/salesman/target': typeof AppSalesmanTargetRoute
-  '/salesman/wallet': typeof AppSalesmanWalletRoute
-  '/salesman/warehouse-settlement': typeof AppSalesmanWarehouseSettlementRoute
   '/stock-count/$sessionId': typeof AppStockCountSessionIdRoute
   '/store-admin/expenses': typeof AppStoreAdminExpensesRoute
-  '/api/public/send-audit-email': typeof ApiPublicSendAuditEmailRoute
-  '/api/public/send-order-email': typeof ApiPublicSendOrderEmailRoute
-  '/api/public/send-order-push': typeof ApiPublicSendOrderPushRoute
-  '/api/public/send-salesman-push': typeof ApiPublicSendSalesmanPushRoute
-  '/api/public/send-test-push': typeof ApiPublicSendTestPushRoute
   '/employees': typeof AppEmployeesIndexRoute
-  '/salesman-management': typeof AppSalesmanManagementIndexRoute
-  '/salesman': typeof AppSalesmanIndexRoute
   '/stock-count': typeof AppStockCountIndexRoute
-  '/salesman-management/gallery/$salesmanId': typeof AppSalesmanManagementGallerySalesmanIdRoute
-  '/salesman-management/notifications/compose': typeof AppSalesmanManagementNotificationsComposeRoute
-  '/salesman-management/stock-transfers/$transferId': typeof AppSalesmanManagementStockTransfersTransferIdRoute
-  '/salesman-management/stock-transfers/new': typeof AppSalesmanManagementStockTransfersNewRoute
-  '/salesman/visit-shop/pick': typeof AppSalesmanVisitShopPickRoute
-  '/api/public/google-sheets/return': typeof ApiPublicGoogleSheetsReturnRoute
+  '/api/public/jobs/backup-run': typeof ApiPublicJobsBackupRunRoute
   '/api/public/jobs/google-sheets-sync': typeof ApiPublicJobsGoogleSheetsSyncRoute
+  '/api/public/jobs/push-event': typeof ApiPublicJobsPushEventRoute
   '/api/public/jobs/shop-report-event': typeof ApiPublicJobsShopReportEventRoute
-  '/salesman-management/stock-transfers': typeof AppSalesmanManagementStockTransfersIndexRoute
-  '/salesman/visit-shop': typeof AppSalesmanVisitShopIndexRoute
-  '/salesman-management/notifications/templates/$templateId': typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
-  '/salesman-management/route-history/$salesmanId/$date': typeof AppSalesmanManagementRouteHistorySalesmanIdDateRoute
-  '/salesman-management/travel-history/$salesmanId/$date': typeof AppSalesmanManagementTravelHistorySalesmanIdDateRoute
-  '/salesman-management/visit-shop/$salesmanId/$visitId': typeof AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute
-  '/salesman-management/notifications/templates': typeof AppSalesmanManagementNotificationsTemplatesIndexRoute
-  '/salesman-management/route-history/$salesmanId': typeof AppSalesmanManagementRouteHistorySalesmanIdIndexRoute
-  '/salesman-management/travel-history/$salesmanId': typeof AppSalesmanManagementTravelHistorySalesmanIdIndexRoute
-  '/salesman-management/visit-shop/$salesmanId': typeof AppSalesmanManagementVisitShopSalesmanIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -835,99 +414,49 @@ export interface FileRoutesById {
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
   '/privacy': typeof PrivacyRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/_app/activity': typeof AppActivityRoute
-  '/_app/ai-insights': typeof AppAiInsightsRoute
   '/_app/ai-center': typeof AppAiCenterRoute
-  '/_app/backup-center': typeof AppBackupCenterRoute
+  '/_app/ai-insights': typeof AppAiInsightsRoute
+  '/_app/approvals': typeof AppApprovalsRoute
   '/_app/banner-ads': typeof AppBannerAdsRoute
-  '/_app/business-export': typeof AppBusinessExportRoute
   '/_app/company-transactions': typeof AppCompanyTransactionsRoute
   '/_app/company-vault': typeof AppCompanyVaultRoute
   '/_app/daily-closing': typeof AppDailyClosingRoute
   '/_app/daily-report': typeof AppDailyReportRoute
   '/_app/dashboard': typeof AppDashboardRoute
-  '/_app/exports': typeof AppExportsRoute
-  '/_app/help': typeof AppHelpRoute
   '/_app/invoice-settings': typeof AppInvoiceSettingsRoute
+  '/_app/live-tracking': typeof AppLiveTrackingRoute
   '/_app/low-stock': typeof AppLowStockRoute
   '/_app/monthly-closing': typeof AppMonthlyClosingRoute
   '/_app/monthly-snapshot': typeof AppMonthlySnapshotRoute
   '/_app/my-expenses': typeof AppMyExpensesRoute
-  '/_app/overview': typeof AppOverviewRoute
+  '/_app/payroll': typeof AppPayrollRoute
   '/_app/price-compare': typeof AppPriceCompareRoute
   '/_app/profit-summary': typeof AppProfitSummaryRoute
   '/_app/purchase-tax': typeof AppPurchaseTaxRoute
-  '/_app/push-test': typeof AppPushTestRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/rules-by-ahsan': typeof AppRulesByAhsanRoute
   '/_app/sales-return': typeof AppSalesReturnRoute
-  '/_app/salesman': typeof AppSalesmanRouteWithChildren
-  '/_app/salesman-management': typeof AppSalesmanManagementRouteWithChildren
   '/_app/settings': typeof AppSettingsRoute
   '/_app/shop': typeof AppShopRoute
   '/_app/shop-management': typeof AppShopManagementRoute
-  '/_app/live-tracking': typeof AppLiveTrackingRoute
   '/_app/store-admin': typeof AppStoreAdminRoute
   '/_app/summary': typeof AppSummaryRoute
-  '/_app/team': typeof AppTeamRoute
   '/_app/website-banners': typeof AppWebsiteBannersRoute
   '/_app/website-settings': typeof AppWebsiteSettingsRoute
   '/_app/employees/$employeeId': typeof AppEmployeesEmployeeIdRoute
   '/_app/employees/expenses': typeof AppEmployeesExpensesRoute
-  '/_app/payroll': typeof AppPayrollRoute
-  '/_app/approvals': typeof AppApprovalsRoute
-  '/_app/salesman-management/$salesmanId': typeof AppSalesmanManagementSalesmanIdRoute
-  '/_app/salesman/cash-deposit': typeof AppSalesmanCashDepositRoute
-  '/_app/salesman/collections': typeof AppSalesmanCollectionsRoute
-  '/_app/salesman/customers': typeof AppSalesmanCustomersRoute
-  '/_app/salesman/expenses': typeof AppSalesmanExpensesRoute
-  '/_app/salesman/gallery-permission': typeof AppSalesmanGalleryPermissionRoute
-  '/_app/salesman/notifications': typeof AppSalesmanNotificationsRoute
-  '/_app/salesman/pending-transfers': typeof AppSalesmanPendingTransfersRoute
-  '/_app/salesman/performance': typeof AppSalesmanPerformanceRoute
-  '/_app/salesman/personal-products': typeof AppSalesmanPersonalProductsRoute
-  '/_app/salesman/price-compare': typeof AppSalesmanPriceCompareRoute
-  '/_app/salesman/products': typeof AppSalesmanProductsRoute
-  '/_app/salesman/profile': typeof AppSalesmanProfileRoute
-  '/_app/salesman/sales': typeof AppSalesmanSalesRoute
-  '/_app/salesman/shop-visit-v2': typeof AppSalesmanShopVisitV2Route
-  '/_app/salesman/stock': typeof AppSalesmanStockRoute
-  '/_app/salesman/stock-request': typeof AppSalesmanStockRequestRoute
-  '/_app/salesman/target': typeof AppSalesmanTargetRoute
-  '/_app/salesman/visit-shop': typeof AppSalesmanVisitShopRouteWithChildren
-  '/_app/salesman/wallet': typeof AppSalesmanWalletRoute
-  '/_app/salesman/warehouse-settlement': typeof AppSalesmanWarehouseSettlementRoute
   '/_app/stock-count/$sessionId': typeof AppStockCountSessionIdRoute
   '/_app/store-admin_/expenses': typeof AppStoreAdminExpensesRoute
-  '/api/public/send-audit-email': typeof ApiPublicSendAuditEmailRoute
-  '/api/public/send-order-email': typeof ApiPublicSendOrderEmailRoute
-  '/api/public/send-order-push': typeof ApiPublicSendOrderPushRoute
-  '/api/public/send-salesman-push': typeof ApiPublicSendSalesmanPushRoute
-  '/api/public/send-test-push': typeof ApiPublicSendTestPushRoute
   '/_app/employees/': typeof AppEmployeesIndexRoute
-  '/_app/salesman-management/': typeof AppSalesmanManagementIndexRoute
-  '/_app/salesman/': typeof AppSalesmanIndexRoute
   '/_app/stock-count/': typeof AppStockCountIndexRoute
-  '/_app/salesman-management/gallery/$salesmanId': typeof AppSalesmanManagementGallerySalesmanIdRoute
-  '/_app/salesman-management/notifications/compose': typeof AppSalesmanManagementNotificationsComposeRoute
-  '/_app/salesman-management/stock-transfers/$transferId': typeof AppSalesmanManagementStockTransfersTransferIdRoute
-  '/_app/salesman-management/stock-transfers/new': typeof AppSalesmanManagementStockTransfersNewRoute
-  '/_app/salesman/visit-shop/pick': typeof AppSalesmanVisitShopPickRoute
-  '/api/public/google-sheets/return': typeof ApiPublicGoogleSheetsReturnRoute
+  '/api/public/jobs/backup-run': typeof ApiPublicJobsBackupRunRoute
   '/api/public/jobs/google-sheets-sync': typeof ApiPublicJobsGoogleSheetsSyncRoute
+  '/api/public/jobs/push-event': typeof ApiPublicJobsPushEventRoute
   '/api/public/jobs/shop-report-event': typeof ApiPublicJobsShopReportEventRoute
-  '/_app/salesman-management/stock-transfers/': typeof AppSalesmanManagementStockTransfersIndexRoute
-  '/_app/salesman/visit-shop/': typeof AppSalesmanVisitShopIndexRoute
-  '/_app/salesman-management/notifications/templates/$templateId': typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
-  '/_app/salesman-management/route-history/$salesmanId/$date': typeof AppSalesmanManagementRouteHistorySalesmanIdDateRoute
-  '/_app/salesman-management/travel-history/$salesmanId/$date': typeof AppSalesmanManagementTravelHistorySalesmanIdDateRoute
-  '/_app/salesman-management/visit-shop/$salesmanId/$visitId': typeof AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute
-  '/_app/salesman-management/notifications/templates/': typeof AppSalesmanManagementNotificationsTemplatesIndexRoute
-  '/_app/salesman-management/route-history/$salesmanId/': typeof AppSalesmanManagementRouteHistorySalesmanIdIndexRoute
-  '/_app/salesman-management/travel-history/$salesmanId/': typeof AppSalesmanManagementTravelHistorySalesmanIdIndexRoute
-  '/_app/salesman-management/visit-shop/$salesmanId/': typeof AppSalesmanManagementVisitShopSalesmanIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -937,99 +466,49 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/offline'
     | '/privacy'
+    | '/reset-password'
     | '/store'
     | '/terms'
     | '/activity'
-    | '/ai-insights'
     | '/ai-center'
-    | '/backup-center'
+    | '/ai-insights'
+    | '/approvals'
     | '/banner-ads'
-    | '/business-export'
     | '/company-transactions'
     | '/company-vault'
     | '/daily-closing'
     | '/daily-report'
     | '/dashboard'
-    | '/exports'
-    | '/help'
     | '/invoice-settings'
+    | '/live-tracking'
     | '/low-stock'
     | '/monthly-closing'
     | '/monthly-snapshot'
     | '/my-expenses'
-    | '/overview'
+    | '/payroll'
     | '/price-compare'
     | '/profit-summary'
     | '/purchase-tax'
-    | '/push-test'
     | '/reports'
     | '/rules-by-ahsan'
     | '/sales-return'
-    | '/salesman'
-    | '/salesman-management'
     | '/settings'
     | '/shop'
     | '/shop-management'
-    | '/live-tracking'
     | '/store-admin'
     | '/summary'
-    | '/team'
     | '/website-banners'
     | '/website-settings'
     | '/employees/$employeeId'
     | '/employees/expenses'
-    | '/payroll'
-    | '/approvals'
-    | '/salesman-management/$salesmanId'
-    | '/salesman/cash-deposit'
-    | '/salesman/collections'
-    | '/salesman/customers'
-    | '/salesman/expenses'
-    | '/salesman/gallery-permission'
-    | '/salesman/notifications'
-    | '/salesman/pending-transfers'
-    | '/salesman/performance'
-    | '/salesman/personal-products'
-    | '/salesman/price-compare'
-    | '/salesman/products'
-    | '/salesman/profile'
-    | '/salesman/sales'
-    | '/salesman/shop-visit-v2'
-    | '/salesman/stock'
-    | '/salesman/stock-request'
-    | '/salesman/target'
-    | '/salesman/visit-shop'
-    | '/salesman/wallet'
-    | '/salesman/warehouse-settlement'
     | '/stock-count/$sessionId'
     | '/store-admin/expenses'
-    | '/api/public/send-audit-email'
-    | '/api/public/send-order-email'
-    | '/api/public/send-order-push'
-    | '/api/public/send-salesman-push'
-    | '/api/public/send-test-push'
     | '/employees/'
-    | '/salesman-management/'
-    | '/salesman/'
     | '/stock-count/'
-    | '/salesman-management/gallery/$salesmanId'
-    | '/salesman-management/notifications/compose'
-    | '/salesman-management/stock-transfers/$transferId'
-    | '/salesman-management/stock-transfers/new'
-    | '/salesman/visit-shop/pick'
-    | '/api/public/google-sheets/return'
+    | '/api/public/jobs/backup-run'
     | '/api/public/jobs/google-sheets-sync'
+    | '/api/public/jobs/push-event'
     | '/api/public/jobs/shop-report-event'
-    | '/salesman-management/stock-transfers/'
-    | '/salesman/visit-shop/'
-    | '/salesman-management/notifications/templates/$templateId'
-    | '/salesman-management/route-history/$salesmanId/$date'
-    | '/salesman-management/travel-history/$salesmanId/$date'
-    | '/salesman-management/visit-shop/$salesmanId/$visitId'
-    | '/salesman-management/notifications/templates/'
-    | '/salesman-management/route-history/$salesmanId/'
-    | '/salesman-management/travel-history/$salesmanId/'
-    | '/salesman-management/visit-shop/$salesmanId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1037,96 +516,49 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/offline'
     | '/privacy'
+    | '/reset-password'
     | '/store'
     | '/terms'
     | '/activity'
-    | '/ai-insights'
     | '/ai-center'
-    | '/backup-center'
+    | '/ai-insights'
+    | '/approvals'
     | '/banner-ads'
-    | '/business-export'
     | '/company-transactions'
     | '/company-vault'
     | '/daily-closing'
     | '/daily-report'
     | '/dashboard'
-    | '/exports'
-    | '/help'
     | '/invoice-settings'
+    | '/live-tracking'
     | '/low-stock'
     | '/monthly-closing'
     | '/monthly-snapshot'
     | '/my-expenses'
-    | '/overview'
+    | '/payroll'
     | '/price-compare'
     | '/profit-summary'
     | '/purchase-tax'
-    | '/push-test'
     | '/reports'
     | '/rules-by-ahsan'
     | '/sales-return'
     | '/settings'
     | '/shop'
     | '/shop-management'
-    | '/live-tracking'
     | '/store-admin'
     | '/summary'
-    | '/team'
     | '/website-banners'
     | '/website-settings'
     | '/employees/$employeeId'
     | '/employees/expenses'
-    | '/payroll'
-    | '/approvals'
-    | '/salesman-management/$salesmanId'
-    | '/salesman/cash-deposit'
-    | '/salesman/collections'
-    | '/salesman/customers'
-    | '/salesman/expenses'
-    | '/salesman/gallery-permission'
-    | '/salesman/notifications'
-    | '/salesman/pending-transfers'
-    | '/salesman/performance'
-    | '/salesman/personal-products'
-    | '/salesman/price-compare'
-    | '/salesman/products'
-    | '/salesman/profile'
-    | '/salesman/sales'
-    | '/salesman/shop-visit-v2'
-    | '/salesman/stock'
-    | '/salesman/stock-request'
-    | '/salesman/target'
-    | '/salesman/wallet'
-    | '/salesman/warehouse-settlement'
     | '/stock-count/$sessionId'
     | '/store-admin/expenses'
-    | '/api/public/send-audit-email'
-    | '/api/public/send-order-email'
-    | '/api/public/send-order-push'
-    | '/api/public/send-salesman-push'
-    | '/api/public/send-test-push'
     | '/employees'
-    | '/salesman-management'
-    | '/salesman'
     | '/stock-count'
-    | '/salesman-management/gallery/$salesmanId'
-    | '/salesman-management/notifications/compose'
-    | '/salesman-management/stock-transfers/$transferId'
-    | '/salesman-management/stock-transfers/new'
-    | '/salesman/visit-shop/pick'
-    | '/api/public/google-sheets/return'
+    | '/api/public/jobs/backup-run'
     | '/api/public/jobs/google-sheets-sync'
+    | '/api/public/jobs/push-event'
     | '/api/public/jobs/shop-report-event'
-    | '/salesman-management/stock-transfers'
-    | '/salesman/visit-shop'
-    | '/salesman-management/notifications/templates/$templateId'
-    | '/salesman-management/route-history/$salesmanId/$date'
-    | '/salesman-management/travel-history/$salesmanId/$date'
-    | '/salesman-management/visit-shop/$salesmanId/$visitId'
-    | '/salesman-management/notifications/templates'
-    | '/salesman-management/route-history/$salesmanId'
-    | '/salesman-management/travel-history/$salesmanId'
-    | '/salesman-management/visit-shop/$salesmanId'
   id:
     | '__root__'
     | '/'
@@ -1135,99 +567,49 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/offline'
     | '/privacy'
+    | '/reset-password'
     | '/store'
     | '/terms'
     | '/_app/activity'
-    | '/_app/ai-insights'
     | '/_app/ai-center'
-    | '/_app/backup-center'
+    | '/_app/ai-insights'
+    | '/_app/approvals'
     | '/_app/banner-ads'
-    | '/_app/business-export'
     | '/_app/company-transactions'
     | '/_app/company-vault'
     | '/_app/daily-closing'
     | '/_app/daily-report'
     | '/_app/dashboard'
-    | '/_app/exports'
-    | '/_app/help'
     | '/_app/invoice-settings'
+    | '/_app/live-tracking'
     | '/_app/low-stock'
     | '/_app/monthly-closing'
     | '/_app/monthly-snapshot'
     | '/_app/my-expenses'
-    | '/_app/overview'
+    | '/_app/payroll'
     | '/_app/price-compare'
     | '/_app/profit-summary'
     | '/_app/purchase-tax'
-    | '/_app/push-test'
     | '/_app/reports'
     | '/_app/rules-by-ahsan'
     | '/_app/sales-return'
-    | '/_app/salesman'
-    | '/_app/salesman-management'
     | '/_app/settings'
     | '/_app/shop'
     | '/_app/shop-management'
-    | '/_app/live-tracking'
     | '/_app/store-admin'
     | '/_app/summary'
-    | '/_app/team'
     | '/_app/website-banners'
     | '/_app/website-settings'
     | '/_app/employees/$employeeId'
     | '/_app/employees/expenses'
-    | '/_app/payroll'
-    | '/_app/approvals'
-    | '/_app/salesman-management/$salesmanId'
-    | '/_app/salesman/cash-deposit'
-    | '/_app/salesman/collections'
-    | '/_app/salesman/customers'
-    | '/_app/salesman/expenses'
-    | '/_app/salesman/gallery-permission'
-    | '/_app/salesman/notifications'
-    | '/_app/salesman/pending-transfers'
-    | '/_app/salesman/performance'
-    | '/_app/salesman/personal-products'
-    | '/_app/salesman/price-compare'
-    | '/_app/salesman/products'
-    | '/_app/salesman/profile'
-    | '/_app/salesman/sales'
-    | '/_app/salesman/shop-visit-v2'
-    | '/_app/salesman/stock'
-    | '/_app/salesman/stock-request'
-    | '/_app/salesman/target'
-    | '/_app/salesman/visit-shop'
-    | '/_app/salesman/wallet'
-    | '/_app/salesman/warehouse-settlement'
     | '/_app/stock-count/$sessionId'
     | '/_app/store-admin_/expenses'
-    | '/api/public/send-audit-email'
-    | '/api/public/send-order-email'
-    | '/api/public/send-order-push'
-    | '/api/public/send-salesman-push'
-    | '/api/public/send-test-push'
     | '/_app/employees/'
-    | '/_app/salesman-management/'
-    | '/_app/salesman/'
     | '/_app/stock-count/'
-    | '/_app/salesman-management/gallery/$salesmanId'
-    | '/_app/salesman-management/notifications/compose'
-    | '/_app/salesman-management/stock-transfers/$transferId'
-    | '/_app/salesman-management/stock-transfers/new'
-    | '/_app/salesman/visit-shop/pick'
-    | '/api/public/google-sheets/return'
+    | '/api/public/jobs/backup-run'
     | '/api/public/jobs/google-sheets-sync'
+    | '/api/public/jobs/push-event'
     | '/api/public/jobs/shop-report-event'
-    | '/_app/salesman-management/stock-transfers/'
-    | '/_app/salesman/visit-shop/'
-    | '/_app/salesman-management/notifications/templates/$templateId'
-    | '/_app/salesman-management/route-history/$salesmanId/$date'
-    | '/_app/salesman-management/travel-history/$salesmanId/$date'
-    | '/_app/salesman-management/visit-shop/$salesmanId/$visitId'
-    | '/_app/salesman-management/notifications/templates/'
-    | '/_app/salesman-management/route-history/$salesmanId/'
-    | '/_app/salesman-management/travel-history/$salesmanId/'
-    | '/_app/salesman-management/visit-shop/$salesmanId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1237,15 +619,12 @@ export interface RootRouteChildren {
   NoAccessRoute: typeof NoAccessRoute
   OfflineRoute: typeof OfflineRoute
   PrivacyRoute: typeof PrivacyRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   StoreRoute: typeof StoreRoute
   TermsRoute: typeof TermsRoute
-  ApiPublicSendAuditEmailRoute: typeof ApiPublicSendAuditEmailRoute
-  ApiPublicSendOrderEmailRoute: typeof ApiPublicSendOrderEmailRoute
-  ApiPublicSendOrderPushRoute: typeof ApiPublicSendOrderPushRoute
-  ApiPublicSendSalesmanPushRoute: typeof ApiPublicSendSalesmanPushRoute
-  ApiPublicSendTestPushRoute: typeof ApiPublicSendTestPushRoute
-  ApiPublicGoogleSheetsReturnRoute: typeof ApiPublicGoogleSheetsReturnRoute
+  ApiPublicJobsBackupRunRoute: typeof ApiPublicJobsBackupRunRoute
   ApiPublicJobsGoogleSheetsSyncRoute: typeof ApiPublicJobsGoogleSheetsSyncRoute
+  ApiPublicJobsPushEventRoute: typeof ApiPublicJobsPushEventRoute
   ApiPublicJobsShopReportEventRoute: typeof ApiPublicJobsShopReportEventRoute
 }
 
@@ -1293,6 +672,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/store': {
       id: '/store'
       path: '/store'
@@ -1314,13 +700,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppActivityRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/ai-insights': {
-      id: '/_app/ai-insights'
-      path: '/ai-insights'
-      fullPath: '/ai-insights'
-      preLoaderRoute: typeof AppAiInsightsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/ai-center': {
       id: '/_app/ai-center'
       path: '/ai-center'
@@ -1328,11 +707,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAiCenterRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/backup-center': {
-      id: '/_app/backup-center'
-      path: '/backup-center'
-      fullPath: '/backup-center'
-      preLoaderRoute: typeof AppBackupCenterRouteImport
+    '/_app/ai-insights': {
+      id: '/_app/ai-insights'
+      path: '/ai-insights'
+      fullPath: '/ai-insights'
+      preLoaderRoute: typeof AppAiInsightsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/approvals': {
+      id: '/_app/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof AppApprovalsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/banner-ads': {
@@ -1340,13 +726,6 @@ declare module '@tanstack/react-router' {
       path: '/banner-ads'
       fullPath: '/banner-ads'
       preLoaderRoute: typeof AppBannerAdsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/business-export': {
-      id: '/_app/business-export'
-      path: '/business-export'
-      fullPath: '/business-export'
-      preLoaderRoute: typeof AppBusinessExportRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/company-transactions': {
@@ -1384,25 +763,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/exports': {
-      id: '/_app/exports'
-      path: '/exports'
-      fullPath: '/exports'
-      preLoaderRoute: typeof AppExportsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/help': {
-      id: '/_app/help'
-      path: '/help'
-      fullPath: '/help'
-      preLoaderRoute: typeof AppHelpRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/invoice-settings': {
       id: '/_app/invoice-settings'
       path: '/invoice-settings'
       fullPath: '/invoice-settings'
       preLoaderRoute: typeof AppInvoiceSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/live-tracking': {
+      id: '/_app/live-tracking'
+      path: '/live-tracking'
+      fullPath: '/live-tracking'
+      preLoaderRoute: typeof AppLiveTrackingRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/low-stock': {
@@ -1433,11 +805,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMyExpensesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/overview': {
-      id: '/_app/overview'
-      path: '/overview'
-      fullPath: '/overview'
-      preLoaderRoute: typeof AppOverviewRouteImport
+    '/_app/payroll': {
+      id: '/_app/payroll'
+      path: '/payroll'
+      fullPath: '/payroll'
+      preLoaderRoute: typeof AppPayrollRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/price-compare': {
@@ -1461,13 +833,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPurchaseTaxRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/push-test': {
-      id: '/_app/push-test'
-      path: '/push-test'
-      fullPath: '/push-test'
-      preLoaderRoute: typeof AppPushTestRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/reports': {
       id: '/_app/reports'
       path: '/reports'
@@ -1487,20 +852,6 @@ declare module '@tanstack/react-router' {
       path: '/sales-return'
       fullPath: '/sales-return'
       preLoaderRoute: typeof AppSalesReturnRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/salesman': {
-      id: '/_app/salesman'
-      path: '/salesman'
-      fullPath: '/salesman'
-      preLoaderRoute: typeof AppSalesmanRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/salesman-management': {
-      id: '/_app/salesman-management'
-      path: '/salesman-management'
-      fullPath: '/salesman-management'
-      preLoaderRoute: typeof AppSalesmanManagementRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -1524,13 +875,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShopManagementRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/live-tracking': {
-      id: '/_app/live-tracking'
-      path: '/live-tracking'
-      fullPath: '/live-tracking'
-      preLoaderRoute: typeof AppLiveTrackingRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/store-admin': {
       id: '/_app/store-admin'
       path: '/store-admin'
@@ -1543,13 +887,6 @@ declare module '@tanstack/react-router' {
       path: '/summary'
       fullPath: '/summary'
       preLoaderRoute: typeof AppSummaryRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/team': {
-      id: '/_app/team'
-      path: '/team'
-      fullPath: '/team'
-      preLoaderRoute: typeof AppTeamRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/website-banners': {
@@ -1587,181 +924,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmployeesExpensesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/approvals': {
-      id: '/_app/approvals'
-      path: '/approvals'
-      fullPath: '/approvals'
-      preLoaderRoute: typeof AppApprovalsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/payroll': {
-      id: '/_app/payroll'
-      path: '/payroll'
-      fullPath: '/payroll'
-      preLoaderRoute: typeof AppPayrollRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/salesman-management/': {
-      id: '/_app/salesman-management/'
-      path: '/'
-      fullPath: '/salesman-management/'
-      preLoaderRoute: typeof AppSalesmanManagementIndexRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/$salesmanId': {
-      id: '/_app/salesman-management/$salesmanId'
-      path: '/$salesmanId'
-      fullPath: '/salesman-management/$salesmanId'
-      preLoaderRoute: typeof AppSalesmanManagementSalesmanIdRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman/': {
-      id: '/_app/salesman/'
-      path: '/'
-      fullPath: '/salesman/'
-      preLoaderRoute: typeof AppSalesmanIndexRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/cash-deposit': {
-      id: '/_app/salesman/cash-deposit'
-      path: '/cash-deposit'
-      fullPath: '/salesman/cash-deposit'
-      preLoaderRoute: typeof AppSalesmanCashDepositRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/collections': {
-      id: '/_app/salesman/collections'
-      path: '/collections'
-      fullPath: '/salesman/collections'
-      preLoaderRoute: typeof AppSalesmanCollectionsRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/customers': {
-      id: '/_app/salesman/customers'
-      path: '/customers'
-      fullPath: '/salesman/customers'
-      preLoaderRoute: typeof AppSalesmanCustomersRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/expenses': {
-      id: '/_app/salesman/expenses'
-      path: '/expenses'
-      fullPath: '/salesman/expenses'
-      preLoaderRoute: typeof AppSalesmanExpensesRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/gallery-permission': {
-      id: '/_app/salesman/gallery-permission'
-      path: '/gallery-permission'
-      fullPath: '/salesman/gallery-permission'
-      preLoaderRoute: typeof AppSalesmanGalleryPermissionRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/notifications': {
-      id: '/_app/salesman/notifications'
-      path: '/notifications'
-      fullPath: '/salesman/notifications'
-      preLoaderRoute: typeof AppSalesmanNotificationsRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/pending-transfers': {
-      id: '/_app/salesman/pending-transfers'
-      path: '/pending-transfers'
-      fullPath: '/salesman/pending-transfers'
-      preLoaderRoute: typeof AppSalesmanPendingTransfersRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/performance': {
-      id: '/_app/salesman/performance'
-      path: '/performance'
-      fullPath: '/salesman/performance'
-      preLoaderRoute: typeof AppSalesmanPerformanceRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/personal-products': {
-      id: '/_app/salesman/personal-products'
-      path: '/personal-products'
-      fullPath: '/salesman/personal-products'
-      preLoaderRoute: typeof AppSalesmanPersonalProductsRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/price-compare': {
-      id: '/_app/salesman/price-compare'
-      path: '/price-compare'
-      fullPath: '/salesman/price-compare'
-      preLoaderRoute: typeof AppSalesmanPriceCompareRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/products': {
-      id: '/_app/salesman/products'
-      path: '/products'
-      fullPath: '/salesman/products'
-      preLoaderRoute: typeof AppSalesmanProductsRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/profile': {
-      id: '/_app/salesman/profile'
-      path: '/profile'
-      fullPath: '/salesman/profile'
-      preLoaderRoute: typeof AppSalesmanProfileRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/sales': {
-      id: '/_app/salesman/sales'
-      path: '/sales'
-      fullPath: '/salesman/sales'
-      preLoaderRoute: typeof AppSalesmanSalesRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/shop-visit-v2': {
-      id: '/_app/salesman/shop-visit-v2'
-      path: '/shop-visit-v2'
-      fullPath: '/salesman/shop-visit-v2'
-      preLoaderRoute: typeof AppSalesmanShopVisitV2RouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/stock': {
-      id: '/_app/salesman/stock'
-      path: '/stock'
-      fullPath: '/salesman/stock'
-      preLoaderRoute: typeof AppSalesmanStockRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/stock-request': {
-      id: '/_app/salesman/stock-request'
-      path: '/stock-request'
-      fullPath: '/salesman/stock-request'
-      preLoaderRoute: typeof AppSalesmanStockRequestRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/target': {
-      id: '/_app/salesman/target'
-      path: '/target'
-      fullPath: '/salesman/target'
-      preLoaderRoute: typeof AppSalesmanTargetRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/visit-shop': {
-      id: '/_app/salesman/visit-shop'
-      path: '/visit-shop'
-      fullPath: '/salesman/visit-shop'
-      preLoaderRoute: typeof AppSalesmanVisitShopRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/wallet': {
-      id: '/_app/salesman/wallet'
-      path: '/wallet'
-      fullPath: '/salesman/wallet'
-      preLoaderRoute: typeof AppSalesmanWalletRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
-    '/_app/salesman/warehouse-settlement': {
-      id: '/_app/salesman/warehouse-settlement'
-      path: '/warehouse-settlement'
-      fullPath: '/salesman/warehouse-settlement'
-      preLoaderRoute: typeof AppSalesmanWarehouseSettlementRouteImport
-      parentRoute: typeof AppSalesmanRoute
-    }
     '/_app/stock-count/': {
       id: '/_app/stock-count/'
       path: '/stock-count'
@@ -1783,95 +945,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoreAdminExpensesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/api/public/send-audit-email': {
-      id: '/api/public/send-audit-email'
-      path: '/api/public/send-audit-email'
-      fullPath: '/api/public/send-audit-email'
-      preLoaderRoute: typeof ApiPublicSendAuditEmailRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/send-order-email': {
-      id: '/api/public/send-order-email'
-      path: '/api/public/send-order-email'
-      fullPath: '/api/public/send-order-email'
-      preLoaderRoute: typeof ApiPublicSendOrderEmailRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/send-order-push': {
-      id: '/api/public/send-order-push'
-      path: '/api/public/send-order-push'
-      fullPath: '/api/public/send-order-push'
-      preLoaderRoute: typeof ApiPublicSendOrderPushRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/send-salesman-push': {
-      id: '/api/public/send-salesman-push'
-      path: '/api/public/send-salesman-push'
-      fullPath: '/api/public/send-salesman-push'
-      preLoaderRoute: typeof ApiPublicSendSalesmanPushRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/send-test-push': {
-      id: '/api/public/send-test-push'
-      path: '/api/public/send-test-push'
-      fullPath: '/api/public/send-test-push'
-      preLoaderRoute: typeof ApiPublicSendTestPushRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/salesman-management/gallery/$salesmanId': {
-      id: '/_app/salesman-management/gallery/$salesmanId'
-      path: '/gallery/$salesmanId'
-      fullPath: '/salesman-management/gallery/$salesmanId'
-      preLoaderRoute: typeof AppSalesmanManagementGallerySalesmanIdRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/notifications/compose': {
-      id: '/_app/salesman-management/notifications/compose'
-      path: '/notifications/compose'
-      fullPath: '/salesman-management/notifications/compose'
-      preLoaderRoute: typeof AppSalesmanManagementNotificationsComposeRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/stock-transfers/': {
-      id: '/_app/salesman-management/stock-transfers/'
-      path: '/stock-transfers'
-      fullPath: '/salesman-management/stock-transfers/'
-      preLoaderRoute: typeof AppSalesmanManagementStockTransfersIndexRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/stock-transfers/$transferId': {
-      id: '/_app/salesman-management/stock-transfers/$transferId'
-      path: '/stock-transfers/$transferId'
-      fullPath: '/salesman-management/stock-transfers/$transferId'
-      preLoaderRoute: typeof AppSalesmanManagementStockTransfersTransferIdRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/stock-transfers/new': {
-      id: '/_app/salesman-management/stock-transfers/new'
-      path: '/stock-transfers/new'
-      fullPath: '/salesman-management/stock-transfers/new'
-      preLoaderRoute: typeof AppSalesmanManagementStockTransfersNewRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman/visit-shop/': {
-      id: '/_app/salesman/visit-shop/'
-      path: '/'
-      fullPath: '/salesman/visit-shop/'
-      preLoaderRoute: typeof AppSalesmanVisitShopIndexRouteImport
-      parentRoute: typeof AppSalesmanVisitShopRoute
-    }
-    '/_app/salesman/visit-shop/pick': {
-      id: '/_app/salesman/visit-shop/pick'
-      path: '/pick'
-      fullPath: '/salesman/visit-shop/pick'
-      preLoaderRoute: typeof AppSalesmanVisitShopPickRouteImport
-      parentRoute: typeof AppSalesmanVisitShopRoute
-    }
-    '/api/public/google-sheets/return': {
-      id: '/api/public/google-sheets/return'
-      path: '/api/public/google-sheets/return'
-      fullPath: '/api/public/google-sheets/return'
-      preLoaderRoute: typeof ApiPublicGoogleSheetsReturnRouteImport
+    '/api/public/jobs/backup-run': {
+      id: '/api/public/jobs/backup-run'
+      path: '/api/public/jobs/backup-run'
+      fullPath: '/api/public/jobs/backup-run'
+      preLoaderRoute: typeof ApiPublicJobsBackupRunRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/google-sheets-sync': {
@@ -1881,6 +959,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsGoogleSheetsSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/push-event': {
+      id: '/api/public/jobs/push-event'
+      path: '/api/public/jobs/push-event'
+      fullPath: '/api/public/jobs/push-event'
+      preLoaderRoute: typeof ApiPublicJobsPushEventRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/shop-report-event': {
       id: '/api/public/jobs/shop-report-event'
       path: '/api/public/jobs/shop-report-event'
@@ -1888,226 +973,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsShopReportEventRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/salesman-management/notifications/templates/': {
-      id: '/_app/salesman-management/notifications/templates/'
-      path: '/notifications/templates'
-      fullPath: '/salesman-management/notifications/templates/'
-      preLoaderRoute: typeof AppSalesmanManagementNotificationsTemplatesIndexRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/notifications/templates/$templateId': {
-      id: '/_app/salesman-management/notifications/templates/$templateId'
-      path: '/notifications/templates/$templateId'
-      fullPath: '/salesman-management/notifications/templates/$templateId'
-      preLoaderRoute: typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/route-history/$salesmanId/': {
-      id: '/_app/salesman-management/route-history/$salesmanId/'
-      path: '/route-history/$salesmanId'
-      fullPath: '/salesman-management/route-history/$salesmanId/'
-      preLoaderRoute: typeof AppSalesmanManagementRouteHistorySalesmanIdIndexRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/route-history/$salesmanId/$date': {
-      id: '/_app/salesman-management/route-history/$salesmanId/$date'
-      path: '/route-history/$salesmanId/$date'
-      fullPath: '/salesman-management/route-history/$salesmanId/$date'
-      preLoaderRoute: typeof AppSalesmanManagementRouteHistorySalesmanIdDateRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/travel-history/$salesmanId/': {
-      id: '/_app/salesman-management/travel-history/$salesmanId/'
-      path: '/travel-history/$salesmanId'
-      fullPath: '/salesman-management/travel-history/$salesmanId/'
-      preLoaderRoute: typeof AppSalesmanManagementTravelHistorySalesmanIdIndexRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/travel-history/$salesmanId/$date': {
-      id: '/_app/salesman-management/travel-history/$salesmanId/$date'
-      path: '/travel-history/$salesmanId/$date'
-      fullPath: '/salesman-management/travel-history/$salesmanId/$date'
-      preLoaderRoute: typeof AppSalesmanManagementTravelHistorySalesmanIdDateRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/visit-shop/$salesmanId/': {
-      id: '/_app/salesman-management/visit-shop/$salesmanId/'
-      path: '/visit-shop/$salesmanId'
-      fullPath: '/salesman-management/visit-shop/$salesmanId/'
-      preLoaderRoute: typeof AppSalesmanManagementVisitShopSalesmanIdIndexRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
-    '/_app/salesman-management/visit-shop/$salesmanId/$visitId': {
-      id: '/_app/salesman-management/visit-shop/$salesmanId/$visitId'
-      path: '/visit-shop/$salesmanId/$visitId'
-      fullPath: '/salesman-management/visit-shop/$salesmanId/$visitId'
-      preLoaderRoute: typeof AppSalesmanManagementVisitShopSalesmanIdVisitIdRouteImport
-      parentRoute: typeof AppSalesmanManagementRoute
-    }
   }
 }
 
-interface AppSalesmanVisitShopRouteChildren {
-  AppSalesmanVisitShopPickRoute: typeof AppSalesmanVisitShopPickRoute
-  AppSalesmanVisitShopIndexRoute: typeof AppSalesmanVisitShopIndexRoute
-}
-
-const AppSalesmanVisitShopRouteChildren: AppSalesmanVisitShopRouteChildren = {
-  AppSalesmanVisitShopPickRoute: AppSalesmanVisitShopPickRoute,
-  AppSalesmanVisitShopIndexRoute: AppSalesmanVisitShopIndexRoute,
-}
-
-const AppSalesmanVisitShopRouteWithChildren =
-  AppSalesmanVisitShopRoute._addFileChildren(AppSalesmanVisitShopRouteChildren)
-
-interface AppSalesmanRouteChildren {
-  AppSalesmanCashDepositRoute: typeof AppSalesmanCashDepositRoute
-  AppSalesmanCollectionsRoute: typeof AppSalesmanCollectionsRoute
-  AppSalesmanCustomersRoute: typeof AppSalesmanCustomersRoute
-  AppSalesmanExpensesRoute: typeof AppSalesmanExpensesRoute
-  AppSalesmanGalleryPermissionRoute: typeof AppSalesmanGalleryPermissionRoute
-  AppSalesmanNotificationsRoute: typeof AppSalesmanNotificationsRoute
-  AppSalesmanPendingTransfersRoute: typeof AppSalesmanPendingTransfersRoute
-  AppSalesmanPerformanceRoute: typeof AppSalesmanPerformanceRoute
-  AppSalesmanPersonalProductsRoute: typeof AppSalesmanPersonalProductsRoute
-  AppSalesmanPriceCompareRoute: typeof AppSalesmanPriceCompareRoute
-  AppSalesmanProductsRoute: typeof AppSalesmanProductsRoute
-  AppSalesmanProfileRoute: typeof AppSalesmanProfileRoute
-  AppSalesmanSalesRoute: typeof AppSalesmanSalesRoute
-  AppSalesmanShopVisitV2Route: typeof AppSalesmanShopVisitV2Route
-  AppSalesmanStockRoute: typeof AppSalesmanStockRoute
-  AppSalesmanStockRequestRoute: typeof AppSalesmanStockRequestRoute
-  AppSalesmanTargetRoute: typeof AppSalesmanTargetRoute
-  AppSalesmanVisitShopRoute: typeof AppSalesmanVisitShopRouteWithChildren
-  AppSalesmanWalletRoute: typeof AppSalesmanWalletRoute
-  AppSalesmanWarehouseSettlementRoute: typeof AppSalesmanWarehouseSettlementRoute
-  AppSalesmanIndexRoute: typeof AppSalesmanIndexRoute
-}
-
-const AppSalesmanRouteChildren: AppSalesmanRouteChildren = {
-  AppSalesmanCashDepositRoute: AppSalesmanCashDepositRoute,
-  AppSalesmanCollectionsRoute: AppSalesmanCollectionsRoute,
-  AppSalesmanCustomersRoute: AppSalesmanCustomersRoute,
-  AppSalesmanExpensesRoute: AppSalesmanExpensesRoute,
-  AppSalesmanGalleryPermissionRoute: AppSalesmanGalleryPermissionRoute,
-  AppSalesmanNotificationsRoute: AppSalesmanNotificationsRoute,
-  AppSalesmanPendingTransfersRoute: AppSalesmanPendingTransfersRoute,
-  AppSalesmanPerformanceRoute: AppSalesmanPerformanceRoute,
-  AppSalesmanPersonalProductsRoute: AppSalesmanPersonalProductsRoute,
-  AppSalesmanPriceCompareRoute: AppSalesmanPriceCompareRoute,
-  AppSalesmanProductsRoute: AppSalesmanProductsRoute,
-  AppSalesmanProfileRoute: AppSalesmanProfileRoute,
-  AppSalesmanSalesRoute: AppSalesmanSalesRoute,
-  AppSalesmanShopVisitV2Route: AppSalesmanShopVisitV2Route,
-  AppSalesmanStockRoute: AppSalesmanStockRoute,
-  AppSalesmanStockRequestRoute: AppSalesmanStockRequestRoute,
-  AppSalesmanTargetRoute: AppSalesmanTargetRoute,
-  AppSalesmanVisitShopRoute: AppSalesmanVisitShopRouteWithChildren,
-  AppSalesmanWalletRoute: AppSalesmanWalletRoute,
-  AppSalesmanWarehouseSettlementRoute: AppSalesmanWarehouseSettlementRoute,
-  AppSalesmanIndexRoute: AppSalesmanIndexRoute,
-}
-
-const AppSalesmanRouteWithChildren = AppSalesmanRoute._addFileChildren(
-  AppSalesmanRouteChildren,
-)
-
-interface AppSalesmanManagementRouteChildren {
-  AppSalesmanManagementSalesmanIdRoute: typeof AppSalesmanManagementSalesmanIdRoute
-  AppSalesmanManagementIndexRoute: typeof AppSalesmanManagementIndexRoute
-  AppSalesmanManagementGallerySalesmanIdRoute: typeof AppSalesmanManagementGallerySalesmanIdRoute
-  AppSalesmanManagementNotificationsComposeRoute: typeof AppSalesmanManagementNotificationsComposeRoute
-  AppSalesmanManagementStockTransfersTransferIdRoute: typeof AppSalesmanManagementStockTransfersTransferIdRoute
-  AppSalesmanManagementStockTransfersNewRoute: typeof AppSalesmanManagementStockTransfersNewRoute
-  AppSalesmanManagementStockTransfersIndexRoute: typeof AppSalesmanManagementStockTransfersIndexRoute
-  AppSalesmanManagementNotificationsTemplatesTemplateIdRoute: typeof AppSalesmanManagementNotificationsTemplatesTemplateIdRoute
-  AppSalesmanManagementRouteHistorySalesmanIdDateRoute: typeof AppSalesmanManagementRouteHistorySalesmanIdDateRoute
-  AppSalesmanManagementTravelHistorySalesmanIdDateRoute: typeof AppSalesmanManagementTravelHistorySalesmanIdDateRoute
-  AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute: typeof AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute
-  AppSalesmanManagementNotificationsTemplatesIndexRoute: typeof AppSalesmanManagementNotificationsTemplatesIndexRoute
-  AppSalesmanManagementRouteHistorySalesmanIdIndexRoute: typeof AppSalesmanManagementRouteHistorySalesmanIdIndexRoute
-  AppSalesmanManagementTravelHistorySalesmanIdIndexRoute: typeof AppSalesmanManagementTravelHistorySalesmanIdIndexRoute
-  AppSalesmanManagementVisitShopSalesmanIdIndexRoute: typeof AppSalesmanManagementVisitShopSalesmanIdIndexRoute
-}
-
-const AppSalesmanManagementRouteChildren: AppSalesmanManagementRouteChildren = {
-  AppSalesmanManagementSalesmanIdRoute: AppSalesmanManagementSalesmanIdRoute,
-  AppSalesmanManagementIndexRoute: AppSalesmanManagementIndexRoute,
-  AppSalesmanManagementGallerySalesmanIdRoute:
-    AppSalesmanManagementGallerySalesmanIdRoute,
-  AppSalesmanManagementNotificationsComposeRoute:
-    AppSalesmanManagementNotificationsComposeRoute,
-  AppSalesmanManagementStockTransfersTransferIdRoute:
-    AppSalesmanManagementStockTransfersTransferIdRoute,
-  AppSalesmanManagementStockTransfersNewRoute:
-    AppSalesmanManagementStockTransfersNewRoute,
-  AppSalesmanManagementStockTransfersIndexRoute:
-    AppSalesmanManagementStockTransfersIndexRoute,
-  AppSalesmanManagementNotificationsTemplatesTemplateIdRoute:
-    AppSalesmanManagementNotificationsTemplatesTemplateIdRoute,
-  AppSalesmanManagementRouteHistorySalesmanIdDateRoute:
-    AppSalesmanManagementRouteHistorySalesmanIdDateRoute,
-  AppSalesmanManagementTravelHistorySalesmanIdDateRoute:
-    AppSalesmanManagementTravelHistorySalesmanIdDateRoute,
-  AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute:
-    AppSalesmanManagementVisitShopSalesmanIdVisitIdRoute,
-  AppSalesmanManagementNotificationsTemplatesIndexRoute:
-    AppSalesmanManagementNotificationsTemplatesIndexRoute,
-  AppSalesmanManagementRouteHistorySalesmanIdIndexRoute:
-    AppSalesmanManagementRouteHistorySalesmanIdIndexRoute,
-  AppSalesmanManagementTravelHistorySalesmanIdIndexRoute:
-    AppSalesmanManagementTravelHistorySalesmanIdIndexRoute,
-  AppSalesmanManagementVisitShopSalesmanIdIndexRoute:
-    AppSalesmanManagementVisitShopSalesmanIdIndexRoute,
-}
-
-const AppSalesmanManagementRouteWithChildren =
-  AppSalesmanManagementRoute._addFileChildren(
-    AppSalesmanManagementRouteChildren,
-  )
-
 interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
-  AppAiInsightsRoute: typeof AppAiInsightsRoute
   AppAiCenterRoute: typeof AppAiCenterRoute
-  AppBackupCenterRoute: typeof AppBackupCenterRoute
+  AppAiInsightsRoute: typeof AppAiInsightsRoute
+  AppApprovalsRoute: typeof AppApprovalsRoute
   AppBannerAdsRoute: typeof AppBannerAdsRoute
-  AppBusinessExportRoute: typeof AppBusinessExportRoute
   AppCompanyTransactionsRoute: typeof AppCompanyTransactionsRoute
   AppCompanyVaultRoute: typeof AppCompanyVaultRoute
   AppDailyClosingRoute: typeof AppDailyClosingRoute
   AppDailyReportRoute: typeof AppDailyReportRoute
   AppDashboardRoute: typeof AppDashboardRoute
-  AppExportsRoute: typeof AppExportsRoute
-  AppHelpRoute: typeof AppHelpRoute
   AppInvoiceSettingsRoute: typeof AppInvoiceSettingsRoute
+  AppLiveTrackingRoute: typeof AppLiveTrackingRoute
   AppLowStockRoute: typeof AppLowStockRoute
   AppMonthlyClosingRoute: typeof AppMonthlyClosingRoute
   AppMonthlySnapshotRoute: typeof AppMonthlySnapshotRoute
   AppMyExpensesRoute: typeof AppMyExpensesRoute
-  AppOverviewRoute: typeof AppOverviewRoute
+  AppPayrollRoute: typeof AppPayrollRoute
   AppPriceCompareRoute: typeof AppPriceCompareRoute
   AppProfitSummaryRoute: typeof AppProfitSummaryRoute
   AppPurchaseTaxRoute: typeof AppPurchaseTaxRoute
-  AppPushTestRoute: typeof AppPushTestRoute
   AppReportsRoute: typeof AppReportsRoute
   AppRulesByAhsanRoute: typeof AppRulesByAhsanRoute
   AppSalesReturnRoute: typeof AppSalesReturnRoute
-  AppSalesmanRoute: typeof AppSalesmanRouteWithChildren
-  AppSalesmanManagementRoute: typeof AppSalesmanManagementRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
   AppShopRoute: typeof AppShopRoute
   AppShopManagementRoute: typeof AppShopManagementRoute
-  AppLiveTrackingRoute: typeof AppLiveTrackingRoute
   AppStoreAdminRoute: typeof AppStoreAdminRoute
   AppSummaryRoute: typeof AppSummaryRoute
-  AppTeamRoute: typeof AppTeamRoute
   AppWebsiteBannersRoute: typeof AppWebsiteBannersRoute
   AppWebsiteSettingsRoute: typeof AppWebsiteSettingsRoute
   AppEmployeesEmployeeIdRoute: typeof AppEmployeesEmployeeIdRoute
   AppEmployeesExpensesRoute: typeof AppEmployeesExpensesRoute
-  AppPayrollRoute: typeof AppPayrollRoute
-  AppApprovalsRoute: typeof AppApprovalsRoute
   AppStockCountSessionIdRoute: typeof AppStockCountSessionIdRoute
   AppStoreAdminExpensesRoute: typeof AppStoreAdminExpensesRoute
   AppEmployeesIndexRoute: typeof AppEmployeesIndexRoute
@@ -2116,46 +1017,37 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppActivityRoute: AppActivityRoute,
-  AppAiInsightsRoute: AppAiInsightsRoute,
   AppAiCenterRoute: AppAiCenterRoute,
-  AppBackupCenterRoute: AppBackupCenterRoute,
+  AppAiInsightsRoute: AppAiInsightsRoute,
+  AppApprovalsRoute: AppApprovalsRoute,
   AppBannerAdsRoute: AppBannerAdsRoute,
-  AppBusinessExportRoute: AppBusinessExportRoute,
   AppCompanyTransactionsRoute: AppCompanyTransactionsRoute,
   AppCompanyVaultRoute: AppCompanyVaultRoute,
   AppDailyClosingRoute: AppDailyClosingRoute,
   AppDailyReportRoute: AppDailyReportRoute,
   AppDashboardRoute: AppDashboardRoute,
-  AppExportsRoute: AppExportsRoute,
-  AppHelpRoute: AppHelpRoute,
   AppInvoiceSettingsRoute: AppInvoiceSettingsRoute,
+  AppLiveTrackingRoute: AppLiveTrackingRoute,
   AppLowStockRoute: AppLowStockRoute,
   AppMonthlyClosingRoute: AppMonthlyClosingRoute,
   AppMonthlySnapshotRoute: AppMonthlySnapshotRoute,
   AppMyExpensesRoute: AppMyExpensesRoute,
-  AppOverviewRoute: AppOverviewRoute,
+  AppPayrollRoute: AppPayrollRoute,
   AppPriceCompareRoute: AppPriceCompareRoute,
   AppProfitSummaryRoute: AppProfitSummaryRoute,
   AppPurchaseTaxRoute: AppPurchaseTaxRoute,
-  AppPushTestRoute: AppPushTestRoute,
   AppReportsRoute: AppReportsRoute,
   AppRulesByAhsanRoute: AppRulesByAhsanRoute,
   AppSalesReturnRoute: AppSalesReturnRoute,
-  AppSalesmanRoute: AppSalesmanRouteWithChildren,
-  AppSalesmanManagementRoute: AppSalesmanManagementRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
   AppShopRoute: AppShopRoute,
   AppShopManagementRoute: AppShopManagementRoute,
-  AppLiveTrackingRoute: AppLiveTrackingRoute,
   AppStoreAdminRoute: AppStoreAdminRoute,
   AppSummaryRoute: AppSummaryRoute,
-  AppTeamRoute: AppTeamRoute,
   AppWebsiteBannersRoute: AppWebsiteBannersRoute,
   AppWebsiteSettingsRoute: AppWebsiteSettingsRoute,
   AppEmployeesEmployeeIdRoute: AppEmployeesEmployeeIdRoute,
   AppEmployeesExpensesRoute: AppEmployeesExpensesRoute,
-  AppPayrollRoute: AppPayrollRoute,
-  AppApprovalsRoute: AppApprovalsRoute,
   AppStockCountSessionIdRoute: AppStockCountSessionIdRoute,
   AppStoreAdminExpensesRoute: AppStoreAdminExpensesRoute,
   AppEmployeesIndexRoute: AppEmployeesIndexRoute,
@@ -2171,15 +1063,12 @@ const rootRouteChildren: RootRouteChildren = {
   NoAccessRoute: NoAccessRoute,
   OfflineRoute: OfflineRoute,
   PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   StoreRoute: StoreRoute,
   TermsRoute: TermsRoute,
-  ApiPublicSendAuditEmailRoute: ApiPublicSendAuditEmailRoute,
-  ApiPublicSendOrderEmailRoute: ApiPublicSendOrderEmailRoute,
-  ApiPublicSendOrderPushRoute: ApiPublicSendOrderPushRoute,
-  ApiPublicSendSalesmanPushRoute: ApiPublicSendSalesmanPushRoute,
-  ApiPublicSendTestPushRoute: ApiPublicSendTestPushRoute,
-  ApiPublicGoogleSheetsReturnRoute: ApiPublicGoogleSheetsReturnRoute,
+  ApiPublicJobsBackupRunRoute: ApiPublicJobsBackupRunRoute,
   ApiPublicJobsGoogleSheetsSyncRoute: ApiPublicJobsGoogleSheetsSyncRoute,
+  ApiPublicJobsPushEventRoute: ApiPublicJobsPushEventRoute,
   ApiPublicJobsShopReportEventRoute: ApiPublicJobsShopReportEventRoute,
 }
 export const routeTree = rootRouteImport
