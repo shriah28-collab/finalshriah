@@ -103,6 +103,8 @@ export type MemoScanResult = {
   vat_amount: number | null;
   total_after_tax: number | null;
   item: { name: string; qty: number | null; unit_price_before_vat: number | null; unit_price_after_vat: number | null } | null;
+  /** Only when the seller is not in the company list: details to start a new company with. */
+  seller: { short_name: string | null; name_en: string | null; name_ar: string | null; cr_number: string | null; city: string | null; district: string | null; street: string | null; building_number: string | null; postal_code: string | null; phone: string | null } | null;
   by: "claude" | "free";
 };
 
@@ -132,22 +134,25 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       "You read a photo of a supplier memo / tax invoice from Saudi Arabia (Arabic and/or English, SAR). Answer ONLY JSON, no text around it:\n" +
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
       '"invoice_no":"invoice number or null","invoice_date":"YYYY-MM-DD or null","total_before_tax":<number or null>,"vat_amount":<number or null>,"total_after_tax":<number or null>,' +
-      '"item":{"name":"line as printed","qty":<number or null>,"unit_price_before_vat":<number or null>,"unit_price_after_vat":<number or null>} or null}\n' +
+      '"item":{"name":"line as printed","qty":<number or null>,"unit_price_before_vat":<number or null>,"unit_price_after_vat":<number or null>} or null,' +
+      '"seller":{"short_name":"1-2 word brand","name_en":"English legal name","name_ar":"Arabic legal name","cr_number":"CR no.","city":"","district":"","street":"","building_number":"","postal_code":"5 digits","phone":""} or null}\n' +
       "Rules: the seller is the company that issued the memo, NOT the buyer (the buyer is ShRiAh / the shop). " +
       "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none is clearly the same. " +
       "Dates: convert Hijri to Gregorian; use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits), no commas. " +
       "item: only when PRODUCT is given — the memo line for that product; null if it is not on the memo. " +
+      "seller: ONLY when company_index is null, the seller details printed on the memo (null for any you cannot read); when company_index is set, seller is null. " +
       "Never guess: use null for anything you cannot read.\nCOMPANIES:\n" + (list || "(none)");
     const user = data.product ? `PRODUCT: ${data.product}` : "PRODUCT: (none)";
     // Free AI first; its answer is used only if it found the invoice number, a total and the seller. Otherwise Claude reads it.
     const good = (t: string) => {
       try {
         const x = parseJsonLoose(t) as any;
-        const co = coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15;
+        // Seller name read is enough (it may simply be a new company not in the list yet).
+        const co = coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15 || !!txt(x?.company);
         return !!txt(x?.invoice_no) && !!(num(x?.total_after_tax) || num(x?.total_before_tax)) && co;
       } catch { return false; }
     };
-    const r = await aiFreeThenClaude({ system, user, imageDataUrl: data.image, maxTokens: 700, tier: "smart", feature: "Invoice scan", userId: (context as any).userId }, good);
+    const r = await aiFreeThenClaude({ system, user, imageDataUrl: data.image, maxTokens: 800, tier: "smart", feature: "Invoice scan", userId: (context as any).userId }, good);
     const by = r.by;
     const j = parseJsonLoose(r.text) as any;
     const vat = digits(j?.vat_number);
@@ -167,6 +172,11 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       total_before_tax: num(j?.total_before_tax),
       vat_amount: num(j?.vat_amount),
       total_after_tax: num(j?.total_after_tax),
+      seller: !key && j?.seller && typeof j.seller === "object" ? (() => {
+        const x = j.seller;
+        const pc = digits(x.postal_code);
+        return { short_name: txt(x.short_name), name_en: txt(x.name_en), name_ar: txt(x.name_ar), cr_number: digits(x.cr_number) || null, city: txt(x.city), district: txt(x.district), street: txt(x.street), building_number: digits(x.building_number) || null, postal_code: pc.length === 5 ? pc : null, phone: txt(x.phone) };
+      })() : null,
       item: it && txt(it.name) ? { name: txt(it.name)!, qty: num(it.qty), unit_price_before_vat: num(it.unit_price_before_vat), unit_price_after_vat: num(it.unit_price_after_vat) } : null,
       by,
     };

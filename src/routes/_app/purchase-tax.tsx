@@ -24,7 +24,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { CompaniesPanel } from "@/components/purchase-tax/suppliers-panel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
+import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
 const SupplierImportDialog = lazy(() => import("@/components/purchase-tax/supplier-import").then((m) => ({ default: m.SupplierImportDialog })));
 import { PickSelect } from "@/components/purchase-tax/pick-select";
 import { QuickDates, fmtShort } from "@/components/purchase-tax/quick-dates";
@@ -692,7 +692,19 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
   const [aiF, setAiF] = useState<Set<string>>(() => new Set());
   const unAi = (k: string) => setAiF((s) => { if (!s.has(k)) return s; const n = new Set(s); n.delete(k); return n; });
   const pickCompany = (id: string) => { unAi("company_id"); const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
-  const [scan, setScan] = useState<{ ok: string; line: string; warn: string | null } | null>(null);
+  const [scan, setScan] = useState<{ ok: string; line: string; warn: string | null; add: SupplierPrefill | null } | null>(null);
+  const [addCo, setAddCo] = useState<SupplierPrefill | null>(null);
+  const [waitCo, setWaitCo] = useState<{ name: string; vat: string } | null>(null);
+  // After "Add this company" is saved, pick it as soon as the company list has it.
+  useEffect(() => {
+    if (!waitCo) return;
+    const n = waitCo.name.trim().toLowerCase();
+    const hit: any = companies.find((x: any) => String(x.name ?? "").trim().toLowerCase() === n || (waitCo.vat && x.vat_number === waitCo.vat));
+    if (!hit) return;
+    setWaitCo(null);
+    pickCompany(hit.id);
+    setScan((sc) => sc && { ...sc, warn: null, add: null });
+  }, [companies, waitCo]);
   const scanCompanies = useMemo(() => (companies as any[]).filter((c) => c.is_active && (!c.review_status || c.review_status === "approved"))
     .map((c) => ({ k: c.id, n: [c.code, c.name, c.legal_name].filter(Boolean).join(" / "), a: c.arabic_name || undefined, v: c.vat_number || undefined })), [companies]);
   const onScan = (r: MemoScanResult, file: File) => {
@@ -709,8 +721,16 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     setAiF(marks);
     if (r.invoice_no) setInvErr(false);
     if (!validateImage(file) && !atts.some((a) => a.file === file)) setAtts((a) => [...a, { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }]);
-    const warn = !co ? `Company not found${r.company_text ? `: “${r.company_text}”` : ""} — choose it below` : null;
-    setScan({ ok: filled.length ? `✓ Filled: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn });
+    const warn = !co ? `Company not in the list${r.company_text ? `: “${r.company_text}”` : ""}` : null;
+    const sl = r.seller;
+    const add: SupplierPrefill | null = co ? null : {
+      code: sl?.short_name ?? "", legal_name: sl?.name_en ?? (/[a-z]/i.test(r.company_text ?? "") ? r.company_text! : ""),
+      arabic_name: sl?.name_ar ?? (/[\u0600-\u06FF]/.test(r.company_text ?? "") ? r.company_text! : ""),
+      vat_number: r.vat_number ?? "", cr_number: sl?.cr_number ?? "",
+      city: sl?.city ?? "", district: sl?.district ?? "", street_name: sl?.street ?? "", building_number: sl?.building_number ?? "",
+      postal_code: sl?.postal_code ?? "", mobile_number: sl?.phone ?? "",
+    };
+    setScan({ add, ok: filled.length ? `✓ Filled: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn });
   };
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
   const amtC = parseSAR(f.amount) ?? 0;
@@ -767,7 +787,12 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
             <p>{scan.ok}</p>
             {scan.line && <p className="truncate opacity-75">{scan.line}</p>}
             {scan.warn && <p className="font-medium text-amber-700 dark:text-amber-400">⚠ {scan.warn}</p>}
+            {scan.add && <Button type="button" size="sm" onClick={() => setAddCo(scan.add)} className="mt-1 h-10 w-full gap-1.5 rounded-xl text-sm font-semibold">
+              <Plus className="h-4 w-4" />Add this company to the list
+            </Button>}
           </div>}
+          {addCo && <SupplierFormDialog value="new" prefill={addCo} onClose={() => setAddCo(null)}
+            onSaved={(name) => setWaitCo({ name, vat: (addCo.vat_number ?? "").replace(/\s/g, "") })} />}
         </div>}
         <div id="pt-f-company"><Field label="Company" ai={aiF.has("company_id")}><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">

@@ -73,6 +73,7 @@ export type SupplierRow = {
   verification_status?: string | null; verified_by?: string | null; verified_at?: string | null; verification_notes?: string | null;
 };
 
+export type SupplierPrefill = Partial<Form>;
 type Form = {
   code: string; legal_name: string; arabic_name: string; supplier_type: string; vat_status: string;
   vat_number: string; cr_number: string;
@@ -203,12 +204,14 @@ function NameMatches({ field, value, selfId, onOpen }: { field: "code" | "name" 
   );
 }
 
-export function SupplierFormDialog({ value, onClose, onOpenExisting, onSaved }: {
+export function SupplierFormDialog({ value, onClose, onOpenExisting, onSaved, prefill }: {
   value: SupplierRow | "new" | null;
   onClose: () => void;
   onOpenExisting?: (row: SupplierRow) => void;
-  /** Called with the saved company's English name (used by Price Compare to fill the picker). */
+  /** Called with the saved company's English name (used to fill the picker). */
   onSaved?: (name: string) => void;
+  /** New company only: values to start with (e.g. read from a scanned invoice). */
+  prefill?: SupplierPrefill;
 }) {
   const erRulesRev = useEntryRules();
   const isAdminRev = !!erRulesRev.isAdminUser;
@@ -239,7 +242,7 @@ export function SupplierFormDialog({ value, onClose, onOpenExisting, onSaved }: 
       whatsapp_number: c.whatsapp_number ?? "", email: c.email ?? "", website: c.website ?? "",
       verification_status: c.verification_status ?? "not_checked", verification_notes: c.verification_notes ?? "",
       is_active: c.is_active ?? true, description: c.description ?? "",
-    } : EMPTY;
+    } : { ...EMPTY, ...(prefill ?? {}) };
     setForm(base); setInitial(base); setOpenSection("business");
   }
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export type MemoScanCompany = { k: string; n: string; a?: string; v?: string };
 export type { MemoScanResult };
 
-/** Shrinks the photo (max 1600px, JPEG) so it is quick to send and cheap to read. */
+/** Shrinks the photo (max 1400px, JPEG) so it is quick to send and cheap to read. */
 async function toDataUrl(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
@@ -20,7 +20,7 @@ async function toDataUrl(file: File): Promise<string> {
       i.onerror = () => bad(new Error("This photo could not be opened. Use a JPG or PNG photo."));
       i.src = url;
     });
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
@@ -29,7 +29,7 @@ async function toDataUrl(file: File): Promise<string> {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.85);
+    return c.toDataURL("image/jpeg", 0.8);
   } finally { URL.revokeObjectURL(url); }
 }
 
