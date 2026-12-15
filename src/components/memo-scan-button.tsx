@@ -1,7 +1,7 @@
 // "Scan Memo (AI)": take a photo of a company memo / tax invoice and let AI fill the form.
 // Nothing is saved here — the form is only filled; the user checks and presses Save.
-import { useRef, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { useRef, useState, type ChangeEvent } from "react";
+import { Camera, ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { aiScanMemo, type MemoScanResult } from "@/lib/ai.functions";
@@ -40,7 +40,8 @@ export function MemoScanButton({ companies, product, onResult, className, label 
   className?: string;
   label?: string;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const cam = useRef<HTMLInputElement>(null);
+  const gal = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   async function run(file: File | undefined) {
@@ -58,16 +59,25 @@ export function MemoScanButton({ companies, product, onResult, className, label 
     } finally { setBusy(false); }
   }
 
+  const pickBtn = "h-11 gap-2 rounded-xl border-primary/40 bg-background font-semibold text-primary hover:bg-primary/10";
+  const onPick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; void run(f); };
   return (
-    <>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()}
-        className={cn("h-12 w-full gap-2 rounded-xl border-[1.5px] border-dashed border-primary bg-primary/5 font-semibold text-primary hover:bg-primary/10", className)}>
+    <div className={cn("rounded-xl border-[1.5px] border-dashed border-primary bg-primary/5 p-2", className)}>
+      <p className="flex items-center justify-center gap-1.5 pb-2 text-sm font-semibold text-primary">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {busy ? "Reading invoice…" : label}
-      </Button>
-      <input ref={input} type="file" accept="image/*" className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void run(f); }} />
-    </>
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => cam.current?.click()} className={pickBtn}>
+          <Camera className="h-4 w-4" />Camera
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => gal.current?.click()} className={pickBtn}>
+          <ImageIcon className="h-4 w-4" />Gallery
+        </Button>
+      </div>
+      <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
+      <input ref={gal} type="file" accept="image/*" className="hidden" onChange={onPick} />
+    </div>
   );
 }
 
