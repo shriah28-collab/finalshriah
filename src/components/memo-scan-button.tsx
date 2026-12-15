@@ -6,32 +6,31 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { aiScanMemo, type MemoScanResult } from "@/lib/ai.functions";
 import { cn } from "@/lib/utils";
+import { InvoiceScanEditor } from "@/components/invoice-scan-editor";
+import { fileToCanvas, findQR, parseZatca } from "@/lib/scan-proto/engine";
 
 export type MemoScanCompany = { k: string; n: string; a?: string; v?: string };
 export type { MemoScanResult };
 
-/** Shrinks the photo (max 1400px, JPEG) so it is quick to send and cheap to read. */
-async function toDataUrl(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((ok, bad) => {
-      const i = new Image();
-      i.onload = () => ok(i);
-      i.onerror = () => bad(new Error("This photo could not be opened. Use a JPG or PNG photo."));
-      i.src = url;
-    });
-    const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * scale);
-    c.height = Math.round(img.naturalHeight * scale);
-    const ctx = c.getContext("2d");
-    if (!ctx) throw new Error("This photo could not be opened.");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.8);
-  } finally { URL.revokeObjectURL(url); }
+/** Canvas → JPEG data URL, longest side ≤ max. */
+function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
+  const s = Math.min(1, max / Math.max(c.width, c.height));
+  if (s === 1) return c.toDataURL("image/jpeg", q);
+  const o = document.createElement("canvas"); o.width = Math.round(c.width * s); o.height = Math.round(c.height * s);
+  o.getContext("2d")!.drawImage(c, 0, 0, o.width, o.height);
+  return o.toDataURL("image/jpeg", q);
 }
+const digitsOnly = (v: string | undefined | null) => String(v ?? "").replace(/\D/g, "");
+/** ZATCA QR time → Saudi date YYYY-MM-DD. */
+function qrDate(v: string | undefined): string | null {
+  if (!v) return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) { const m = v.match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; }
+  const hasZone = /Z|[+-]\d\d:?\d\d$/.test(v);
+  if (!hasZone) { const m = v.match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; }
+  return new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
+}
+const money = (v: string | undefined) => { const n = Number(String(v ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
 
 export function MemoScanButton({ companies, product, onResult, className, label = "Scan Invoice (AI)" }: {
   companies: MemoScanCompany[];
@@ -44,23 +43,54 @@ export function MemoScanButton({ companies, product, onResult, className, label 
   const gal = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  async function run(file: File | undefined) {
+  const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
+
+  async function pick(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) { toast.error("Only a photo can be scanned (not PDF)."); return; }
+    try { setPhoto(await fileToCanvas(file, 3200)); } catch { toast.error("This photo could not be opened. Use a JPG or PNG photo."); }
+  }
+
+  async function read(scan: HTMLCanvasElement, flat: HTMLCanvasElement) {
+    const original = photo;
+    setPhoto(null);
     setBusy(true);
     try {
-      const image = await toDataUrl(file);
+      const blob: Blob = await new Promise((ok) => scan.toBlob((b) => ok(b!), "image/jpeg", 0.85));
+      const file = new File([blob], `invoice-scan-${Date.now()}.jpg`, { type: "image/jpeg" });
+      // 1) ZATCA QR on the phone (exact, free)
+      const raw = await findQR([original, flat].filter(Boolean) as HTMLCanvasElement[]);
+      const q: any = raw ? parseZatca(raw) : null;
+      const image = canvasToDataUrl(flat);
+      if (q && !q.bad && (q[2] || q[4])) {
+        const vat = digitsOnly(q[2]);
+        const co = vat.length >= 10 ? companies.find((c) => digitsOnly(c.v) === vat) : undefined;
+        // 2) AI reads only the invoice number
+        let invoice_no: string | null = null, by: MemoScanResult["by"] = "free";
+        try { const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [] } }); invoice_no = r.invoice_no; by = r.by; } catch { /* QR fields still fill */ }
+        const total = money(q[4]), vatAmt = money(q[5]);
+        const from_qr = ["company", "invoice_date", "amount"].filter((k) => (k === "company" ? !!co : k === "invoice_date" ? !!q[3] : !!total));
+        onResult({
+          company_text: q[1] || null, company_key: co?.k ?? null, vat_number: vat.length >= 10 ? vat : null, invoice_no,
+          invoice_date: qrDate(q[3]), total_after_tax: total, vat_amount: vatAmt,
+          total_before_tax: total && vatAmt ? Math.round((total - vatAmt) * 100) / 100 : null,
+          item: null, seller: co ? null : { short_name: null, name_en: /[a-z]/i.test(q[1] ?? "") ? q[1] : null, name_ar: /[\u0600-\u06FF]/.test(q[1] ?? "") ? q[1] : null, cr_number: null, city: null, district: null, street: null, building_number: null, postal_code: null, phone: null },
+          by, from_qr,
+        }, file);
+        return;
+      }
+      // 3) No QR → AI reads the whole invoice (as before)
       const r = await aiScanMemo({ data: { image, product: product?.trim() || undefined, companies: companies.slice(0, 600) } });
       const found = r.company_text || r.invoice_no || r.invoice_date || r.total_after_tax || r.total_before_tax || r.item;
       if (!found) { toast.error("Could not read this invoice. Take a clearer photo, straight and in good light."); return; }
-      onResult(r, file);
+      onResult({ ...r, from_qr: [] }, file);
     } catch (e: any) {
       toast.error(e?.message ?? "Scan failed");
     } finally { setBusy(false); }
   }
 
   const pickBtn = "h-11 gap-2 rounded-xl border-primary/40 bg-background font-semibold text-primary hover:bg-primary/10";
-  const onPick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; void run(f); };
+  const onPick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; void pick(f); };
   return (
     <div className={cn("rounded-xl border-[1.5px] border-dashed border-primary bg-primary/5 p-2", className)}>
       <p className="flex items-center justify-center gap-1.5 pb-2 text-sm font-semibold text-primary">
@@ -77,6 +107,7 @@ export function MemoScanButton({ companies, product, onResult, className, label 
       </div>
       <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
       <input ref={gal} type="file" accept="image/*" className="hidden" onChange={onPick} />
+      <InvoiceScanEditor photo={photo} onCancel={() => setPhoto(null)} onDone={(scan, flat) => void read(scan, flat)} />
     </div>
   );
 }

@@ -573,8 +573,8 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
   );
 }
 
-function Field({ label, hint, ai, children }: { label: string; hint?: string; ai?: boolean; children: ReactNode }) {
-  return <label className={cn("block space-y-1", ai && "[&>button]:!border-amber-400 [&>button]:!bg-amber-50 [&>input]:!border-amber-400 [&>input]:!bg-amber-50")}><span className="flex min-w-0 items-center gap-1 text-xs font-semibold"><span className="truncate">{label}</span>{hint && <FeatureHint id={hint} />}{ai && <span className="ml-auto shrink-0 rounded bg-amber-200 px-1 text-[9px] font-bold text-amber-800">AI</span>}</span>{children}</label>;
+function Field({ label, hint, ai, children }: { label: string; hint?: string; ai?: "AI" | "QR"; children: ReactNode }) {
+  return <label className={cn("block space-y-1", ai === "AI" && "[&>button]:!border-amber-400 [&>button]:!bg-amber-50 [&>input]:!border-amber-400 [&>input]:!bg-amber-50", ai === "QR" && "[&>button]:!border-teal-400 [&>button]:!bg-teal-50 [&>input]:!border-teal-400 [&>input]:!bg-teal-50")}><span className="flex min-w-0 items-center gap-1 text-xs font-semibold"><span className="truncate">{label}</span>{hint && <FeatureHint id={hint} />}{ai && <span className={cn("ml-auto shrink-0 rounded px-1 text-[9px] font-bold", ai === "QR" ? "bg-teal-100 text-teal-800" : "bg-amber-200 text-amber-800")}>{ai}</span>}</span>{children}</label>;
 }
 const sel = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm";
 
@@ -689,8 +689,8 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     if (p.cash === 0 && p.bank === 0) return "due";
     return "split";
   });
-  const [aiF, setAiF] = useState<Set<string>>(() => new Set());
-  const unAi = (k: string) => setAiF((s) => { if (!s.has(k)) return s; const n = new Set(s); n.delete(k); return n; });
+  const [aiF, setAiF] = useState<Map<string, "AI" | "QR">>(() => new Map());
+  const unAi = (k: string) => setAiF((s) => { if (!s.has(k)) return s; const n = new Map(s); n.delete(k); return n; });
   const pickCompany = (id: string) => { unAi("company_id"); const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
   const [scan, setScan] = useState<{ ok: string; line: string; warn: string | null; add: SupplierPrefill | null } | null>(null);
   const [addCo, setAddCo] = useState<SupplierPrefill | null>(null);
@@ -710,13 +710,15 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
   const onScan = (r: MemoScanResult, file: File) => {
     const co: any = r.company_key ? companies.find((x) => x.id === r.company_key) : null;
     const filled: string[] = [];
-    const marks = new Set<string>();
+    const marks = new Map<string, "AI" | "QR">();
+    const qr = new Set(r.from_qr ?? []);
+    const mark = (k: string, q: string) => marks.set(k, qr.has(q) ? "QR" : "AI");
     const n: any = {};
-    if (co) { Object.assign(n, { company_id: co.id, supplier_vat_no: co.vat_number || "", save_vat: false }); marks.add("company_id"); filled.push("Company"); }
-    if (r.invoice_no) { n.invoice_no = r.invoice_no; marks.add("invoice_no"); filled.push("Invoice No."); }
-    if (r.invoice_date) { n.invoice_date = r.invoice_date; marks.add("invoice_date"); filled.push("Date"); }
-    if (r.total_after_tax) { Object.assign(n, { amount: r.total_after_tax.toFixed(2), amount_mode: "inclusive" }); marks.add("amount"); filled.push("Amount"); }
-    else if (r.total_before_tax) { Object.assign(n, { amount: r.total_before_tax.toFixed(2), amount_mode: "exclusive" }); marks.add("amount"); filled.push("Amount"); }
+    if (co) { Object.assign(n, { company_id: co.id, supplier_vat_no: co.vat_number || "", save_vat: false }); mark("company_id", "company"); filled.push("Company"); }
+    if (r.invoice_no) { n.invoice_no = r.invoice_no; mark("invoice_no", "invoice_no"); filled.push("Invoice No."); }
+    if (r.invoice_date) { n.invoice_date = r.invoice_date; mark("invoice_date", "invoice_date"); filled.push("Date"); }
+    if (r.total_after_tax) { Object.assign(n, { amount: r.total_after_tax.toFixed(2), amount_mode: "inclusive" }); mark("amount", "amount"); filled.push("Amount"); }
+    else if (r.total_before_tax) { Object.assign(n, { amount: r.total_before_tax.toFixed(2), amount_mode: "exclusive" }); mark("amount", "amount"); filled.push("Amount"); }
     setF((p) => ({ ...p, ...n }));
     setAiF(marks);
     if (r.invoice_no) setInvErr(false);
@@ -730,7 +732,8 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
       city: sl?.city ?? "", district: sl?.district ?? "", street_name: sl?.street ?? "", building_number: sl?.building_number ?? "",
       postal_code: sl?.postal_code ?? "", mobile_number: sl?.phone ?? "",
     };
-    setScan({ add, ok: filled.length ? `✓ Filled: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn });
+    const src = qr.size ? (r.invoice_no ? "QR code + AI" : "QR code — type the Invoice No.") : "AI";
+    setScan({ add, ok: filled.length ? `✓ Filled from ${src}: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn });
   };
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
   const amtC = parseSAR(f.amount) ?? 0;
@@ -794,17 +797,17 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
           {addCo && <SupplierFormDialog value="new" prefill={addCo} onClose={() => setAddCo(null)}
             onSaved={(name) => setWaitCo({ name, vat: (addCo.vat_number ?? "").replace(/\s/g, "") })} />}
         </div>}
-        <div id="pt-f-company"><Field label="Company" ai={aiF.has("company_id")}><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
+        <div id="pt-f-company"><Field label="Company" ai={aiF.get("company_id")}><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Company VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Company profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
-          <div id="pt-f-invoice" className="min-w-0"><Field label="Tax Invoice Number *" hint="pt.f.invoice" ai={aiF.has("invoice_no")}><Input value={f.invoice_no} aria-required="true" aria-invalid={invErr} className={cn(invErr && "border-destructive focus-visible:ring-destructive")} onChange={(e) => { set("invoice_no", e.target.value); if (e.target.value.trim()) setInvErr(false); }} /></Field>{invErr && <p role="alert" className="mt-1 text-[11px] text-destructive">Tax Invoice Number is required.</p>}</div>
+          <div id="pt-f-invoice" className="min-w-0"><Field label="Tax Invoice Number *" hint="pt.f.invoice" ai={aiF.get("invoice_no")}><Input value={f.invoice_no} aria-required="true" aria-invalid={invErr} className={cn(invErr && "border-destructive focus-visible:ring-destructive")} onChange={(e) => { set("invoice_no", e.target.value); if (e.target.value.trim()) setInvErr(false); }} /></Field>{invErr && <p role="alert" className="mt-1 text-[11px] text-destructive">Tax Invoice Number is required.</p>}</div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Tax Invoice Date" hint="pt.f.invdate" ai={aiF.has("invoice_date")}><InvoiceDatePicker value={f.invoice_date} onChange={(v) => set("invoice_date", v)} /></Field>
+          <Field label="Tax Invoice Date" hint="pt.f.invdate" ai={aiF.get("invoice_date")}><InvoiceDatePicker value={f.invoice_date} onChange={(v) => set("invoice_date", v)} /></Field>
           <Field label="VAT Calculation Type" hint="pt.f.mode"><VatModePicker value={f.amount_mode} onChange={(v) => set("amount_mode", v)} /></Field>
         </div>
       </>}
-      <div id="pt-f-amount"><Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined} ai={aiF.has("amount")}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field></div>
+      <div id="pt-f-amount"><Field label={kind === "purchase" ? (f.amount_mode === "inclusive" ? "Purchase After Tax (SAR)" : "Purchase Before Tax (SAR)") : "Amount (SAR)"} hint={kind === "purchase" ? "pt.f.amount" : undefined} ai={aiF.get("amount")}><Input inputMode="decimal" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></Field></div>
       {kind === "purchase" && <>
         <Collapsible open={vatOpen} onOpenChange={setVatOpen} className="rounded-xl border bg-muted/40">
           <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left">

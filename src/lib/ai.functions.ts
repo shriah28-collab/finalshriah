@@ -106,6 +106,8 @@ export type MemoScanResult = {
   /** Only when the seller is not in the company list: details to start a new company with. */
   seller: { short_name: string | null; name_en: string | null; name_ar: string | null; cr_number: string | null; city: string | null; district: string | null; street: string | null; building_number: string | null; postal_code: string | null; phone: string | null } | null;
   by: "claude" | "free";
+  /** Fields that came from the invoice's ZATCA QR code (exact), filled in on the phone. */
+  from_qr?: string[];
 };
 
 const num = (v: unknown): number | null => {
@@ -126,9 +128,25 @@ export const aiScanMemo = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({
     image: z.string().startsWith("data:image/").max(8_000_000),
     product: z.string().max(200).optional(),
+    /** "invoice_no": the ZATCA QR already gave the rest — read only the invoice number (faster, cheaper). */
+    mode: z.enum(["full", "invoice_no"]).optional(),
     companies: z.array(z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional() })).max(600),
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
+    if (data.mode === "invoice_no") {
+      const req = { system: 'You read a photo of a Saudi supplier tax invoice. Find the INVOICE NUMBER: the value next to "Invoice No" / "رقم الفاتورة" / "Inv #". It is NOT a printed paper serial number, NOT a customer number, NOT a VAT or CR number. Answer ONLY JSON: {"invoice_no":"..." or null}', user: "Read the invoice number.", imageDataUrl: data.image, maxTokens: 60, feature: "Invoice scan (QR)", userId: (context as any).userId };
+      let no: string | null = null, by: "free" | "claude" = "free", reason = "";
+      try {
+        const t = await Promise.race([aiComplete({ ...req, provider: "free" }), new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 5s")), 5000))]);
+        no = txt((parseJsonLoose(t) as any)?.invoice_no); if (!no) reason = "missing invoice_no";
+      } catch (e: any) { reason = String(e?.message ?? e).slice(0, 120); }
+      if (!no && process.env.ANTHROPIC_API_KEY) {
+        await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `free not used: ${reason}`);
+        try { no = txt((parseJsonLoose(await aiComplete({ ...req, provider: "claude", tier: "fast" })) as any)?.invoice_no); by = "claude"; } catch { /* QR fields are still useful */ }
+      }
+      const empty: MemoScanResult = { company_text: null, company_key: null, vat_number: null, invoice_no: no, invoice_date: null, total_before_tax: null, vat_amount: null, total_after_tax: null, item: null, seller: null, by };
+      return empty;
+    }
     const list = data.companies.map((c, i) => `${i}|${c.n}${c.a ? ` / ${c.a}` : ""}${c.v ? ` | VAT ${c.v}` : ""}`).join("\n");
     const system =
       "You read a photo of a supplier memo / tax invoice from Saudi Arabia (Arabic and/or English, SAR). Answer ONLY JSON, no text around it:\n" +
