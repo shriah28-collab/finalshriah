@@ -43,6 +43,8 @@ export async function findQR(cands){
   const reader = new ZXing.QRCodeReader();
   const tryC = (c) => { try { const src = new ZXing.RGBLuminanceSource(gray(c), c.width, c.height);
     for (const B of [ZXing.HybridBinarizer, ZXing.GlobalHistogramBinarizer]) { try { return reader.decode(new ZXing.BinaryBitmap(new B(src)), hints).getText(); } catch (e) {} } } catch (e) {} return null; };
+  for (const c of cands) { const r = tryC(scaled(c, 1600)); if (r) return done(r, "found by zxing whole"); }
+  const zxTiles = async () => {
   for (const c of cands) {
     const pieces = [scaled(c, 1600)];
     const W = c.width, H = c.height, t = Math.min(W, H) / 2;           // tile = half the short side
@@ -55,10 +57,58 @@ export async function findQR(cands){
       }
     }
     let n = 0;
-    for (const p of pieces) { n++; const r = tryC(p); if (r) return done(r, `found by zxing piece ${n}/${pieces.length}`); await new Promise((r) => setTimeout(r, 0)); }
+    for (const p of pieces) { n++; const r = tryC(p); if (r) return done(r, `found by zxing tile ${n}/${pieces.length}`); await new Promise((r) => setTimeout(r, 0)); }
     log.push(`zxing ${pieces.length} pieces`);
   }
-  return done(null, "not found");
+    return done(null, "not found");
+  };
+  // 3) stronger reader (zxing-cpp, with "denoise" for faint dot-matrix print) — loaded only now
+  try {
+    const t1 = performance.now();
+    const { readBarcodes, prepareZXingModule } = await import("zxing-wasm/reader");
+    const wasmUrl = (await import("zxing-wasm/reader/zxing_reader.wasm?url")).default;
+    prepareZXingModule({ overrides: { locateFile: (path, prefix) => (path.endsWith(".wasm") ? wasmUrl : prefix + path) } });
+    log.push(`wasm load ${Math.round(performance.now() - t1)}ms`);
+    const base = { formats: ["QRCode"], tryHarder: true, tryDenoise: true, maxNumberOfSymbols: 4 };
+    const readD = async (c, binarizer = "LocalAverage", extra = {}) =>
+      readBarcodes(c.getContext("2d").getImageData(0, 0, c.width, c.height), { ...base, binarizer, ...extra });
+    const tEnd = performance.now() + 15000;                               // never spend more than ~15 s here
+    for (const c of cands) {
+      // a) whole photo: decode, or at least find WHERE the QR is
+      const sm = scaled(c, 2000), k = c.width / sm.width;
+      let boxes = [];
+      for (const bz of ["LocalAverage", "GlobalHistogram"]) {
+        const r = await readD(sm, bz, { returnErrors: true, tryDownscale: true, tryRotate: true });
+        const ok = r.find((x) => x.isValid && x.text); if (ok) return done(ok.text, "found by wasm whole");
+        boxes.push(...r.filter((x) => x.position).map((x) => x.position));
+        if (boxes.length) break;
+      }
+      log.push(`wasm boxes ${boxes.length}`);
+      // b) around each QR found: many slightly different crops (faint dot-matrix QR decodes only in some)
+      let n = 0;
+      for (const pos of boxes.slice(0, 2)) {
+        const xs = [pos.topLeft.x, pos.topRight.x, pos.bottomLeft.x, pos.bottomRight.x].map((v) => v * k);
+        const ys = [pos.topLeft.y, pos.topRight.y, pos.bottomLeft.y, pos.bottomRight.y].map((v) => v * k);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), sz = Math.max(x1 - x0, y1 - y0);
+        if (sz < 40) continue;
+        for (const blur of [0, 0.8]) for (const pad of [0.1, 0.2, 0.35]) for (const sc of [1, 0.5, 0.7, 1.4, 2]) for (const dx of [0, -0.05, 0.05]) for (const dy of [0, -0.05, 0.05]) {
+          if (performance.now() > tEnd) { log.push(`wasm time up after ${n}`); return await zxTiles(); }
+          const X0 = Math.max(0, x0 - pad * sz + dx * sz), Y0 = Math.max(0, y0 - pad * sz + dy * sz);
+          const X1 = Math.min(c.width, x1 + pad * sz + dx * sz), Y1 = Math.min(c.height, y1 + pad * sz + dy * sz);
+          const z = Math.min(sc, 1400 / Math.max(X1 - X0, Y1 - Y0));
+          const o = document.createElement("canvas"); o.width = Math.round((X1 - X0) * z); o.height = Math.round((Y1 - Y0) * z);
+          const g = o.getContext("2d"); g.imageSmoothingQuality = "high";
+          if (blur) g.filter = `blur(${blur * Math.max(1, z)}px)`;
+          g.drawImage(c, X0, Y0, X1 - X0, Y1 - Y0, 0, 0, o.width, o.height);
+          n++;
+          const r = await readD(o);
+          const ok = r.find((x) => x.isValid && x.text); if (ok) return done(ok.text, `found by wasm crop ${n}`);
+        }
+      }
+      log.push(`wasm crops ${n}`);
+    }
+  } catch (e) { log.push(`wasm err ${String(e?.message ?? e).slice(0, 60)}`); }
+  return await zxTiles();                                                   // last try: old reader on zoomed tiles
 }
 export function parseZatca(txt){
   let b;try{b=Uint8Array.from(atob(txt.trim()),c=>c.charCodeAt(0))}catch(e){return{raw:txt,bad:true}}

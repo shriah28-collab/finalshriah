@@ -20,14 +20,10 @@ function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
   return o.toDataURL("image/jpeg", q);
 }
 const digitsOnly = (v: string | undefined | null) => String(v ?? "").replace(/\D/g, "");
-/** ZATCA QR time → Saudi date YYYY-MM-DD. */
+/** ZATCA QR time → date as printed. Saudi invoices put local time here, often wrongly marked "Z", so never shift it. */
 function qrDate(v: string | undefined): string | null {
-  if (!v) return null;
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) { const m = v.match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; }
-  const hasZone = /Z|[+-]\d\d:?\d\d$/.test(v);
-  if (!hasZone) { const m = v.match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; }
-  return new Date(d.getTime() + 3 * 3600e3).toISOString().slice(0, 10);
+  const m = String(v ?? "").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 const money = (v: string | undefined) => { const n = Number(String(v ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
 
