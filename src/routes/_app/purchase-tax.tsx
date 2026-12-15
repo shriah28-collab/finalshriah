@@ -34,7 +34,7 @@ import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchase-t
 import { computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
 import { parsePayment, paymentBreakdown, paymentsForEntry, paymentSummary } from "@/lib/purchase-tax/payments";
 import { AttachmentPicker, SavedAttachments, uploadAttachments, validateImage, type PendingImage } from "@/components/purchase-tax/invoice-attachments";
-import { MemoScanButton, memoSummary, type MemoScanResult } from "@/components/memo-scan-button";
+import { MemoScanButton, QrCloseupButton, memoSummary, type MemoScanResult } from "@/components/memo-scan-button";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
 
 export const Route = createFileRoute("/_app/purchase-tax")({
@@ -692,7 +692,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
   const [aiF, setAiF] = useState<Map<string, "AI" | "QR">>(() => new Map());
   const unAi = (k: string) => setAiF((s) => { if (!s.has(k)) return s; const n = new Map(s); n.delete(k); return n; });
   const pickCompany = (id: string) => { unAi("company_id"); const c: any = companies.find((x) => x.id === id); setF((p) => ({ ...p, company_id: id, supplier_vat_no: c?.vat_number || "", save_vat: false })); };
-  const [scan, setScan] = useState<{ ok: string; line: string; warn: string | null; add: SupplierPrefill | null } | null>(null);
+  const [scan, setScan] = useState<{ ok: string; line: string; warn: string | null; add: SupplierPrefill | null; qr: boolean } | null>(null);
   const [addCo, setAddCo] = useState<SupplierPrefill | null>(null);
   const [waitCo, setWaitCo] = useState<{ name: string; vat: string } | null>(null);
   // After "Add this company" is saved, pick it as soon as the company list has it.
@@ -736,8 +736,23 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
       postal_code: sl?.postal_code ?? "", mobile_number: sl?.phone ?? "",
     };
     const src = qr.size ? (r.invoice_no ? "QR code + AI" : "QR code — type the Invoice No.") : "AI";
-    setScan({ add, ok: filled.length ? `✓ Filled from ${src}: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn });
+    setScan({ qr: qr.size > 0, add, ok: filled.length ? `✓ Filled from ${src}: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn });
+  };  // "Scan QR close-up": exact Company / Date / Amount from the QR; the invoice number stays as it is.
+  const onQr = (r: Omit<MemoScanResult, "invoice_no" | "by">) => {
+    const co: any = r.company_key ? companies.find((x) => x.id === r.company_key) : null;
+    const n: any = {}, filled: string[] = [];
+    setAiF((m) => {
+      const k = new Map(m);
+      if (co) { Object.assign(n, { company_id: co.id, supplier_vat_no: co.vat_number || "", save_vat: false }); k.set("company_id", "QR"); filled.push("Company"); }
+      if (r.invoice_date) { n.invoice_date = r.invoice_date; k.set("invoice_date", "QR"); filled.push("Date"); }
+      if (r.total_after_tax) { Object.assign(n, { amount: r.total_after_tax.toFixed(2), amount_mode: "inclusive" }); k.set("amount", "QR"); filled.push("Amount"); }
+      return k;
+    });
+    setF((p) => ({ ...p, ...n }));
+    const add: SupplierPrefill | null = co ? null : { code: "", legal_name: r.seller?.name_en ?? "", arabic_name: r.seller?.name_ar ?? "", vat_number: r.vat_number ?? "" };
+    setScan((sc) => ({ qr: true, line: sc?.line ?? "", ok: `✓ QR read: ${filled.join(", ") || "—"} — exact`, warn: co ? null : `Company not in the list${r.company_text ? `: “${r.company_text}”` : ""}`, add }));
   };
+
   const rateBp = f.vat_treatment === "standard" ? Math.round((Number(f.rate) || 0) * 100) : 0;
   const amtC = parseSAR(f.amount) ?? 0;
   const calc = computeVat(amtC, f.amount_mode as any, rateBp);
@@ -793,6 +808,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
             <p>{scan.ok}</p>
             {scan.line && <p className="truncate opacity-75">{scan.line}</p>}
             {scan.warn && <p className="font-medium text-amber-700 dark:text-amber-400">⚠ {scan.warn}</p>}
+            {!scan.qr && <div className="pt-1"><QrCloseupButton companies={scanCompanies} onFound={onQr} /></div>}
             {scan.add && <Button type="button" size="sm" onClick={() => setAddCo(scan.add)} className="mt-1 h-10 w-full gap-1.5 rounded-xl text-sm font-semibold">
               <Plus className="h-4 w-4" />Add this company to the list
             </Button>}

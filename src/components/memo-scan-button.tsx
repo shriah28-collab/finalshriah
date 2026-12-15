@@ -27,6 +27,51 @@ function qrDate(v: string | undefined): string | null {
 }
 const money = (v: string | undefined) => { const n = Number(String(v ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
 
+/** ZATCA QR fields → scan result (exact values; tagged "QR" in the form). */
+export function qrResult(q: any, companies: MemoScanCompany[]): Omit<MemoScanResult, "invoice_no" | "by"> {
+  const vat = digitsOnly(q[2]);
+  const co = vat.length >= 10 ? companies.find((c) => digitsOnly(c.v) === vat) : undefined;
+  const total = money(q[4]), vatAmt = money(q[5]);
+  const from_qr = ["company", "invoice_date", "amount"].filter((k) => (k === "company" ? !!co : k === "invoice_date" ? !!q[3] : !!total));
+  return {
+    company_text: q[1] || null, company_key: co?.k ?? null, vat_number: vat.length >= 10 ? vat : null,
+    invoice_date: qrDate(q[3]), total_after_tax: total, vat_amount: vatAmt,
+    total_before_tax: total && vatAmt ? Math.round((total - vatAmt) * 100) / 100 : null,
+    item: null, seller: co ? null : { short_name: null, name_en: /[a-z]/i.test(q[1] ?? "") ? q[1] : null, name_ar: /[\u0600-\u06FF]/.test(q[1] ?? "") ? q[1] : null, cr_number: null, city: null, district: null, street: null, building_number: null, postal_code: null, phone: null },
+    from_qr,
+  };
+}
+
+/** "Scan QR close-up": photo of just the QR (long receipts) → exact Company / Date / Amount. */
+export function QrCloseupButton({ companies, onFound }: { companies: MemoScanCompany[]; onFound: (r: ReturnType<typeof qrResult>) => void }) {
+  const cam = useRef<HTMLInputElement>(null);
+  const gal = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  async function go(picked: File | undefined) {
+    if (!picked) return;
+    setBusy(true);
+    try {
+      const file = await toJpegIfHeic(picked);
+      const raw = await findQR([await fileToCanvas(file, 4000)]);
+      const q: any = raw ? parseZatca(raw) : null;
+      if (!q || q.bad || !(q[2] || q[4])) { toast.error("QR not read. Put the receipt flat, hold the phone straight above the QR, good light."); return; }
+      onFound(qrResult(q, companies));
+    } catch { toast.error("This photo could not be opened. Use a JPG or PNG photo."); }
+    finally { setBusy(false); }
+  }
+  const pick = (e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; void go(f); };
+  return (
+    <div className="grid grid-cols-[1fr_auto] gap-2">
+      <Button type="button" variant="outline" disabled={busy} onClick={() => cam.current?.click()} className="h-10 gap-2 rounded-xl border-teal-400 bg-background font-semibold text-teal-700">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}{busy ? "Reading QR…" : "Scan QR close-up"}
+      </Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => gal.current?.click()} className="h-10 w-10 rounded-xl p-0" aria-label="QR photo from gallery"><ImageIcon className="h-4 w-4" /></Button>
+      <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={pick} />
+      <input ref={gal} type="file" accept="image/*" className="hidden" onChange={pick} />
+    </div>
+  );
+}
+
 export function MemoScanButton({ companies, product, onResult, className, label = "Scan Invoice (AI)" }: {
   companies: MemoScanCompany[];
   product?: string;
@@ -52,30 +97,26 @@ export function MemoScanButton({ companies, product, onResult, className, label 
 
   async function read(photo: HTMLCanvasElement, file: File) {
     setBusy(true);
+    const note = (extra = "") => `${qrInfo.note || "qr still searching"} | file ${file.type || "?"} ${Math.round(file.size / 1024)}KB${extra}`;
     try {
-      // 1) ZATCA QR on the phone (exact, free)
-      const raw = await findQR([photo]);
-      const q: any = raw ? parseZatca(raw) : null;
       const image = canvasToDataUrl(photo);
-      if (q && !q.bad && (q[2] || q[4])) {
-        const vat = digitsOnly(q[2]);
-        const co = vat.length >= 10 ? companies.find((c) => digitsOnly(c.v) === vat) : undefined;
-        // 2) AI reads only the invoice number
+      // 1) ZATCA QR on the phone (exact, free). Clean QRs are found within a second.
+      const qrJob = findQR([photo]).then((raw) => (raw ? parseZatca(raw) : null)).catch(() => null);
+      const quick = await Promise.race([qrJob, new Promise<"wait">((ok) => setTimeout(() => ok("wait"), 3000))]);
+      const good = (q: any) => q && !q.bad && (q[2] || q[4]);
+      if (quick !== "wait" && good(quick)) {
+        // 2) QR found fast → AI reads only the invoice number (cheapest)
         let invoice_no: string | null = null, by: MemoScanResult["by"] = "free";
-        try { const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [], qr_note: `${qrInfo.note} | file ${file.type || "?"} ${Math.round(file.size / 1024)}KB` } }); invoice_no = r.invoice_no; by = r.by; } catch { /* QR fields still fill */ }
-        const total = money(q[4]), vatAmt = money(q[5]);
-        const from_qr = ["company", "invoice_date", "amount"].filter((k) => (k === "company" ? !!co : k === "invoice_date" ? !!q[3] : !!total));
-        onResult({
-          company_text: q[1] || null, company_key: co?.k ?? null, vat_number: vat.length >= 10 ? vat : null, invoice_no,
-          invoice_date: qrDate(q[3]), total_after_tax: total, vat_amount: vatAmt,
-          total_before_tax: total && vatAmt ? Math.round((total - vatAmt) * 100) / 100 : null,
-          item: null, seller: co ? null : { short_name: null, name_en: /[a-z]/i.test(q[1] ?? "") ? q[1] : null, name_ar: /[\u0600-\u06FF]/.test(q[1] ?? "") ? q[1] : null, cr_number: null, city: null, district: null, street: null, building_number: null, postal_code: null, phone: null },
-          by, from_qr,
-        }, file);
+        try { const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [], qr_note: note() } }); invoice_no = r.invoice_no; by = r.by; } catch { /* QR fields still fill */ }
+        onResult({ ...qrResult(quick, companies), invoice_no, by }, file);
         return;
       }
-      // 3) No QR → AI reads the whole invoice (as before)
-      const r = await aiScanMemo({ data: { image, product: product?.trim() || undefined, companies: companies.slice(0, 600), qr_note: `${qrInfo.note} | file ${file.type || "?"} ${Math.round(file.size / 1024)}KB${q ? " | qr not zatca" : ""}` } });
+      // 3) No QR yet after 3 s → AI reads the whole invoice now, while the QR search goes on
+      const aiJob = aiScanMemo({ data: { image, product: product?.trim() || undefined, companies: companies.slice(0, 600), qr_note: note(quick !== "wait" && quick ? " | qr not zatca" : "") } });
+      const r = await aiJob;
+      // give a slow QR search up to 2 more seconds; QR values are exact, so they win
+      const late = quick === "wait" ? await Promise.race([qrJob, new Promise<null>((ok) => setTimeout(() => ok(null), 2000))]) : null;
+      if (good(late)) { onResult({ ...r, ...qrResult(late, companies), invoice_no: r.invoice_no, by: r.by }, file); return; }
       const found = r.company_text || r.invoice_no || r.invoice_date || r.total_after_tax || r.total_before_tax || r.item;
       if (!found) { toast.error("Could not read this invoice. Take a clearer photo, straight and in good light."); return; }
       onResult({ ...r, from_qr: [] }, file);
