@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { aiComplete, aiFreeThenClaude, parseJsonLoose, AiError } from "@/lib/ai.server";
+import { aiComplete, aiFreeThenClaude, logAiNote, parseJsonLoose, AiError } from "@/lib/ai.server";
 
 function wrap<T>(fn: () => Promise<T>): Promise<T> {
   return fn().catch((e) => { if (e instanceof AiError) throw new Error(e.message); throw e; });
@@ -143,17 +143,36 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       "seller: ONLY when company_index is null, the seller details printed on the memo (null for any you cannot read); when company_index is set, seller is null. " +
       "Never guess: use null for anything you cannot read.\nCOMPANIES:\n" + (list || "(none)");
     const user = data.product ? `PRODUCT: ${data.product}` : "PRODUCT: (none)";
-    // Free AI first; its answer is used only if it found the invoice number, a total and the seller. Otherwise Claude reads it.
-    const good = (t: string) => {
-      try {
-        const x = parseJsonLoose(t) as any;
-        // Seller name read is enough (it may simply be a new company not in the list yet).
-        const co = coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15 || !!txt(x?.company);
-        return !!txt(x?.invoice_no) && !!(num(x?.total_after_tax) || num(x?.total_before_tax)) && co;
-      } catch { return false; }
+    // Free AI first (max 6 s); its answer is used only if it found the invoice number, a total and the seller.
+    // Otherwise Claude Haiku (fast) reads it. The reason is logged so the free step can be improved later.
+    const why = (t: string): string | null => {
+      let x: any;
+      try { x = parseJsonLoose(t); } catch { return "bad JSON"; }
+      const miss: string[] = [];
+      if (!txt(x?.invoice_no)) miss.push("invoice_no");
+      if (!(num(x?.total_after_tax) || num(x?.total_before_tax))) miss.push("total");
+      if (!(coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15 || txt(x?.company))) miss.push("seller");
+      return miss.length ? `missing ${miss.join(", ")}` : null;
     };
-    const r = await aiFreeThenClaude({ system, user, imageDataUrl: data.image, maxTokens: 800, tier: "smart", feature: "Invoice scan", userId: (context as any).userId }, good);
-    const by = r.by;
+    const req = { system, user, imageDataUrl: data.image, maxTokens: 800, feature: "Invoice scan", userId: (context as any).userId };
+    let text: string | null = null;
+    let by: "free" | "claude" = "free";
+    let reason: string;
+    try {
+      const t = await Promise.race([
+        aiComplete({ ...req, provider: "free" }),
+        new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 6s")), 6000)),
+      ]);
+      const w = why(t);
+      if (!w) text = t; else reason = w;
+    } catch (e: any) { reason = String(e?.message ?? e).slice(0, 120); }
+    if (text === null) {
+      await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `free not used: ${reason!}`);
+      if (!process.env.ANTHROPIC_API_KEY) throw new Error("Could not read this invoice. Take a clearer photo.");
+      text = await aiComplete({ ...req, provider: "claude", tier: "fast" });
+      by = "claude";
+    }
+    const r = { text };
     const j = parseJsonLoose(r.text) as any;
     const vat = digits(j?.vat_number);
     let key: string | null = null;

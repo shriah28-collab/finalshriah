@@ -125,6 +125,11 @@ async function viaWorkersAi(ai: any, r: AiRequest): Promise<string> {
  * otherwise (error, empty, wrong language...) Claude is asked instead.
  * Returns which one answered so the UI/logs can tell.
  */
+/** Writes a note row (ok = false, no cost) to ai_usage_log, e.g. why a free answer was not used. */
+export async function logAiNote(r: AiRequest, model: string, note: string) {
+  await logUsage(r, model, 0, 0, false, note);
+}
+
 export async function aiFreeThenClaude(
   r: AiRequest,
   accept: (text: string) => boolean,
