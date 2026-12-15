@@ -120,6 +120,15 @@ const coIndex = (v: unknown, len: number): number | null => {
   const n = Number(v);
   return Number.isInteger(n) && n >= 0 && n < len ? n : null;
 };
+/** Reads the JSON answer; if it was cut off, pulls out the simple fields that are complete. */
+function parseScan(t: string): any {
+  try { return parseJsonLoose(t); } catch { /* cut-off answer */ }
+  const o: any = {};
+  for (const k of ["company", "vat_number", "invoice_no", "invoice_date"]) { const m = t.match(new RegExp(`"${k}"\\s*:\\s*"([^"]*)"`)); if (m) o[k] = m[1]; }
+  for (const k of ["company_index", "total_before_tax", "vat_amount", "total_after_tax"]) { const m = t.match(new RegExp(`"${k}"\\s*:\\s*(-?[\\d.]+)`)); if (m) o[k] = Number(m[1]); }
+  if (!Object.keys(o).length) throw new Error("AI returned an unreadable answer.");
+  return o;
+}
 const txt = (v: unknown) => { const s = String(v ?? "").trim(); return s && s.toLowerCase() !== "null" ? s.slice(0, 200) : null; };
 
 /** Reads a company memo / tax invoice photo and returns the fields to fill a form. Never saves anything. */
@@ -134,15 +143,15 @@ export const aiScanMemo = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
     if (data.mode === "invoice_no") {
-      const req = { system: 'You read a photo of a Saudi supplier tax invoice. Find the INVOICE NUMBER: the value next to "Invoice No" / "رقم الفاتورة" / "Inv #". It is NOT a printed paper serial number, NOT a customer number, NOT a VAT or CR number. Answer ONLY JSON: {"invoice_no":"..." or null}', user: "Read the invoice number.", imageDataUrl: data.image, maxTokens: 60, feature: "Invoice scan (QR)", userId: (context as any).userId };
+      const req = { system: 'You read a photo of a Saudi supplier tax invoice. Find the INVOICE NUMBER: the value next to "Invoice No" / "رقم الفاتورة" / "Inv #". It is NOT a printed paper serial number, NOT a customer number, NOT a VAT or CR number. Answer ONLY JSON: {"invoice_no":"..." or null}', user: "Read the invoice number.", imageDataUrl: data.image, maxTokens: 100, feature: "Invoice scan (QR)", userId: (context as any).userId };
       let no: string | null = null, by: "free" | "claude" = "free", reason = "";
       try {
-        const t = await Promise.race([aiComplete({ ...req, provider: "free" }), new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 5s")), 5000))]);
-        no = txt((parseJsonLoose(t) as any)?.invoice_no); if (!no) reason = "missing invoice_no";
+        const t = await Promise.race([aiComplete({ ...req, provider: "free" }), new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 9s")), 9000))]);
+        no = txt((parseScan(t) as any)?.invoice_no); if (!no) reason = "missing invoice_no";
       } catch (e: any) { reason = String(e?.message ?? e).slice(0, 120); }
       if (!no && process.env.ANTHROPIC_API_KEY) {
         await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `free not used: ${reason}`);
-        try { no = txt((parseJsonLoose(await aiComplete({ ...req, provider: "claude", tier: "fast" })) as any)?.invoice_no); by = "claude"; } catch { /* QR fields are still useful */ }
+        try { no = txt((parseScan(await aiComplete({ ...req, provider: "claude", tier: "fast" })) as any)?.invoice_no); by = "claude"; } catch { /* QR fields are still useful */ }
       }
       const empty: MemoScanResult = { company_text: null, company_key: null, vat_number: null, invoice_no: no, invoice_date: null, total_before_tax: null, vat_amount: null, total_after_tax: null, item: null, seller: null, by };
       return empty;
@@ -159,27 +168,27 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       "Dates: convert Hijri to Gregorian; use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits), no commas. " +
       "item: only when PRODUCT is given — the memo line for that product; null if it is not on the memo. " +
       "seller: ONLY when company_index is null, the seller details printed on the memo (null for any you cannot read); when company_index is set, seller is null. " +
-      "Never guess: use null for anything you cannot read.\nCOMPANIES:\n" + (list || "(none)");
+      "Keep the answer short: one JSON object, no lists, no extra keys, no explanations. Never guess: use null for anything you cannot read.\nCOMPANIES:\n" + (list || "(none)");
     const user = data.product ? `PRODUCT: ${data.product}` : "PRODUCT: (none)";
-    // Free AI first (max 6 s); its answer is used only if it found the invoice number, a total and the seller.
+    // Free AI first (max 9 s); its answer is used only if it found the invoice number, a total and the seller.
     // Otherwise Claude Haiku (fast) reads it. The reason is logged so the free step can be improved later.
     const why = (t: string): string | null => {
       let x: any;
-      try { x = parseJsonLoose(t); } catch { return "bad JSON"; }
+      try { x = parseScan(t); } catch { return "bad JSON"; }
       const miss: string[] = [];
       if (!txt(x?.invoice_no)) miss.push("invoice_no");
       if (!(num(x?.total_after_tax) || num(x?.total_before_tax))) miss.push("total");
       if (!(coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15 || txt(x?.company))) miss.push("seller");
       return miss.length ? `missing ${miss.join(", ")}` : null;
     };
-    const req = { system, user, imageDataUrl: data.image, maxTokens: 800, feature: "Invoice scan", userId: (context as any).userId };
+    const req = { system, user, imageDataUrl: data.image, maxTokens: 1500, feature: "Invoice scan", userId: (context as any).userId };
     let text: string | null = null;
     let by: "free" | "claude" = "free";
     let reason: string;
     try {
       const t = await Promise.race([
         aiComplete({ ...req, provider: "free" }),
-        new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 6s")), 6000)),
+        new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 9s")), 9000)),
       ]);
       const w = why(t);
       if (!w) text = t; else reason = w;
@@ -191,7 +200,7 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       by = "claude";
     }
     const r = { text };
-    const j = parseJsonLoose(r.text) as any;
+    const j = parseScan(r.text) as any;
     const vat = digits(j?.vat_number);
     let key: string | null = null;
     if (vat.length >= 10) key = data.companies.find((c) => digits(c.v) === vat)?.k ?? null;

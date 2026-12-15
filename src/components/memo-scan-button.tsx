@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { aiScanMemo, type MemoScanResult } from "@/lib/ai.functions";
 import { cn } from "@/lib/utils";
-import { InvoiceScanEditor } from "@/components/invoice-scan-editor";
 import { fileToCanvas, findQR, parseZatca } from "@/lib/scan-proto/engine";
 
 export type MemoScanCompany = { k: string; n: string; a?: string; v?: string };
@@ -43,25 +42,21 @@ export function MemoScanButton({ companies, product, onResult, className, label 
   const gal = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
-
   async function pick(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) { toast.error("Only a photo can be scanned (not PDF)."); return; }
-    try { setPhoto(await fileToCanvas(file, 3200)); } catch { toast.error("This photo could not be opened. Use a JPG or PNG photo."); }
+    let photo: HTMLCanvasElement;
+    try { photo = await fileToCanvas(file, 4000); } catch { toast.error("This photo could not be opened. Use a JPG or PNG photo."); return; }
+    await read(photo, file);
   }
 
-  async function read(scan: HTMLCanvasElement, flat: HTMLCanvasElement) {
-    const original = photo;
-    setPhoto(null);
+  async function read(photo: HTMLCanvasElement, file: File) {
     setBusy(true);
     try {
-      const blob: Blob = await new Promise((ok) => scan.toBlob((b) => ok(b!), "image/jpeg", 0.85));
-      const file = new File([blob], `invoice-scan-${Date.now()}.jpg`, { type: "image/jpeg" });
       // 1) ZATCA QR on the phone (exact, free)
-      const raw = await findQR([original, flat].filter(Boolean) as HTMLCanvasElement[]);
+      const raw = await findQR([photo]);
       const q: any = raw ? parseZatca(raw) : null;
-      const image = canvasToDataUrl(flat);
+      const image = canvasToDataUrl(photo);
       if (q && !q.bad && (q[2] || q[4])) {
         const vat = digitsOnly(q[2]);
         const co = vat.length >= 10 ? companies.find((c) => digitsOnly(c.v) === vat) : undefined;
@@ -107,7 +102,6 @@ export function MemoScanButton({ companies, product, onResult, className, label 
       </div>
       <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
       <input ref={gal} type="file" accept="image/*" className="hidden" onChange={onPick} />
-      <InvoiceScanEditor photo={photo} onCancel={() => setPhoto(null)} onDone={(scan, flat) => void read(scan, flat)} />
     </div>
   );
 }
