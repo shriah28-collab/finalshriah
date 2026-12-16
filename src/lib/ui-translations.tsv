@@ -1232,3 +1232,12 @@ Auto	تلقائي	অটো
 Original	الأصلية	আসল
 Scan QR close-up	مسح رمز QR عن قرب	কাছ থেকে QR স্ক্যান
 Reading QR…	جارٍ قراءة QR…	QR পড়ছে…
+QR Reader	قارئ QR	QR রিডার
+Fast: point the camera at the invoice QR · no photo saved	سريع: وجّه الكاميرا إلى رمز QR للفاتورة · لا تُحفظ صورة	দ্রুত: ক্যামেরা ইনভয়েসের QR-এর দিকে ধরুন · ছবি সেভ হবে না
+Scan Invoice (QR + AI)	مسح الفاتورة (QR + AI)	ইনভয়েস স্ক্যান (QR + AI)
+Scan again (QR + AI)	مسح مرة أخرى (QR + AI)	আবার স্ক্যান (QR + AI)
+Fills every field and adds the photo to Attachments	يملأ كل الحقول ويضيف الصورة إلى المرفقات	সব ঘর ভরবে আর ছবি Attachment-এ যোগ হবে
+Hold the invoice QR inside the box — flat and straight	ضع رمز QR داخل المربع — مستوٍ ومستقيم	ইনভয়েসের QR বক্সের ভেতরে ধরুন — সমান ও সোজা
+Pick a photo	اختر صورة	ছবি বেছে নিন
+Starting camera…	جارٍ تشغيل الكاميرا…	ক্যামেরা চালু হচ্ছে…
+Reading QR from photo…	جارٍ قراءة QR من الصورة…	ছবি থেকে QR পড়ছে…

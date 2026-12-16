@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { amount, validInvoiceDate, validVat } from "@/lib/invoice-checks";
 import { aiComplete, aiFreeThenClaude, logAiNote, parseJsonLoose, AiError } from "@/lib/ai.server";
 
 function wrap<T>(fn: () => Promise<T>): Promise<T> {
@@ -204,9 +205,9 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     }
     const r = { text };
     const j = parseScan(r.text) as any;
-    const vat = digits(j?.vat_number);
+    const vat = validVat(j?.vat_number) ?? "";
     let key: string | null = null;
-    if (vat.length >= 10) key = data.companies.find((c) => digits(c.v) === vat)?.k ?? null;
+    if (vat) key = data.companies.find((c) => digits(c.v) === vat)?.k ?? null;
     const idx = coIndex(j?.company_index, data.companies.length);
     // Name match is used only if the VAT number on the invoice does not belong to a different company.
     if (!key && idx !== null) { const c = data.companies[idx]; if (!(vat.length === 15 && digits(c.v).length === 15 && digits(c.v) !== vat)) key = c.k; }
@@ -215,11 +216,11 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     const res: MemoScanResult = {
       company_text: txt(j?.company),
       company_key: key,
-      vat_number: vat.length >= 10 ? vat : null,
+      vat_number: vat || null,
       invoice_no: txt(j?.invoice_no),
-      invoice_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+      invoice_date: validInvoiceDate(date),
       total_before_tax: num(j?.total_before_tax),
-      vat_amount: num(j?.vat_amount),
+      vat_amount: amount(j?.vat_amount),
       total_after_tax: num(j?.total_after_tax),
       seller: !key && j?.seller && typeof j.seller === "object" ? (() => {
         const x = j.seller;
