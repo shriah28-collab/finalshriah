@@ -34,7 +34,8 @@ import { formatSAR, parseSAR, riyadhToday, formatPmTime } from "@/lib/purchase-t
 import { computeVat, type TaxEntry } from "@/lib/purchase-tax/summary";
 import { parsePayment, paymentBreakdown, paymentsForEntry, paymentSummary } from "@/lib/purchase-tax/payments";
 import { AttachmentPicker, SavedAttachments, uploadAttachments, validateImage, type PendingImage } from "@/components/purchase-tax/invoice-attachments";
-import { MemoScanButton, QrCloseupButton, memoSummary, scanWarnings, type MemoScanResult } from "@/components/memo-scan-button";
+import { memoSummary, scanWarnings, type MemoScanResult } from "@/components/memo-scan-button";
+import { AiScanButton } from "@/components/ai-camera-scan";
 import { vatKind } from "@/lib/invoice-checks";
 import { QrReaderButton } from "@/components/qr-live-reader";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
@@ -711,17 +712,16 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     .map((c) => ({ k: c.id, n: [c.code, c.name, c.legal_name].filter(Boolean).join(" / "), a: c.arabic_name || undefined, v: c.vat_number || undefined })), [companies]);
   /**
    * Puts scanned values into the form.
-   * "full" (QR + AI scan) and "reader" (QR Reader) = a new invoice: nothing from an earlier scan stays.
-   * "closeup" = only the QR values change. The QR has no invoice number, so "reader"/"closeup" keep it.
+   * "full" (AI Scan) and "reader" (QR Reader) = a new invoice: nothing from an earlier scan stays.
+   * The QR has no invoice number, so "reader" keeps whatever is typed there.
    */
-  const applyScan = (r: Partial<MemoScanResult>, mode: "full" | "reader" | "closeup") => {
-    const whole = mode !== "closeup";
+  const applyScan = (r: Partial<MemoScanResult>, mode: "full" | "reader") => {
+    const whole = true;
     const co: any = r.company_key ? companies.find((x) => x.id === r.company_key) : null;
-    const qr = new Set(r.from_qr ?? []);
     const filled: string[] = [], warns: string[] = [];
     const n: any = {};
-    const marks = new Map<string, "AI" | "QR">(whole ? [] : aiF);
-    const mark = (k: string, q: string) => marks.set(k, qr.has(q) || mode !== "full" ? "QR" : "AI");
+    const marks = new Map<string, "AI" | "QR">();
+    const mark = (k: string, _q: string) => marks.set(k, mode === "reader" ? "QR" : "AI");
     if (co) { Object.assign(n, { company_id: co.id, supplier_vat_no: co.vat_number || "", save_vat: false }); mark("company_id", "company"); filled.push("Company"); }
     else if (whole) Object.assign(n, { company_id: "", supplier_vat_no: "", save_vat: false }); // never keep the company from an earlier scan
     if (mode === "reader") { if (!f.invoice_no.trim()) warns.push("Type the Invoice No. (it is not in the QR)"); }
@@ -761,12 +761,10 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
   const onScan = (r: MemoScanResult, file: File) => {
     const { co, filled, warns } = applyScan(r, "full");
     if (!validateImage(file) && !atts.some((a) => a.file === file)) setAtts((a) => [...a, { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }]);
-    const qr = (r.from_qr ?? []).length > 0;
-    const src = qr ? (r.invoice_no ? "QR code + AI" : "QR code") : "AI";
-    setScan({ qr, add: co ? null : addFrom(r), ok: filled.length ? `✓ Filled from ${src}: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn: [co ? null : notInList(r), ...warns].filter(Boolean).join("\n") || null });
+    setScan({ qr: false, add: co ? null : addFrom(r), ok: filled.length ? `✓ Filled by AI: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn: [co ? null : notInList(r), ...warns].filter(Boolean).join("\n") || null });
   };
-  // "Scan QR close-up" / QR Reader: exact Company / Date / Amount from the QR; the invoice number stays as it is.
-  const onQr = (r: Partial<MemoScanResult>, mode: "reader" | "closeup" = "closeup") => {
+  // QR Reader: exact Company / Date / Amount from the QR; the invoice number stays as it is.
+  const onQr = (r: Partial<MemoScanResult>, mode: "reader" = "reader") => {
     const { co, filled, warns } = applyScan(r, mode);
     setScan((sc) => ({ qr: true, line: sc?.line ?? memoSummary(r as MemoScanResult), ok: `✓ QR read: ${filled.join(", ") || "—"} — exact`, add: co ? null : addFrom(r), warn: [co ? null : notInList(r), ...warns].filter(Boolean).join("\n") || null }));
   };
@@ -821,15 +819,15 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
       {top}
       {kind === "purchase" && <>
         {!edit && <div className="space-y-1">
-          <QrReaderButton companies={scanCompanies} onFound={(r) => onQr(r, "reader")} />
-          {!scan && <p className="pb-1 text-center text-[11px] text-muted-foreground">Fast: point the camera at the invoice QR · no photo saved</p>}
-          <MemoScanButton companies={scanCompanies} onResult={onScan} label={scan ? "Scan again (QR + AI)" : "Scan Invoice (QR + AI)"} />
-          {!scan && <p className="text-center text-[11px] text-muted-foreground">Fills every field and adds the photo to Attachments</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <QrReaderButton companies={scanCompanies} onFound={(r) => onQr(r, "reader")} />
+            <AiScanButton companies={scanCompanies} onResult={onScan} />
+          </div>
+          {!scan && <p className="text-center text-[11px] text-muted-foreground">QR: fast, no photo · AI: reads all, adds photo</p>}
           {scan && <div className="space-y-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
             <p>{scan.ok}</p>
             {scan.line && <p className="truncate opacity-75">{scan.line}</p>}
             {scan.warn && <p className="whitespace-pre-line font-medium text-amber-700 dark:text-amber-400">⚠ {scan.warn.replace(/\n/g, "\n⚠ ")}</p>}
-            {!scan.qr && <div className="pt-1"><QrCloseupButton companies={scanCompanies} onFound={(r) => onQr(r, "closeup")} /></div>}
             {scan.add && <Button type="button" size="sm" onClick={() => setAddCo(scan.add)} className="mt-1 h-10 w-full gap-1.5 rounded-xl text-sm font-semibold">
               <Plus className="h-4 w-4" />Add this company to the list
             </Button>}
