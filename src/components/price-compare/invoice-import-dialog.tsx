@@ -70,6 +70,10 @@ type ImportRow = {
 const uid = () => Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 /** Latest price this company charged for the matched product (0 = none from this company). */
+/** Product-name key that ignores spaces, dashes, brackets and symbols ("ARIEL 6X(1.5KG) AUTOMATIC" = "ARIEL 6X(1.5KG)AUTOMATIC"). */
+const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+/** Search word for the product lookup: the first real word of the name. */
+const firstWord = (s: string) => (s.match(/[A-Za-z\u0600-\u06ff]{2,}/)?.[0] ?? s.trim()).slice(0, 40);
 let coAlias: (s: string) => string = (s) => norm(s);
 const lastFor = (r: { recs: { s: string | null; p: number }[] }, co: string) =>
   r.recs.find((x) => coAlias(x.s ?? "") === coAlias(co))?.p ?? 0;
@@ -211,17 +215,17 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   /** Same-name products already in the list? Same price from this company → unchecked (skip);
    *  different price or first price from this company → checked as update. */
   async function checkRows(list: ImportRow[], co: string) {
-    const names = [...new Set(list.map((r) => norm(r.name)).filter(Boolean))];
+    const names = [...new Set(list.map((r) => nameKey(r.name)).filter(Boolean))];
     const found = new Map<string, PCProduct | null>();
     await Promise.all(names.map(async (n) => {
-      const src = list.find((r) => norm(r.name) === n)!;
-      const res = await searchProducts({ q: src.name.trim(), limit: 100 }).catch(() => [] as PCProduct[]);
-      found.set(n, res.find((p) => norm(p.name) === n) ?? null);
+      const src = list.find((r) => nameKey(r.name) === n)!;
+      const res = await searchProducts({ q: firstWord(src.name), limit: 200 }).catch(() => [] as PCProduct[]);
+      found.set(n, res.find((p) => nameKey(p.name) === n) ?? null);
     }));
     await Promise.all(list.map(async (r) => {
       const aliasId = aliasesRef.current.get(aliasKey(r.invoiceName)) ?? aliasesRef.current.get(aliasKey(r.name));
       const viaAlias = aliasId ? await getProductById(aliasId).catch(() => null) : null;
-      const m = viaAlias ?? found.get(norm(r.name)) ?? null;
+      const m = viaAlias ?? found.get(nameKey(r.name)) ?? null;
       const recs = m
         ? (await loadRecords(m.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price) }))
         : [];
@@ -308,20 +312,24 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         image_url: r.img ?? r.match.image_url,
       });
       await createRecord({ ...rec, product_id: r.match.id });
-      if (coId && aliasKey(r.invoiceName) !== aliasKey(r.match.name)) await saveNameAlias(coId, r.invoiceName, r.match.id).catch(() => {});
+      if (coId && nameKey(r.invoiceName) !== nameKey(r.match.name)) await saveNameAlias(coId, r.invoiceName, r.match.id).catch(() => {});
     } else {
       const p = await createProduct({
         name: r.name.trim(), barcode: null, category: null, brand: null, unit: null,
         notes: null, image_url: r.img ?? null, sale_price: sale,
       });
       await createRecord({ ...rec, product_id: p.id });
-      if (coId && aliasKey(r.invoiceName) !== aliasKey(p.name)) await saveNameAlias(coId, r.invoiceName, p.id).catch(() => {});
+      if (coId && nameKey(r.invoiceName) !== nameKey(p.name)) await saveNameAlias(coId, r.invoiceName, p.id).catch(() => {});
     }
   }
 
   /** Save every checked row sequentially — an entry-rule approval pause mid-way
    *  retried only for the row it stopped on. */
   async function saveAll() {
+    // Name memory also for linked rows that are skipped (same price).
+    const coIdNow = (companies as any[]).find((c) => norm(c.name) === norm(companyName))?.id ?? null;
+    if (coIdNow) await Promise.all(rows.filter((r) => !r.include && r.linked && r.match && nameKey(r.invoiceName) !== nameKey(r.match.name))
+      .map((r) => saveNameAlias(coIdNow, r.invoiceName, r.match!.id).catch(() => {})));
     const toSave = rows.filter((r) => r.include && r.name.trim());
     if (!toSave.length) { toast.error("Nothing to save — tick the rows you want to import."); return; }
     if (!companyName.trim()) { toast.error("Pick the company first."); return; }
@@ -403,8 +411,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-muted/20">
             {stage === "pick" && (
               <div className="space-y-3">
+                <div className="rounded-2xl border bg-card p-3 space-y-2">
+                  <Label className="text-xs font-semibold">1. Whose invoice is this?</Label>
+                  <CompanyPickList companies={companies as any[]} value={pickedCo} onChange={setPickedCo}
+                    ruled={new Set(rulesMap ? [...rulesMap.keys()] : [])} allowAuto disabled={pickBusy} />
+                </div>
+                <Label className="text-xs font-semibold block px-1">2. Add the invoice photo</Label>
                 <div className={cn(
-                  "rounded-2xl border-2 border-dashed p-6 text-center space-y-3",
+                  "rounded-2xl border-2 border-dashed p-4 text-center space-y-3",
                   pickBusy ? "border-primary/40 bg-primary/5" : "border-border/70 bg-card",
                 )}>
                   {pickBusy ? (
@@ -425,12 +439,6 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     </>
                   )}
                 </div>
-                <div className="rounded-2xl border bg-card p-3 space-y-2">
-                  <Label className="text-xs font-semibold">1. Whose invoice is this?</Label>
-                  <CompanyPickList companies={companies as any[]} value={pickedCo} onChange={setPickedCo}
-                    ruled={new Set(rulesMap ? [...rulesMap.keys()] : [])} allowAuto disabled={pickBusy} />
-                </div>
-                <Label className="text-xs font-semibold block px-1">2. Add the invoice photo</Label>
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => camRef.current?.click()}>
                     <Camera className="h-4 w-4" /> Take photo
