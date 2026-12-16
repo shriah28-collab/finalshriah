@@ -404,6 +404,8 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
   const title = e.entry_type === "cash_in" ? "Cash Received" : e.purchaser_companies?.name ?? "Purchase";
   const { user: ptUser } = useAuth();
   const noVerify = useEntryRules().rules.modules.purchase_tax.needs_verify === false;
+  // "Cash Received entry" OFF = no cash in hand here, so a purchase is not shown as money going out.
+  const cashOn = useEntryRules().rules.modules.purchase_tax.can_cash_in !== false;
   // Users whose entries need no verification stay free to fix their own entries.
   const canChange = !locked && (e.status === "pending" || (e.status === "verified" && noVerify && !access.isAdmin && (e as any).created_by === ptUser?.id));
   const del = (r: string) => sb.from("pt_entries").update({ is_deleted: true, void_reason: r }).eq("id", e.id)
@@ -448,7 +450,7 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
             <span className="mt-0.5 block min-w-0 truncate text-xs font-normal text-muted-foreground">{formatPmTime(e.created_at)}{e.entry_type === "purchase" && <> · {e.payment_type?.toUpperCase()} · {TREAT[e.vat_treatment]}{e.invoice_no ? ` · Inv ${e.invoice_no}` : ""}{!e.recoverable && e.vat_halalas > 0 ? " · Non-recoverable" : ""}</>}</span>
           </span>
           <span className="shrink-0 text-right">
-            <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : "− "}{formatSAR(e.gross_halalas)}</span>
+            <span className={cn("block whitespace-nowrap text-base font-bold leading-tight tabular-nums sm:text-lg", e.entry_type === "cash_in" ? "text-success" : "text-foreground", e.status === "rejected" && "line-through opacity-60")}>{e.entry_type === "cash_in" ? "+ " : cashOn ? "− " : ""}{formatSAR(e.gross_halalas)}</span>
             <span className={cn("mt-0.5 inline-block rounded-full px-1.5 py-px text-[9px] font-bold uppercase", M.tone)}>{e.entry_type === "cash_in" ? "Received" : "Purchase"}</span>
           </span>
         </Button>
