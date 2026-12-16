@@ -219,6 +219,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
   const defaults: PtFilters = { sub: "all", pay: "", status: "", sort: "new" };
   const [f, setF] = useState<PtFilters>(defaults);
   const share = usePtShare();
+  const cashOn = useEntryRules().rules.modules.purchase_tax.can_cash_in !== false;
 
   const entries = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -239,7 +240,7 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
     const base = `PT_Daily_${safeName(shopName || "Shop")}_${date}`;
     const inp: PdfInput = {
       title: "Purchase Tax Daily Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
-      summary: [["Entries", String(entries.length)], ["Cash Received", formatSAR(inSum)], ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
+      summary: [["Entries", String(entries.length)], ...(cashOn ? [["Cash Received", formatSAR(inSum)] as [string, string]] : []), ["Cash Purchase", formatSAR(paySum("cash"))], ["Bank Purchase", formatSAR(paySum("bank"))], ["Due Purchase", formatSAR(paySum("due"))], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due"))]],
       head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
       body: entries.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.entry_type === "purchase" ? paymentSummary(e) : "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
       fileName: `${base}.pdf`,
@@ -297,8 +298,8 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
 
       <DailyClosingCard bal={bal} date={date} shopName={shopName} />
 
-      <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} />
-      <NewEntrySheet open={newOpen} onClose={() => { setNewOpen(false); setEdit(null); }} shopId={shopId} date={date} locked={locked} edit={edit} />
+      <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} value={f} defaults={defaults} onApply={setF} cashOn={cashOn} />
+      <NewEntrySheet open={newOpen} onClose={() => { setNewOpen(false); setEdit(null); }} shopId={shopId} date={date} locked={locked} edit={edit} onSaved={onDate} />
       {share.dialogs}
 
       {access.has("purchase_tax.entry.create") && <Button onClick={() => locked ? toast.message("This day is closed and locked. Reopen it from Daily Closing to add entries.") : setNewOpen(true)} aria-label="New entry" size="icon" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-30 h-12 w-12 rounded-full shadow-lg md:bottom-6 md:right-6"><Plus className="h-6 w-6" /><span className="absolute right-0 top-0"><FeatureHint id="pt.new" /></span></Button>}
@@ -414,6 +415,7 @@ function PtEntryCard({ e, locked, onEdit, onShare, onVerify, onReject, lead, ext
   const dl: [string, ReactNode, string?][] = [
     ["Business date", e.entry_date ?? "—", "pt.date"],
     ["Created at", formatPmTime(e.created_at)],
+    ...((e as any).created_by ? [["Created by", displayProfile(profMap[(e as any).created_by])] as [string, ReactNode]] : []),
     ["Status", <span className="capitalize">{e.status}</span>, "pt.entry.status"],
     ...(e.entry_type === "purchase" ? ([
       ["Company", e.purchaser_companies?.name ?? "—"],
@@ -528,7 +530,7 @@ function L({ label, hint, children }: { label: string; hint: string; children: R
   return <label className="block space-y-1"><span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{label}<FeatureHint id={hint} /></span>{children}</label>;
 }
 
-function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolean; onClose: () => void; value: PtFilters; defaults: PtFilters; onApply: (f: PtFilters) => void }) {
+function FilterSheet({ open, onClose, value, defaults, onApply, cashOn = true }: { open: boolean; onClose: () => void; value: PtFilters; defaults: PtFilters; onApply: (f: PtFilters) => void; cashOn?: boolean }) {
   const [d, setD] = useState(value);
   useEffect(() => { if (open) setD(value); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm";
@@ -537,7 +539,7 @@ function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolea
       <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <L label="Transaction type" hint="pt.f.type"><div className="grid grid-cols-3 gap-1.5">{([["all", "All"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
+          {cashOn && <L label="Transaction type" hint="pt.f.type"><div className="grid grid-cols-3 gap-1.5">{([["all", "All"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sub: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sub === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>}
           <L label="Payment type (purchases)" hint="pt.f.pay"><div className="grid grid-cols-4 gap-1.5">{([["", "All"], ["cash", "Cash"], ["bank", "Bank"], ["due", "Due"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, pay: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.pay === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
           <L label="Status" hint="pt.f.status"><PickSelect value={d.status} onChange={(e) => setD({ ...d, status: e.target.value })} className={sel}><option value="">Any status</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></PickSelect></L>
           <L label="Sort" hint="pt.f.sort"><div className="grid grid-cols-2 gap-1.5">{SORTS.map(([k, l]) => <button key={k} type="button" onClick={() => setD({ ...d, sort: k })} className={cn("rounded-xl border px-2 py-2 text-xs font-semibold", d.sort === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{l}</button>)}</div></L>
@@ -553,7 +555,7 @@ function FilterSheet({ open, onClose, value, defaults, onApply }: { open: boolea
 }
 
 /** New Entry — Purchase (default) and Cash Received, same sheet layout as Purchaser Management. Also hosts Edit. */
-function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: boolean; onClose: () => void; shopId: string; date: string; locked?: boolean; edit?: TaxEntry | null }) {
+function NewEntrySheet({ open, onClose, shopId, date, locked, edit, onSaved }: { open: boolean; onClose: () => void; shopId: string; date: string; locked?: boolean; edit?: TaxEntry | null; onSaved?: (day: string) => void }) {
   const [tab, setTab] = useState<"purchase" | "cash_in">("purchase");
   const erRules = useEntryRules().rules;
   const canCashIn = erRules.modules.purchase_tax.can_cash_in !== false;
@@ -565,7 +567,7 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit }: { open: bo
         {locked && !edit ? (
           <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} top={!edit && canCashIn && (
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} onSaved={onSaved} top={!edit && canCashIn && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
               {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
@@ -671,7 +673,7 @@ function VatModePicker({ value, onChange }: { value: string; onChange: (v: strin
 }
 
 type PayMode = "cash" | "bank" | "due" | "split";
-function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode }) {
+function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode; onSaved?: (day: string) => void }) {
   const qc = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const reveal = (id: string) => { const el = scrollRef.current?.querySelector<HTMLElement>(`#${id}`); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.querySelector<HTMLElement>("input,button")?.focus({ preventScroll: true }); };
@@ -686,6 +688,20 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
   const [atts, setAtts] = useState<PendingImage[]>([]);
   const [upProg, setUpProg] = useState<number | null>(null);
   const [invErr, setInvErr] = useState(false);
+  // Same company + same invoice number already saved? Warn while typing (the database also blocks it).
+  const [invQ, setInvQ] = useState("");
+  useEffect(() => { const t = setTimeout(() => setInvQ(f.invoice_no.trim()), 400); return () => clearTimeout(t); }, [f.invoice_no]);
+  const { data: dupInv } = useQuery<{ entry_date: string } | null>({
+    queryKey: ["pt", "dup-invoice", f.company_id, invQ.toLowerCase(), edit?.id ?? ""], staleTime: 30_000,
+    enabled: kind === "purchase" && !!f.company_id && invQ.length >= 2,
+    queryFn: async () => {
+      let q = sb.from("pt_entries").select("entry_date").eq("company_id", f.company_id).eq("entry_type", "purchase").eq("is_deleted", false)
+        .ilike("invoice_no", invQ.replace(/[\\%_]/g, (c) => `\\${c}`));
+      if (edit?.id) q = q.neq("id", edit.id);
+      const { data } = await q.limit(1);
+      return data?.[0] ?? null;
+    },
+  });
   const [payMode, setPayMode] = useState<PayMode>(() => {
     if (!edit) return "cash";
     const p = paymentsForEntry(edit);
@@ -819,8 +835,16 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         catch (e) { qc.invalidateQueries({ queryKey: ["pt"] }); onClose(); throw e; }
         finally { setUpProg(null); }
       }
+      return entryDay;
     },
-    onSuccess: () => { toast.success(edit ? "Entry updated" : "Saved"); qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] }); onClose(); },
+    onSuccess: (day?: string) => {
+      // The entry belongs to its invoice date's day: say which day and show that day, so it never looks lost.
+      const moved = !!day && day !== date;
+      toast.success(`${edit ? "Entry updated" : "Saved"}${moved ? ` to ${fmtShort(day!)}` : ""}`);
+      qc.invalidateQueries({ queryKey: ["pt"] }); qc.invalidateQueries({ queryKey: ["pm", "companies"] });
+      if (moved) onSaved?.(day!);
+      onClose();
+    },
     onError: (e: any) => { if (edit && handleEntryRuleError(e, () => m.mutateAsync())) return; err(e); },
   });
   return (
@@ -849,7 +873,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         <div id="pt-f-company"><Field label="Company" ai={aiF.get("company_id")}><CompanyPicker companies={companies} value={f.company_id} onChange={pickCompany} /></Field></div>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Company VAT Number" hint="pt.f.vatno"><Input readOnly aria-readonly="true" tabIndex={-1} value={f.supplier_vat_no} placeholder={f.company_id ? "VAT Number not available" : "Select a company"} title="Read-only — update the VAT Number from the Company profile" className="min-w-0 cursor-text bg-muted/50 tabular-nums select-all focus-visible:ring-0" /></Field>
-          <div id="pt-f-invoice" className="min-w-0"><Field label="Tax Invoice Number *" hint="pt.f.invoice" ai={aiF.get("invoice_no")}><Input value={f.invoice_no} aria-required="true" aria-invalid={invErr} className={cn(invErr && "border-destructive focus-visible:ring-destructive")} onChange={(e) => { set("invoice_no", e.target.value); if (e.target.value.trim()) setInvErr(false); }} /></Field>{invErr && <p role="alert" className="mt-1 text-[11px] text-destructive">Tax Invoice Number is required.</p>}</div>
+          <div id="pt-f-invoice" className="min-w-0"><Field label="Tax Invoice Number *" hint="pt.f.invoice" ai={aiF.get("invoice_no")}><Input value={f.invoice_no} aria-required="true" aria-invalid={invErr} className={cn(invErr && "border-destructive focus-visible:ring-destructive")} onChange={(e) => { set("invoice_no", e.target.value); if (e.target.value.trim()) setInvErr(false); }} /></Field>{invErr && <p role="alert" className="mt-1 text-[11px] text-destructive">Tax Invoice Number is required.</p>}{!invErr && dupInv && <p role="alert" className="mt-1 text-[11px] font-medium text-destructive">Already entered on {fmtShort(dupInv.entry_date)}</p>}</div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Field label="Tax Invoice Date" hint="pt.f.invdate" ai={aiF.get("invoice_date")}><InvoiceDatePicker value={f.invoice_date} onChange={(v) => set("invoice_date", v)} /></Field>
@@ -993,6 +1017,8 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
   const [reason, setReason] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const share = usePtShare();
+  const cashOn = useEntryRules().rules.modules.purchase_tax.can_cash_in !== false;
+  const profV = useProfileMap();
 
   const call = async (fn: string, args: any) => {
     const { error } = await sb.rpc(fn, args);
@@ -1049,7 +1075,7 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
     const base = `PT_Verification_${safeName(shopName || "Shop")}_${date}`;
     const inp: PdfInput = {
       title: "Purchase Tax Verification Statement", subtitle: `Business date ${date} · Shop: ${shopName}`, filters,
-      summary: [["Entries", String(list.length)], ["Verified", String(list.filter((e) => e.status === "verified").length)], ["Pending", String(list.filter((e) => e.status === "pending").length)], ["Cash Received", formatSAR(inSum)], ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due") + paySum("partial"))]],
+      summary: [["Entries", String(list.length)], ["Verified", String(list.filter((e) => e.status === "verified").length)], ["Pending", String(list.filter((e) => e.status === "pending").length)], ...(cashOn ? [["Cash Received", formatSAR(inSum)] as [string, string]] : []), ["Total Purchase", formatSAR(paySum("cash") + paySum("bank") + paySum("due") + paySum("partial"))]],
       head: ["Time", "Type", "Company / Source", "Payment", "VAT", "Amount", "Status"], rightCols: [4, 5],
       body: list.map((e) => [formatPmTime(e.created_at), KIND_META[e.entry_type].label, e.entry_type === "purchase" ? e.purchaser_companies?.name ?? "—" : "Cash Received", e.entry_type === "purchase" ? paymentSummary(e) : "—", e.entry_type === "purchase" ? formatSAR(e.vat_halalas) : "—", formatSAR(e.gross_halalas), e.status]),
       fileName: `${base}.pdf`,
@@ -1066,6 +1092,7 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
   const entryExtra = (e: TaxEntry) => (
     <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 px-2.5 py-1.5">
       {vBadge(e.status)}
+      {(e as any).created_by && <span className="truncate text-[10px] text-muted-foreground">by {displayProfile(profV[(e as any).created_by])}</span>}
       {locked && <span className={cn("rounded-full px-1.5 py-px text-[9px] font-bold uppercase", VT_TONE.ok)}>Locked</span>}
       <span className="ml-auto flex gap-1">
         {e.status === "pending" && !locked && <>
@@ -1151,8 +1178,8 @@ function VerificationTab({ shopId, shopName, date, onDate }: { shopId: string; s
           <DialogHeader><DialogTitle>Filters</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <label className="block space-y-1"><span className="text-xs font-medium text-muted-foreground">Business date (Asia/Riyadh)<FeatureHint id="pt.date" /></span><Input type="date" value={date} max={riyadhToday()} onChange={(e) => { onDate(e.target.value || riyadhToday()); setPicked(new Set()); }} className="h-11 rounded-xl" /></label>
-            <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Transaction type<FeatureHint id="pt.v.f.type" /></span>
-              <div className="grid grid-cols-3 gap-1.5">{([["all", "All Entries"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFtype(k)} className={pillBtn(ftype === k)}>{l}</button>)}</div></div>
+            {cashOn && <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Transaction type<FeatureHint id="pt.v.f.type" /></span>
+              <div className="grid grid-cols-3 gap-1.5">{([["all", "All Entries"], ["purchase", "Purchases"], ["cash_in", "Cash Received"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFtype(k)} className={pillBtn(ftype === k)}>{l}</button>)}</div></div>}
             <div className="space-y-1"><span className="text-xs font-medium text-muted-foreground">Verification status<FeatureHint id="pt.v.f.status" /></span>
               <div className="grid grid-cols-4 gap-1.5">{([["", "All"], ["pending", "Pending"], ["verified", "Verified"], ["rejected", "Rejected"]] as const).map(([k, l]) => <button key={k || "all"} type="button" onClick={() => { setVs(k); setPicked(new Set()); }} className={pillBtn(vs === k)}>{l}</button>)}</div></div>
             <div className="grid grid-cols-2 gap-2 pt-1">
