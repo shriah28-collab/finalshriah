@@ -22,6 +22,9 @@ import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
+import { DocScanCamera } from "@/components/doc-scan-camera";
+import { setPtHandoff } from "@/lib/pt-handoff";
+import { useNavigate } from "@tanstack/react-router";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
@@ -30,6 +33,7 @@ import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   createProduct, updateProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
+  codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
@@ -67,6 +71,12 @@ type ImportRow = {
   linked: boolean;
   /** Price was corrected from the printed line total. */
   note: string | null;
+  /** What the AI read (to learn from the owner's corrections). */
+  aiName: string;
+  aiPrice: string;
+  /** Supplier item code / barcode printed on the line. */
+  code: string | null;
+  qty: number | null;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -143,6 +153,7 @@ async function stitchPages(pages: HTMLCanvasElement[]): Promise<File> {
 
 export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const scan = useServerFn(aiScanInvoiceItems);
+  const navigate = useNavigate();
   const imgSearch = useServerFn(searchProductImages);
   const imgSave = useServerFn(saveRemoteProductImage);
   const companiesQ = useCompanies(open);
@@ -168,6 +179,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const pagesRef = useRef<HTMLCanvasElement[]>([]);
   const addPageRef = useRef<HTMLInputElement>(null);
   const [blurPending, setBlurPending] = useState<File[] | null>(null);
+  const [scanCam, setScanCam] = useState<null | "new" | "append">(null);
   const [dup, setDup] = useState<PCImport | null>(null);
   const [salePct, setSalePct] = useState("15");
   const [done, setDone] = useState<{ saved: number; up: { name: string; old: number; now: number; sale: number | null }[] } | null>(null);
@@ -213,23 +225,30 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
    *  attachment → AI reads every page → review rows. `append` adds pages to the current review. */
   async function onPick(files: File[], opts: { append?: boolean; force?: boolean } = {}) {
     if (!files.length) return;
-    if (!pickedCo) { toast.error("Pick the company first."); return; }
-    if (companiesQ.isFetching) { toast.error("Company list is still loading — try in a second."); return; }
-    setPickBusy(true);
+    const pages: HTMLCanvasElement[] = [];
     try {
-      const pages: HTMLCanvasElement[] = [];
+      setPickBusy(true);
       for (const f of files) {
         if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) pages.push(...await pdfToCanvases(f));
         else if (!f.type || f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)) pages.push(await fileToCanvas(await toJpegIfHeic(f), 4000));
         else { toast.error(`${f.name}: only photos or PDF work here.`); return; }
       }
-      if (!pages.length) { toast.error("No pages found in that file."); return; }
-      if (pages.length > 6) { toast.error("Max 6 pages per invoice."); return; }
-      if (!opts.force) {
-        const blurry = pages.findIndex((c) => sharpness(c) < BLUR_LIMIT);
-        if (blurry >= 0) { setBlurPending(files); return; }
-      }
-      setBlurPending(null);
+    } catch (e: any) { toast.error(e?.message ?? "Could not open the file"); return; }
+    finally { setPickBusy(false); }
+    if (!pages.length) { toast.error("No pages found in that file."); return; }
+    if (!opts.force && pages.some((c) => sharpness(c) < BLUR_LIMIT)) { setBlurPending(files); return; }
+    setBlurPending(null);
+    await onPages(pages, opts);
+  }
+
+  /** Pages (scanned or opened) → AI reads every page → review rows. */
+  async function onPages(pages: HTMLCanvasElement[], opts: { append?: boolean } = {}) {
+    if (!pages.length) return;
+    if (!pickedCo) { toast.error("Pick the company first."); return; }
+    if (companiesQ.isFetching) { toast.error("Company list is still loading — try in a second."); return; }
+    if ((opts.append ? pagesRef.current.length : 0) + pages.length > 6) { toast.error("Max 6 pages per invoice."); return; }
+    setPickBusy(true);
+    try {
       const allPages = opts.append ? [...pagesRef.current, ...pages] : pages;
       pagesRef.current = allPages;
       // One memo attachment for the whole invoice: all pages stacked.
@@ -238,8 +257,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const rules = rulesQ.data ?? ((await loadInvoiceRules().catch(() => new Map())) as Map<string, InvoiceImportRule>);
       let pc = pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
       let ru = pc ? rules.get(pc.id) ?? null : null;
-      const one = (image: string, c: any, rr: InvoiceImportRule | null) => scan({ data: c
-        ? { image, companies: [], company: { k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined, rule: rr?.instructions || undefined } }
+      const exCache = new Map<string, string[]>();
+      const examples = async (id: string) => exCache.get(id) ?? (exCache.set(id, await correctionExamples(id).catch(() => [])), exCache.get(id)!);
+      const one = async (image: string, c: any, rr: InvoiceImportRule | null) => scan({ data: c
+        ? { image, companies: [], examples: await examples(c.id), company: { k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined, rule: rr?.instructions || undefined } }
         : { image, companies: aiCompanies, rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })) } });
 
       const results: InvoiceItemsResult[] = [];
@@ -294,6 +315,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           key: uid(), invoiceName: it.name, name: it.name,
           price: price != null ? String(price) : "", sale: "", date,
           include: true, img: null, imgState: "idle", match: null, recs: [], linked: false, note,
+          aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null,
         };
       });
       genRef.current++;
@@ -321,7 +343,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       found.set(n, res.find((p) => nameKey(p.name) === n) ?? null);
     }));
     await Promise.all(list.map(async (r) => {
-      const aliasId = aliasesRef.current.get(aliasKey(r.invoiceName)) ?? aliasesRef.current.get(aliasKey(r.name));
+      const aliasId = (r.code ? aliasesRef.current.get(codeKey(r.code)) : undefined)
+        ?? aliasesRef.current.get(aliasKey(r.invoiceName)) ?? aliasesRef.current.get(aliasKey(r.name));
       const viaAlias = aliasId ? await getProductById(aliasId).catch(() => null) : null;
       const m = viaAlias ?? found.get(nameKey(r.name)) ?? null;
       const recs = m
@@ -415,26 +438,29 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         image_url: r.img ?? r.match.image_url,
       });
       await createRecord({ ...rec, product_id: r.match.id });
-      if (coId && nameKey(r.invoiceName) !== nameKey(r.match.name)) await saveNameAlias(coId, r.invoiceName, r.match.id).catch(() => {});
+      if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(r.match.name))) await saveNameAlias(coId, r.invoiceName, r.match.id, r.code).catch(() => {});
     } else {
       const p = await createProduct({
         name: r.name.trim(), barcode: null, category: null, brand: null, unit: null,
         notes: null, image_url: r.img ?? null, sale_price: sale,
       });
       await createRecord({ ...rec, product_id: p.id });
-      if (coId && nameKey(r.invoiceName) !== nameKey(p.name)) await saveNameAlias(coId, r.invoiceName, p.id).catch(() => {});
+      if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(p.name))) await saveNameAlias(coId, r.invoiceName, p.id, r.code).catch(() => {});
     }
   }
 
   /** Save every checked row sequentially — an entry-rule approval pause mid-way
    *  retried only for the row it stopped on. */
-  async function saveAll() {
+  async function saveAll(toPt = false) {
     // Name memory also for linked rows that are skipped (same price).
     const coIdNow = (companies as any[]).find((c) => norm(c.name) === norm(companyName))?.id ?? null;
-    if (coIdNow) await Promise.all(rows.filter((r) => !r.include && r.linked && r.match && nameKey(r.invoiceName) !== nameKey(r.match.name))
-      .map((r) => saveNameAlias(coIdNow, r.invoiceName, r.match!.id).catch(() => {})));
+    if (coIdNow) await Promise.all(rows.filter((r) => !r.include && r.match && (r.linked || r.code) && (r.code || nameKey(r.invoiceName) !== nameKey(r.match.name)))
+      .map((r) => saveNameAlias(coIdNow, r.invoiceName, r.match!.id, r.code).catch(() => {})));
     const toSave = rows.filter((r) => r.include && r.name.trim());
-    if (!toSave.length) { toast.error("Nothing to save — tick the rows you want to import."); return; }
+    if (!toSave.length) {
+      if (toPt) { await toPurchaseTax(); return; }
+      toast.error("Nothing to save — tick the rows you want to import."); return;
+    }
     if (!companyName.trim()) { toast.error("Pick the company first."); return; }
     const bad = toSave.find((r) => !(Number(r.price) > 0) || !r.date);
     if (bad) { toast.error(`“${bad.name}” still needs a buy price and a memo date.`); return; }
@@ -454,10 +480,23 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     const coLabel = co ? ` from ${co}` : "";
     if (out.ok) {
       onImported?.();
+      // Learn: what the owner changed before saving (read errors, not product links).
+      const corr: PCCorrection[] = [];
+      let fixedLines = 0;
+      for (const r of rows) {
+        let fixed = false;
+        if (r.aiPrice && r.price.trim() && Math.abs(Number(r.price) - Number(r.aiPrice)) > 0.004) {
+          corr.push({ field: "price", ai_value: r.aiPrice, final_value: r.price, line_text: r.invoiceName }); fixed = true;
+        }
+        if (!r.linked && nameKey(r.name) !== nameKey(r.aiName)) { corr.push({ field: "name", ai_value: r.aiName, final_value: r.name, line_text: r.invoiceName }); fixed = true; }
+        if (fixed) fixedLines++;
+      }
+      if (coIdNow && corr.length) void saveCorrections(coIdNow, corr).catch(() => {});
       void logImport({
         company_id: coIdNow, company_name: co, invoice_no: result?.invoice_no ?? null, invoice_date: masterDate || null,
         total: result?.total_after_tax ?? null, lines_saved: out.ok, lines_skipped: rows.length - toSave.length, attachment_url: attachment,
-      }).then(() => historyQ.refetch()).catch(() => {});
+        lines_total: rows.length, lines_corrected: fixedLines,
+      } as any).then(() => historyQ.refetch()).catch(() => {});
     }
     if (out.failed.length) {
       // Keep only the rows that did not save, so they can be fixed and saved again.
@@ -471,6 +510,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const old = lastFor(r, companyName) || r.recs[0]?.p || 0;
       return { name: r.match!.name, old, now: Number(r.price), sale: r.sale.trim() ? Number(r.sale) : r.match!.sale_price ?? null };
     }).filter((x) => x.old > 0 && x.now > x.old + 0.004);
+    if (toPt) {
+      if (up.length) toast.warning(`${up.length} product(s) got more expensive — check their sale price later.`);
+      await toPurchaseTax(); return;
+    }
     if (up.length) { setDone({ saved: out.ok, up }); setStage("done" as any); return; }
     onOpenChange(false);
   }
@@ -509,6 +552,39 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     const act = (companies as any[]).filter((c) => c.is_active);
     return [...act].sort((a, b) => Number(!!rulesMap?.has(b.id)) - Number(!!rulesMap?.has(a.id)) || String(a.name).localeCompare(String(b.name)));
   }, [companies, rulesMap]);
+
+  /** Cheapest latest price from ANOTHER company for this row's product. */
+  function cheaper(r: ImportRow): { co: string; p: number } | null {
+    if (!r.match || !(Number(r.price) > 0)) return null;
+    const seen = new Set<string>();
+    let best: { co: string; p: number } | null = null;
+    for (const x of r.recs) { // newest first → first per company = its latest price
+      const k = coAlias(x.s ?? ""); if (!x.s || seen.has(k)) continue; seen.add(k);
+      if (k === coAlias(companyName)) continue;
+      if (x.p < Number(r.price) - 0.004 && (!best || x.p < best.p)) {
+        const c = (companies as any[]).find((c) => [c.code, c.name, c.legal_name, c.arabic_name].some((v) => v && norm(v) === norm(x.s!)));
+        best = { co: companyShort(c) || x.s, p: x.p };
+      }
+    }
+    return best;
+  }
+
+  /** Hand this invoice to Purchase Tax → New Entry (same scan, no second AI call). */
+  async function toPurchaseTax() {
+    if (!result) return;
+    const coId = (companies as any[]).find((c) => norm(c.name) === norm(companyName))?.id ?? result.company_key ?? null;
+    const sum = rows.reduce((t, r) => t + (Number(r.price) || 0) * (r.qty && r.qty > 0 ? r.qty : 1), 0);
+    const file = pagesRef.current.length ? await stitchPages(pagesRef.current) : null;
+    if (!file) { toast.error("Scan the invoice again first."); return; }
+    setPtHandoff({
+      company_text: result.company_text, company_key: coId, vat_number: result.vat_number, invoice_no: result.invoice_no,
+      invoice_date: masterDate || result.invoice_date, total_before_tax: null, vat_amount: null,
+      total_after_tax: result.total_after_tax ?? (sum > 0 ? Math.round(sum * 100) / 100 : null),
+      item: null, seller: result.seller, by: result.by,
+    }, file);
+    onOpenChange(false);
+    void navigate({ to: "/purchase-tax" as any });
+  }
 
   const linkRowObj = rows.find((r) => r.key === linkRow) ?? null;
   const findRow = rows.find((r) => r.key === findImgRow) ?? null;
@@ -563,8 +639,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => camRef.current?.click()}>
-                    <Camera className="h-4 w-4" /> Take photo
+                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => setScanCam("new")}>
+                    <Camera className="h-4 w-4" /> Scan invoice
                   </Button>
                   <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => galRef.current?.click()}>
                     <ImageIcon className="h-4 w-4" /> From gallery
@@ -579,7 +655,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">⚠ Photo looks blurry — AI may misread prices</div>
                     <div className="text-[11px] text-muted-foreground">Retake it straight, in good light, with the whole page inside.</div>
                     <div className="grid grid-cols-2 gap-2">
-                      <Button variant="outline" className="h-10 rounded-xl" onClick={() => { setBlurPending(null); camRef.current?.click(); }}>Retake</Button>
+                      <Button variant="outline" className="h-10 rounded-xl" onClick={() => { setBlurPending(null); setScanCam("new"); }}>Retake</Button>
                       <Button variant="outline" className="h-10 rounded-xl" disabled={pickBusy} onClick={() => void onPick(blurPending, { force: true })}>Use anyway</Button>
                     </div>
                   </div>
@@ -667,11 +743,18 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   </div>
                   <div className="flex flex-wrap items-center gap-2 border-t pt-2">
                     <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg gap-1.5" disabled={pickBusy}
+                      onClick={() => setScanCam("append")}>
+                      {pickBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} Scan page
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" className="h-9 rounded-lg gap-1.5" disabled={pickBusy}
                       onClick={() => addPageRef.current?.click()}>
-                      {pickBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Add page
+                      <Plus className="h-3.5 w-3.5" /> Page from file
                     </Button>
                     <input ref={addPageRef} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
                       onChange={(e) => { void onPick([...(e.target.files ?? [])], { append: true, force: true }); e.target.value = ""; }} />
+                    <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg gap-1.5" disabled={pickBusy} onClick={() => void saveAll(true)}>
+                      <FileText className="h-3.5 w-3.5" /> Save + Purchase Tax
+                    </Button>
                     <div className="ml-auto flex items-center gap-1.5">
                       <Label className="text-[11px] shrink-0">Sale = buy +</Label>
                       <Input type="number" inputMode="decimal" value={salePct} onChange={(e) => setSalePct(e.target.value)} className="h-9 w-16 rounded-lg" />
@@ -769,6 +852,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                               </div>
                             )}
                             {r.note && <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Price {r.note}</div>}
+                            {(() => { const c = cheaper(r); return c ? <div className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">💡 Cheaper at {c.co}: {c.p.toFixed(2)} ({(Number(r.price) - c.p).toFixed(2)} less)</div> : null; })()}
+                            {r.code && <div className="text-[10px] text-muted-foreground">Item code {r.code}</div>}
                           </div>
                         </div>
                       </div>
@@ -808,7 +893,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                 </div>
                 <div className="flex gap-2">
                   <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving} className="rounded-xl">Close</Button>
-                  <Button onClick={saveAll} disabled={saving || dedupBusy} className="rounded-xl min-w-40 gap-2">
+                  <Button onClick={() => void saveAll()} disabled={saving || dedupBusy} className="rounded-xl min-w-40 gap-2">
                     {saving
                       ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
                       : <><Save className="h-4 w-4" /> Save import</>}
@@ -836,6 +921,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           onSaved={(n) => { setCompanyName(n); setAddCo(false); }}
         />
       )}
+
+      {/* Live scanner: page edge found → auto scan (straight + clean) */}
+      <DocScanCamera open={!!scanCam} onClose={() => setScanCam(null)}
+        onDone={(pages) => { const mode = scanCam; setScanCam(null); void onPages(pages, { append: mode === "append" }); }} />
 
       {/* Link an invoice line to an existing product (remembered for this company) */}
       <ProductPickerDialog

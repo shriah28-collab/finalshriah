@@ -211,22 +211,61 @@ export async function deleteInvoiceRule(companyId: string): Promise<void> {
 
 export const aliasKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** invoice_name (normalized) → product_id, for one company. */
+/** invoice_name (normalized) → product_id, and "#code:<item code>" → product_id, for one company. */
 export async function loadNameAliases(companyId: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const { data, error } = await (supabase as any)
-    .from("price_compare_name_aliases").select("invoice_name, product_id").eq("company_id", companyId);
+    .from("price_compare_name_aliases").select("invoice_name, product_id, item_code").eq("company_id", companyId);
   if (error) throw error;
-  for (const r of (data ?? []) as any[]) out.set(r.invoice_name, r.product_id);
+  for (const r of (data ?? []) as any[]) {
+    out.set(r.invoice_name, r.product_id);
+    if (r.item_code) out.set(codeKey(r.item_code), r.product_id);
+  }
   return out;
 }
+export const codeKey = (c: string) => "#code:" + c.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-export async function saveNameAlias(companyId: string, invoiceName: string, productId: string): Promise<void> {
+/** Remember "this invoice line (name and/or item code) = this product" for the company. */
+export async function saveNameAlias(companyId: string, invoiceName: string, productId: string, itemCode?: string | null): Promise<void> {
   const k = aliasKey(invoiceName);
   if (!k) return;
+  const code = itemCode ? itemCode.toLowerCase().replace(/[^a-z0-9]/g, "") || null : null;
+  if (code) await (supabase as any).from("price_compare_name_aliases").delete().eq("company_id", companyId).eq("item_code", code).neq("invoice_name", k);
   const { error } = await (supabase as any).from("price_compare_name_aliases")
-    .upsert({ company_id: companyId, invoice_name: k, product_id: productId }, { onConflict: "company_id,invoice_name" });
+    .upsert({ company_id: companyId, invoice_name: k, product_id: productId, item_code: code }, { onConflict: "company_id,invoice_name" });
   if (error) throw error;
+}
+
+/* ---------- Corrections (learning) ---------- */
+export type PCCorrection = { field: "name" | "price"; ai_value: string | null; final_value: string | null; line_text: string | null };
+export async function saveCorrections(companyId: string, list: PCCorrection[]): Promise<void> {
+  if (!list.length) return;
+  const { error } = await (supabase as any).from("price_compare_import_corrections").insert(list.map((c) => ({ ...c, company_id: companyId })));
+  if (error) throw error;
+}
+/** Latest corrections of one company, as short example lines for the AI. */
+export async function correctionExamples(companyId: string, limit = 12): Promise<string[]> {
+  const { data, error } = await (supabase as any).from("price_compare_import_corrections")
+    .select("field, ai_value, final_value, line_text").eq("company_id", companyId).order("created_at", { ascending: false }).limit(limit);
+  if (error) throw error;
+  return ((data ?? []) as any[]).map((c) => c.field === "price"
+    ? `Line "${c.line_text}": you read unit price ${c.ai_value}, correct was ${c.final_value}.`
+    : `You read name "${c.ai_value}", printed name is "${c.final_value}".`);
+}
+/** Per company: lines imported vs lines the owner had to fix (last N days). */
+export async function importAccuracy(days = 30): Promise<Map<string, { total: number; fixed: number }>> {
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const { data, error } = await (supabase as any).from("price_compare_imports")
+    .select("company_id, lines_total, lines_corrected").gte("created_at", since);
+  if (error) throw error;
+  const out = new Map<string, { total: number; fixed: number }>();
+  for (const r of (data ?? []) as any[]) {
+    if (!r.company_id) continue;
+    const o = out.get(r.company_id) ?? { total: 0, fixed: 0 };
+    o.total += r.lines_total ?? 0; o.fixed += r.lines_corrected ?? 0;
+    out.set(r.company_id, o);
+  }
+  return out;
 }
 
 export type NameAlias = { id: string; invoice_name: string; product_id: string; product_name: string | null };
@@ -245,7 +284,7 @@ export async function deleteNameAlias(id: string): Promise<void> {
 
 export type PCImport = {
   id: string; company_id: string | null; company_name: string | null; invoice_no: string | null; invoice_date: string | null;
-  total: number | null; lines_saved: number; lines_skipped: number; attachment_url: string | null; created_by: string | null; created_at: string;
+  total: number | null; lines_saved: number; lines_skipped: number; lines_total?: number; lines_corrected?: number; attachment_url: string | null; created_by: string | null; created_at: string;
 };
 export async function logImport(row: Omit<PCImport, "id" | "created_by" | "created_at">): Promise<void> {
   const { data: u } = await supabase.auth.getUser();

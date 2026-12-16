@@ -78,6 +78,8 @@ export type InvoiceItemLine = {
   unit_price: number | null;
   /** The line's printed final amount (after discount + VAT) when the invoice shows one. */
   line_total?: number | null;
+  /** Supplier's item code / barcode printed on the line (not the line serial number). */
+  code?: string | null;
 };
 export type InvoiceItemsResult = {
   company_text: string | null;
@@ -109,7 +111,7 @@ function parseItems(t: string): any[] {
     if (!it || typeof it !== "object") continue;
     const name = txt(it.name);
     if (!name || /^(total|sub-?total|vat|tax|discount|rounding|delivery|freight|payment|amount|cash|cheque|balance|advance|tender|net|gross)\b/i.test(name)) continue;
-    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat), line_total: num(it.line_total) });
+    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat), line_total: num(it.line_total), code: (() => { const c = txt(it.code); return c && c.replace(/\W/g, "").length >= 3 ? c.slice(0, 40) : null; })() });
   }
   return out;
 }
@@ -123,6 +125,8 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
     rules: z.array(z.object({ k: z.string().max(200), text: z.string().max(8000) })).max(200).optional(),
     /** Company picked by the user before the scan: only this company + its rule are used. */
     company: z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional(), rule: z.string().max(8000).optional() }).optional(),
+    /** Owner's past corrections for this company (AI read → right value), learnt as examples. */
+    examples: z.array(z.string().max(300)).max(15).optional(),
   }).parse(i))
   .handler(({ data: input, context }) => wrap(async () => {
     const picked = input.company;
@@ -141,7 +145,7 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
       '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial) or null","invoice_date":"YYYY-MM-DD or null","total_after_tax":<number or null>,' +
       '"columns":["item-table column headers exactly as printed, left to right, English if both languages"],' +
-      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>,"line_total":<the line\'s final printed amount after discount and VAT (e.g. Total Amount / Net / الإجمالي column) or null if the invoice has no such column>}>],' +
+      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>,"code":"the supplier item code or barcode printed on this line (Item Code / Barcode / رقم الصنف) — NOT the line serial number 1,2,3… — or null","line_total":<the line\'s final printed amount after discount and VAT (e.g. Total Amount / Net / الإجمالي column) or null if the invoice has no such column>}>],' +
       '"seller":<same seller object as in COMPANIES style, null when company_index is set>}\n' +
       "Rules: the seller is the company that ISSUED the invoice (NOT the buyer, the buyer is ShRiAh / the shop). " +
       "IGNORE HANDWRITING: shop staff write on invoices — tick marks (✓, /, V, U/, 7 before a name), crossed-out lines, circles, handwritten dates or numbers, PAID/مدفوع stamps and signatures are NOT part of the invoice. Never put them in a name, quantity, price or date; read only the printed text (e.g. a line printed 'PEPSI-LIGHT ULBA' with a pen tick before it is 'PEPSI-LIGHT ULBA'). " +
@@ -158,6 +162,7 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none clearly matches. " +
       "Never guess: null for anything you cannot read. Keep it compact — no explanations.\n" +
       (rulesBlock ? "COMPANY RULES (owner-taught; numbers match the COMPANIES list; when the seller is one of these companies its rule takes priority over the generic PRICE RULES):\n" + rulesBlock + "\n" : "") +
+      (input.examples?.length ? "PAST CORRECTIONS by the owner on this company's invoices — avoid repeating these mistakes:\n" + input.examples.join("\n") + "\n" : "") +
       "COMPANIES:\n" + (list || "(none)");
     const req = { system, user: "Read the invoice and list every product line.", imageDataUrl: data.image, maxTokens: 4000, feature: "Invoice bulk scan", userId: (context as any).userId };
     const complete = (t: string): boolean => {

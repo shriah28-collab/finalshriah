@@ -36,6 +36,7 @@ import { parsePayment, paymentBreakdown, paymentsForEntry, paymentSummary } from
 import { AttachmentPicker, SavedAttachments, uploadAttachments, validateImage, type PendingImage } from "@/components/purchase-tax/invoice-attachments";
 import { memoSummary, scanWarnings, type MemoScanResult } from "@/components/memo-scan-button";
 import { AiScanButton } from "@/components/ai-camera-scan";
+import { hasPtHandoff, takePtHandoff } from "@/lib/pt-handoff";
 import { vatKind } from "@/lib/invoice-checks";
 import { QrReaderButton } from "@/components/qr-live-reader";
 import { TaxLedgerTab } from "@/components/purchase-tax/tax-ledger";
@@ -216,6 +217,8 @@ function DailyTab({ shopId, shopName, date, onDate }: { shopId: string; shopName
   const [filterOpen, setFilterOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [edit, setEdit] = useState<TaxEntry | null>(null);
+  // Came from Price Compare → Import from Invoice → "Add to Purchase Tax": open New Entry at once.
+  useEffect(() => { if (hasPtHandoff() && !locked) setNewOpen(true); }, [locked]);
   const defaults: PtFilters = { sub: "all", pay: "", status: "", sort: "new" };
   const [f, setF] = useState<PtFilters>(defaults);
   const share = usePtShare();
@@ -789,6 +792,12 @@ function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved }: { kind: 
     const { co, filled, warns } = applyScan(r, "full");
     setScan({ qr: false, add: co ? null : addFrom(r), ok: filled.length ? `✓ Filled by AI: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn: [co ? null : notInList(r), ...warns].filter(Boolean).join("\n") || null });
   };
+  // Invoice already read in Price Compare import → fill this new purchase from it (no second scan).
+  useEffect(() => {
+    if (edit || kind !== "purchase" || !(companies as any[]).length || !hasPtHandoff()) return;
+    const h = takePtHandoff();
+    if (h) onScan(h.r, h.file);
+  }, [(companies as any[]).length]); // eslint-disable-line react-hooks/exhaustive-deps
   // QR Reader: exact Company / Date / Amount from the QR; the invoice number stays as it is.
   const onQr = (r: Partial<MemoScanResult>, mode: "reader" = "reader") => {
     const { co, filled, warns } = applyScan(r, mode);

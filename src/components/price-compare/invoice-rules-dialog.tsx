@@ -21,7 +21,7 @@ import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   loadInvoiceRules, saveInvoiceRule, deleteInvoiceRule, type InvoiceImportRule, type InvoiceFingerprint,
-  listNameAliases, deleteNameAlias,
+  listNameAliases, deleteNameAlias, importAccuracy,
 } from "@/lib/price-compare/queries";
 
 type Props = {
@@ -53,6 +53,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
     queryFn: () => loadInvoiceRules(),
   });
   const rules = rulesQ.data;
+  const accQ = useQuery({ queryKey: ["pc-import-accuracy"], enabled: open, queryFn: () => importAccuracy(30) });
 
   const [stage, setStage] = useState<Stage>("list");
   const [busy, setBusy] = useState(false);
@@ -229,6 +230,17 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                         </Button>
                       </div>
                       <div className="max-h-24 overflow-y-auto rounded-lg bg-muted/60 p-2 text-[11px] leading-relaxed whitespace-pre-wrap">{r.instructions}</div>
+                      {(() => {
+                        const a = accQ.data?.get(r.company_id);
+                        if (!a || !a.total) return <div className="text-[11px] text-muted-foreground">No imports in the last 30 days</div>;
+                        const pct = Math.round(((a.total - a.fixed) / a.total) * 100);
+                        const weak = a.total >= 10 && pct < 85;
+                        return (
+                          <div className={cn("rounded-lg px-2 py-1 text-[11px] font-semibold", weak ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>
+                            Accuracy {pct}% · {a.fixed} of {a.total} lines fixed by hand (30 days){weak ? " — rule needs fixing" : ""}
+                          </div>
+                        );
+                      })()}
                       <AliasList companyId={r.company_id} />
                     </div>
                   ))}
