@@ -174,12 +174,23 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const pc = pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
       const ru = pc ? rules.get(pc.id) ?? null : null;
       setRule(ru);
-      const r: InvoiceItemsResult = await scan({
+      let r: InvoiceItemsResult = await scan({
         data: pc
           ? { image, companies: [], company: { k: pc.id, n: pc.name, a: pc.arabic_name || undefined, v: pc.vat_number || undefined, rule: ru?.instructions || undefined } }
           : { image, companies: aiCompanies, rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })) },
       });
-      const coId = pc?.id ?? r.company_key ?? null;
+      let coId = pc?.id ?? r.company_key ?? null;
+      if (!pc && r.company_key && rules.get(r.company_key)) {
+        // AI found a taught company → read again focused on that company's rules (much more exact).
+        const c2 = (companies as any[]).find((c) => c.id === r.company_key);
+        const ru2 = rules.get(r.company_key)!;
+        if (c2) {
+          r = await scan({ data: { image, companies: [], company: { k: c2.id, n: c2.name, a: c2.arabic_name || undefined, v: c2.vat_number || undefined, rule: ru2.instructions } } });
+          setRule(ru2);
+          setPickedCo(c2.id);
+          coId = c2.id;
+        }
+      }
       aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
       setResult(r);
       const co = r.company_key
@@ -231,7 +242,9 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         : [];
       const last = m ? lastFor({ recs }, co) : 0;
       const same = !!m && last > 0 && Number(r.price) === last;
-      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same, linked: !!viaAlias } : x));
+      const ref = last || recs[0]?.p || 0;
+      const odd = ref > 0 && Math.abs(Number(r.price) - ref) / ref > 0.3;
+      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same && !odd, linked: !!viaAlias } : x));
     }));
   }
   /** Owner links an invoice line to an existing product by hand (remembered on save). */
@@ -285,10 +298,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     }
   }
 
-  function rowStatus(r: ImportRow): { label: string; tone: "new" | "skip" | "update" } {
+  function rowStatus(r: ImportRow): { label: string; tone: "new" | "skip" | "update" | "odd" } {
     if (!r.match) return { label: "New product", tone: "new" };
     const last = lastFor(r, companyName);
     if (last > 0 && Number(r.price) === last) return { label: "Already added, same price — skip", tone: "skip" };
+    const ref = last || r.recs[0]?.p || 0;
+    if (ref > 0 && Math.abs(Number(r.price) - ref) / ref > 0.3)
+      return { label: `Check price! Was ${ref.toFixed(2)} — tick to save`, tone: "odd" };
     return { label: last > 0 ? `Price changed (last ${last.toFixed(2)}) — update` : "Exists — first price from this company", tone: "update" };
   }
 
@@ -586,6 +602,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                                   st.tone === "new" && "bg-primary/10 text-primary",
                                   st.tone === "update" && "bg-amber-500/10 text-amber-700 dark:text-amber-400",
                                   st.tone === "skip" && "bg-muted text-muted-foreground",
+                                  st.tone === "odd" && "bg-destructive/10 text-destructive",
                                 )}>
                                   {st.tone === "skip" ? <SkipForward className="h-3 w-3" /> : st.tone === "update" ? <RefreshCcw className="h-3 w-3" /> : <Package className="h-3 w-3" />}
                                   {st.label}
