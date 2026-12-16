@@ -119,11 +119,18 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       'Answer ONLY JSON, no text around it:\n' +
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
       '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial) or null","invoice_date":"YYYY-MM-DD or null","total_after_tax":<number or null>,' +
-      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive unit price (the price actually paid per unit), or null>}>],' +
+      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>}>],' +
       '"seller":<same seller object as in COMPANIES style, null when company_index is set>}\n' +
       "Rules: the seller is the company that ISSUED the invoice (NOT the buyer, the buyer is ShRiAh / the shop). " +
       "items: only product/merchandise lines with a name and a price — skip discount, VAT, totals, delivery/fee, payment and blank lines; one object per line, keep duplicates if a line really repeats. " +
-      "unit_price must be VAT-INCLUSIVE (what the buyer actually pays per unit). Prefer the tax-inclusive / after-VAT price when it is printed; if a line shows both pre-VAT and VAT-inclusive, use the VAT-inclusive one. If only the pre-VAT price is printed, compute VAT-inclusive = pre-VAT x 1.15 (KSA VAT 15%), rounded to 2 decimals. " +
+      "PRICE RULES — unit_price must be the VAT-INCLUSIVE price PER UNIT, i.e. what the buyer really pays for one unit after discount and after VAT. Work it out:\n" +
+      "1. PER UNIT: divide by the line quantity (qty). Example: a line \"3 CS\" with a line net amount 82.48 → unit_price = 82.48/3 = 27.49, NOT 82.48.\n" +
+      "2. DISCOUNT: if the invoice has a per-line Discount/Disc column, deduct it from the price first: (unit price − unit discount) × qty = net before VAT.\n" +
+      "3. VAT: if the line shows a per-line VAT column or the invoice says VAT 15% is charged, multiply by 1.15: (price after discount) × 1.15 = VAT-inclusive. Example: price 26.09, discount 6.54 → (26.09−6.54)×1.15 = 22.43.\n" +
+      "4. NET column: when the invoice already prints a per-line NET/tax-inclusive amount, use it directly: unit_price = Net ÷ qty (round to 2 decimals).\n" +
+      "5. If only a single pre-VAT price is printed with no discount and no net column: unit_price = price × 1.15.\n" +
+      "6. If a line prints BOTH pre-VAT and VAT-inclusive values, use the VAT-inclusive one. Never add VAT on top of an amount that is already VAT-inclusive.\n" +
+      "Always round unit_price to 2 decimals. " +
       "Dates: convert Hijri to Gregorian, use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits ٠١٢٣٤٥٦٧٨٩), no commas. " +
       "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none clearly matches. " +
       "Never guess: null for anything you cannot read. Keep it compact — no explanations.\nCOMPANIES:\n" + (list || "(none)");

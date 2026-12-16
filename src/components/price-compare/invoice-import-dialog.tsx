@@ -79,6 +79,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [stage, setStage] = useState<"pick" | "review">("pick");
   const [result, setResult] = useState<InvoiceItemsResult | null>(null);
   const [companyName, setCompanyName] = useState("");
+  /** Master memo date: edited once, applied to every row. */
+  const [masterDate, setMasterDate] = useState("");
   const [attachment, setAttachment] = useState<string | null>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [dedupBusy, setDedupBusy] = useState(false);
@@ -93,7 +95,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
   // Fresh dialog on every open
   useEffect(() => {
-    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); }
+    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); }
   }, [open]);
 
   const aiCompanies = useMemo(() =>
@@ -103,6 +105,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
   function setRow(key: string, patch: Partial<ImportRow>) {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  }
+
+  /** The one shared invoice date: changing it updates every row's memo date. */
+  function applyAllDates(v: string) {
+    setMasterDate(v);
+    if (!v) return;
+    setRows((rs) => rs.map((r) => ({ ...r, date: v })));
   }
 
   /** Photo picked → upload it as the memo attachment + ask the AI for every line. */
@@ -131,6 +140,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         ? ((companies as any[]).find((c) => c.id === r.company_key)?.name ?? r.company_text ?? "")
         : (r.company_text ?? ""));
       const date = r.invoice_date || riyadhToday();
+      setMasterDate(date);
       const fresh = r.items.map((it): ImportRow => ({
         key: uid(),
         name: it.name,
@@ -365,8 +375,20 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                       </Button>
                     )}
                   </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[11px] shrink-0">Memo date (all rows)</Label>
+                    <Input type="date" value={masterDate}
+                      onChange={(e) => applyAllDates(e.target.value)}
+                      className="h-9 rounded-lg" />
+                    {result.invoice_date && masterDate !== result.invoice_date && (
+                      <button type="button"
+                        className="shrink-0 rounded-lg bg-muted px-2 py-1 text-[11px] font-semibold text-foreground"
+                        onClick={() => applyAllDates(result.invoice_date)}>
+                        use invoice date ({result.invoice_date})
+                      </button>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-                    {result.invoice_date && <span>Date <b className="text-foreground">{result.invoice_date}</b></span>}
                     {result.invoice_no && <span>Inv <b className="text-foreground">{result.invoice_no}</b></span>}
                     {result.total_after_tax != null && <span>Total <b className="text-foreground">SAR {result.total_after_tax.toFixed(2)}</b></span>}
                     {attachment
@@ -468,12 +490,6 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   })}
                 </div>
 
-                {rows.length > 1 && result.invoice_date && (
-                  <Button type="button" variant="outline" className="w-full h-10 rounded-xl gap-1.5 text-sm"
-                    onClick={() => setRows((rs) => rs.map((r) => ({ ...r, date: result!.invoice_date! })))}>
-                    <RefreshCcw className="h-3.5 w-3.5" /> Set all dates to the invoice date ({result.invoice_date})
-                  </Button>
-                )}
               </>
             )}
           </div>
