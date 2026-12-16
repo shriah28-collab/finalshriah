@@ -13,7 +13,7 @@ import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
-  SlidersHorizontal, Image as ImageIcon, FileIcon, X, User, Database, Store, ScanBarcode,
+  SlidersHorizontal, Image as ImageIcon, FileIcon, Upload, X, User, Database, Store, ScanBarcode,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ import {
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
 import { RecordFormDialog } from "@/components/price-compare/record-form-dialog";
+import { InvoiceImportDialog } from "@/components/price-compare/invoice-import-dialog";
 import { CompanyCombo, useCompanyLabel } from "@/components/company/company-combo";
 import { companyLines, findCompany, useCompanyDirectory } from "@/lib/company-directory";
 import { useAuth } from "@/hooks/use-auth";
@@ -113,6 +114,7 @@ function PriceCompareInner() {
   const myProfiles = useProfileMap();
   const companyDir = useCompanyDirectory();
   const [addCompanyOpen, setAddCompanyOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   
@@ -258,6 +260,11 @@ function PriceCompareInner() {
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
+              {canCreate && (
+                <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                  <Upload className="h-4 w-4 mr-2" />Import from Invoice
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setAddCompanyOpen(true)}>
                 <Building2 className="h-4 w-4 mr-2" />Add Company
               </DropdownMenuItem>
@@ -483,6 +490,16 @@ function PriceCompareInner() {
         onOpenChange={setPickerOpen}
         onSelect={handleSelect}
         recent={[]}
+      />
+      <InvoiceImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={() => {
+          qc.invalidateQueries({ queryKey: ["price-compare"] });
+          qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
+          qc.invalidateQueries({ queryKey: ["pc-landing-categories"] });
+          qc.invalidateQueries({ queryKey: ["price-compare-suppliers"] });
+        }}
       />
       <ProductFormDialog
         open={productFormOpen}

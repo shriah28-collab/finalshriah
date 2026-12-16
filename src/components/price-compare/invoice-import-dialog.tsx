@@ -1,0 +1,482 @@
+// Price Compare → "Import from Invoice": photo of a supplier invoice, AI lists every
+// product line (name, qty, unit price) + company + invoice date. The review table lets
+// you edit everything, attach the invoice photo as the memo and find product pictures.
+// Same-name products are detected: no price change → unchecked by default (skip),
+// different price → flagged as update. Nothing is saved until "Save import".
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  Camera, Image as ImageIcon, Loader2, Sparkles, Plus, Save, FileText,
+  RefreshCcw, Check, SkipForward, Building2, Package,
+} from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { useCompanies } from "@/lib/purchase-tax/suppliers";
+import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
+import { FindProductImageDialog } from "@/components/find-product-image-dialog";
+import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
+import { handleEntryRuleError } from "@/lib/entry-rules";
+import { uploadAttachmentFile } from "@/lib/image-upload";
+import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
+import {
+  createProduct, updateProduct, createRecord, loadRecords, searchProducts,
+  type PCProduct,
+} from "@/lib/price-compare/queries";
+import { riyadhToday } from "@/lib/riyadh-time";
+
+type Props = {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  /** Called after a successful save so the caller can refresh its lists. */
+  onImported?: () => void;
+};
+
+type ImportRow = {
+  key: string;
+  /** AI-read product name — fully editable. */
+  name: string;
+  /** AI-read unit price — fully editable. */
+  price: string;
+  /** Manual sale price (optional, stored on the product). */
+  sale: string;
+  /** Memo date, default = invoice date — editable. */
+  date: string;
+  /** Include this row in the save. */
+  include: boolean;
+  /** Product picture found via Find product image. */
+  img: string | null;
+  /** Existing product with the same (normalized) name, if any. */
+  match: PCProduct | null;
+  /** Latest purchase price of the matched product (0 = none yet). */
+  lastPrice: number;
+};
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** Canvas → JPEG data URL, longest side ≤ max (same limits as the memo scanner). */
+function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
+  const s = Math.min(1, max / Math.max(c.width, c.height));
+  if (s === 1) return c.toDataURL("image/jpeg", q);
+  const o = document.createElement("canvas"); o.width = Math.round(c.width * s); o.height = Math.round(c.height * s);
+  o.getContext("2d")!.drawImage(c, 0, 0, o.width, o.height);
+  return o.toDataURL("image/jpeg", q);
+}
+
+export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
+  const scan = useServerFn(aiScanInvoiceItems);
+  const companiesQ = useCompanies(open);
+  const companies = (companiesQ.data as any[]) ?? [];
+  const [stage, setStage] = useState<"pick" | "review">("pick");
+  const [result, setResult] = useState<InvoiceItemsResult | null>(null);
+  const [companyName, setCompanyName] = useState("");
+  const [attachment, setAttachment] = useState<string | null>(null);
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [dedupBusy, setDedupBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [pickBusy, setPickBusy] = useState(false);
+  const [addCo, setAddCo] = useState(false);
+  const [findImgRow, setFindImgRow] = useState<string | null>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
+
+  // Fresh dialog on every open
+  useEffect(() => {
+    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); }
+  }, [open]);
+
+  const aiCompanies = useMemo(() =>
+    (companies as any[]).filter((c) => c.is_active && (!c.review_status || c.review_status === "approved"))
+      .map((c) => ({ k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined })),
+    [companies]);
+
+  function setRow(key: string, patch: Partial<ImportRow>) {
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  }
+
+  /** Photo picked → upload it as the memo attachment + ask the AI for every line. */
+  async function onPick(file: File | undefined) {
+    if (!file) return;
+    if (file.type && !file.type.startsWith("image/")) {
+      toast.error("Only a photo of the invoice works here. For a PDF, take a photo of the first page.");
+      return;
+    }
+    if (companiesQ.isFetching) {
+      toast.error("Company list is still loading — try in a second.");
+      return;
+    }
+    setPickBusy(true);
+    try {
+      const jpeg = await toJpegIfHeic(file);
+      const [photo, uploaded] = await Promise.all([
+        fileToCanvas(jpeg, 4000),
+        uploadAttachmentFile(jpeg).catch(() => null), // optional — AI still runs if this fails
+      ]);
+      setAttachment(uploaded);
+      const image = canvasToDataUrl(photo);
+      const r: InvoiceItemsResult = await scan({ data: { image, companies: aiCompanies } });
+      setResult(r);
+      setCompanyName(r.company_key
+        ? ((companies as any[]).find((c) => c.id === r.company_key)?.name ?? r.company_text ?? "")
+        : (r.company_text ?? ""));
+      const date = r.invoice_date || riyadhToday();
+      const fresh = r.items.map((it): ImportRow => ({
+        key: uid(),
+        name: it.name,
+        price: it.unit_price != null ? String(it.unit_price) : "",
+        sale: "",
+        date,
+        include: true,
+        img: null,
+        match: null,
+        lastPrice: 0,
+      }));
+      setRows(fresh);
+      void dedup(fresh);
+      setStage("review");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not read this invoice");
+    } finally { setPickBusy(false); }
+  }
+
+  /** Same-name products already in the list? No price change → unchecked (skip);
+   *  different price → keep checked and flag as update. */
+  async function dedup(list: ImportRow[]) {
+    setDedupBusy(true);
+    try {
+      const names = [...new Set(list.map((r) => norm(r.name)).filter(Boolean))];
+      const found = new Map<string, PCProduct[]>();
+      await Promise.all(names.map(async (n) => {
+        const src = list.find((r) => norm(r.name) === n)!;
+        const res = await searchProducts({ q: src.name, limit: 100 });
+        found.set(n, res.filter((p) => norm(p.name) === n));
+      }));
+      for (const r of list) {
+        const m = (found.get(norm(r.name)) ?? [])[0] ?? null;
+        let last = 0;
+        if (m) {
+          const recs = await loadRecords(m.id, { from: null, to: null, supplier: null });
+          last = recs.length ? Math.max(...recs.map((x) => x.purchase_price)) : 0;
+        }
+        const changed = !m || last === 0 || Number(r.price) !== last;
+        setRows((rs) => rs.map((x) => x.key === r.key
+          ? { ...x, match: m, lastPrice: last, include: m ? changed : x.include }
+          : x));
+      }
+    } finally { setDedupBusy(false); }
+  }
+
+  function rowStatus(r: ImportRow): { label: string; tone: "new" | "skip" | "update" } {
+    if (!r.match) return { label: "New product", tone: "new" };
+    const noChange = r.lastPrice > 0 && Number(r.price) === r.lastPrice;
+    return noChange
+      ? { label: "Same price — unchecked", tone: "skip" }
+      : { label: r.lastPrice > 0 ? `Price changed (last ${r.lastPrice.toFixed(2)})` : "No prices yet — add", tone: "update" };
+  }
+
+  /** One row: existing product → add its price record + merge sale/image; new → create both. */
+  async function saveOne(r: ImportRow, co: string | null): Promise<void> {
+    const sale = r.sale.trim() !== "" ? Number(r.sale) : null;
+    const rec = {
+      record_date: r.date,
+      market_name: null,
+      supplier_name: co,
+      purchase_price: Number(r.price),
+      selling_price: null,
+      offer_price: null,
+      notes: null,
+      image_url: attachment,
+    };
+    if (r.match) {
+      await updateProduct(r.match.id, {
+        sale_price: sale ?? r.match.sale_price,
+        image_url: r.img ?? r.match.image_url,
+      });
+      await createRecord({ ...rec, product_id: r.match.id });
+    } else {
+      const p = await createProduct({
+        name: r.name.trim(), barcode: null, category: null, brand: null, unit: null,
+        notes: null, image_url: r.img ?? null, sale_price: sale,
+      });
+      await createRecord({ ...rec, product_id: p.id });
+    }
+  }
+
+  /** Save every checked row sequentially — an entry-rule approval pause mid-way
+   *  retried only for the row it stopped on. */
+  async function saveAll() {
+    const toSave = rows.filter((r) => r.include && r.name.trim());
+    if (!toSave.length) { toast.error("Nothing to save — tick the rows you want to import."); return; }
+    const bad = toSave.find((r) => !(Number(r.price) > 0) || !r.date);
+    if (bad) { toast.error(`“${bad.name}” still needs a buy price and a memo date.`); return; }
+    setSaving(true);
+    const co = companyName.trim() || null;
+    const out = { ok: 0, failed: 0 };
+    for (const r of toSave) {
+      try {
+        await saveOne(r, co);
+        out.ok++;
+      } catch (e: any) {
+        if (!handleEntryRuleError(e, () => saveOne(r, co))) out.failed++;
+      }
+    }
+    setSaving(false);
+    const coLabel = co ? ` from ${co}` : "";
+    if (!out.ok && out.failed) { toast.error(`Import failed${coLabel} — check your permissions and try again.`); return; }
+    if (out.failed) toast.warning(`Imported ${out.ok} row(s)${coLabel}, but ${out.failed} failed.`);
+    else toast.success(`Imported ${out.ok} product price(s)${coLabel}.`);
+    onImported?.();
+    onOpenChange(false);
+  }
+
+  const findRow = rows.find((r) => r.key === findImgRow) ?? null;
+  const included = rows.filter((r) => r.include).length;
+  const existing = rows.filter((r) => r.match).length;
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogHeader className="px-5 py-4 border-b bg-gradient-to-b from-muted/40 to-transparent">
+            <DialogTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+              <Sparkles className="h-5 w-5 text-primary" /> Import from Invoice
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Photo of a supplier invoice → AI lists every product. Review, edit, then save.
+            </p>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-muted/20">
+            {stage === "pick" && (
+              <div className="space-y-3">
+                <div className={cn(
+                  "rounded-2xl border-2 border-dashed p-6 text-center space-y-3",
+                  pickBusy ? "border-primary/40 bg-primary/5" : "border-border/70 bg-card",
+                )}>
+                  {pickBusy ? (
+                    <>
+                      <Loader2 className="h-6 w-6 mx-auto animate-spin text-primary" />
+                      <div className="text-sm font-semibold">Reading invoice…</div>
+                      <div className="text-[11px] text-muted-foreground">Works with any company&apos;s layout. Takes a few seconds.</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="h-10 w-10 mx-auto rounded-full bg-primary/10 text-primary grid place-items-center">
+                        <FileText className="h-5 w-5" />
+                      </div>
+                      <div className="text-sm font-semibold">Add a photo of the supplier invoice</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        The photo is attached to the saved prices as the memo. For a PDF, photograph page 1 instead.
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy} onClick={() => camRef.current?.click()}>
+                    <Camera className="h-4 w-4" /> Take photo
+                  </Button>
+                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy} onClick={() => galRef.current?.click()}>
+                    <ImageIcon className="h-4 w-4" /> From gallery
+                  </Button>
+                </div>
+                <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden"
+                  onChange={(e) => { void onPick(e.target.files?.[0]); e.target.value = ""; }} />
+                <input ref={galRef} type="file" accept="image/*" className="hidden"
+                  onChange={(e) => { void onPick(e.target.files?.[0]); e.target.value = ""; }} />
+              </div>
+            )}
+
+            {stage === "review" && result && (
+              <>
+                {/* Invoice summary */}
+                <div className="rounded-2xl border bg-card p-3.5 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 shrink-0 rounded-lg bg-primary/10 text-primary grid place-items-center">
+                      <Building2 className="h-4 w-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <Label className="text-[11px]">Company (on all prices)</Label>
+                      <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)}
+                        placeholder="Company name" className="h-9 rounded-lg" />
+                    </div>
+                    {result.seller && (
+                      <Button type="button" size="sm" variant="outline" className="shrink-0 h-9 rounded-lg gap-1"
+                        onClick={() => setAddCo(true)}>
+                        <Plus className="h-3.5 w-3.5" /> Add company
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                    {result.invoice_date && <span>Date <b className="text-foreground">{result.invoice_date}</b></span>}
+                    {result.invoice_no && <span>Inv <b className="text-foreground">{result.invoice_no}</b></span>}
+                    {result.total_after_tax != null && <span>Total <b className="text-foreground">SAR {result.total_after_tax.toFixed(2)}</b></span>}
+                    {attachment
+                      ? <span className="inline-flex items-center gap-1 text-emerald-600"><Check className="h-3 w-3" /> invoice attached as memo</span>
+                      : <span className="text-amber-600">memo photo not attached — prices still save without it</span>}
+                    <button className="ml-auto inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 font-semibold text-foreground" onClick={() => setStage("pick")}>
+                      <RefreshCcw className="h-3 w-3" /> Rescan
+                    </button>
+                  </div>
+                </div>
+
+                {/* Rows */}
+                <div className="space-y-2.5">
+                  {dedupBusy && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking which products already exist…
+                    </div>
+                  )}
+                  {rows.map((r, i) => {
+                    const st = rowStatus(r);
+                    return (
+                      <div key={r.key} className={cn("rounded-2xl border bg-card p-3 space-y-2", !r.include && "opacity-55")}>
+                        <div className="flex items-start gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setRow(r.key, { include: !r.include })}
+                            aria-label={r.include ? "Uncheck" : "Check"}
+                            className={cn(
+                              "mt-0.5 h-5 w-5 shrink-0 rounded-md border grid place-items-center transition",
+                              r.include ? "bg-primary border-primary text-primary-foreground" : "bg-card",
+                            )}>
+                            {r.include && <Check className="h-3.5 w-3.5" />}
+                          </button>
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-bold text-muted-foreground w-4 shrink-0">{i + 1}</span>
+                              <Input value={r.name}
+                                onChange={(e) => setRow(r.key, { name: e.target.value, match: null, lastPrice: 0 })}
+                                placeholder="Product name" className="h-9 rounded-lg text-sm font-medium" />
+                              <button
+                                type="button"
+                                onClick={() => setFindImgRow(r.key)}
+                                title="Find product image"
+                                aria-label="Find product image"
+                                className={cn(
+                                  "h-9 w-9 shrink-0 rounded-lg border grid place-items-center overflow-hidden",
+                                  r.img ? "border-primary/40" : "bg-muted",
+                                )}>
+                                {r.img ? <img src={r.img} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />}
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              <div>
+                                <Label className="text-[10.5px]">Buy price *</Label>
+                                <Input type="number" inputMode="decimal" step="0.01" value={r.price}
+                                  onChange={(e) => setRow(r.key, { price: e.target.value })}
+                                  placeholder="0.00" className="h-9 rounded-lg" />
+                              </div>
+                              <div>
+                                <Label className="text-[10.5px]">Sale price</Label>
+                                <Input type="number" inputMode="decimal" step="0.01" value={r.sale}
+                                  onChange={(e) => setRow(r.key, { sale: e.target.value })}
+                                  placeholder="optional" className="h-9 rounded-lg" />
+                              </div>
+                              <div>
+                                <Label className="text-[10.5px]">Memo date</Label>
+                                <Input type="date" value={r.date}
+                                  onChange={(e) => setRow(r.key, { date: e.target.value })}
+                                  className="h-9 rounded-lg" />
+                              </div>
+                            </div>
+                            {!dedupBusy && (
+                              <div className="flex items-center gap-2 text-[11px]">
+                                <span className={cn(
+                                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold",
+                                  st.tone === "new" && "bg-primary/10 text-primary",
+                                  st.tone === "update" && "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                                  st.tone === "skip" && "bg-muted text-muted-foreground",
+                                )}>
+                                  {st.tone === "skip" ? <SkipForward className="h-3 w-3" /> : st.tone === "update" ? <RefreshCcw className="h-3 w-3" /> : <Package className="h-3 w-3" />}
+                                  {st.label}
+                                </span>
+                                {st.tone === "update" && r.match && (
+                                  <button className="text-muted-foreground underline underline-offset-2"
+                                    onClick={() => setRow(r.key, { name: r.match!.name })}>
+                                    use “{r.match!.name}”
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {rows.length > 1 && result.invoice_date && (
+                  <Button type="button" variant="outline" className="w-full h-10 rounded-xl gap-1.5 text-sm"
+                    onClick={() => setRows((rs) => rs.map((r) => ({ ...r, date: result!.invoice_date! })))}>
+                    <RefreshCcw className="h-3.5 w-3.5" /> Set all dates to the invoice date ({result.invoice_date})
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+
+          <DialogFooter className="p-3 border-t bg-background sm:justify-between gap-2">
+            {stage === "review" ? (
+              <>
+                <div className="text-[11px] text-muted-foreground sm:pr-2">
+                  {included} to save · {existing} already in your list
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving} className="rounded-xl">Close</Button>
+                  <Button onClick={saveAll} disabled={saving || dedupBusy} className="rounded-xl min-w-40 gap-2">
+                    {saving
+                      ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
+                      : <><Save className="h-4 w-4" /> Save import</>}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-[11px] text-muted-foreground sm:pr-2">Nothing is saved until you press Save import.</div>
+                <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pickBusy} className="rounded-xl">Cancel</Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* "Add company" — pre-filled from what the AI read from the invoice header */}
+      {addCo && result?.seller && (
+        <SupplierFormDialog
+          value="new"
+          onClose={() => setAddCo(false)}
+          prefill={sellerPrefill(result.seller, result)}
+          onSaved={(n) => { setCompanyName(n); setAddCo(false); }}
+        />
+      )}
+
+      {/* Per-row picture finder (same credit-saving search as Find Product Image) */}
+      <FindProductImageDialog
+        open={!!findRow}
+        onOpenChange={(v) => { if (!v) setFindImgRow(null); }}
+        name={findRow?.name}
+        onPicked={(url) => { if (findRow) setRow(findRow.key, { img: url }); }}
+      />
+    </>
+  );
+}
+
+function sellerPrefill(s: NonNullable<InvoiceItemsResult["seller"]>, r: InvoiceItemsResult): SupplierPrefill {
+  return {
+    code: s.short_name ?? "",
+    legal_name: s.name_en ?? (/[a-z]/i.test(r.company_text ?? "") ? r.company_text! : ""),
+    arabic_name: s.name_ar ?? (/[؀-ۿ]/.test(r.company_text ?? "") ? r.company_text! : ""),
+    vat_number: r.vat_number ?? "",
+    cr_number: s.cr_number ? String(s.cr_number) : "",
+    city: s.city ?? "",
+    district: s.district ?? "",
+    street_name: s.street ?? "",
+    building_number: s.building_number ? String(s.building_number) : "",
+    postal_code: s.postal_code ?? "",
+    mobile_number: s.phone ?? "",
+  };
+}

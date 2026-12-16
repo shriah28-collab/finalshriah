@@ -66,6 +66,118 @@ export const aiProductNames = createServerFn({ method: "POST" })
     return parseJsonLoose(out) as { en: string; ar: string; bn: string; category: string };
   }));
 
+/**
+ * Bulk import: reads a supplier invoice photo and returns EVERY product line on it
+ * (name, qty, unit price), plus the seller + invoice date. Used by Price Compare →
+ * "Import from Invoice". Never saves anything — the caller shows a review table.
+ */
+export type InvoiceItemLine = {
+  name: string;
+  qty: number | null;
+  /** Unit price as charged (after VAT) — the price to pay per unit. */
+  unit_price: number | null;
+};
+export type InvoiceItemsResult = {
+  company_text: string | null;
+  company_key: string | null;
+  vat_number: string | null;
+  invoice_no: string | null;
+  invoice_date: string | null;
+  total_after_tax: number | null;
+  items: InvoiceItemLine[];
+  /** Seller details when the seller is not in the given company list. */
+  seller: { short_name: string | null; name_en: string | null; name_ar: string | null; cr_number: string | null; city: string | null; district: string | null; street: string | null; building_number: string | null; postal_code: string | null; phone: string | null } | null;
+  by: "claude" | "free";
+};
+
+/** Items array from a possibly cut-off answer: keep the complete lines only. */
+function parseItems(t: string): any[] {
+  let j: any;
+  try { j = parseJsonLoose(t); } catch { return []; }
+  const arr = Array.isArray(j?.items) ? j.items : null;
+  if (!arr) return [];
+  const out: any[] = [];
+  for (const it of arr) {
+    if (!it || typeof it !== "object") continue;
+    const name = txt(it.name);
+    if (!name || /^(total|sub-?total|vat|tax|discount|rounding|delivery|freight|payment|amount|cash|cheque|balance|advance|tender|net|gross)\b/i.test(name)) continue;
+    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat) });
+  }
+  return out;
+}
+
+export const aiScanInvoiceItems = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    image: z.string().startsWith("data:image/").max(8_000_000),
+    companies: z.array(z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional() })).max(600),
+  }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const list = data.companies.map((c, i) => `${i}|${c.n}${c.a ? ` / ${c.a}` : ""}${c.v ? ` | VAT ${c.v}` : ""}`).join("\n");
+    const system =
+      "You read a photo of a supplier tax invoice / memo from Saudi Arabia (Arabic and/or English, amounts in SAR). The layout varies per company — read what is there, never assume positions. " +
+      'Answer ONLY JSON, no text around it:\n' +
+      '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
+      '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial) or null","invoice_date":"YYYY-MM-DD or null","total_after_tax":<number or null>,' +
+      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<unit price as charged, after VAT, or null>}>],' +
+      '"seller":<same seller object as in COMPANIES style, null when company_index is set>}\n' +
+      "Rules: the seller is the company that ISSUED the invoice (NOT the buyer, the buyer is ShRiAh / the shop). " +
+      "items: only product/merchandise lines with a name and a price — skip discount, VAT, totals, delivery/fee, payment and blank lines; one object per line, keep duplicates if a line really repeats. " +
+      "unit_price is the price per unit AS CHARGED (after VAT); if only the pre-VAT price is printed, use that and it is fine. " +
+      "Dates: convert Hijri to Gregorian, use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits ٠١٢٣٤٥٦٧٨٩), no commas. " +
+      "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none clearly matches. " +
+      "Never guess: null for anything you cannot read. Keep it compact — no explanations.\nCOMPANIES:\n" + (list || "(none)");
+    const req = { system, user: "Read the invoice and list every product line.", imageDataUrl: data.image, maxTokens: 4000, feature: "Invoice bulk scan", userId: (context as any).userId };
+    const complete = (t: string): boolean => {
+      let j: any;
+      try { j = parseJsonLoose(t); } catch { return false; }
+      const items = parseItems(t);
+      const hasSeller = coIndex(j?.company_index, data.companies.length) !== null || digits(j?.vat_number).length === 15 || !!txt(j?.company);
+      return items.length > 0 && (num(j?.total_after_tax) !== null || items.every((it) => it.unit_price !== null)) && hasSeller;
+    };
+    let text: string | null = null;
+    let by: "free" | "claude" = "free";
+    let reason = "";
+    try {
+      const t = await Promise.race([
+        aiComplete({ ...req, provider: "free" }),
+        new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 12s")), 12000)),
+      ]);
+      if (complete(t)) text = t; else reason = "incomplete answer";
+    } catch (e: any) { reason = String(e?.message ?? e).slice(0, 120); }
+    if (text === null) {
+      await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `free not used: ${reason}`);
+      if (!process.env.ANTHROPIC_API_KEY) throw new Error("Could not read this invoice. Take a clearer photo.");
+      text = await aiComplete({ ...req, provider: "claude", tier: "fast" });
+      by = "claude";
+    }
+    let j: any;
+    try { j = parseJsonLoose(text); } catch { j = { items: parseItems(text) }; }  // cut-off answer: keep the readable lines
+    const vat = validVat(j?.vat_number) ?? "";
+    let key: string | null = null;
+    if (vat) key = data.companies.find((c) => digits(c.v) === vat)?.k ?? null;
+    const idx = coIndex(j?.company_index, data.companies.length);
+    if (!key && idx !== null) { const c = data.companies[idx]; if (!(vat.length === 15 && digits(c.v).length === 15 && digits(c.v) !== vat)) key = c.k; }
+    const items = parseItems(text);
+    if (!items.length) throw new Error("No product lines could be read from this invoice. Try a clearer photo, straight and in good light.");
+    const res: InvoiceItemsResult = {
+      company_text: txt(j?.company),
+      company_key: key,
+      vat_number: vat || null,
+      invoice_no: txt(j?.invoice_no),
+      invoice_date: validInvoiceDate(txt(j?.invoice_date)),
+      total_after_tax: num(j?.total_after_tax),
+      items,
+      seller: !key && j?.seller && typeof j.seller === "object" ? (() => {
+        const x = j.seller;
+        const pc = digits(x.postal_code);
+        return { short_name: txt(x.short_name), name_en: txt(x.name_en), name_ar: txt(x.name_ar), cr_number: digits(x.cr_number) || null, city: txt(x.city), district: txt(x.district), street: txt(x.street), building_number: digits(x.building_number) || null, postal_code: pc.length === 5 ? pc : null, phone: txt(x.phone) };
+      })() : null,
+      by,
+    };
+    return res;
+  }));
+
 /** Understands a free-typed command the local rules could not (page to open, or an entry to add). */
 export const aiInterpretCommand = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
