@@ -5,6 +5,7 @@
 // different price → flagged as update. Nothing is saved until "Save import".
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { CompanyCombo } from "@/components/company/company-combo";
 import {
   Camera, Image as ImageIcon, Loader2, Sparkles, Plus, Save, FileText,
   RefreshCcw, Check, SkipForward, Building2, Package,
@@ -54,12 +55,15 @@ type ImportRow = {
   imgState: "idle" | "busy" | "found" | "none";
   /** Existing product with the same (normalized) name, if any. */
   match: PCProduct | null;
-  /** Latest purchase price of the matched product (0 = none yet). */
-  lastPrice: number;
+  /** Matched product's price records, newest first (company + price). */
+  recs: { s: string | null; p: number }[];
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const norm = (s: string) => s.trim().toLowerCase();
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+/** Latest price this company charged for the matched product (0 = none from this company). */
+const lastFor = (r: { recs: { s: string | null; p: number }[] }, co: string) =>
+  r.recs.find((x) => norm(x.s ?? "") === norm(co))?.p ?? 0;
 
 /** Canvas → JPEG data URL, longest side ≤ max (same limits as the memo scanner). */
 function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
@@ -92,9 +96,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const galRef = useRef<HTMLInputElement>(null);
   /** Bumps every time the scan result is replaced — running image searches stop. */
   const genRef = useRef(0);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const rowsRef = useRef<ImportRow[]>([]);
+  rowsRef.current = rows;
 
   // Fresh dialog on every open
   useEffect(() => {
+    if (!open) genRef.current++; // stop background picture searches
     if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); }
   }, [open]);
 
@@ -135,7 +144,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       setAttachment(uploaded);
       const image = canvasToDataUrl(photo);
       // Company-specific layout rules (taught from a sample invoice), if any exist.
-      const rules = (await loadInvoiceRules(aiCompanies.map((c) => c.k)).catch(() => new Map())) as Map<string, any>;
+      const rules = (await loadInvoiceRules().catch(() => new Map())) as Map<string, any>;
       const r: InvoiceItemsResult = await scan({
         data: {
           image,
@@ -144,9 +153,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         },
       });
       setResult(r);
-      setCompanyName(r.company_key
+      const co = r.company_key
         ? ((companies as any[]).find((c) => c.id === r.company_key)?.name ?? r.company_text ?? "")
-        : (r.company_text ?? ""));
+        : (r.company_text ?? "");
+      setCompanyName(co);
       const date = r.invoice_date || riyadhToday();
       setMasterDate(date);
       const fresh = r.items.map((it): ImportRow => ({
@@ -159,43 +169,41 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         img: null,
         imgState: "idle",
         match: null,
-        lastPrice: 0,
+        recs: [],
       }));
       genRef.current++;
       const gen = genRef.current;
       setRows(fresh);
       setStage("review");
-      void dedup(fresh).then(() => autoFindImages(fresh, gen));
+      void dedup(fresh, co).then(() => autoFindImages(gen));
     } catch (e: any) {
       toast.error(e?.message ?? "Could not read this invoice");
     } finally { setPickBusy(false); }
   }
 
-  /** Same-name products already in the list? No price change → unchecked (skip);
-   *  different price → keep checked and flag as update. */
-  async function dedup(list: ImportRow[]) {
+  /** Same-name products already in the list? Same price from this company → unchecked (skip);
+   *  different price or first price from this company → checked as update. */
+  async function checkRows(list: ImportRow[], co: string) {
+    const names = [...new Set(list.map((r) => norm(r.name)).filter(Boolean))];
+    const found = new Map<string, PCProduct | null>();
+    await Promise.all(names.map(async (n) => {
+      const src = list.find((r) => norm(r.name) === n)!;
+      const res = await searchProducts({ q: src.name.trim(), limit: 100 }).catch(() => [] as PCProduct[]);
+      found.set(n, res.find((p) => norm(p.name) === n) ?? null);
+    }));
+    await Promise.all(list.map(async (r) => {
+      const m = found.get(norm(r.name)) ?? null;
+      const recs = m
+        ? (await loadRecords(m.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price) }))
+        : [];
+      const last = m ? lastFor({ recs }, co) : 0;
+      const same = !!m && last > 0 && Number(r.price) === last;
+      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same } : x));
+    }));
+  }
+  async function dedup(list: ImportRow[], co: string) {
     setDedupBusy(true);
-    try {
-      const names = [...new Set(list.map((r) => norm(r.name)).filter(Boolean))];
-      const found = new Map<string, PCProduct[]>();
-      await Promise.all(names.map(async (n) => {
-        const src = list.find((r) => norm(r.name) === n)!;
-        const res = await searchProducts({ q: src.name, limit: 100 });
-        found.set(n, res.filter((p) => norm(p.name) === n));
-      }));
-      for (const r of list) {
-        const m = (found.get(norm(r.name)) ?? [])[0] ?? null;
-        let last = 0;
-        if (m) {
-          const recs = await loadRecords(m.id, { from: null, to: null, supplier: null });
-          last = recs.length ? Math.max(...recs.map((x) => x.purchase_price)) : 0;
-        }
-        const changed = !m || last === 0 || Number(r.price) !== last;
-        setRows((rs) => rs.map((x) => x.key === r.key
-          ? { ...x, match: m, lastPrice: last, include: m ? changed : x.include }
-          : x));
-      }
-    } finally { setDedupBusy(false); }
+    try { await checkRows(list, co); } finally { setDedupBusy(false); }
   }
 
   /**
@@ -205,50 +213,37 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
    * Runs in the background; per-row state shows "finding…" then the result.
    * Stops if the user rescans (gen changes) or closes the dialog.
    */
-  async function autoFindImages(list: ImportRow[], gen: number) {
-    for (const r of list) {
-      if (genRef.current !== gen || !open) continue;
-      if (!r.name.trim()) continue;
-      setRow(r.key, { imgState: "busy", img: null });
+  async function autoFindImages(gen: number) {
+    for (const key of rowsRef.current.map((r) => r.key)) {
+      if (genRef.current !== gen || !openRef.current) return;
+      const r = rowsRef.current.find((x) => x.key === key);
+      if (!r || !r.include || !r.name.trim() || r.img) continue; // unchecked rows cost no image credit
+      setRow(r.key, { imgState: "busy" });
       try {
-        // Matched products: their stored picture is always the best answer.
-        let url = (r.match as PCProduct | null)?.image_url ?? null;
-        let state: ImportRow["imgState"] = url ? "found" : "none";
+        let url = r.match?.image_url ?? null;
         if (!url) {
           const res: any = await imgSearch({ data: { name: r.name.trim(), limit: 4 } });
-          if (genRef.current !== gen || !open) return;
+          if (genRef.current !== gen || !openRef.current) return;
           const sugg = (res?.suggestions as any[])?.[0];
           if (sugg) {
             try {
               const saved: any = await imgSave({ data: { url: sugg.image, fallbackUrl: sugg.thumbnail && sugg.thumbnail !== sugg.image ? sugg.thumbnail : undefined, queryText: r.name.trim(), title: sugg.title || r.name.trim() } });
               url = saved?.url ?? null;
-              state = url ? "found" : "none";
             } catch { /* blocked or no credit — row just has no picture */ }
-          } else {
-            state = "none";
           }
         }
-        if (url) setRow(r.key, { img: url, imgState: state });
-        else setRow(r.key, { imgState: "none" });
+        setRow(r.key, url ? { img: url, imgState: "found" } : { imgState: "none" });
       } catch {
         setRow(r.key, { imgState: "none" });
       }
     }
   }
 
-  /** One more attempt for a row whose picture came up empty. */
-  function retryImage(r: ImportRow) {
-    genRef.current = Math.max(genRef.current, genRef.current); // keep current gen
-    setRow(r.key, { imgState: "busy", img: null });
-    void autoFindImages([{ ...r, img: null, imgState: "busy" }], genRef.current);
-  }
-
   function rowStatus(r: ImportRow): { label: string; tone: "new" | "skip" | "update" } {
     if (!r.match) return { label: "New product", tone: "new" };
-    const noChange = r.lastPrice > 0 && Number(r.price) === r.lastPrice;
-    return noChange
-      ? { label: "Same price — unchecked", tone: "skip" }
-      : { label: r.lastPrice > 0 ? `Price changed (last ${r.lastPrice.toFixed(2)})` : "No prices yet — add", tone: "update" };
+    const last = lastFor(r, companyName);
+    if (last > 0 && Number(r.price) === last) return { label: "Already added, same price — skip", tone: "skip" };
+    return { label: last > 0 ? `Price changed (last ${last.toFixed(2)}) — update` : "Exists — first price from this company", tone: "update" };
   }
 
   /** One row: existing product → add its price record + merge sale/image; new → create both. */
@@ -284,25 +279,31 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   async function saveAll() {
     const toSave = rows.filter((r) => r.include && r.name.trim());
     if (!toSave.length) { toast.error("Nothing to save — tick the rows you want to import."); return; }
+    if (!companyName.trim()) { toast.error("Pick the company first."); return; }
     const bad = toSave.find((r) => !(Number(r.price) > 0) || !r.date);
     if (bad) { toast.error(`“${bad.name}” still needs a buy price and a memo date.`); return; }
     setSaving(true);
     const co = companyName.trim() || null;
-    const out = { ok: 0, failed: 0 };
+    const out = { ok: 0, failed: [] as string[] };
     for (const r of toSave) {
       try {
         await saveOne(r, co);
         out.ok++;
       } catch (e: any) {
-        if (!handleEntryRuleError(e, () => saveOne(r, co))) out.failed++;
+        if (handleEntryRuleError(e, () => saveOne(r, co))) out.ok++;
+        else out.failed.push(r.key);
       }
     }
     setSaving(false);
     const coLabel = co ? ` from ${co}` : "";
-    if (!out.ok && out.failed) { toast.error(`Import failed${coLabel} — check your permissions and try again.`); return; }
-    if (out.failed) toast.warning(`Imported ${out.ok} row(s)${coLabel}, but ${out.failed} failed.`);
-    else toast.success(`Imported ${out.ok} product price(s)${coLabel}.`);
-    onImported?.();
+    if (out.ok) onImported?.();
+    if (out.failed.length) {
+      // Keep only the rows that did not save, so they can be fixed and saved again.
+      setRows((rs) => rs.filter((x) => out.failed.includes(x.key)));
+      toast.error(`${out.ok} saved${coLabel}, ${out.failed.length} failed — they are still here, try again.`);
+      return;
+    }
+    toast.success(`Imported ${out.ok} product price(s)${coLabel}.`);
     onOpenChange(false);
   }
 
@@ -373,8 +374,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <Label className="text-[11px]">Company (on all prices)</Label>
-                      <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)}
-                        placeholder="Company name" className="h-9 rounded-lg" />
+                      <CompanyCombo value={companyName} onChange={setCompanyName} placeholder="Pick the company" />
                     </div>
                     {result.seller && (
                       <Button type="button" size="sm" variant="outline" className="shrink-0 h-9 rounded-lg gap-1"
@@ -391,7 +391,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     {result.invoice_date && masterDate !== result.invoice_date && (
                       <button type="button"
                         className="shrink-0 rounded-lg bg-muted px-2 py-1 text-[11px] font-semibold text-foreground"
-                        onClick={() => applyAllDates(result.invoice_date)}>
+                        onClick={() => applyAllDates(result.invoice_date!)}>
                         use invoice date ({result.invoice_date})
                       </button>
                     )}
@@ -440,7 +440,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                             <div className="flex items-center gap-1.5">
                               <span className="text-[11px] font-bold text-muted-foreground w-4 shrink-0">{i + 1}</span>
                               <Input value={r.name}
-                                onChange={(e) => setRow(r.key, { name: e.target.value, match: null, lastPrice: 0 })}
+                                onChange={(e) => setRow(r.key, { name: e.target.value, match: null, recs: [] })}
+                                onBlur={(e) => { const v = e.target.value; if (v.trim()) void checkRows([{ ...r, name: v }], companyName); }}
                                 placeholder="Product name" className="h-9 rounded-lg text-sm font-medium" />
                               <button
                                 type="button"

@@ -120,7 +120,11 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
     const list = data.companies.map((c, i) => `${i}|${c.n}${c.a ? ` / ${c.a}` : ""}${c.v ? ` | VAT ${c.v}` : ""}`).join("\n");
-    const rulesBlock = (data.rules?.length ? data.rules.map((r) => `${r.k} → ${r.text}`).join("\n") : "").slice(0, 20_000);
+    // Rules are keyed by company id; the AI only sees company index numbers, so label each rule with its index + name.
+    const rulesBlock = (data.rules ?? []).map((r) => {
+      const i = data.companies.findIndex((c) => c.k === r.k);
+      return i < 0 ? "" : `Company ${i} (${data.companies[i].n}${data.companies[i].v ? `, VAT ${data.companies[i].v}` : ""}) → ${r.text}`;
+    }).filter(Boolean).join("\n").slice(0, 20_000);
     const system =
       "You read a photo of a supplier tax invoice / memo from Saudi Arabia (Arabic and/or English, amounts in SAR). The layout varies per company — read what is there, never assume positions. " +
       'Answer ONLY JSON, no text around it:\n' +
@@ -141,7 +145,7 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       "Dates: convert Hijri to Gregorian, use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits ٠١٢٣٤٥٦٧٨٩), no commas. " +
       "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none clearly matches. " +
       "Never guess: null for anything you cannot read. Keep it compact — no explanations.\n" +
-      (rulesBlock ? "COMPANY RULES (owner-taught, take priority over the generic PRICE RULES when the seller matches one of these):\n" + rulesBlock + "\n" : "") +
+      (rulesBlock ? "COMPANY RULES (owner-taught; numbers match the COMPANIES list; when the seller is one of these companies its rule takes priority over the generic PRICE RULES):\n" + rulesBlock + "\n" : "") +
       "COMPANIES:\n" + (list || "(none)");
     const req = { system, user: "Read the invoice and list every product line.", imageDataUrl: data.image, maxTokens: 4000, feature: "Invoice bulk scan", userId: (context as any).userId };
     const complete = (t: string): boolean => {
@@ -185,18 +189,18 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
     const drift = total ? Math.abs(lineSum() - total) / total : 0;
     let totalsOk = total == null ? true : drift <= 0.05;
     if (!totalsOk) {
-      const hint = `Your previous lines summed to ${lineSum().toFixed(2)} but the invoice total is ${total.toFixed(2)} — at most one reading is wrong (a discount, VAT or quantity). Re-read carefully and return the CORRECTED JSON.`;
+      const hint = `Your previous lines summed to ${lineSum().toFixed(2)} but the invoice total is ${total!.toFixed(2)} — at most one reading is wrong (a discount, VAT or quantity). Re-read carefully and return the CORRECTED JSON.`;
       try {
         const t2 = await aiComplete({ ...req, user: `Read the invoice again. ${hint}`, provider: process.env.ANTHROPIC_API_KEY ? "claude" : "free", tier: "fast" });
         const j2: any = (() => { try { return parseJsonLoose(t2); } catch { return {}; } })();
         const items2 = parseItems(t2);
-        if (items2.length && Math.abs(items2.reduce((s, it) => s + (it.unit_price ?? 0) * (it.qty ?? 1), 0) - total) / total <= 0.05) {
+        if (items2.length && Math.abs(items2.reduce((s, it) => s + (it.unit_price ?? 0) * (it.qty ?? 1), 0) - total!) / total! <= 0.05) {
           items = items2;
           totalsOk = true;
           if (j2?.invoice_date) j.invoice_date = j2.invoice_date;
         }
       } catch { /* keep the first reading; the UI shows the mismatch */ }
-      if (!totalsOk) await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `totals mismatch: lines ${lineSum().toFixed(2)} vs total ${total.toFixed(2)} (drift ${(drift * 100).toFixed(0)}%)`);
+      if (!totalsOk) await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `totals mismatch: lines ${lineSum().toFixed(2)} vs total ${total!.toFixed(2)} (drift ${(drift * 100).toFixed(0)}%)`);
     }
     const res: InvoiceItemsResult = {
       company_text: txt(j?.company),

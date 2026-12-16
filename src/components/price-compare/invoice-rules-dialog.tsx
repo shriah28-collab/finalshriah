@@ -2,7 +2,7 @@
 // Flow: pick a company → photo of one of its invoices → AI drafts a plain-English
 // instruction sheet (columns, discount/VAT behaviour, final-price formula) → you
 // review/edit → save. Every later import of that company's invoice applies the rule.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -44,11 +44,10 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   const companiesQ = useCompanies(open);
   const companies = (companiesQ.data as any[]) ?? [];
 
-  const ruleIds = useMemo(() => companies.map((c: any) => c.id), [companies]);
   const rulesQ = useQuery({
-    queryKey: ["pc-invoice-rules", ruleIds],
-    enabled: open && ruleIds.length > 0,
-    queryFn: () => loadInvoiceRules(ruleIds),
+    queryKey: ["pc-invoice-rules"],
+    enabled: open,
+    queryFn: () => loadInvoiceRules(),
   });
   const rules = rulesQ.data;
 
@@ -95,7 +94,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
     setBusy(true);
     try {
       // Keep the sample picture with the rule (attachment bucket, same as import memos).
-      let sampleUrl: string | null = null;
+      let sampleUrl: string | null = rules?.get(teachCompany)?.sample_url ?? null;
       if (teachPhoto) {
         try { sampleUrl = await uploadAttachmentFile(await toJpegIfHeic(teachPhoto)); } catch { /* sample is optional */ }
       }
@@ -142,7 +141,10 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                       <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading rules…
                     </div>
                   )}
-                  {!rulesQ.isLoading && rulesList.length === 0 && (
+                  {rulesQ.isError && (
+                    <div className="rounded-xl bg-destructive/10 p-3 text-xs text-destructive">Could not load rules: {(rulesQ.error as any)?.message}</div>
+                  )}
+                  {!rulesQ.isLoading && !rulesQ.isError && rulesList.length === 0 && (
                     <div className="rounded-2xl border-2 border-dashed p-6 text-center space-y-2">
                       <ScrollText className="h-6 w-6 mx-auto opacity-40" />
                       <div className="text-sm font-semibold">No rules yet</div>

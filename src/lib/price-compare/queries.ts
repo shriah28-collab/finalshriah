@@ -176,14 +176,10 @@ export function mapRule(r: any): InvoiceImportRule {
   };
 }
 
-/** Rules for many companies at once (import dialog preloads the likely sellers). */
-export async function loadInvoiceRules(companyIds: string[]): Promise<Map<string, InvoiceImportRule>> {
+/** All saved invoice rules (one row per company; the table stays small). */
+export async function loadInvoiceRules(): Promise<Map<string, InvoiceImportRule>> {
   const out = new Map<string, InvoiceImportRule>();
-  if (!companyIds.length) return out;
-  const { data, error } = await supabase
-    .from("price_compare_invoice_rules")
-    .select("*")
-    .in("company_id", companyIds);
+  const { data, error } = await (supabase as any).from("price_compare_invoice_rules").select("*");
   if (error) throw error;
   for (const r of (data ?? []) as any[]) out.set(r.company_id, mapRule(r));
   return out;
@@ -192,7 +188,7 @@ export async function loadInvoiceRules(companyIds: string[]): Promise<Map<string
 export async function saveInvoiceRule(companyId: string, input: { instructions: string; sample_url: string | null }): Promise<InvoiceImportRule> {
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error("Not signed in");
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("price_compare_invoice_rules")
     .upsert({ company_id: companyId, instructions: input.instructions, sample_url: input.sample_url, updated_by: userData.user.id }, { onConflict: "company_id" })
     .select("*")
@@ -202,7 +198,7 @@ export async function saveInvoiceRule(companyId: string, input: { instructions: 
 }
 
 export async function deleteInvoiceRule(companyId: string): Promise<void> {
-  const { error } = await supabase.from("price_compare_invoice_rules").delete().eq("company_id", companyId);
+  const { error } = await (supabase as any).from("price_compare_invoice_rules").delete().eq("company_id", companyId);
   if (error) throw error;
 }
 
