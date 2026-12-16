@@ -21,6 +21,7 @@ import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   loadInvoiceRules, saveInvoiceRule, deleteInvoiceRule, type InvoiceImportRule, type InvoiceFingerprint,
+  listNameAliases, deleteNameAlias,
 } from "@/lib/price-compare/queries";
 
 type Props = {
@@ -228,6 +229,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                         </Button>
                       </div>
                       <div className="max-h-24 overflow-y-auto rounded-lg bg-muted/60 p-2 text-[11px] leading-relaxed whitespace-pre-wrap">{r.instructions}</div>
+                      <AliasList companyId={r.company_id} />
                     </div>
                   ))}
                 </div>
@@ -342,5 +344,33 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Remembered "invoice name → product" links of one company; wrong ones can be removed. */
+function AliasList({ companyId }: { companyId: string }) {
+  const [openList, setOpenList] = useState(false);
+  const q = useQuery({ queryKey: ["pc-aliases", companyId], enabled: openList, queryFn: () => listNameAliases(companyId) });
+  return (
+    <div>
+      <button type="button" className="text-[11px] font-semibold text-primary underline underline-offset-2" onClick={() => setOpenList((v) => !v)}>
+        {openList ? "Hide name links" : "Name links (invoice name → product)"}
+      </button>
+      {openList && (
+        <div className="mt-1.5 rounded-lg border divide-y bg-background">
+          {q.isLoading && <div className="p-2 text-[11px] text-muted-foreground">Loading…</div>}
+          {!q.isLoading && !q.data?.length && <div className="p-2 text-[11px] text-muted-foreground">No links yet — they are saved when you use “link to existing” during an import.</div>}
+          {q.data?.map((a) => (
+            <div key={a.id} className="flex items-center gap-2 px-2 py-1.5 text-[11px]">
+              <span className="min-w-0 flex-1 truncate">{a.invoice_name.toUpperCase()} <span className="text-muted-foreground">→</span> <b>{a.product_name ?? "?"}</b></span>
+              <button type="button" aria-label="Remove link" className="shrink-0 text-destructive"
+                onClick={async () => { try { await deleteNameAlias(a.id); q.refetch(); toast.success("Link removed"); } catch (e: any) { toast.error(e?.message ?? "Could not remove"); } }}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

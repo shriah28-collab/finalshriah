@@ -229,6 +229,41 @@ export async function saveNameAlias(companyId: string, invoiceName: string, prod
   if (error) throw error;
 }
 
+export type NameAlias = { id: string; invoice_name: string; product_id: string; product_name: string | null };
+export async function listNameAliases(companyId: string): Promise<NameAlias[]> {
+  const { data, error } = await (supabase as any).from("price_compare_name_aliases")
+    .select("id, invoice_name, product_id, price_compare_products(name)").eq("company_id", companyId).order("invoice_name");
+  if (error) throw error;
+  return ((data ?? []) as any[]).map((r) => ({ id: r.id, invoice_name: r.invoice_name, product_id: r.product_id, product_name: r.price_compare_products?.name ?? null }));
+}
+export async function deleteNameAlias(id: string): Promise<void> {
+  const { error } = await (supabase as any).from("price_compare_name_aliases").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/* ---------- Import history ---------- */
+
+export type PCImport = {
+  id: string; company_id: string | null; company_name: string | null; invoice_no: string | null; invoice_date: string | null;
+  total: number | null; lines_saved: number; lines_skipped: number; attachment_url: string | null; created_by: string | null; created_at: string;
+};
+export async function logImport(row: Omit<PCImport, "id" | "created_by" | "created_at">): Promise<void> {
+  const { data: u } = await supabase.auth.getUser();
+  const { error } = await (supabase as any).from("price_compare_imports").insert({ ...row, created_by: u.user?.id });
+  if (error) throw error;
+}
+export async function findImport(companyId: string, invoiceNo: string): Promise<PCImport | null> {
+  const { data, error } = await (supabase as any).from("price_compare_imports").select("*")
+    .eq("company_id", companyId).eq("invoice_no", invoiceNo.trim()).order("created_at", { ascending: false }).limit(1);
+  if (error) throw error;
+  return ((data ?? [])[0] as PCImport) ?? null;
+}
+export async function listImports(limit = 20): Promise<PCImport[]> {
+  const { data, error } = await (supabase as any).from("price_compare_imports").select("*").order("created_at", { ascending: false }).limit(limit);
+  if (error) throw error;
+  return (data ?? []) as PCImport[];
+}
+
 /* ---------- Records CRUD ---------- */
 
 function mapRecord(r: any): PCRecord {

@@ -76,6 +76,8 @@ export type InvoiceItemLine = {
   qty: number | null;
   /** VAT-inclusive unit price — what the buyer actually pays per unit. */
   unit_price: number | null;
+  /** The line's printed final amount (after discount + VAT) when the invoice shows one. */
+  line_total?: number | null;
 };
 export type InvoiceItemsResult = {
   company_text: string | null;
@@ -107,7 +109,7 @@ function parseItems(t: string): any[] {
     if (!it || typeof it !== "object") continue;
     const name = txt(it.name);
     if (!name || /^(total|sub-?total|vat|tax|discount|rounding|delivery|freight|payment|amount|cash|cheque|balance|advance|tender|net|gross)\b/i.test(name)) continue;
-    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat) });
+    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat), line_total: num(it.line_total) });
   }
   return out;
 }
@@ -139,9 +141,10 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
       '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial) or null","invoice_date":"YYYY-MM-DD or null","total_after_tax":<number or null>,' +
       '"columns":["item-table column headers exactly as printed, left to right, English if both languages"],' +
-      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>}>],' +
+      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>,"line_total":<the line\'s final printed amount after discount and VAT (e.g. Total Amount / Net / الإجمالي column) or null if the invoice has no such column>}>],' +
       '"seller":<same seller object as in COMPANIES style, null when company_index is set>}\n' +
       "Rules: the seller is the company that ISSUED the invoice (NOT the buyer, the buyer is ShRiAh / the shop). " +
+      "IGNORE HANDWRITING: shop staff write on invoices — tick marks (✓, /, V, U/, 7 before a name), crossed-out lines, circles, handwritten dates or numbers, PAID/مدفوع stamps and signatures are NOT part of the invoice. Never put them in a name, quantity, price or date; read only the printed text (e.g. a line printed 'PEPSI-LIGHT ULBA' with a pen tick before it is 'PEPSI-LIGHT ULBA'). " +
       "items: only product/merchandise lines with a name and a price — skip discount, VAT, totals, delivery/fee, payment and blank lines; one object per line, keep duplicates if a line really repeats. " +
       "PRICE RULES — unit_price must be the VAT-INCLUSIVE price PER UNIT, i.e. what the buyer really pays for one unit after discount and after VAT. Work it out:\n" +
       "1. PER UNIT: divide by the line quantity (qty). Example: a line \"3 CS\" with a line net amount 82.48 → unit_price = 82.48/3 = 27.49, NOT 82.48.\n" +
@@ -162,7 +165,10 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       try { j = parseJsonLoose(t); } catch { return false; }
       const items = parseItems(t);
       const hasSeller = coIndex(j?.company_index, data.companies.length) !== null || digits(j?.vat_number).length === 15 || !!txt(j?.company);
-      return items.length > 0 && (num(j?.total_after_tax) !== null || items.every((it) => it.unit_price !== null)) && hasSeller;
+      const withTotal = items.filter((it) => it.line_total != null && it.unit_price != null);
+      const consistent = withTotal.filter((it) => Math.abs((it.unit_price ?? 0) * (it.qty ?? 1) - (it.line_total ?? 0)) <= Math.max(0.05, (it.line_total ?? 0) * 0.02)).length;
+      const linesOk = withTotal.length < 2 || consistent / withTotal.length >= 0.8;
+      return items.length > 0 && linesOk && (num(j?.total_after_tax) !== null || items.every((it) => it.unit_price !== null)) && hasSeller;
     };
     let text: string | null = null;
     let by: "free" | "claude" = "free";

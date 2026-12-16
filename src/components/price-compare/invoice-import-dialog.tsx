@@ -29,7 +29,7 @@ import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   createProduct, updateProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
-  loadNameAliases, saveNameAlias, aliasKey, getProductById,
+  loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   type PCProduct, type InvoiceImportRule,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
@@ -65,6 +65,8 @@ type ImportRow = {
   recs: { s: string | null; p: number }[];
   /** Matched through the name memory or linked by hand (not by same name). */
   linked: boolean;
+  /** Price was corrected from the printed line total. */
+  note: string | null;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -87,13 +89,65 @@ function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
   return o.toDataURL("image/jpeg", q);
 }
 
+/** Variance of a Laplacian on a small grey copy — low = blurry photo. */
+const BLUR_LIMIT = 60;
+function sharpness(c: HTMLCanvasElement): number {
+  const w = 500, h = Math.max(1, Math.round((c.height / c.width) * w));
+  const o = document.createElement("canvas"); o.width = w; o.height = h;
+  const g = o.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(c, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const grey = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) grey[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  let sum = 0, sum2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const l = 4 * grey[i] - grey[i - 1] - grey[i + 1] - grey[i - w] - grey[i + w];
+    sum += l; sum2 += l * l; n++;
+  }
+  const m = sum / n;
+  return sum2 / n - m * m;
+}
+
+/** PDF → one canvas per page (max 6), via the PDF.js the app already uses. */
+async function pdfToCanvases(file: File): Promise<HTMLCanvasElement[]> {
+  const pdfjs: any = await import("pdfjs-dist");
+  const worker: any = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out: HTMLCanvasElement[] = [];
+  for (let i = 1; i <= Math.min(pdf.numPages, 6); i++) {
+    const page = await pdf.getPage(i);
+    const vp0 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: Math.min(3, 1800 / Math.max(vp0.width, vp0.height)) });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    out.push(c);
+  }
+  return out;
+}
+
+/** All pages stacked into one JPEG (the memo attachment). */
+async function stitchPages(pages: HTMLCanvasElement[]): Promise<File> {
+  const W = Math.min(1400, Math.max(...pages.map((p) => p.width)));
+  const hs = pages.map((p) => Math.round(p.height * (W / p.width)));
+  const H = Math.min(14000, hs.reduce((a, b) => a + b, 0));
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  let y = 0;
+  pages.forEach((p, i) => { g.drawImage(p, 0, y, W, hs[i]); y += hs[i]; });
+  const blob: Blob = await new Promise((ok) => c.toBlob((b) => ok(b!), "image/jpeg", 0.82));
+  return new File([blob], `invoice-${Date.now()}.jpg`, { type: "image/jpeg" });
+}
+
 export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const scan = useServerFn(aiScanInvoiceItems);
   const imgSearch = useServerFn(searchProductImages);
   const imgSave = useServerFn(saveRemoteProductImage);
   const companiesQ = useCompanies(open);
   const companies = (companiesQ.data as any[]) ?? [];
-  const [stage, setStage] = useState<"pick" | "review">("pick");
+  const [stage, setStage] = useState<"pick" | "review" | "done">("pick");
   const [result, setResult] = useState<InvoiceItemsResult | null>(null);
   const [companyName, setCompanyName] = useState("");
   /** Master memo date: edited once, applied to every row. */
@@ -111,6 +165,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [rule, setRule] = useState<InvoiceImportRule | null>(null);
   const rulesQ = useQuery({ queryKey: ["pc-invoice-rules"], enabled: open, queryFn: () => loadInvoiceRules() });
   const aliasesRef = useRef<Map<string, string>>(new Map());
+  const pagesRef = useRef<HTMLCanvasElement[]>([]);
+  const addPageRef = useRef<HTMLInputElement>(null);
+  const [blurPending, setBlurPending] = useState<File[] | null>(null);
+  const [dup, setDup] = useState<PCImport | null>(null);
+  const [salePct, setSalePct] = useState("15");
+  const [done, setDone] = useState<{ saved: number; up: { name: string; old: number; now: number; sale: number | null }[] } | null>(null);
+  const historyQ = useQuery({ queryKey: ["pc-imports"], enabled: open, queryFn: () => listImports(15) });
   // Records may hold the short name, the English name or the Arabic name — compare by company.
   coAlias = (x: string) => {
     const n = norm(x);
@@ -129,7 +190,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   // Fresh dialog on every open
   useEffect(() => {
     if (!open) genRef.current++; // stop background picture searches
-    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); setRule(null); }
+    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); setRule(null); setDup(null); setBlurPending(null); setDone(null); pagesRef.current = []; }
   }, [open]);
 
   const aiCompanies = useMemo(() =>
@@ -148,75 +209,101 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     setRows((rs) => rs.map((r) => ({ ...r, date: v })));
   }
 
-  /** Photo picked → upload it as the memo attachment + ask the AI for every line. */
-  async function onPick(file: File | undefined) {
-    if (!file) return;
+  /** Files picked (photos, several pages, or a PDF) → pages → blur check → one stitched memo
+   *  attachment → AI reads every page → review rows. `append` adds pages to the current review. */
+  async function onPick(files: File[], opts: { append?: boolean; force?: boolean } = {}) {
+    if (!files.length) return;
     if (!pickedCo) { toast.error("Pick the company first."); return; }
-    if (file.type && !file.type.startsWith("image/")) {
-      toast.error("Only a photo of the invoice works here. For a PDF, take a photo of the first page.");
-      return;
-    }
-    if (companiesQ.isFetching) {
-      toast.error("Company list is still loading — try in a second.");
-      return;
-    }
+    if (companiesQ.isFetching) { toast.error("Company list is still loading — try in a second."); return; }
     setPickBusy(true);
     try {
-      const jpeg = await toJpegIfHeic(file);
-      const [photo, uploaded] = await Promise.all([
-        fileToCanvas(jpeg, 4000),
-        uploadAttachmentFile(jpeg).catch(() => null), // optional — AI still runs if this fails
-      ]);
-      setAttachment(uploaded);
-      const image = canvasToDataUrl(photo);
-      // Company-specific layout rules (taught from a sample invoice), if any exist.
-      const rules = rulesQ.data ?? ((await loadInvoiceRules().catch(() => new Map())) as Map<string, InvoiceImportRule>);
-      const pc = pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
-      const ru = pc ? rules.get(pc.id) ?? null : null;
-      setRule(ru);
-      let r: InvoiceItemsResult = await scan({
-        data: pc
-          ? { image, companies: [], company: { k: pc.id, n: pc.name, a: pc.arabic_name || undefined, v: pc.vat_number || undefined, rule: ru?.instructions || undefined } }
-          : { image, companies: aiCompanies, rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })) },
-      });
-      let coId = pc?.id ?? r.company_key ?? null;
-      if (!pc && r.company_key && rules.get(r.company_key)) {
-        // AI found a taught company → read again focused on that company's rules (much more exact).
-        const c2 = (companies as any[]).find((c) => c.id === r.company_key);
-        const ru2 = rules.get(r.company_key)!;
-        if (c2) {
-          r = await scan({ data: { image, companies: [], company: { k: c2.id, n: c2.name, a: c2.arabic_name || undefined, v: c2.vat_number || undefined, rule: ru2.instructions } } });
-          setRule(ru2);
-          setPickedCo(c2.id);
-          coId = c2.id;
-        }
+      const pages: HTMLCanvasElement[] = [];
+      for (const f of files) {
+        if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) pages.push(...await pdfToCanvases(f));
+        else if (!f.type || f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)) pages.push(await fileToCanvas(await toJpegIfHeic(f), 4000));
+        else { toast.error(`${f.name}: only photos or PDF work here.`); return; }
       }
-      aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
-      setResult(r);
-      const co = r.company_key
-        ? ((companies as any[]).find((c) => c.id === r.company_key)?.name ?? r.company_text ?? "")
-        : (r.company_text ?? "");
-      setCompanyName(co);
-      const date = r.invoice_date || riyadhToday();
-      setMasterDate(date);
-      const fresh = r.items.map((it): ImportRow => ({
-        key: uid(),
-        invoiceName: it.name,
-        name: it.name,
-        price: it.unit_price != null ? String(it.unit_price) : "",
-        sale: "",
-        date,
-        include: true,
-        img: null,
-        imgState: "idle",
-        match: null,
-        recs: [],
-        linked: false,
-      }));
+      if (!pages.length) { toast.error("No pages found in that file."); return; }
+      if (pages.length > 6) { toast.error("Max 6 pages per invoice."); return; }
+      if (!opts.force) {
+        const blurry = pages.findIndex((c) => sharpness(c) < BLUR_LIMIT);
+        if (blurry >= 0) { setBlurPending(files); return; }
+      }
+      setBlurPending(null);
+      const allPages = opts.append ? [...pagesRef.current, ...pages] : pages;
+      pagesRef.current = allPages;
+      // One memo attachment for the whole invoice: all pages stacked.
+      const memoUpload = uploadAttachmentFile(await stitchPages(allPages)).catch(() => null);
+
+      const rules = rulesQ.data ?? ((await loadInvoiceRules().catch(() => new Map())) as Map<string, InvoiceImportRule>);
+      let pc = pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
+      let ru = pc ? rules.get(pc.id) ?? null : null;
+      const one = (image: string, c: any, rr: InvoiceImportRule | null) => scan({ data: c
+        ? { image, companies: [], company: { k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined, rule: rr?.instructions || undefined } }
+        : { image, companies: aiCompanies, rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })) } });
+
+      const results: InvoiceItemsResult[] = [];
+      for (const pg of pages) {
+        const image = canvasToDataUrl(pg);
+        let r: InvoiceItemsResult = await one(image, pc, ru);
+        if (!pc && r.company_key) {
+          const c2 = (companies as any[]).find((c) => c.id === r.company_key);
+          const ru2 = rules.get(r.company_key) ?? null;
+          if (c2) {
+            pc = c2; ru = ru2; setPickedCo(c2.id);
+            // AI found a taught company → read again focused on that company's rules (much more exact).
+            if (ru2) r = await one(image, c2, ru2);
+          }
+        }
+        results.push(r);
+      }
+      setRule(ru);
+      const coId = pc?.id ?? null;
+      if (!opts.append) aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
+
+      const head = results[0];
+      const merged: InvoiceItemsResult = opts.append && result
+        ? { ...result, items: [...result.items, ...results.flatMap((x) => x.items)], total_after_tax: result.total_after_tax ?? head.total_after_tax }
+        : {
+            ...head,
+            company_key: coId ?? head.company_key,
+            invoice_no: results.map((x) => x.invoice_no).find(Boolean) ?? null,
+            invoice_date: results.map((x) => x.invoice_date).find(Boolean) ?? null,
+            total_after_tax: [...results].reverse().map((x) => x.total_after_tax).find((x) => x != null) ?? null,
+            items: results.flatMap((x) => x.items),
+            totals_match: results.every((x) => x.totals_match !== false),
+          };
+      setResult(merged);
+      const co = opts.append ? companyName : (pc?.name ?? head.company_text ?? "");
+      if (!opts.append) setCompanyName(co);
+      const date = opts.append ? (masterDate || riyadhToday()) : (merged.invoice_date || riyadhToday());
+      if (!opts.append) setMasterDate(date);
+      const fresh = results.flatMap((x) => x.items).map((it): ImportRow => {
+        // Line check: qty × unit price must equal the printed line amount; if not, trust the line amount.
+        let price = it.unit_price;
+        let note: string | null = null;
+        if (it.line_total != null && it.line_total > 0) {
+          const q = it.qty && it.qty > 0 ? it.qty : 1;
+          const want = Math.round((it.line_total / q) * 100) / 100;
+          if (price == null || Math.abs(price * q - it.line_total) > Math.max(0.05, it.line_total * 0.02)) {
+            note = price == null ? `from line total ${it.line_total.toFixed(2)} ÷ ${q}` : `fixed: ${price.toFixed(2)} × ${q} ≠ line total ${it.line_total.toFixed(2)}`;
+            price = want;
+          }
+        }
+        return {
+          key: uid(), invoiceName: it.name, name: it.name,
+          price: price != null ? String(price) : "", sale: "", date,
+          include: true, img: null, imgState: "idle", match: null, recs: [], linked: false, note,
+        };
+      });
       genRef.current++;
       const gen = genRef.current;
-      setRows(fresh);
+      setRows((rs) => (opts.append ? [...rs, ...fresh] : fresh));
       setStage("review");
+      setAttachment(await memoUpload);
+      // Same invoice imported before?
+      setDup(null);
+      if (!opts.append && coId && merged.invoice_no) findImport(coId, merged.invoice_no).then(setDup).catch(() => {});
       void dedup(fresh, co).then(() => autoFindImages(gen));
     } catch (e: any) {
       toast.error(e?.message ?? "Could not read this invoice");
@@ -365,7 +452,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     }
     setSaving(false);
     const coLabel = co ? ` from ${co}` : "";
-    if (out.ok) onImported?.();
+    if (out.ok) {
+      onImported?.();
+      void logImport({
+        company_id: coIdNow, company_name: co, invoice_no: result?.invoice_no ?? null, invoice_date: masterDate || null,
+        total: result?.total_after_tax ?? null, lines_saved: out.ok, lines_skipped: rows.length - toSave.length, attachment_url: attachment,
+      }).then(() => historyQ.refetch()).catch(() => {});
+    }
     if (out.failed.length) {
       // Keep only the rows that did not save, so they can be fixed and saved again.
       setRows((rs) => rs.filter((x) => out.failed.includes(x.key)));
@@ -373,7 +466,21 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       return;
     }
     toast.success(`Imported ${out.ok} product price(s)${coLabel}.`);
+    // Price went up vs the last known price → show a short list so the sale price can be checked.
+    const up = toSave.filter((r) => r.match).map((r) => {
+      const old = lastFor(r, companyName) || r.recs[0]?.p || 0;
+      return { name: r.match!.name, old, now: Number(r.price), sale: r.sale.trim() ? Number(r.sale) : r.match!.sale_price ?? null };
+    }).filter((x) => x.old > 0 && x.now > x.old + 0.004);
+    if (up.length) { setDone({ saved: out.ok, up }); setStage("done" as any); return; }
     onOpenChange(false);
+  }
+
+  /** Fill empty Sale price boxes: buy price + N %. */
+  function applySalePct() {
+    const pct = Number(salePct);
+    if (!(pct >= 0)) { toast.error("Type a percent, e.g. 15"); return; }
+    setRows((rs) => rs.map((r) => (r.sale.trim() || !(Number(r.price) > 0)) ? r
+      : { ...r, sale: (Math.round(Number(r.price) * (1 + pct / 100) * 100) / 100).toFixed(2) }));
   }
 
   /** Does the scanned invoice look like the company's taught sample? */
@@ -464,14 +571,45 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   </Button>
                 </div>
                 <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden"
-                  onChange={(e) => { void onPick(e.target.files?.[0]); e.target.value = ""; }} />
-                <input ref={galRef} type="file" accept="image/*" className="hidden"
-                  onChange={(e) => { void onPick(e.target.files?.[0]); e.target.value = ""; }} />
+                  onChange={(e) => { void onPick([...(e.target.files ?? [])]); e.target.value = ""; }} />
+                <input ref={galRef} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
+                  onChange={(e) => { void onPick([...(e.target.files ?? [])]); e.target.value = ""; }} />
+                {blurPending && (
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
+                    <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">⚠ Photo looks blurry — AI may misread prices</div>
+                    <div className="text-[11px] text-muted-foreground">Retake it straight, in good light, with the whole page inside.</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button variant="outline" className="h-10 rounded-xl" onClick={() => { setBlurPending(null); camRef.current?.click(); }}>Retake</Button>
+                      <Button variant="outline" className="h-10 rounded-xl" disabled={pickBusy} onClick={() => void onPick(blurPending, { force: true })}>Use anyway</Button>
+                    </div>
+                  </div>
+                )}
+                {!!historyQ.data?.length && (
+                  <div className="rounded-2xl border bg-card p-3 space-y-1.5">
+                    <div className="text-xs font-semibold">Recent imports</div>
+                    <div className="divide-y">
+                      {historyQ.data.map((h) => (
+                        <div key={h.id} className="flex items-center gap-2 py-1.5 text-[11px]">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold">{companyShort((companies as any[]).find((c) => c.id === h.company_id)) || h.company_name || "—"}{h.invoice_no ? ` · Inv ${h.invoice_no}` : ""}</div>
+                            <div className="text-muted-foreground">{new Date(h.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.lines_saved} saved{h.lines_skipped ? ` · ${h.lines_skipped} skipped` : ""}</div>
+                          </div>
+                          {h.attachment_url && <a href={h.attachment_url} target="_blank" rel="noreferrer" className="shrink-0 text-primary underline">memo</a>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             {stage === "review" && result && (
               <>
+                {dup && (
+                  <div className="rounded-xl bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+                    ⛔ This invoice{dup.invoice_no ? ` (${dup.invoice_no})` : ""} was already imported on {new Date(dup.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} — {dup.lines_saved} lines saved. Saving again adds the prices twice.
+                  </div>
+                )}
                 {layout && (
                   <div className={cn("rounded-xl px-3 py-2 text-xs font-semibold",
                     layout.tone === "red" && "bg-destructive/10 text-destructive",
@@ -526,6 +664,20 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     <button className="ml-auto inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 font-semibold text-foreground" onClick={() => setStage("pick")}>
                       <RefreshCcw className="h-3 w-3" /> Rescan
                     </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+                    <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg gap-1.5" disabled={pickBusy}
+                      onClick={() => addPageRef.current?.click()}>
+                      {pickBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Add page
+                    </Button>
+                    <input ref={addPageRef} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
+                      onChange={(e) => { void onPick([...(e.target.files ?? [])], { append: true, force: true }); e.target.value = ""; }} />
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <Label className="text-[11px] shrink-0">Sale = buy +</Label>
+                      <Input type="number" inputMode="decimal" value={salePct} onChange={(e) => setSalePct(e.target.value)} className="h-9 w-16 rounded-lg" />
+                      <span className="text-[11px]">%</span>
+                      <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg" onClick={applySalePct}>Fill empty</Button>
+                    </div>
                   </div>
                 </div>
 
@@ -616,6 +768,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                                 </button>
                               </div>
                             )}
+                            {r.note && <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Price {r.note}</div>}
                           </div>
                         </div>
                       </div>
@@ -624,6 +777,26 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                 </div>
 
               </>
+            )}
+
+            {stage === "done" && done && (
+              <div className="space-y-3">
+                <div className="rounded-2xl border bg-card p-4 text-center">
+                  <div className="text-base font-bold text-emerald-600">✓ {done.saved} price(s) saved</div>
+                  <div className="text-xs text-muted-foreground mt-1">These got more expensive — check their sale price:</div>
+                </div>
+                <div className="rounded-2xl border bg-card divide-y">
+                  {done.up.map((u, i) => (
+                    <div key={i} className="flex items-center gap-2 px-3 py-2 text-xs">
+                      <span className="min-w-0 flex-1 truncate font-semibold">{u.name}</span>
+                      <span className="tabular-nums text-muted-foreground">{u.old.toFixed(2)} → <b className="text-destructive">{u.now.toFixed(2)}</b></span>
+                      <span className={cn("tabular-nums rounded-md px-1.5 py-0.5", u.sale != null && u.sale <= u.now ? "bg-destructive/10 text-destructive font-bold" : "bg-muted")}>
+                        Sale {u.sale != null ? u.sale.toFixed(2) : "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
 
@@ -642,6 +815,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   </Button>
                 </div>
               </>
+            ) : stage === "done" ? (
+              <Button onClick={() => onOpenChange(false)} className="rounded-xl w-full sm:w-auto">Done</Button>
             ) : (
               <>
                 <div className="text-[11px] text-muted-foreground sm:pr-2">Nothing is saved until you press Save import.</div>
