@@ -262,7 +262,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       }
       setRow(r.key, { imgState: "busy" });
       try {
-        let url = r.match?.image_url ?? null;
+        let url: string | null = null;
         if (!url) {
           const res: any = await imgSearch({ data: { name: r.name.trim(), limit: 4 } });
           if (genRef.current !== gen || !openRef.current) return;
