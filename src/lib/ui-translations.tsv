@@ -1262,3 +1262,8 @@ New product	منتج جديد	নতুন প্রোডাক্ট
 Pick the company	اختر الشركة	কোম্পানি বাছুন
 Memo date (all rows)	تاريخ المذكرة (كل الصفوف)	মেমো তারিখ (সব লাইন)
 Company (on all prices)	الشركة (لكل الأسعار)	কোম্পানি (সব দামে)
+AI: Invoice No.	AI: رقم الفاتورة	AI: ইনভয়েস নম্বর
+Invoice No. inside the frame — clear and straight	رقم الفاتورة داخل الإطار — واضح ومستقيم	ইনভয়েস নম্বর ফ্রেমের ভেতরে — পরিষ্কার ও সোজা
+AI is reading the Invoice No.…	الذكاء الاصطناعي يقرأ رقم الفاتورة…	AI ইনভয়েস নম্বর পড়ছে…
+QR done · AI now reads only the Invoice No.	تمت قراءة QR · الذكاء الاصطناعي يقرأ رقم الفاتورة فقط	QR হয়ে গেছে · AI এখন শুধু ইনভয়েস নম্বর পড়বে
+Invoice No. not read — type it	لم تتم قراءة رقم الفاتورة — اكتبه	ইনভয়েস নম্বর পড়া যায়নি — লিখে দিন

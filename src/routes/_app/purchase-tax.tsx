@@ -721,6 +721,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     const filled: string[] = [], warns: string[] = [];
     const n: any = {};
     const marks = new Map<string, "AI" | "QR">();
+    if (mode === "reader" && aiF.get("invoice_no")) marks.set("invoice_no", aiF.get("invoice_no")!); // QR has no invoice no.: keep its tag
     const mark = (k: string, _q: string) => marks.set(k, mode === "reader" ? "QR" : "AI");
     if (co) { Object.assign(n, { company_id: co.id, supplier_vat_no: co.vat_number || "", save_vat: false }); mark("company_id", "company"); filled.push("Company"); }
     else if (whole) Object.assign(n, { company_id: "", supplier_vat_no: "", save_vat: false }); // never keep the company from an earlier scan
@@ -758,9 +759,16 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
     };
   };
   const notInList = (r: Partial<MemoScanResult>) => `Company not in the list${r.company_text ? `: “${r.company_text}”` : ""}`;
+  const qrDone = !!scan?.qr;
   const onScan = (r: MemoScanResult, file: File) => {
-    const { co, filled, warns } = applyScan(r, "full");
     if (!validateImage(file) && !atts.some((a) => a.file === file)) setAtts((a) => [...a, { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }]);
+    // QR already read → it is more exact than AI, so AI only gives the invoice number; nothing else changes.
+    if (qrDone) {
+      if (r.invoice_no) { setF((p) => ({ ...p, invoice_no: r.invoice_no! })); setAiF((m) => new Map(m).set("invoice_no", "AI")); setInvErr(false); }
+      setScan((sc) => sc && { ...sc, ok: r.invoice_no ? `${sc.ok.split(" · Invoice No.")[0]} · Invoice No. by AI` : sc.ok, warn: r.invoice_no ? (sc.warn ?? "").split("\n").filter((w) => !w.startsWith("Type the Invoice No.")).join("\n") || null : sc.warn });
+      return;
+    }
+    const { co, filled, warns } = applyScan(r, "full");
     setScan({ qr: false, add: co ? null : addFrom(r), ok: filled.length ? `✓ Filled by AI: ${filled.join(", ")} — check before saving` : "Invoice read — fill the rest yourself", line: memoSummary(r), warn: [co ? null : notInList(r), ...warns].filter(Boolean).join("\n") || null });
   };
   // QR Reader: exact Company / Date / Amount from the QR; the invoice number stays as it is.
@@ -821,9 +829,10 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         {!edit && <div className="space-y-1">
           <div className="grid grid-cols-2 gap-2">
             <QrReaderButton companies={scanCompanies} onFound={(r) => onQr(r, "reader")} />
-            <AiScanButton companies={scanCompanies} onResult={onScan} />
+            <AiScanButton companies={scanCompanies} onResult={onScan} invoiceNoOnly={qrDone} />
           </div>
           {!scan && <p className="text-center text-[11px] text-muted-foreground">QR: fast, no photo · AI: reads all, adds photo</p>}
+          {qrDone && <p className="text-center text-[11px] text-muted-foreground">QR done · AI now reads only the Invoice No.</p>}
           {scan && <div className="space-y-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
             <p>{scan.ok}</p>
             {scan.line && <p className="truncate opacity-75">{scan.line}</p>}
