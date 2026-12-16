@@ -52,12 +52,15 @@ export function useEntryRules() {
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("er_my_rules");
       if (error) throw error;
-      return data as Partial<EntryRules> & { admin?: boolean };
+      return data as Partial<EntryRules> & { admin?: boolean; admin_cash_in?: boolean };
     },
   });
   const raw = q.data;
   const isAdminUser = !!raw?.admin;
-  const rules: EntryRules = isAdminUser || !raw ? DEFAULT_ENTRY_RULES : {
+  // Admins: no limits, except the Purchase Tax "Cash Received entry" switch (default rule) also applies to them.
+  const rules: EntryRules = !raw ? DEFAULT_ENTRY_RULES : isAdminUser ? (raw.admin_cash_in === false
+    ? { ...DEFAULT_ENTRY_RULES, modules: { ...DEFAULT_MODULE_RULES, purchase_tax: { ...DEFAULT_MODULE_RULES.purchase_tax, can_cash_in: false } } }
+    : DEFAULT_ENTRY_RULES) : {
     ...DEFAULT_ENTRY_RULES, ...raw,
     types: { ...DEFAULT_ENTRY_RULES.types, ...(raw.types ?? {}) },
     modules: {
