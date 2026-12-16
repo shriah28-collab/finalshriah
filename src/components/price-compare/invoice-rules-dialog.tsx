@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
-import { aiDraftInvoiceRules } from "@/lib/ai.functions";
+import { aiDraftInvoiceRules, aiScanInvoiceItems, type InvoiceItemsResult, type InvoiceRuleDraft } from "@/lib/ai.functions";
 import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
-  loadInvoiceRules, saveInvoiceRule, deleteInvoiceRule, type InvoiceImportRule,
+  loadInvoiceRules, saveInvoiceRule, deleteInvoiceRule, type InvoiceImportRule, type InvoiceFingerprint,
 } from "@/lib/price-compare/queries";
 
 type Props = {
@@ -40,6 +40,7 @@ function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
 
 export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   const draft = useServerFn(aiDraftInvoiceRules);
+  const scan = useServerFn(aiScanInvoiceItems);
   const qc = useQueryClient();
   const companiesQ = useCompanies(open);
   const companies = (companiesQ.data as any[]) ?? [];
@@ -58,6 +59,10 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   const [teachPhoto, setTeachPhoto] = useState<File | null>(null);
   const [teachPhotoUrl, setTeachPhotoUrl] = useState<string | null>(null);
   const [teachBusy, setTeachBusy] = useState(false);
+  const [teachFp, setTeachFp] = useState<InvoiceFingerprint | null>(null);
+  /** Result of reading the sample with the current rules text. */
+  const [test, setTest] = useState<{ text: string; r: InvoiceItemsResult } | null>(null);
+  const [testBusy, setTestBusy] = useState(false);
 
   useEffect(() => {
     if (open) { setStage("list"); setTeachCompany(""); setTeachText(""); setTeachPhoto(null); setTeachPhotoUrl(null); }
@@ -66,10 +71,46 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   const coName = (id: string) => (companies.find((c: any) => c.id === id) as any)?.name ?? id;
 
   function openTeach(companyId?: string) {
+    const existing = companyId ? rules?.get(companyId) : undefined;
     setTeachCompany(companyId ?? "");
-    setTeachText("");
+    setTeachText(existing?.instructions ?? "");
+    setTeachFp(existing?.fingerprint ?? null);
     setTeachPhoto(null);
+    setTeachPhotoUrl(null);
+    setTest(null);
     setStage("teach");
+  }
+
+  /** The sample photo: a new one picked now, or the saved sample of this rule. */
+  async function sampleFile(): Promise<File | null> {
+    if (teachPhoto) return teachPhoto;
+    const url = rules?.get(teachCompany)?.sample_url;
+    if (!url) return null;
+    try {
+      const b = await (await fetch(url)).blob();
+      return new File([b], "sample.jpg", { type: b.type || "image/jpeg" });
+    } catch { return null; }
+  }
+  async function sampleDataUrl(): Promise<string | null> {
+    const f = await sampleFile();
+    if (!f) return null;
+    return canvasToDataUrl(await fileToCanvas(await toJpegIfHeic(f), 4000));
+  }
+
+  /** Read the sample WITH the current rules text — the owner checks the prices before saving. */
+  async function runTest() {
+    if (!teachCompany) { toast.error("Pick the company first."); return; }
+    if (!teachText.trim()) { toast.error("Write or draft the rules first."); return; }
+    setTestBusy(true);
+    try {
+      const image = await sampleDataUrl();
+      if (!image) { toast.error("Add a photo of a sample invoice to test with."); return; }
+      const c = companies.find((x: any) => x.id === teachCompany) as any;
+      const r: InvoiceItemsResult = await scan({ data: { image, companies: [], company: { k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined, rule: teachText.trim() } } });
+      setTest({ text: teachText.trim(), r });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Test failed");
+    } finally { setTestBusy(false); }
   }
 
   async function runDraft() {
@@ -79,10 +120,12 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
     try {
       const jpeg = await toJpegIfHeic(teachPhoto);
       const photo = await fileToCanvas(jpeg, 4000);
-      const r: { text: string; by: "claude" | "free" } = await draft({
+      const r: InvoiceRuleDraft = await draft({
         data: { image: canvasToDataUrl(photo), company: coName(teachCompany) },
       });
       setTeachText(r.text || "(no answer)");
+      setTeachFp(r.fingerprint);
+      setTest(null);
       toast.success(`Draft ready (${r.by}) — read it, fix what's wrong, then save.`);
     } catch (e: any) {
       toast.error(e?.message ?? "Could not read the sample invoice");
@@ -91,6 +134,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
 
   async function saveTeach() {
     if (!teachText.trim()) { toast.error("The rules text is empty."); return; }
+    if (!test || test.text !== teachText.trim()) { toast.error("Press “Test on sample” first and check the prices."); return; }
     setBusy(true);
     try {
       // Keep the sample picture with the rule (attachment bucket, same as import memos).
@@ -98,7 +142,13 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
       if (teachPhoto) {
         try { sampleUrl = await uploadAttachmentFile(await toJpegIfHeic(teachPhoto)); } catch { /* sample is optional */ }
       }
-      await saveInvoiceRule(teachCompany, { instructions: teachText.trim(), sample_url: sampleUrl });
+      // Fingerprint: from the AI draft; columns/VAT from the test read fill any gaps.
+      const fp: InvoiceFingerprint = {
+        vat_number: teachFp?.vat_number ?? test.r.vat_number ?? null,
+        seller_name: teachFp?.seller_name ?? test.r.company_text ?? null,
+        columns: teachFp?.columns?.length ? teachFp.columns : (test.r.columns ?? []),
+      };
+      await saveInvoiceRule(teachCompany, { instructions: teachText.trim(), sample_url: sampleUrl, fingerprint: fp });
       qc.invalidateQueries({ queryKey: ["pc-invoice-rules"] });
       toast.success(`Rules saved for ${coName(teachCompany)}`);
       setStage("list");
@@ -169,7 +219,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                             <img src={r.sample_url} alt="" className="h-10 w-10 rounded-lg object-cover border" />
                           </a>
                         )}
-                        <Button type="button" size="sm" variant="outline" onClick={() => { openTeach(r.company_id); setTeachText(r.instructions); }} className="h-8 rounded-lg">
+                        <Button type="button" size="sm" variant="outline" onClick={() => openTeach(r.company_id)} className="h-8 rounded-lg">
                           Edit
                         </Button>
                         <Button type="button" size="sm" variant="ghost" className="h-8 w-8 text-destructive" aria-label="Remove rule" onClick={() => void removeRule(r)}>
@@ -242,19 +292,53 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                 </Button>
 
                 <div>
-                  <Label className="text-[11px]">The rules (edit freely — this exact text is applied to every later scan)</Label>
+                  <Label className="text-[11px]">The rules (Bengali — edit freely; this exact text is used for every later scan)</Label>
                   <textarea
                     value={teachText}
                     onChange={(e) => setTeachText(e.target.value)}
-                    rows={9}
+                    rows={12}
                     placeholder={teachBusy ? "Reading the sample invoice…" : "Press “Draft rules with AI”, or write the rules yourself."}
                     className="mt-1 w-full rounded-xl border bg-card p-3 text-xs leading-relaxed resize-y"
                   />
                 </div>
 
+                {teachFp && (teachFp.vat_number || teachFp.columns.length > 0) && (
+                  <div className="rounded-xl border bg-card p-2.5 text-[11px] text-muted-foreground space-y-0.5">
+                    <div className="font-semibold text-foreground">Layout check (saved with the rules)</div>
+                    {teachFp.vat_number && <div>VAT: <b className="text-foreground">{teachFp.vat_number}</b></div>}
+                    {teachFp.columns.length > 0 && <div>Columns: {teachFp.columns.join(" · ")}</div>}
+                  </div>
+                )}
+
+                <Button type="button" variant="outline" className="w-full h-11 rounded-xl gap-2" onClick={() => void runTest()} disabled={testBusy || teachBusy || !teachText.trim()}>
+                  {testBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScrollText className="h-4 w-4" />}
+                  {testBusy ? "Testing…" : "Test on sample"}
+                </Button>
+
+                {test && (
+                  <div className={cn("rounded-xl border p-2.5 space-y-1.5", test.text === teachText.trim() ? "bg-card" : "bg-muted/40 opacity-70")}>
+                    <div className="text-[11px] font-semibold">
+                      Check these prices against the paper{test.text !== teachText.trim() && " — rules changed, test again"}
+                    </div>
+                    <div className={cn("text-[11px] font-semibold", test.r.totals_match === false ? "text-destructive" : "text-emerald-600")}>
+                      {test.r.totals_match === false ? "✗ lines don't add up to the invoice total" : test.r.total_after_tax != null ? `✓ lines match the total SAR ${test.r.total_after_tax.toFixed(2)}` : "total not printed — check by hand"}
+                    </div>
+                    <div className="divide-y rounded-lg border bg-background">
+                      {test.r.items.slice(0, 6).map((it, i) => (
+                        <div key={i} className="flex items-center gap-2 px-2 py-1.5 text-[11px]">
+                          <span className="flex-1 truncate">{it.name}</span>
+                          <span className="text-muted-foreground">×{it.qty ?? "?"}</span>
+                          <b className="tabular-nums">{it.unit_price != null ? it.unit_price.toFixed(2) : "—"}</b>
+                        </div>
+                      ))}
+                    </div>
+                    {test.r.items.length > 6 && <div className="text-[10.5px] text-muted-foreground">+{test.r.items.length - 6} more lines</div>}
+                  </div>
+                )}
+
                 <div className="flex gap-2 pt-1">
                   <Button variant="outline" className="flex-1 h-11 rounded-xl" onClick={() => setStage("list")} disabled={busy}>Cancel</Button>
-                  <Button className="flex-1 h-11 rounded-xl gap-2" onClick={() => void saveTeach()} disabled={busy || teachBusy}>
+                  <Button className="flex-1 h-11 rounded-xl gap-2" onClick={() => void saveTeach()} disabled={busy || teachBusy || !test || test.text !== teachText.trim()}>
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save rules
                   </Button>
                 </div>

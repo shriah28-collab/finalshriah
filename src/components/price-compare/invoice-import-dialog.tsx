@@ -5,6 +5,7 @@
 // different price → flagged as update. Nothing is saved until "Save import".
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { CompanyCombo } from "@/components/company/company-combo";
 import {
   Camera, Image as ImageIcon, Loader2, Sparkles, Plus, Save, FileText,
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
+import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
@@ -26,7 +28,8 @@ import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   createProduct, updateProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
-  type PCProduct,
+  loadNameAliases, saveNameAlias, aliasKey, getProductById,
+  type PCProduct, type InvoiceImportRule,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -39,6 +42,8 @@ type Props = {
 
 type ImportRow = {
   key: string;
+  /** Name exactly as read from the invoice (used for the name memory). */
+  invoiceName: string;
   /** AI-read product name — fully editable. */
   name: string;
   /** AI-read unit price — fully editable. */
@@ -57,6 +62,8 @@ type ImportRow = {
   match: PCProduct | null;
   /** Matched product's price records, newest first (company + price). */
   recs: { s: string | null; p: number }[];
+  /** Matched through the name memory or linked by hand (not by same name). */
+  linked: boolean;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -92,6 +99,12 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [pickBusy, setPickBusy] = useState(false);
   const [addCo, setAddCo] = useState(false);
   const [findImgRow, setFindImgRow] = useState<string | null>(null);
+  const [linkRow, setLinkRow] = useState<string | null>(null);
+  /** Company picked BEFORE the scan ("auto" = let the AI find it). */
+  const [pickedCo, setPickedCo] = useState("");
+  const [rule, setRule] = useState<InvoiceImportRule | null>(null);
+  const rulesQ = useQuery({ queryKey: ["pc-invoice-rules"], enabled: open, queryFn: () => loadInvoiceRules() });
+  const aliasesRef = useRef<Map<string, string>>(new Map());
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   /** Bumps every time the scan result is replaced — running image searches stop. */
@@ -104,7 +117,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   // Fresh dialog on every open
   useEffect(() => {
     if (!open) genRef.current++; // stop background picture searches
-    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); }
+    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); setRule(null); }
   }, [open]);
 
   const aiCompanies = useMemo(() =>
@@ -126,6 +139,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   /** Photo picked → upload it as the memo attachment + ask the AI for every line. */
   async function onPick(file: File | undefined) {
     if (!file) return;
+    if (!pickedCo) { toast.error("Pick the company first."); return; }
     if (file.type && !file.type.startsWith("image/")) {
       toast.error("Only a photo of the invoice works here. For a PDF, take a photo of the first page.");
       return;
@@ -144,14 +158,17 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       setAttachment(uploaded);
       const image = canvasToDataUrl(photo);
       // Company-specific layout rules (taught from a sample invoice), if any exist.
-      const rules = (await loadInvoiceRules().catch(() => new Map())) as Map<string, any>;
+      const rules = rulesQ.data ?? ((await loadInvoiceRules().catch(() => new Map())) as Map<string, InvoiceImportRule>);
+      const pc = pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
+      const ru = pc ? rules.get(pc.id) ?? null : null;
+      setRule(ru);
       const r: InvoiceItemsResult = await scan({
-        data: {
-          image,
-          companies: aiCompanies,
-          rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })),
-        },
+        data: pc
+          ? { image, companies: [], company: { k: pc.id, n: pc.name, a: pc.arabic_name || undefined, v: pc.vat_number || undefined, rule: ru?.instructions || undefined } }
+          : { image, companies: aiCompanies, rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })) },
       });
+      const coId = pc?.id ?? r.company_key ?? null;
+      aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
       setResult(r);
       const co = r.company_key
         ? ((companies as any[]).find((c) => c.id === r.company_key)?.name ?? r.company_text ?? "")
@@ -161,6 +178,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       setMasterDate(date);
       const fresh = r.items.map((it): ImportRow => ({
         key: uid(),
+        invoiceName: it.name,
         name: it.name,
         price: it.unit_price != null ? String(it.unit_price) : "",
         sale: "",
@@ -170,6 +188,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         imgState: "idle",
         match: null,
         recs: [],
+        linked: false,
       }));
       genRef.current++;
       const gen = genRef.current;
@@ -192,13 +211,24 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       found.set(n, res.find((p) => norm(p.name) === n) ?? null);
     }));
     await Promise.all(list.map(async (r) => {
-      const m = found.get(norm(r.name)) ?? null;
+      const aliasId = aliasesRef.current.get(aliasKey(r.invoiceName)) ?? aliasesRef.current.get(aliasKey(r.name));
+      const viaAlias = aliasId ? await getProductById(aliasId).catch(() => null) : null;
+      const m = viaAlias ?? found.get(norm(r.name)) ?? null;
       const recs = m
         ? (await loadRecords(m.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price) }))
         : [];
       const last = m ? lastFor({ recs }, co) : 0;
       const same = !!m && last > 0 && Number(r.price) === last;
-      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same } : x));
+      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same, linked: !!viaAlias } : x));
+    }));
+  }
+  /** Owner links an invoice line to an existing product by hand (remembered on save). */
+  async function linkTo(key: string, p: PCProduct) {
+    const recs = (await loadRecords(p.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price) }));
+    setRows((rs) => rs.map((x) => {
+      if (x.key !== key) return x;
+      const last = lastFor({ recs }, companyName);
+      return { ...x, match: p, recs, linked: true, include: !(last > 0 && Number(x.price) === last), img: x.img ?? p.image_url ?? null };
     }));
   }
   async function dedup(list: ImportRow[], co: string) {
@@ -248,6 +278,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
   /** One row: existing product → add its price record + merge sale/image; new → create both. */
   async function saveOne(r: ImportRow, co: string | null): Promise<void> {
+    const coId = (companies as any[]).find((c) => norm(c.name) === norm(co ?? ""))?.id ?? null;
     const sale = r.sale.trim() !== "" ? Number(r.sale) : null;
     const rec = {
       record_date: r.date,
@@ -265,12 +296,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         image_url: r.img ?? r.match.image_url,
       });
       await createRecord({ ...rec, product_id: r.match.id });
+      if (coId && aliasKey(r.invoiceName) !== aliasKey(r.match.name)) await saveNameAlias(coId, r.invoiceName, r.match.id).catch(() => {});
     } else {
       const p = await createProduct({
         name: r.name.trim(), barcode: null, category: null, brand: null, unit: null,
         notes: null, image_url: r.img ?? null, sale_price: sale,
       });
       await createRecord({ ...rec, product_id: p.id });
+      if (coId && aliasKey(r.invoiceName) !== aliasKey(p.name)) await saveNameAlias(coId, r.invoiceName, p.id).catch(() => {});
     }
   }
 
@@ -307,6 +340,34 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     onOpenChange(false);
   }
 
+  /** Does the scanned invoice look like the company's taught sample? */
+  const layout = useMemo(() => {
+    if (!result || pickedCo === "auto" || !pickedCo) return null;
+    const co = (companies as any[]).find((c) => c.id === pickedCo);
+    const fp = rule?.fingerprint ?? null;
+    const wantVat = (fp?.vat_number || co?.vat_number || "").replace(/\D/g, "");
+    const seenVat = (result.vat_number || "").replace(/\D/g, "");
+    if (wantVat.length === 15 && seenVat.length === 15 && wantVat !== seenVat)
+      return { tone: "red" as const, text: `This invoice's VAT no. (${seenVat}) is not ${co?.name ?? "this company"}'s (${wantVat}). Wrong company? Rescan with the right one.` };
+    if (!rule) return { tone: "info" as const, text: "No rules taught for this company yet — prices are a best guess. Check them, or teach it in Invoice Rules." };
+    const colKey = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, "");
+    const want = (fp?.columns ?? []).map(colKey).filter(Boolean);
+    const seen = new Set((result.columns ?? []).map(colKey).filter(Boolean));
+    if (want.length >= 3 && seen.size > 0) {
+      const hit = want.filter((c) => seen.has(c)).length;
+      if (hit / want.length < 0.6)
+        return { tone: "amber" as const, text: `Layout differs from the sample (columns: ${(result.columns ?? []).join(" · ")}). Check every price; update the rules if the company changed its invoice.` };
+    }
+    return { tone: "ok" as const, text: "Layout matches the sample — company rules applied." };
+  }, [result, pickedCo, rule, companies]);
+
+  const rulesMap = rulesQ.data;
+  const sortedCos = useMemo(() => {
+    const act = (companies as any[]).filter((c) => c.is_active);
+    return [...act].sort((a, b) => Number(!!rulesMap?.has(b.id)) - Number(!!rulesMap?.has(a.id)) || String(a.name).localeCompare(String(b.name)));
+  }, [companies, rulesMap]);
+
+  const linkRowObj = rows.find((r) => r.key === linkRow) ?? null;
   const findRow = rows.find((r) => r.key === findImgRow) ?? null;
   const included = rows.filter((r) => r.include).length;
   const existing = rows.filter((r) => r.match).length;
@@ -349,11 +410,23 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     </>
                   )}
                 </div>
+                <div className="rounded-2xl border bg-card p-3 space-y-1.5">
+                  <Label className="text-[11px]">1. Whose invoice is this? *</Label>
+                  <select value={pickedCo} onChange={(e) => setPickedCo(e.target.value)} disabled={pickBusy}
+                    className="h-11 w-full rounded-xl border bg-background px-3 text-sm">
+                    <option value="">— pick the company —</option>
+                    <option value="auto">Not sure / not taught — let AI find it</option>
+                    {sortedCos.map((c: any) => (
+                      <option key={c.id} value={c.id}>{rulesMap?.has(c.id) ? "✓ " : ""}{c.name}{c.arabic_name ? ` / ${c.arabic_name}` : ""}</option>
+                    ))}
+                  </select>
+                  <div className="text-[10.5px] text-muted-foreground">✓ = rules taught. Its rules are applied and the layout is checked.</div>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy} onClick={() => camRef.current?.click()}>
+                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => camRef.current?.click()}>
                     <Camera className="h-4 w-4" /> Take photo
                   </Button>
-                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy} onClick={() => galRef.current?.click()}>
+                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => galRef.current?.click()}>
                     <ImageIcon className="h-4 w-4" /> From gallery
                   </Button>
                 </div>
@@ -366,6 +439,15 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
             {stage === "review" && result && (
               <>
+                {layout && (
+                  <div className={cn("rounded-xl px-3 py-2 text-xs font-semibold",
+                    layout.tone === "red" && "bg-destructive/10 text-destructive",
+                    layout.tone === "amber" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                    layout.tone === "info" && "bg-muted text-muted-foreground",
+                    layout.tone === "ok" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>
+                    {layout.tone === "red" ? "⛔ " : layout.tone === "amber" ? "⚠ " : layout.tone === "ok" ? "✓ " : ""}{layout.text}
+                  </div>
+                )}
                 {/* Invoice summary */}
                 <div className="rounded-2xl border bg-card p-3.5 space-y-2">
                   <div className="flex items-center gap-3">
@@ -490,12 +572,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                                   {st.tone === "skip" ? <SkipForward className="h-3 w-3" /> : st.tone === "update" ? <RefreshCcw className="h-3 w-3" /> : <Package className="h-3 w-3" />}
                                   {st.label}
                                 </span>
-                                {st.tone === "update" && r.match && (
-                                  <button className="text-muted-foreground underline underline-offset-2"
-                                    onClick={() => setRow(r.key, { name: r.match!.name })}>
-                                    use “{r.match!.name}”
-                                  </button>
+                                {r.match && r.linked && (
+                                  <span className="truncate text-muted-foreground">→ {r.match.name}</span>
                                 )}
+                                <button className="ml-auto shrink-0 text-primary underline underline-offset-2"
+                                  onClick={() => setLinkRow(r.key)}>
+                                  {r.match ? "change product" : "link to existing"}
+                                </button>
                               </div>
                             )}
                           </div>
@@ -543,6 +626,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           onSaved={(n) => { setCompanyName(n); setAddCo(false); }}
         />
       )}
+
+      {/* Link an invoice line to an existing product (remembered for this company) */}
+      <ProductPickerDialog
+        open={!!linkRowObj}
+        onOpenChange={(v) => { if (!v) setLinkRow(null); }}
+        onSelect={(p: PCProduct) => { if (linkRowObj) void linkTo(linkRowObj.key, p); setLinkRow(null); }}
+        recent={[]}
+      />
 
       {/* Per-row picture finder (same credit-saving search as Find Product Image) */}
       <FindProductImageDialog

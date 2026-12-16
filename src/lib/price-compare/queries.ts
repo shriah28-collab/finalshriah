@@ -154,6 +154,8 @@ export async function deleteProduct(id: string): Promise<void> {
 
 /* ---------- Invoice layout rules (per company) ---------- */
 
+export type InvoiceFingerprint = { vat_number: string | null; seller_name: string | null; columns: string[] };
+
 export type InvoiceImportRule = {
   id: string;
   company_id: string;
@@ -161,6 +163,8 @@ export type InvoiceImportRule = {
   instructions: string;
   /** The sample invoice picture the rules were learned from. */
   sample_url: string | null;
+  /** What the taught sample looked like: VAT no., printed seller name, table columns. */
+  fingerprint: InvoiceFingerprint | null;
   updated_by: string | null;
   updated_at: string | null;
 };
@@ -171,6 +175,7 @@ export function mapRule(r: any): InvoiceImportRule {
     company_id: r.company_id,
     instructions: r.instructions ?? "",
     sample_url: r.sample_url ?? null,
+    fingerprint: r.fingerprint ?? null,
     updated_by: r.updated_by ?? null,
     updated_at: r.updated_at ?? null,
   };
@@ -185,12 +190,12 @@ export async function loadInvoiceRules(): Promise<Map<string, InvoiceImportRule>
   return out;
 }
 
-export async function saveInvoiceRule(companyId: string, input: { instructions: string; sample_url: string | null }): Promise<InvoiceImportRule> {
+export async function saveInvoiceRule(companyId: string, input: { instructions: string; sample_url: string | null; fingerprint: InvoiceFingerprint | null }): Promise<InvoiceImportRule> {
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error("Not signed in");
   const { data, error } = await (supabase as any)
     .from("price_compare_invoice_rules")
-    .upsert({ company_id: companyId, instructions: input.instructions, sample_url: input.sample_url, updated_by: userData.user.id }, { onConflict: "company_id" })
+    .upsert({ company_id: companyId, instructions: input.instructions, sample_url: input.sample_url, fingerprint: input.fingerprint, updated_by: userData.user.id }, { onConflict: "company_id" })
     .select("*")
     .single();
   if (error) throw error;
@@ -199,6 +204,28 @@ export async function saveInvoiceRule(companyId: string, input: { instructions: 
 
 export async function deleteInvoiceRule(companyId: string): Promise<void> {
   const { error } = await (supabase as any).from("price_compare_invoice_rules").delete().eq("company_id", companyId);
+  if (error) throw error;
+}
+
+/* ---------- Name memory: invoice line name → product (per company) ---------- */
+
+export const aliasKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/** invoice_name (normalized) → product_id, for one company. */
+export async function loadNameAliases(companyId: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const { data, error } = await (supabase as any)
+    .from("price_compare_name_aliases").select("invoice_name, product_id").eq("company_id", companyId);
+  if (error) throw error;
+  for (const r of (data ?? []) as any[]) out.set(r.invoice_name, r.product_id);
+  return out;
+}
+
+export async function saveNameAlias(companyId: string, invoiceName: string, productId: string): Promise<void> {
+  const k = aliasKey(invoiceName);
+  if (!k) return;
+  const { error } = await (supabase as any).from("price_compare_name_aliases")
+    .upsert({ company_id: companyId, invoice_name: k, product_id: productId }, { onConflict: "company_id,invoice_name" });
   if (error) throw error;
 }
 
