@@ -47,3 +47,25 @@ export function totalsWarning(total: number | null, before: number | null, vat: 
   if (total == null || before == null || vat == null) return null;
   return Math.abs(before + vat - total) > 1 ? `Amounts do not add up: ${before.toFixed(2)} + VAT ${vat.toFixed(2)} ≠ ${total.toFixed(2)} — check the total` : null;
 }
+
+const INV_LABEL = /invoice|\binv\b|\binv\.|bill\s*no|فاتور/i;
+const NOT_INV_LABEL = /customer|client|account|a\/c|mobile|phone|\btel\b|fax|order|delivery|\bpo\b|salesman|sales\s*rep|cashier|عميل|حساب|جوال|هاتف|تليفون|طلب|توصيل|مندوب|كاشير|بائع/i;
+/**
+ * Invoice number checks: the label printed next to it must say invoice number,
+ * and the value must not look like a phone, VAT or other number we already know.
+ * Returns the cleaned number, or null with the reason.
+ */
+export function checkInvoiceNo(value: unknown, label: unknown, avoid: string[] = []): { no: string | null; why: string | null } {
+  const v = String(value ?? "").trim().replace(/^#\s*/, "").replace(/\s+/g, " ");
+  if (!v || v.toLowerCase() === "null") return { no: null, why: "missing invoice_no" };
+  const l = String(label ?? "").trim();
+  if (!l || l.toLowerCase() === "null") return { no: null, why: "no label" };
+  if (!INV_LABEL.test(l) || NOT_INV_LABEL.test(l)) return { no: null, why: `label "${l.slice(0, 40)}"` };
+  if (v.length > 30 || !/\d/.test(v)) return { no: null, why: `bad value "${v.slice(0, 30)}"` };
+  const d = v.replace(/\D/g, "");
+  const mostlyDigits = d.length >= v.replace(/[\s\-/]/g, "").length - 1;
+  if (mostlyDigits && /^(00966|966|0)?5\d{8}$/.test(d)) return { no: null, why: "looks like a mobile number" };
+  if (mostlyDigits && /^3\d{13}3$/.test(d)) return { no: null, why: "looks like a VAT number" };
+  if (avoid.some((a) => { const x = String(a ?? "").replace(/\D/g, ""); return x.length >= 6 && x === d; })) return { no: null, why: "same as a known number (VAT/CR)" };
+  return { no: v, why: null };
+}

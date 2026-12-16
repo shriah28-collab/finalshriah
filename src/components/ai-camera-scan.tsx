@@ -19,8 +19,8 @@ function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
 }
 
 /** invoiceNoOnly: the QR Reader already filled the rest (QR is exact), so AI reads only the invoice number. */
-export function AiScanButton({ companies, product, onResult, className, invoiceNoOnly = false }: {
-  companies: MemoScanCompany[]; product?: string; onResult: (r: MemoScanResult, file: File) => void; className?: string; invoiceNoOnly?: boolean;
+export function AiScanButton({ companies, product, onResult, className, invoiceNoOnly = false, knownVat }: {
+  companies: MemoScanCompany[]; product?: string; onResult: (r: MemoScanResult, file: File) => void; className?: string; invoiceNoOnly?: boolean; knownVat?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -28,13 +28,13 @@ export function AiScanButton({ companies, product, onResult, className, invoiceN
       <Button type="button" variant="outline" onClick={() => setOpen(true)} className={className ?? "h-12 w-full gap-2 rounded-xl border-primary bg-primary/5 text-base font-semibold text-primary hover:bg-primary/10"}>
         <Sparkles className="h-5 w-5" />{invoiceNoOnly ? "AI: Invoice No." : "AI Scan"}
       </Button>
-      {open && <AiCamera companies={companies} product={product} invoiceNoOnly={invoiceNoOnly} onClose={() => setOpen(false)} onResult={(r, f) => { setOpen(false); onResult(r, f); }} />}
+      {open && <AiCamera companies={companies} product={product} invoiceNoOnly={invoiceNoOnly} knownVat={knownVat} onClose={() => setOpen(false)} onResult={(r, f) => { setOpen(false); onResult(r, f); }} />}
     </>
   );
 }
 
-function AiCamera({ companies, product, invoiceNoOnly, onClose, onResult }: {
-  companies: MemoScanCompany[]; product?: string; invoiceNoOnly: boolean; onClose: () => void; onResult: (r: MemoScanResult, file: File) => void;
+function AiCamera({ companies, product, invoiceNoOnly, knownVat, onClose, onResult }: {
+  companies: MemoScanCompany[]; product?: string; invoiceNoOnly: boolean; knownVat?: string; onClose: () => void; onResult: (r: MemoScanResult, file: File) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const gal = useRef<HTMLInputElement>(null);
@@ -99,7 +99,7 @@ function AiCamera({ companies, product, invoiceNoOnly, onClose, onResult }: {
       setShot(image);
       stopCam();
       if (invoiceNoOnly) {
-        const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [] } });
+        const r = await aiScanMemo({ data: { image, mode: "invoice_no", companies: [], qr_vat: knownVat || undefined } });
         if (!r.invoice_no) toast.error("Invoice No. not read — type it");
         onResult({ ...r, from_qr: [] }, file);
         return;

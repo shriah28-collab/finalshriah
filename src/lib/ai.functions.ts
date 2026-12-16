@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { amount, validInvoiceDate, validVat } from "@/lib/invoice-checks";
+import { amount, checkInvoiceNo, validInvoiceDate, validVat } from "@/lib/invoice-checks";
 import { aiComplete, aiFreeThenClaude, logAiNote, parseJsonLoose, AiError } from "@/lib/ai.server";
 
 function wrap<T>(fn: () => Promise<T>): Promise<T> {
@@ -358,20 +358,38 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     mode: z.enum(["full", "invoice_no"]).optional(),
     /** What the phone's QR search did — logged to find QR problems. */
     qr_note: z.string().max(400).optional(),
+    /** VAT no. already read from the QR — the invoice number can never be this. */
+    qr_vat: z.string().max(40).optional(),
     companies: z.array(z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional() })).max(600),
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
     if (data.qr_note) await logAiNote({ system: "", user: "", feature: "QR search", userId: (context as any).userId } as any, "phone", `qr: ${data.qr_note}`);
     if (data.mode === "invoice_no") {
-      const req = { system: 'You read a photo of a Saudi supplier tax invoice. Find the INVOICE NUMBER: the value printed next to the label "Invoice No" / "Invoice Number" / "Inv #" / "رقم الفاتورة" (often like #V102025 or 378071). It is NOT a salesman / sales rep name or number (e.g. "WASEEM - 0544…", عداد المبيعات / مندوب), NOT a phone or mobile number, NOT a customer or account number, NOT a VAT / CR number, NOT the pre-printed paper serial. Copy it exactly, without the # sign. Answer ONLY JSON: {"invoice_no":"..." or null}', user: "Read the invoice number.", imageDataUrl: data.image, maxTokens: 300, feature: "Invoice scan (QR)", userId: (context as any).userId };
+      const avoid = [data.qr_vat ?? ""];
+      const req = { system:
+        'You read a photo of a Saudi supplier tax invoice (Arabic and/or English). Your ONLY job: find the TAX INVOICE NUMBER.\n' +
+        'STRICT RULES:\n' +
+        '1. It is the value printed right next to (or under) a label that means invoice number: "Invoice No", "Invoice Number", "Tax Invoice No", "Inv No", "Inv #", "Bill No", "رقم الفاتورة", "فاتورة رقم", "رقم الفاتورة الضريبية". Usually in the header, near the invoice date.\n' +
+        '2. NEVER return: a phone/mobile/fax number (05xxxxxxxx, 9665…, 01…), a VAT number (15 digits starting and ending with 3), a CR / commercial register number, a customer / account / client number, an order / PO / delivery number, a salesman / sales rep / cashier name or code (مندوب، بائع، كاشير), the red pre-printed paper serial with no invoice label, a page number, a date, a time or an amount.\n' +
+        '3. Copy it exactly as printed (letters, dashes, slashes kept), without the # sign. Convert Arabic-Indic digits to 0-9.\n' +
+        '4. In "label" copy the exact label text printed next to the number you chose.\n' +
+        '5. If you are not sure, or no such label is printed, answer null. A wrong number is worse than null.\n' +
+        'Answer ONLY JSON: {"label":"printed label" or null,"invoice_no":"..." or null}',
+        user: "Read only the tax invoice number.", imageDataUrl: data.image, maxTokens: 300, feature: "Invoice scan (QR)", userId: (context as any).userId };
+      const pick = (t: string) => { const j: any = parseScan(t); return checkInvoiceNo(j?.invoice_no, j?.label, avoid); };
       let no: string | null = null, by: "free" | "claude" = "free", reason = "";
       try {
         const t = await Promise.race([aiComplete({ ...req, provider: "free" }), new Promise<never>((_, bad) => setTimeout(() => bad(new Error("timeout 9s")), 9000))]);
-        no = txt((parseScan(t) as any)?.invoice_no); if (!no) reason = "missing invoice_no";
+        const c = pick(t); no = c.no; if (!no) reason = c.why ?? "missing invoice_no";
       } catch (e: any) { reason = String(e?.message ?? e).slice(0, 120); }
       if (!no && process.env.ANTHROPIC_API_KEY) {
         await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `free not used: ${reason}`);
-        try { no = txt((parseScan(await aiComplete({ ...req, provider: "claude", tier: "fast" })) as any)?.invoice_no); by = "claude"; } catch { /* QR fields are still useful */ }
+        by = "claude";
+        try {
+          const c = pick(await aiComplete({ ...req, provider: "claude", tier: "fast" }));
+          no = c.no;
+          if (!no) await logAiNote(req, "claude-haiku", `invoice no. rejected: ${c.why}`);
+        } catch { /* QR fields are still useful */ }
       }
       const empty: MemoScanResult = { company_text: null, company_key: null, vat_number: null, invoice_no: no, invoice_date: null, total_before_tax: null, vat_amount: null, total_after_tax: null, item: null, seller: null, by };
       return empty;
@@ -380,7 +398,7 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     const system =
       "You read a photo of a supplier memo / tax invoice from Saudi Arabia (Arabic and/or English, SAR). Answer ONLY JSON, no text around it:\n" +
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
-      '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial number) or null","invoice_date":"YYYY-MM-DD or null","total_before_tax":<number or null>,"vat_amount":<number or null>,"total_after_tax":<number or null>,' +
+      '"invoice_no_label":"exact label printed next to the invoice number (e.g. Invoice No / رقم الفاتورة) or null","invoice_no":"value next to that label — never a phone/mobile, VAT, CR, customer, order, salesman/cashier code or the pre-printed paper serial; null if not sure","invoice_date":"YYYY-MM-DD or null","total_before_tax":<number or null>,"vat_amount":<number or null>,"total_after_tax":<number or null>,' +
       '"item":{"name":"line as printed","qty":<number or null>,"unit_price_before_vat":<number or null>,"unit_price_after_vat":<number or null>} or null,' +
       '"seller":{"short_name":"1-2 word brand","name_en":"English legal name","name_ar":"Arabic legal name","cr_number":"CR no.","city":"","district":"","street":"","building_number":"","postal_code":"5 digits","phone":""} or null}\n' +
       "Rules: the seller is the company that issued the memo, NOT the buyer (the buyer is ShRiAh / the shop). " +
@@ -396,7 +414,8 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       let x: any;
       try { x = parseScan(t); } catch { return "bad JSON"; }
       const miss: string[] = [];
-      if (!txt(x?.invoice_no)) miss.push("invoice_no");
+      const inv = checkInvoiceNo(x?.invoice_no, x?.invoice_no_label, [x?.vat_number, x?.seller?.cr_number]);
+      if (!inv.no) miss.push(inv.why === "missing invoice_no" ? "invoice_no" : `invoice_no (${inv.why})`);
       if (!(num(x?.total_after_tax) || num(x?.total_before_tax))) miss.push("total");
       if (!(coIndex(x?.company_index, data.companies.length) !== null || digits(x?.vat_number).length === 15 || txt(x?.company))) miss.push("seller");
       return miss.length ? `missing ${miss.join(", ")}` : null;
@@ -433,7 +452,7 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       company_text: txt(j?.company),
       company_key: key,
       vat_number: vat || null,
-      invoice_no: txt(j?.invoice_no),
+      invoice_no: checkInvoiceNo(j?.invoice_no, j?.invoice_no_label, [j?.vat_number, j?.seller?.cr_number]).no,
       invoice_date: validInvoiceDate(date),
       total_before_tax: num(j?.total_before_tax),
       vat_amount: amount(j?.vat_amount),

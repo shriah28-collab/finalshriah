@@ -829,7 +829,7 @@ function EntryForm({ kind, shopId, date, onClose, edit, top }: { kind: "purchase
         {!edit && <div className="space-y-1">
           <div className="grid grid-cols-2 gap-2">
             <QrReaderButton companies={scanCompanies} onFound={(r) => onQr(r, "reader")} />
-            <AiScanButton companies={scanCompanies} onResult={onScan} invoiceNoOnly={qrDone} />
+            <AiScanButton companies={scanCompanies} onResult={onScan} invoiceNoOnly={qrDone} knownVat={f.supplier_vat_no} />
           </div>
           {!scan && <p className="text-center text-[11px] text-muted-foreground">QR: fast, no photo · AI: reads all, adds photo</p>}
           {qrDone && <p className="text-center text-[11px] text-muted-foreground">QR done · AI now reads only the Invoice No.</p>}
