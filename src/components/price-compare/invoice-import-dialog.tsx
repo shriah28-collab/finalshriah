@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
+import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
 import { uploadAttachmentFile } from "@/lib/image-upload";
@@ -49,6 +50,8 @@ type ImportRow = {
   include: boolean;
   /** Product picture found via Find product image. */
   img: string | null;
+  /** Auto image-search state for this row. */
+  imgState: "idle" | "busy" | "found" | "none";
   /** Existing product with the same (normalized) name, if any. */
   match: PCProduct | null;
   /** Latest purchase price of the matched product (0 = none yet). */
@@ -69,6 +72,8 @@ function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
 
 export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const scan = useServerFn(aiScanInvoiceItems);
+  const imgSearch = useServerFn(searchProductImages);
+  const imgSave = useServerFn(saveRemoteProductImage);
   const companiesQ = useCompanies(open);
   const companies = (companiesQ.data as any[]) ?? [];
   const [stage, setStage] = useState<"pick" | "review">("pick");
@@ -83,6 +88,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [findImgRow, setFindImgRow] = useState<string | null>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
+  /** Bumps every time the scan result is replaced — running image searches stop. */
+  const genRef = useRef(0);
 
   // Fresh dialog on every open
   useEffect(() => {
@@ -132,12 +139,15 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         date,
         include: true,
         img: null,
+        imgState: "idle",
         match: null,
         lastPrice: 0,
       }));
+      genRef.current++;
+      const gen = genRef.current;
       setRows(fresh);
-      void dedup(fresh);
       setStage("review");
+      void dedup(fresh).then(() => autoFindImages(fresh, gen));
     } catch (e: any) {
       toast.error(e?.message ?? "Could not read this invoice");
     } finally { setPickBusy(false); }
@@ -168,6 +178,51 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           : x));
       }
     } finally { setDedupBusy(false); }
+  }
+
+  /**
+   * After dedup, fill each row's product picture automatically:
+   *  - an existing (matched) product keeps the picture it already has, or finds one
+   *  - a new product searches the image engine for the first result and saves it
+   * Runs in the background; per-row state shows "finding…" then the result.
+   * Stops if the user rescans (gen changes) or closes the dialog.
+   */
+  async function autoFindImages(list: ImportRow[], gen: number) {
+    for (const r of list) {
+      if (genRef.current !== gen || !open) continue;
+      if (!r.name.trim()) continue;
+      setRow(r.key, { imgState: "busy", img: null });
+      try {
+        // Matched products: their stored picture is always the best answer.
+        let url = (r.match as PCProduct | null)?.image_url ?? null;
+        let state: ImportRow["imgState"] = url ? "found" : "none";
+        if (!url) {
+          const res: any = await imgSearch({ data: { name: r.name.trim(), limit: 4 } });
+          if (genRef.current !== gen || !open) return;
+          const sugg = (res?.suggestions as any[])?.[0];
+          if (sugg) {
+            try {
+              const saved: any = await imgSave({ data: { url: sugg.image, fallbackUrl: sugg.thumbnail && sugg.thumbnail !== sugg.image ? sugg.thumbnail : undefined, queryText: r.name.trim(), title: sugg.title || r.name.trim() } });
+              url = saved?.url ?? null;
+              state = url ? "found" : "none";
+            } catch { /* blocked or no credit — row just has no picture */ }
+          } else {
+            state = "none";
+          }
+        }
+        if (url) setRow(r.key, { img: url, imgState: state });
+        else setRow(r.key, { imgState: "none" });
+      } catch {
+        setRow(r.key, { imgState: "none" });
+      }
+    }
+  }
+
+  /** One more attempt for a row whose picture came up empty. */
+  function retryImage(r: ImportRow) {
+    genRef.current = Math.max(genRef.current, genRef.current); // keep current gen
+    setRow(r.key, { imgState: "busy", img: null });
+    void autoFindImages([{ ...r, img: null, imgState: "busy" }], genRef.current);
   }
 
   function rowStatus(r: ImportRow): { label: string; tone: "new" | "skip" | "update" } {
@@ -354,18 +409,22 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                               <button
                                 type="button"
                                 onClick={() => setFindImgRow(r.key)}
-                                title="Find product image"
+                                title={r.imgState === "busy" ? "Finding a picture…" : "Find product image"}
                                 aria-label="Find product image"
                                 className={cn(
-                                  "h-9 w-9 shrink-0 rounded-lg border grid place-items-center overflow-hidden",
+                                  "relative h-9 w-9 shrink-0 rounded-lg border grid place-items-center overflow-hidden",
                                   r.img ? "border-primary/40" : "bg-muted",
                                 )}>
-                                {r.img ? <img src={r.img} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />}
+                                {r.img
+                                  ? <img src={r.img} alt="" className="h-full w-full object-cover" />
+                                  : r.imgState === "busy"
+                                    ? <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                    : <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />}
                               </button>
                             </div>
                             <div className="grid grid-cols-3 gap-1.5">
                               <div>
-                                <Label className="text-[10.5px]">Buy price *</Label>
+                                <Label className="text-[10.5px]">Purchase price (VAT incl.) *</Label>
                                 <Input type="number" inputMode="decimal" step="0.01" value={r.price}
                                   onChange={(e) => setRow(r.key, { price: e.target.value })}
                                   placeholder="0.00" className="h-9 rounded-lg" />

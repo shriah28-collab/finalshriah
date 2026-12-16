@@ -74,7 +74,7 @@ export const aiProductNames = createServerFn({ method: "POST" })
 export type InvoiceItemLine = {
   name: string;
   qty: number | null;
-  /** Unit price as charged (after VAT) — the price to pay per unit. */
+  /** VAT-inclusive unit price — what the buyer actually pays per unit. */
   unit_price: number | null;
 };
 export type InvoiceItemsResult = {
@@ -119,11 +119,11 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       'Answer ONLY JSON, no text around it:\n' +
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
       '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial) or null","invoice_date":"YYYY-MM-DD or null","total_after_tax":<number or null>,' +
-      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<unit price as charged, after VAT, or null>}>],' +
+      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive unit price (the price actually paid per unit), or null>}>],' +
       '"seller":<same seller object as in COMPANIES style, null when company_index is set>}\n' +
       "Rules: the seller is the company that ISSUED the invoice (NOT the buyer, the buyer is ShRiAh / the shop). " +
       "items: only product/merchandise lines with a name and a price — skip discount, VAT, totals, delivery/fee, payment and blank lines; one object per line, keep duplicates if a line really repeats. " +
-      "unit_price is the price per unit AS CHARGED (after VAT); if only the pre-VAT price is printed, use that and it is fine. " +
+      "unit_price must be VAT-INCLUSIVE (what the buyer actually pays per unit). Prefer the tax-inclusive / after-VAT price when it is printed; if a line shows both pre-VAT and VAT-inclusive, use the VAT-inclusive one. If only the pre-VAT price is printed, compute VAT-inclusive = pre-VAT x 1.15 (KSA VAT 15%), rounded to 2 decimals. " +
       "Dates: convert Hijri to Gregorian, use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits ٠١٢٣٤٥٦٧٨٩), no commas. " +
       "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none clearly matches. " +
       "Never guess: null for anything you cannot read. Keep it compact — no explanations.\nCOMPANIES:\n" + (list || "(none)");
