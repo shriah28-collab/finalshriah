@@ -24,7 +24,7 @@ import { handleEntryRuleError } from "@/lib/entry-rules";
 import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
-  createProduct, updateProduct, createRecord, loadRecords, searchProducts,
+  createProduct, updateProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
   type PCProduct,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
@@ -134,7 +134,15 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       ]);
       setAttachment(uploaded);
       const image = canvasToDataUrl(photo);
-      const r: InvoiceItemsResult = await scan({ data: { image, companies: aiCompanies } });
+      // Company-specific layout rules (taught from a sample invoice), if any exist.
+      const rules = (await loadInvoiceRules(aiCompanies.map((c) => c.k)).catch(() => new Map())) as Map<string, any>;
+      const r: InvoiceItemsResult = await scan({
+        data: {
+          image,
+          companies: aiCompanies,
+          rules: [...rules.values()].map((x) => ({ k: x.company_id, text: x.instructions })),
+        },
+      });
       setResult(r);
       setCompanyName(r.company_key
         ? ((companies as any[]).find((c) => c.id === r.company_key)?.name ?? r.company_text ?? "")
@@ -391,6 +399,12 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
                     {result.invoice_no && <span>Inv <b className="text-foreground">{result.invoice_no}</b></span>}
                     {result.total_after_tax != null && <span>Total <b className="text-foreground">SAR {result.total_after_tax.toFixed(2)}</b></span>}
+                    {result.by_rule && <span className="inline-flex items-center gap-1 text-emerald-600"><Check className="h-3 w-3" /> company rules applied</span>}
+                    {result.totals_match === false && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
+                        ⚠ lines don't add up to the total — check the prices before saving
+                      </span>
+                    )}
                     {attachment
                       ? <span className="inline-flex items-center gap-1 text-emerald-600"><Check className="h-3 w-3" /> invoice attached as memo</span>
                       : <span className="text-amber-600">memo photo not attached — prices still save without it</span>}

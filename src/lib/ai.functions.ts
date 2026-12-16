@@ -88,6 +88,10 @@ export type InvoiceItemsResult = {
   /** Seller details when the seller is not in the given company list. */
   seller: { short_name: string | null; name_en: string | null; name_ar: string | null; cr_number: string | null; city: string | null; district: string | null; street: string | null; building_number: string | null; postal_code: string | null; phone: string | null } | null;
   by: "claude" | "free";
+  /** Set when this read used the company's saved invoice rules. */
+  by_rule?: boolean;
+  /** false when the lines still do not add up to the invoice total (UI warns). */
+  totals_match?: boolean;
 };
 
 /** Items array from a possibly cut-off answer: keep the complete lines only. */
@@ -111,9 +115,12 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({
     image: z.string().startsWith("data:image/").max(8_000_000),
     companies: z.array(z.object({ k: z.string().max(200), n: z.string().max(200), a: z.string().max(200).optional(), v: z.string().max(40).optional() })).max(600),
+    /** Per-company layout rules (owner-taught from a sample invoice). When the seller matches one of these k's, its rule wins over the generic PRICE RULES. */
+    rules: z.array(z.object({ k: z.string().max(200), text: z.string().max(8000) })).max(200).optional(),
   }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
     const list = data.companies.map((c, i) => `${i}|${c.n}${c.a ? ` / ${c.a}` : ""}${c.v ? ` | VAT ${c.v}` : ""}`).join("\n");
+    const rulesBlock = (data.rules?.length ? data.rules.map((r) => `${r.k} → ${r.text}`).join("\n") : "").slice(0, 20_000);
     const system =
       "You read a photo of a supplier tax invoice / memo from Saudi Arabia (Arabic and/or English, amounts in SAR). The layout varies per company — read what is there, never assume positions. " +
       'Answer ONLY JSON, no text around it:\n' +
@@ -133,7 +140,9 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       "Always round unit_price to 2 decimals. " +
       "Dates: convert Hijri to Gregorian, use the invoice issue date. Numbers: plain digits (convert Arabic-Indic digits ٠١٢٣٤٥٦٧٨٩), no commas. " +
       "company_index: pick the COMPANIES line that is the same seller (English or Arabic name, or same VAT number); null if none clearly matches. " +
-      "Never guess: null for anything you cannot read. Keep it compact — no explanations.\nCOMPANIES:\n" + (list || "(none)");
+      "Never guess: null for anything you cannot read. Keep it compact — no explanations.\n" +
+      (rulesBlock ? "COMPANY RULES (owner-taught, take priority over the generic PRICE RULES when the seller matches one of these):\n" + rulesBlock + "\n" : "") +
+      "COMPANIES:\n" + (list || "(none)");
     const req = { system, user: "Read the invoice and list every product line.", imageDataUrl: data.image, maxTokens: 4000, feature: "Invoice bulk scan", userId: (context as any).userId };
     const complete = (t: string): boolean => {
       let j: any;
@@ -165,8 +174,30 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
     if (vat) key = data.companies.find((c) => digits(c.v) === vat)?.k ?? null;
     const idx = coIndex(j?.company_index, data.companies.length);
     if (!key && idx !== null) { const c = data.companies[idx]; if (!(vat.length === 15 && digits(c.v).length === 15 && digits(c.v) !== vat)) key = c.k; }
-    const items = parseItems(text);
+    let items = parseItems(text);
     if (!items.length) throw new Error("No product lines could be read from this invoice. Try a clearer photo, straight and in good light.");
+
+    // Total cross-check: the lines must add up to the invoice total (within 5%).
+    // If not, ask for ONE corrected reading — the AI often mis-reads a discount or
+    // VAT column; the total is the cheapest proof of that.
+    const total = num(j?.total_after_tax);
+    const lineSum = () => items.reduce((s, it) => s + (it.unit_price ?? 0) * (it.qty ?? 1), 0);
+    const drift = total ? Math.abs(lineSum() - total) / total : 0;
+    let totalsOk = total == null ? true : drift <= 0.05;
+    if (!totalsOk) {
+      const hint = `Your previous lines summed to ${lineSum().toFixed(2)} but the invoice total is ${total.toFixed(2)} — at most one reading is wrong (a discount, VAT or quantity). Re-read carefully and return the CORRECTED JSON.`;
+      try {
+        const t2 = await aiComplete({ ...req, user: `Read the invoice again. ${hint}`, provider: process.env.ANTHROPIC_API_KEY ? "claude" : "free", tier: "fast" });
+        const j2: any = (() => { try { return parseJsonLoose(t2); } catch { return {}; } })();
+        const items2 = parseItems(t2);
+        if (items2.length && Math.abs(items2.reduce((s, it) => s + (it.unit_price ?? 0) * (it.qty ?? 1), 0) - total) / total <= 0.05) {
+          items = items2;
+          totalsOk = true;
+          if (j2?.invoice_date) j.invoice_date = j2.invoice_date;
+        }
+      } catch { /* keep the first reading; the UI shows the mismatch */ }
+      if (!totalsOk) await logAiNote(req, "@cf/meta/llama-4-scout-17b-16e-instruct", `totals mismatch: lines ${lineSum().toFixed(2)} vs total ${total.toFixed(2)} (drift ${(drift * 100).toFixed(0)}%)`);
+    }
     const res: InvoiceItemsResult = {
       company_text: txt(j?.company),
       company_key: key,
@@ -181,8 +212,38 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
         return { short_name: txt(x.short_name), name_en: txt(x.name_en), name_ar: txt(x.name_ar), cr_number: digits(x.cr_number) || null, city: txt(x.city), district: txt(x.district), street: txt(x.street), building_number: digits(x.building_number) || null, postal_code: pc.length === 5 ? pc : null, phone: txt(x.phone) };
       })() : null,
       by,
+      by_rule: !!(key && data.rules?.some((r) => r.k === key)),
+      totals_match: total ? Math.abs(items.reduce((s, it) => s + (it.unit_price ?? 0) * (it.qty ?? 1), 0) - total) / total <= 0.05 : true,
     };
     return res;
+  }));
+
+/**
+ * Teaches a per-company invoice layout: given a sample invoice photo, produces a
+ * short plain-English instruction sheet (which columns exist, how discount/VAT
+ * interact, which value is the final per-unit price, where date/invoice no. sit).
+ * The owner reviews/edits it, then it is saved and applied to every later scan
+ * of that company's invoices.
+ */
+export const aiDraftInvoiceRules = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({
+    image: z.string().startsWith("data:image/").max(8_000_000),
+    company: z.string().min(1).max(200),
+  }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const system =
+      "You study ONE supplier's tax-invoice sample and write a short instruction sheet for a price-scanning bot, in plain English, max 350 words, no headings, no JSON. Cover exactly:\n" +
+      "1. SELLER: the company name as printed and its VAT number (15 digits) if visible.\n" +
+      "2. TABLE COLUMNS: list the item-table columns in order with one phrase each on what each column means (e.g. 'Price = unit price before VAT', 'Disc = line discount total, not per unit', 'Net = line amount after discount and VAT').\n" +
+      "3. FINAL PRICE FORMULA: the exact arithmetic that turns a line into the VAT-inclusive per-unit price the buyer pays, with ONE worked example taken from this sample (show the numbers). State whether Net is VAT-inclusive or not.\n" +
+      "4. WHERE TO FIND: the invoice date label and format, the invoice number label, and the grand-total label. Note any Arabic-only labels (give the Arabic text as printed).\n" +
+      "5. QUIRKS: anything unusual in THIS layout a bot could misread (combined name+description cell, unit words like 'CS', separate promotions/discounts block at the bottom, seller logo hiding numbers, etc.).\n" +
+      "Never invent columns that are not visible; when something is not on this sample say 'not visible in this sample'. Do NOT copy full product names or the full invoice number — reference them by position.\n" +
+      `The seller on this sample is called "${data.company}" by the shop; use that name where the printed name is unclear.`;
+    const req = { system, user: "Draft the instruction sheet for this invoice layout.", imageDataUrl: data.image, maxTokens: 1800, feature: "Invoice rules draft", userId: (context as any).userId };
+    const text = await aiComplete({ ...req, provider: process.env.ANTHROPIC_API_KEY ? "claude" : "free", tier: "smart" });
+    return { text: text.trim().slice(0, 6000), by: (process.env.ANTHROPIC_API_KEY ? "claude" : "free") as "claude" | "free" };
   }));
 
 /** Understands a free-typed command the local rules could not (page to open, or an entry to add). */

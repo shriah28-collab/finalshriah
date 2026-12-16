@@ -152,6 +152,60 @@ export async function deleteProduct(id: string): Promise<void> {
   if (error) throw error;
 }
 
+/* ---------- Invoice layout rules (per company) ---------- */
+
+export type InvoiceImportRule = {
+  id: string;
+  company_id: string;
+  /** Plain-English instructions the scanner follows for this company. */
+  instructions: string;
+  /** The sample invoice picture the rules were learned from. */
+  sample_url: string | null;
+  updated_by: string | null;
+  updated_at: string | null;
+};
+
+export function mapRule(r: any): InvoiceImportRule {
+  return {
+    id: r.id,
+    company_id: r.company_id,
+    instructions: r.instructions ?? "",
+    sample_url: r.sample_url ?? null,
+    updated_by: r.updated_by ?? null,
+    updated_at: r.updated_at ?? null,
+  };
+}
+
+/** Rules for many companies at once (import dialog preloads the likely sellers). */
+export async function loadInvoiceRules(companyIds: string[]): Promise<Map<string, InvoiceImportRule>> {
+  const out = new Map<string, InvoiceImportRule>();
+  if (!companyIds.length) return out;
+  const { data, error } = await supabase
+    .from("price_compare_invoice_rules")
+    .select("*")
+    .in("company_id", companyIds);
+  if (error) throw error;
+  for (const r of (data ?? []) as any[]) out.set(r.company_id, mapRule(r));
+  return out;
+}
+
+export async function saveInvoiceRule(companyId: string, input: { instructions: string; sample_url: string | null }): Promise<InvoiceImportRule> {
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) throw new Error("Not signed in");
+  const { data, error } = await supabase
+    .from("price_compare_invoice_rules")
+    .upsert({ company_id: companyId, instructions: input.instructions, sample_url: input.sample_url, updated_by: userData.user.id }, { onConflict: "company_id" })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapRule(data);
+}
+
+export async function deleteInvoiceRule(companyId: string): Promise<void> {
+  const { error } = await supabase.from("price_compare_invoice_rules").delete().eq("company_id", companyId);
+  if (error) throw error;
+}
+
 /* ---------- Records CRUD ---------- */
 
 function mapRecord(r: any): PCRecord {
