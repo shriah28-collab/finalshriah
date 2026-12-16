@@ -1,0 +1,78 @@
+// Searchable company list for Price Compare invoice import / rules:
+// Short Name (bold) + English legal name, ✓ when invoice rules are taught.
+import { useMemo, useState } from "react";
+import { Check, Search, Sparkles, BookOpenText } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+type Co = { id: string; code?: string | null; name: string; legal_name?: string | null; arabic_name?: string | null; is_active?: boolean };
+
+export function companyShort(c: Co | undefined | null): string {
+  return (c?.code?.trim() || c?.name || "").trim();
+}
+
+export function CompanyPickList({ companies, value, onChange, ruled, allowAuto, disabled }: {
+  companies: Co[];
+  value: string;
+  onChange: (id: string) => void;
+  /** company ids that have invoice rules (shown first, with a ✓ badge) */
+  ruled?: Set<string>;
+  /** show "let AI find it" as the first option (value "auto") */
+  allowAuto?: boolean;
+  disabled?: boolean;
+}) {
+  const [q, setQ] = useState("");
+  const list = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    const act = companies.filter((c) => c.is_active !== false);
+    const hit = n
+      ? act.filter((c) => [c.code, c.name, c.legal_name, c.arabic_name].some((x) => (x ?? "").toLowerCase().includes(n)))
+      : act;
+    return [...hit].sort((a, b) =>
+      Number(!!ruled?.has(b.id)) - Number(!!ruled?.has(a.id)) || companyShort(a).localeCompare(companyShort(b)));
+  }, [companies, q, ruled]);
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled}
+          placeholder="Search company (short or full name)" className="h-11 rounded-xl pl-9" />
+      </div>
+      <div className="max-h-[42dvh] overflow-y-auto rounded-xl border bg-background divide-y">
+        {allowAuto && !q.trim() && (
+          <button type="button" disabled={disabled} onClick={() => onChange("auto")}
+            className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left", value === "auto" && "bg-primary/10")}>
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold">Not sure — let AI find it</div>
+              <div className="text-[11px] text-muted-foreground">For a company with no rules yet</div>
+            </div>
+            {value === "auto" && <Check className="h-4 w-4 text-primary" />}
+          </button>
+        )}
+        {list.map((c) => {
+          const short = companyShort(c);
+          const full = (c.legal_name || c.name || "").trim();
+          const on = value === c.id;
+          return (
+            <button key={c.id} type="button" disabled={disabled} onClick={() => onChange(c.id)}
+              className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left", on && "bg-primary/10")}>
+              <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xs font-bold",
+                ruled?.has(c.id) ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
+                {ruled?.has(c.id) ? <BookOpenText className="h-4 w-4" /> : short.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{short}</div>
+                {full && full.toLowerCase() !== short.toLowerCase() && <div className="truncate text-[11px] text-muted-foreground">{full}</div>}
+              </div>
+              {ruled?.has(c.id) && <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">Rules</span>}
+              {on && <Check className="h-4 w-4 shrink-0 text-primary" />}
+            </button>
+          );
+        })}
+        {!list.length && <div className="px-3 py-4 text-center text-xs text-muted-foreground">No company found</div>}
+      </div>
+    </div>
+  );
+}

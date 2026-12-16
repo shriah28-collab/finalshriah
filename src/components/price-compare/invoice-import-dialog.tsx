@@ -21,6 +21,7 @@ import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
+import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
@@ -69,8 +70,9 @@ type ImportRow = {
 const uid = () => Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 /** Latest price this company charged for the matched product (0 = none from this company). */
+let coAlias: (s: string) => string = (s) => norm(s);
 const lastFor = (r: { recs: { s: string | null; p: number }[] }, co: string) =>
-  r.recs.find((x) => norm(x.s ?? "") === norm(co))?.p ?? 0;
+  r.recs.find((x) => coAlias(x.s ?? "") === coAlias(co))?.p ?? 0;
 
 /** Canvas → JPEG data URL, longest side ≤ max (same limits as the memo scanner). */
 function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
@@ -105,6 +107,12 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [rule, setRule] = useState<InvoiceImportRule | null>(null);
   const rulesQ = useQuery({ queryKey: ["pc-invoice-rules"], enabled: open, queryFn: () => loadInvoiceRules() });
   const aliasesRef = useRef<Map<string, string>>(new Map());
+  // Records may hold the short name, the English name or the Arabic name — compare by company.
+  coAlias = (x: string) => {
+    const n = norm(x);
+    const c = (companies as any[]).find((c) => [c.code, c.name, c.legal_name, c.arabic_name].some((v) => v && norm(v) === n));
+    return c ? `#${c.id}` : n;
+  };
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   /** Bumps every time the scan result is replaced — running image searches stop. */
@@ -248,6 +256,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       if (genRef.current !== gen || !openRef.current) return;
       const r = rowsRef.current.find((x) => x.key === key);
       if (!r || !r.include || !r.name.trim() || r.img) continue; // unchecked rows cost no image credit
+      if (r.match) { // product already exists → use its picture, never search again
+        setRow(r.key, r.match.image_url ? { img: r.match.image_url, imgState: "found" } : { imgState: "none" });
+        continue;
+      }
       setRow(r.key, { imgState: "busy" });
       try {
         let url = r.match?.image_url ?? null;
@@ -375,7 +387,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden" data-no-swipe
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => { if (linkRow || findImgRow || addCo) e.preventDefault(); }}>
           <DialogHeader className="px-5 py-4 border-b bg-gradient-to-b from-muted/40 to-transparent">
             <DialogTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Sparkles className="h-5 w-5 text-primary" /> Import from Invoice
@@ -410,18 +425,12 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     </>
                   )}
                 </div>
-                <div className="rounded-2xl border bg-card p-3 space-y-1.5">
-                  <Label className="text-[11px]">1. Whose invoice is this? *</Label>
-                  <select value={pickedCo} onChange={(e) => setPickedCo(e.target.value)} disabled={pickBusy}
-                    className="h-11 w-full rounded-xl border bg-background px-3 text-sm">
-                    <option value="">— pick the company —</option>
-                    <option value="auto">Not sure / not taught — let AI find it</option>
-                    {sortedCos.map((c: any) => (
-                      <option key={c.id} value={c.id}>{rulesMap?.has(c.id) ? "✓ " : ""}{c.name}{c.arabic_name ? ` / ${c.arabic_name}` : ""}</option>
-                    ))}
-                  </select>
-                  <div className="text-[10.5px] text-muted-foreground">✓ = rules taught. Its rules are applied and the layout is checked.</div>
+                <div className="rounded-2xl border bg-card p-3 space-y-2">
+                  <Label className="text-xs font-semibold">1. Whose invoice is this?</Label>
+                  <CompanyPickList companies={companies as any[]} value={pickedCo} onChange={setPickedCo}
+                    ruled={new Set(rulesMap ? [...rulesMap.keys()] : [])} allowAuto disabled={pickBusy} />
                 </div>
+                <Label className="text-xs font-semibold block px-1">2. Add the invoice photo</Label>
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => camRef.current?.click()}>
                     <Camera className="h-4 w-4" /> Take photo
@@ -527,7 +536,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                                 placeholder="Product name" className="h-9 rounded-lg text-sm font-medium" />
                               <button
                                 type="button"
-                                onClick={() => setFindImgRow(r.key)}
+                                disabled={!!r.match}
+                                onClick={() => { if (!r.match) setFindImgRow(r.key); }}
                                 title={r.imgState === "busy" ? "Finding a picture…" : "Find product image"}
                                 aria-label="Find product image"
                                 className={cn(

@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { aiDraftInvoiceRules, aiScanInvoiceItems, type InvoiceItemsResult, type InvoiceRuleDraft } from "@/lib/ai.functions";
 import { uploadAttachmentFile } from "@/lib/image-upload";
@@ -68,7 +69,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
     if (open) { setStage("list"); setTeachCompany(""); setTeachText(""); setTeachPhoto(null); setTeachPhotoUrl(null); }
   }, [open]);
 
-  const coName = (id: string) => (companies.find((c: any) => c.id === id) as any)?.name ?? id;
+  const coName = (id: string) => companyShort(companies.find((c: any) => c.id === id) as any) || id;
 
   function openTeach(companyId?: string) {
     const existing = companyId ? rules?.get(companyId) : undefined;
@@ -250,15 +251,8 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                 {/* Which company */}
                 <div>
                   <Label className="text-[11px]">Supplier company</Label>
-                  <select
-                    value={teachCompany}
-                    onChange={(e) => setTeachCompany(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border bg-card px-2 text-sm">
-                    <option value="">— pick a company —</option>
-                    {companies.map((c: any) => (
-                      <option key={c.id} value={c.id}>{c.name}{c.arabic_name ? ` / ${c.arabic_name}` : ""}</option>
-                    ))}
-                  </select>
+                  <div className="mt-1"><CompanyPickList companies={companies as any[]} value={teachCompany} onChange={setTeachCompany}
+                    ruled={new Set(rules ? [...rules.keys()] : [])} /></div>
                 </div>
 
                 {/* Sample photo */}
