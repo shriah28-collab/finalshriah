@@ -735,7 +735,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                       </span>
                     )}
                     {attachment
-                      ? <span className="inline-flex items-center gap-1 text-emerald-600"><Check className="h-3 w-3" /> invoice attached as memo</span>
+                      ? <a href={attachment} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-600 underline underline-offset-2"><Check className="h-3 w-3" /> memo attached · view scan</a>
                       : <span className="text-amber-600">memo photo not attached — prices still save without it</span>}
                     <button className="ml-auto inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 font-semibold text-foreground" onClick={() => setStage("pick")}>
                       <RefreshCcw className="h-3 w-3" /> Rescan

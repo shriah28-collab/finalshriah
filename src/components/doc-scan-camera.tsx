@@ -18,6 +18,9 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
   const frame = useRef<HTMLCanvasElement | null>(null);
   const steady = useRef<{ quad: Quad; since: number } | null>(null);
   const busyRef = useRef(false);
+  // After a scan, wait until that page is taken away (or moved a lot) before scanning again.
+  const lastShot = useRef<{ quad: Quad; at: number } | null>(null);
+  const armed = useRef(true);
   const [status, setStatus] = useState<"start" | "live" | "error">("start");
   const [err, setErr] = useState("");
   const [quad, setQuad] = useState<Quad | null>(null);
@@ -28,6 +31,9 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
   const [flash, setFlash] = useState(false);
   const [torch, setTorch] = useState<boolean | null>(null);
   const [auto, setAuto] = useState(true);
+  const [preview, setPreview] = useState<number | null>(null);
+  const previewRef = useRef(false);
+  previewRef.current = preview !== null;
 
   // Video box that keeps the camera's aspect ratio inside the free space (so the outline lines up).
   const box = useRef<HTMLDivElement>(null);
@@ -74,16 +80,20 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
     const tick = () => {
       if (stop) return;
       const v = video.current;
-      if (v && v.videoWidth && !busyRef.current) {
+      if (v && v.videoWidth && !busyRef.current && !previewRef.current) {
         const w = v.videoWidth, h = v.videoHeight;
         setVw((o) => (o.w === w && o.h === h ? o : { w, h }));
         const q = detectPage(v, w, h);
         setQuad(q);
         const now = performance.now();
+        if (!armed.current) {
+          const ls = lastShot.current;
+          if (!q ? now - (ls?.at ?? 0) > 600 : ls && quadDrift(q, ls.quad, w, h) > 0.15) armed.current = true;
+        }
         if (q && steady.current && quadDrift(q, steady.current.quad, w, h) < 0.025) {
           const p = Math.min(1, (now - steady.current.since) / STEADY_MS);
           setHold(p);
-          if (p >= 1 && auto) void shoot(q);
+          if (p >= 1 && auto && armed.current) void shoot(q);
         } else {
           steady.current = q ? { quad: q, since: now } : null;
           setHold(0);
@@ -104,6 +114,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
   async function shoot(q: Quad | null) {
     if (busyRef.current || pages.length >= maxPages) return;
     busyRef.current = true; setBusy(true); steady.current = null; setHold(0);
+    armed.current = false; lastShot.current = q ? { quad: q, at: performance.now() } : null;
     try {
       const v = video.current!;
       const c = frame.current ?? (frame.current = document.createElement("canvas"));
@@ -114,7 +125,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
       photo.getContext("2d")!.drawImage(c, 0, 0);
       await new Promise((r) => setTimeout(r, 30));
       const page = scanPage(photo, q ?? detectPage(photo, photo.width, photo.height));
-      setPages((ps) => [...ps, page]);
+      setPages((ps) => { setPreview(ps.length); return [...ps, page]; }); // show the scan right away
       navigator.vibrate?.(60);
     } finally {
       // short pause so the same page is not scanned twice
@@ -135,11 +146,11 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
 
   // Overlay scale: video is shown with object-cover in a box; map video px → box %.
   const pts = quad ? quad.map(([x, y]) => `${(x / vw.w) * 100},${(y / vw.h) * 100}`).join(" ") : "";
-  const label = busy ? "Scanning…" : !quad ? "Point the camera at the invoice" : hold > 0.05 ? "Hold still…" : "Page found";
+  const label = busy ? "Scanning…" : !quad ? "Point the camera at the invoice" : !armed.current ? "Scanned ✓ — next page" : hold > 0.05 ? "Hold still…" : "Page found";
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { stopCam(); onClose(); } }}>
-      <DialogContent data-no-swipe className="flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 sm:h-[92dvh] sm:rounded-2xl"
+      <DialogContent data-no-swipe className="relative flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 sm:h-[92dvh] sm:rounded-2xl"
         onInteractOutside={(e) => e.preventDefault()}>
         <DialogTitle className="sr-only">Scan invoice</DialogTitle>
         <div ref={box} className="relative flex flex-1 items-center justify-center overflow-hidden">
@@ -168,7 +179,9 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
           <div className="flex gap-2 overflow-x-auto bg-black px-3 pt-2">
             {pages.map((p, i) => (
               <div key={i} className="relative shrink-0">
-                <img src={p.toDataURL("image/jpeg", 0.5)} alt="" className="h-16 w-12 rounded-md border border-white/30 object-cover" />
+                <button type="button" onClick={() => setPreview(i)} aria-label={`View page ${i + 1}`}>
+                  <img src={p.toDataURL("image/jpeg", 0.5)} alt="" className="h-16 w-12 rounded-md border border-white/30 object-cover" />
+                </button>
                 <button type="button" aria-label="Remove page" onClick={() => setPages((ps) => ps.filter((_, j) => j !== i))}
                   className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-white"><X className="h-3 w-3" /></button>
               </div>
@@ -188,6 +201,29 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
           </Button>
           <input ref={gal} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void pickPhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
         </div>
+        {preview !== null && pages[preview] && (
+          <div className="absolute inset-0 z-20 flex flex-col bg-black">
+            <div className="flex items-center justify-between p-3 text-white">
+              <button type="button" aria-label="Close preview" onClick={() => setPreview(null)} className="grid h-10 w-10 place-items-center rounded-full bg-white/10"><X className="h-5 w-5" /></button>
+              <span className="text-sm font-semibold">Page {preview + 1} of {pages.length}</span>
+              <span className="w-10" />
+            </div>
+            <div className="flex-1 overflow-auto p-2">
+              <img src={pages[preview].toDataURL("image/jpeg", 0.85)} alt="" className="mx-auto w-full max-w-none rounded-md bg-white" />
+            </div>
+            <div className="grid grid-cols-3 gap-2 p-3">
+              <Button type="button" variant="outline" className="h-11 rounded-xl px-2 text-xs" onClick={() => { setPages((ps) => ps.filter((_, j) => j !== preview)); setPreview(null); armed.current = true; }}>
+                Rescan
+              </Button>
+              <Button type="button" variant="outline" className="h-11 rounded-xl px-2 text-xs" disabled={pages.length >= maxPages} onClick={() => setPreview(null)}>
+                + Next page
+              </Button>
+              <Button type="button" className="h-11 rounded-xl px-2 text-xs gap-1" onClick={() => { setPreview(null); finish(); }}>
+                <Check className="h-4 w-4" /> Read
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="flex items-center justify-center gap-2 bg-black pb-3 text-[11px] text-white/70">
           <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Auto scan</label>
           <span>· {pages.length}/{maxPages} pages</span>

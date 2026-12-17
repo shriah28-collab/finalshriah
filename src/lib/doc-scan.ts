@@ -9,30 +9,37 @@ export function detectPage(src: CanvasImageSource, sw: number, sh: number): Quad
   const w = Math.max(8, Math.round(sw * s)), h = Math.max(8, Math.round(sh * s));
   const t = document.createElement("canvas"); t.width = w; t.height = h;
   const x = t.getContext("2d", { willReadFrequently: true })!; x.drawImage(src, 0, 0, w, h);
-  const d = x.getImageData(0, 0, w, h).data, n = w * h, m = new Uint8Array(n);
+  const d = x.getImageData(0, 0, w, h).data, n = w * h, m = new Uint8Array(n), grey = new Float32Array(n);
   let sum = 0;
-  for (let i = 0; i < n; i++) sum += (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
-  const thr = Math.max(115, sum / n + 8);
+  for (let i = 0; i < n; i++) { grey[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; sum += grey[i]; }
+  // Paper = bright AND colourless. Skin, wood, cardboard are coloured; walls/screens are rarely brightest.
+  const thr = Math.max(140, sum / n + 15);
   for (let i = 0; i < n; i++) {
     const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
-    m[i] = (r + g + b) / 3 > thr && Math.max(r, g, b) - Math.min(r, g, b) < 75 ? 1 : 0;
+    m[i] = grey[i] > thr && Math.max(r, g, b) - Math.min(r, g, b) < 42 ? 1 : 0;
+  }
+  // Close small gaps made by printed text (one dilation pass) so the page is one blob.
+  const m2 = new Uint8Array(n);
+  for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
+    const i = y * w + xx;
+    m2[i] = m[i] | m[i - 1] | m[i + 1] | m[i - w] | m[i + w];
   }
   const lab = new Int32Array(n).fill(-1), q = new Int32Array(n);
   let best = -1, bestN = 0;
   for (let i = 0; i < n; i++) {
-    if (!m[i] || lab[i] >= 0) continue;
+    if (!m2[i] || lab[i] >= 0) continue;
     let cnt = 0, qs = 0, qe = 0; q[qe++] = i; lab[i] = i;
     while (qs < qe) {
       const p = q[qs++]; cnt++;
       const px = p % w, py = (p / w) | 0;
-      if (px > 0 && m[p - 1] && lab[p - 1] < 0) { lab[p - 1] = i; q[qe++] = p - 1; }
-      if (px < w - 1 && m[p + 1] && lab[p + 1] < 0) { lab[p + 1] = i; q[qe++] = p + 1; }
-      if (py > 0 && m[p - w] && lab[p - w] < 0) { lab[p - w] = i; q[qe++] = p - w; }
-      if (py < h - 1 && m[p + w] && lab[p + w] < 0) { lab[p + w] = i; q[qe++] = p + w; }
+      if (px > 0 && m2[p - 1] && lab[p - 1] < 0) { lab[p - 1] = i; q[qe++] = p - 1; }
+      if (px < w - 1 && m2[p + 1] && lab[p + 1] < 0) { lab[p + 1] = i; q[qe++] = p + 1; }
+      if (py > 0 && m2[p - w] && lab[p - w] < 0) { lab[p - w] = i; q[qe++] = p - w; }
+      if (py < h - 1 && m2[p + w] && lab[p + w] < 0) { lab[p + w] = i; q[qe++] = p + w; }
     }
     if (cnt > bestN) { bestN = cnt; best = i; }
   }
-  if (bestN < n * 0.15) return null;
+  if (bestN < n * 0.12) return null;
   let tl: Pt = [0, 0], tr: Pt = [0, 0], br: Pt = [0, 0], bl: Pt = [0, 0];
   let a = 1e9, b = -1e9, c = -1e9, e = 1e9;
   for (let i = 0; i < n; i++) {
@@ -43,11 +50,37 @@ export function detectPage(src: CanvasImageSource, sw: number, sh: number): Quad
     if (px - py > c) { c = px - py; tr = [px, py]; }
     if (px - py < e) { e = px - py; bl = [px, py]; }
   }
-  const quad = [tl, tr, br, bl].map(([px, py]) => [px / s, py / s]) as Quad;
-  // Sanity: a page is a reasonably wide, convex shape.
-  const area = Math.abs(polyArea(quad));
-  if (area < sw * sh * 0.15) return null;
-  return quad;
+  const qs: Quad = [tl, tr, br, bl];
+  const qa = Math.abs(polyArea(qs));
+  if (qa < n * 0.12) return null;
+  // 1) The blob must fill its 4-corner shape (a page is a rectangle; an arm or a shelf is not).
+  if (bestN / qa < 0.82) return null;
+  // 2) Sides of a page: opposite sides of similar length, sane width/height ratio.
+  const L = (p: Pt, o: Pt) => Math.hypot(p[0] - o[0], p[1] - o[1]);
+  const top = L(tl, tr), bot = L(bl, br), lef = L(tl, bl), rig = L(tr, br);
+  if (Math.min(top, bot) / Math.max(top, bot) < 0.6 || Math.min(lef, rig) / Math.max(lef, rig) < 0.6) return null;
+  const ratio = (top + bot) / (lef + rig);
+  if (ratio < 0.35 || ratio > 2.8) return null;
+  // 3) A printed page has ink inside: dark strokes on the bright paper (skin / blank walls have none).
+  let inside = 0, ink = 0;
+  for (let i = 0; i < n; i += 2) {
+    if (lab[i] !== best && !(m2[i] === 0 && inQuad(qs, i % w, (i / w) | 0))) continue;
+    inside++;
+    if (grey[i] < thr - 60) ink++;
+  }
+  const inkShare = inside ? ink / inside : 0;
+  if (inkShare < 0.015 || inkShare > 0.45) return null;
+  return qs.map(([px, py]) => [px / s, py / s]) as Quad;
+}
+
+function inQuad(q: Quad, x: number, y: number): boolean {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % 4];
+    const cr = (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1);
+    if (cr !== 0) { if (sign === 0) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) return false; }
+  }
+  return true;
 }
 
 function polyArea(p: Pt[]): number {
