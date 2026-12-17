@@ -629,7 +629,10 @@ export const unitLabel = (u: PUnit) => (u === "pc" ? "pc" : "ctn");
 /** Pack numbers already written in a name: *30, X30, ×30, 30*, 6X … */
 function packNumbers(name: string): number[] {
   const out: number[] = [];
-  for (const m of name.matchAll(/[*x×]\s*(\d{1,3})(?!\s*(?:ml|l|ltr|g|gm|kg|oz|lb|cm|mm)\b)|(\d{1,3})\s*[*x×]/gi)) out.push(Number(m[1] ?? m[2]));
+  // after a sign: *30, X30, ×30 (not a size like X375GM)
+  for (const m of name.matchAll(/[*x×]\s*(\d{1,3})(?![\d.])(?!\s*(?:ml|l|ltr|lr|g|gm|gr|kg|oz|lb|cm|mm)\b)/gi)) out.push(Number(m[1]));
+  // before a sign: 30*250, 12 X 375, 6X(1.5KG)
+  for (const m of name.matchAll(/(?<![\d.])(\d{1,3})(?=\s*[*x×])/gi)) out.push(Number(m[1]));
   return out.filter((n) => n > 1);
 }
 /** Name as shown on the Carton tab: "Almarai Milk 1L ×12 pcs" (skipped when the name already says it). */
