@@ -101,9 +101,26 @@ export type InvoiceItemsResult = {
 };
 
 /** Items array from a possibly cut-off answer: keep the complete lines only. */
+/** Complete item objects from an answer that was cut off mid-way (max tokens reached). */
+function salvageItems(t: string): any[] {
+  const at = t.indexOf('"items"');
+  if (at < 0) return [];
+  const out: any[] = [];
+  let depth = 0, start = -1, inStr = false, esc = false;
+  for (let i = t.indexOf("[", at) + 1; i > 0 && i < t.length; i++) {
+    const ch = t[i];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === "{") { if (depth === 0) start = i; depth++; }
+    else if (ch === "}") { depth--; if (depth === 0 && start >= 0) { try { out.push(JSON.parse(t.slice(start, i + 1))); } catch { /* skip */ } start = -1; } }
+    else if (ch === "]" && depth === 0) break;
+  }
+  return out;
+}
+
 function parseItems(t: string): any[] {
   let j: any;
-  try { j = parseJsonLoose(t); } catch { return []; }
+  try { j = parseJsonLoose(t); } catch { j = { items: salvageItems(t) }; }
   const arr = Array.isArray(j?.items) ? j.items : null;
   if (!arr) return [];
   const out: any[] = [];
@@ -164,7 +181,7 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       (rulesBlock ? "COMPANY RULES (owner-taught; numbers match the COMPANIES list; when the seller is one of these companies its rule takes priority over the generic PRICE RULES):\n" + rulesBlock + "\n" : "") +
       (input.examples?.length ? "PAST CORRECTIONS by the owner on this company's invoices — avoid repeating these mistakes:\n" + input.examples.join("\n") + "\n" : "") +
       "COMPANIES:\n" + (list || "(none)");
-    const req = { system, user: "Read the invoice and list every product line.", imageDataUrl: data.image, maxTokens: 4000, feature: "Invoice bulk scan", userId: (context as any).userId };
+    const req = { system, user: "Read the invoice and list every product line.", imageDataUrl: data.image, maxTokens: 8000, feature: "Invoice bulk scan", userId: (context as any).userId };
     const complete = (t: string): boolean => {
       let j: any;
       try { j = parseJsonLoose(t); } catch { return false; }
