@@ -55,6 +55,16 @@ import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
 
 import { toast } from "sonner";
 
+/** Newest cached product-price summaries (any product list), used as a stand-in while the list reloads. */
+function lastSummaries(qc: ReturnType<typeof useQueryClient>) {
+  let best: { t: number; d: unknown } | null = null;
+  for (const q of qc.getQueryCache().findAll({ queryKey: ["pc-landing-summaries"] })) {
+    const t = q.state.dataUpdatedAt;
+    if (q.state.data && (!best || t > best.t)) best = { t, d: q.state.data };
+  }
+  return best?.d;
+}
+
 export const Route = createFileRoute("/_app/price-compare")({
   head: () => ({
     meta: [
@@ -726,6 +736,7 @@ function LandingView({
   canAdd?: boolean;
   menu?: React.ReactNode;
 }) {
+  const qc = useQueryClient();
   const productsQuery = useQuery({
     queryKey: ["pc-landing-products", debouncedQuery, category],
     queryFn: () => searchProducts({ q: debouncedQuery, category, limit: 200 }),
@@ -741,8 +752,8 @@ function LandingView({
     enabled: productIds.length > 0,
     queryFn: () => loadProductSummaries(productIds),
     staleTime: 30_000,
-    // Keep the old prices on screen while the list changes (e.g. after a delete) — no "No price records" flash.
-    placeholderData: keepPreviousData,
+    // Keep the old prices on screen while the list changes or the page comes back (e.g. after a delete) — no flash.
+    placeholderData: (prev) => prev ?? (lastSummaries(qc) as any),
   });
 
   const summaries = summariesQuery.data;
