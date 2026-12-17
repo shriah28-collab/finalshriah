@@ -108,22 +108,30 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   async function sampleDataUrl(): Promise<string | null> {
     const f = await sampleFile();
     if (!f) return null;
-    return canvasToDataUrl(await fileToCanvas(await toJpegIfHeic(f), 4000));
+    return canvasToDataUrl(await fileToCanvas(await toJpegIfHeic(f), 2600));
   }
 
   /** Read the sample WITH the current rules text — the owner checks the prices before saving. */
   async function runTest() {
+    if (testBusy) return;
     if (!teachCompany) { toast.error("Pick the company first."); return; }
     if (!teachText.trim()) { toast.error("Write or draft the rules first."); return; }
+    (document.activeElement as HTMLElement | null)?.blur?.();
     setTestBusy(true);
+    const tid = toast.loading("Reading the sample with these rules…");
     try {
       const image = await sampleDataUrl();
-      if (!image) { toast.error("Add a photo of a sample invoice to test with."); return; }
+      if (!image) { toast.error("Add a photo of a sample invoice to test with.", { id: tid }); return; }
       const c = companies.find((x: any) => x.id === teachCompany) as any;
-      const r: InvoiceItemsResult = await scan({ data: { image, companies: [], company: { k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined, rule: teachText.trim() } } });
+      if (!c) { toast.error("Company not found — pick it again.", { id: tid }); return; }
+      const r: InvoiceItemsResult = await Promise.race([
+        scan({ data: { image, companies: [], company: { k: c.id, n: c.name, a: c.arabic_name || undefined, v: c.vat_number || undefined, rule: teachText.trim() } } }),
+        new Promise<never>((_, no) => setTimeout(() => no(new Error("Test took too long — check the internet and try again.")), 120_000)),
+      ]);
       setTest({ text: teachText.trim(), r });
+      toast.success(`Test done: ${r.items?.length ?? 0} lines read`, { id: tid });
     } catch (e: any) {
-      toast.error(e?.message ?? "Test failed");
+      toast.error(e?.message ?? "Test failed", { id: tid });
     } finally { setTestBusy(false); }
   }
 
@@ -205,7 +213,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg h-[92dvh] sm:h-[85dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" onInteractOutside={(e) => e.preventDefault()} onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent data-no-swipe className="max-w-lg h-[92dvh] sm:h-[85dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" onInteractOutside={(e) => e.preventDefault()} onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader className="px-4 pt-4 pb-3 text-left">
             <div className="flex items-center gap-3 pr-8">
               {stage === "teach"
@@ -323,7 +331,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
               <Button className="h-12 w-full rounded-2xl gap-2 font-bold shadow-lg shadow-primary/25" onClick={() => openTeach("")}><Plus className="h-4 w-4" /> Teach a company</Button>
             ) : (
               <>
-                <Button variant="secondary" className="h-12 flex-1 rounded-2xl gap-2 font-bold" onClick={() => void runTest()} disabled={testBusy || teachBusy || !teachText.trim()}>
+                <Button variant="secondary" className="h-12 flex-1 rounded-2xl gap-2 font-bold" onMouseDown={(e) => e.preventDefault()} onClick={() => void runTest()} disabled={testBusy || teachBusy || !teachText.trim()}>
                   {testBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{testBusy ? "Testing…" : tested ? "Test again" : "Test on sample"}
                 </Button>
                 <Button className="h-12 flex-1 rounded-2xl gap-2 font-bold" onClick={() => void saveTeach()} disabled={busy || teachBusy || !tested}>
