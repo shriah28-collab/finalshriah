@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CompanyCombo } from "@/components/company/company-combo";
 import {
   Camera, Image as ImageIcon, Loader2, Sparkles, Plus, Save, FileText,
-  RefreshCcw, Check, SkipForward, Building2, Package,
+  RefreshCcw, Check, SkipForward, Building2, Package, ChevronLeft, Search, ScanLine, CalendarDays,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -180,6 +180,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const pagesRef = useRef<HTMLCanvasElement[]>([]);
   const addPageRef = useRef<HTMLInputElement>(null);
   const [blurPending, setBlurPending] = useState<File[] | null>(null);
+  const [coSheet, setCoSheet] = useState(false);
+  const [view, setView] = useState<"save" | "all" | "skip" | "warn">("save");
   const [scanCamState, setScanCamState] = useState<null | "new" | "append">(null);
   const scanCam = scanCamState;
   /** Android app → Google's document scanner (page only, straight, clean); browser → web scanner. */
@@ -604,59 +606,76 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const included = rows.filter((r) => r.include).length;
   const existing = rows.filter((r) => r.match).length;
 
+  const pickedObj = pickedCo && pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
+  const ruled = new Set(rulesMap ? [...rulesMap.keys()] : []);
+  const coObj = (companies as any[]).find((c) => norm(c.name) === norm(companyName)) ?? null;
+  const kNew = rows.filter((r) => !r.match).length;
+  const kChanged = rows.filter((r) => { const t = rowStatus(r).tone; return t === "update" || t === "odd"; }).length;
+  const kSame = rows.filter((r) => rowStatus(r).tone === "skip").length;
+  const kWarn = rows.filter((r) => rowStatus(r).tone === "odd" || !!r.note).length;
+  const shown = rows.filter((r) => view === "all" ? true : view === "save" ? r.include : view === "skip" ? !r.include : (rowStatus(r).tone === "odd" || !!r.note));
+  const fmtDate = (d: string) => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  const stepOn = stage === "pick" ? 1 : stage === "review" ? 2 : 3;
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden" data-no-swipe
+        <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" data-no-swipe
           onOpenAutoFocus={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
-          onEscapeKeyDown={(e) => { if (linkRow || findImgRow || addCo) e.preventDefault(); }}>
-          <DialogHeader className="px-5 py-4 border-b bg-gradient-to-b from-muted/40 to-transparent">
-            <DialogTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-              <Sparkles className="h-5 w-5 text-primary" /> Import from Invoice
-            </DialogTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Photo of a supplier invoice → AI lists every product. Review, edit, then save.
-            </p>
+          onEscapeKeyDown={(e) => { if (linkRow || findImgRow || addCo || coSheet) e.preventDefault(); }}>
+          {/* Header */}
+          <DialogHeader className="px-4 pt-4 pb-3 space-y-3 text-left">
+            <div className="flex items-center gap-3 pr-8">
+              {stage === "review"
+                ? <button type="button" aria-label="Back" onClick={() => setStage("pick")} className="h-9 w-9 shrink-0 rounded-xl bg-muted grid place-items-center"><ChevronLeft className="h-5 w-5" /></button>
+                : <div className="h-9 w-9 shrink-0 rounded-xl bg-primary/10 text-primary grid place-items-center"><Sparkles className="h-4.5 w-4.5" /></div>}
+              <div className="min-w-0">
+                <DialogTitle className="text-lg font-bold tracking-tight leading-tight">{stage === "review" ? "Check prices" : "Import from Invoice"}</DialogTitle>
+                <p className="text-[11.5px] text-muted-foreground truncate">
+                  {stage === "review" && result ? `${companyShort(coObj) || companyName || "—"}${result.invoice_no ? ` · Inv ${result.invoice_no}` : ""}` : "Scan → check → save"}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-1.5">{[1, 2, 3].map((n) => <div key={n} className={cn("h-1 flex-1 rounded-full", n <= stepOn ? "bg-primary" : "bg-muted")} />)}</div>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-muted/20">
+          <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-3">
             {stage === "pick" && (
-              <div className="space-y-3">
-                <div className="rounded-2xl border bg-card p-3 space-y-2">
-                  <Label className="text-xs font-semibold">1. Whose invoice is this?</Label>
-                  <CompanyPickList companies={companies as any[]} value={pickedCo} onChange={setPickedCo}
-                    ruled={new Set(rulesMap ? [...rulesMap.keys()] : [])} allowAuto disabled={pickBusy} />
-                </div>
-                <Label className="text-xs font-semibold block px-1">2. Add the invoice photo</Label>
-                <div className={cn(
-                  "rounded-2xl border-2 border-dashed p-4 text-center space-y-3",
-                  pickBusy ? "border-primary/40 bg-primary/5" : "border-border/70 bg-card",
-                )}>
-                  {pickBusy ? (
-                    <>
-                      <Loader2 className="h-6 w-6 mx-auto animate-spin text-primary" />
-                      <div className="text-sm font-semibold">Reading invoice…</div>
-                      <div className="text-[11px] text-muted-foreground">Works with any company&apos;s layout. Takes a few seconds.</div>
-                    </>
+              <>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">1 · Whose invoice?</div>
+                <button type="button" disabled={pickBusy} onClick={() => setCoSheet(true)}
+                  className="flex w-full items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-left shadow-sm">
+                  {pickedCo === "auto" ? (
+                    <><div className="h-9 w-9 shrink-0 rounded-xl bg-primary text-primary-foreground grid place-items-center"><Sparkles className="h-4 w-4" /></div>
+                      <div className="min-w-0 flex-1"><div className="text-sm font-semibold">Not sure — try AI</div><div className="text-[11px] text-muted-foreground">AI finds the company from the invoice</div></div></>
+                  ) : pickedObj ? (
+                    <><div className={cn("h-9 w-9 shrink-0 rounded-xl grid place-items-center text-xs font-bold", ruled.has(pickedObj.id) ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>{companyShort(pickedObj).slice(0, 2).toUpperCase()}</div>
+                      <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{companyShort(pickedObj)}</div><div className="truncate text-[11px] text-muted-foreground">{pickedObj.legal_name || pickedObj.name}</div></div></>
                   ) : (
-                    <>
-                      <div className="h-10 w-10 mx-auto rounded-full bg-primary/10 text-primary grid place-items-center">
-                        <FileText className="h-5 w-5" />
-                      </div>
-                      <div className="text-sm font-semibold">Add a photo of the supplier invoice</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        The photo is attached to the saved prices as the memo. For a PDF, photograph page 1 instead.
-                      </div>
-                    </>
+                    <><Search className="h-4.5 w-4.5 text-muted-foreground" /><span className="flex-1 text-sm text-muted-foreground">Tap to pick the company</span></>
                   )}
-                </div>
+                  {pickedCo && <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">Change</span>}
+                </button>
+
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">2 · Add the invoice</div>
+                <button type="button" disabled={pickBusy} onClick={() => setScanCam("new")}
+                  className={cn("flex w-full items-center gap-4 rounded-3xl px-5 py-6 text-left text-primary-foreground shadow-lg shadow-primary/25 bg-gradient-to-br from-primary to-teal-500 transition",
+                    (!pickedCo || pickBusy) && "opacity-60")}>
+                  <div className="h-14 w-14 shrink-0 rounded-2xl bg-white/20 grid place-items-center">
+                    {pickBusy ? <Loader2 className="h-7 w-7 animate-spin" /> : <ScanLine className="h-7 w-7" />}
+                  </div>
+                  <div>
+                    <div className="text-lg font-bold">{pickBusy ? "Reading invoice…" : "Scan invoice"}</div>
+                    <div className="text-xs opacity-90">{pickBusy ? "Takes a few seconds" : "Page only · straight · clean"}</div>
+                  </div>
+                </button>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => setScanCam("new")}>
-                    <Camera className="h-4 w-4" /> Scan invoice
+                  <Button variant="outline" className="h-11 gap-2 rounded-2xl bg-card" disabled={pickBusy} onClick={() => { if (!pickedCo) { toast.error("Pick the company first."); return; } galRef.current?.click(); }}>
+                    <ImageIcon className="h-4 w-4" /> Gallery
                   </Button>
-                  <Button variant="outline" className="h-11 gap-2 rounded-xl" disabled={pickBusy || !pickedCo} onClick={() => galRef.current?.click()}>
-                    <ImageIcon className="h-4 w-4" /> From gallery
+                  <Button variant="outline" className="h-11 gap-2 rounded-2xl bg-card" disabled={pickBusy} onClick={() => { if (!pickedCo) { toast.error("Pick the company first."); return; } galRef.current?.click(); }}>
+                    <FileText className="h-4 w-4" /> PDF
                   </Button>
                 </div>
                 <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden"
@@ -674,223 +693,192 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   </div>
                 )}
                 {!!historyQ.data?.length && (
-                  <div className="rounded-2xl border bg-card p-3 space-y-1.5">
-                    <div className="text-xs font-semibold">Recent imports</div>
-                    <div className="divide-y">
-                      {historyQ.data.map((h) => (
-                        <div key={h.id} className="flex items-center gap-2 py-1.5 text-[11px]">
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate font-semibold">{companyShort((companies as any[]).find((c) => c.id === h.company_id)) || h.company_name || "—"}{h.invoice_no ? ` · Inv ${h.invoice_no}` : ""}</div>
-                            <div className="text-muted-foreground">{new Date(h.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.lines_saved} saved{h.lines_skipped ? ` · ${h.lines_skipped} skipped` : ""}</div>
+                  <>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">Recent</div>
+                    <div className="space-y-1.5">
+                      {historyQ.data.slice(0, 6).map((h) => {
+                        const hc = (companies as any[]).find((c) => c.id === h.company_id);
+                        return (
+                          <div key={h.id} className="flex items-center gap-3 rounded-2xl border bg-card px-3 py-2">
+                            <div className="h-8 w-8 shrink-0 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 grid place-items-center text-[11px] font-bold">{(companyShort(hc) || h.company_name || "?").slice(0, 2).toUpperCase()}</div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[12.5px] font-semibold">{h.invoice_no ? `Inv ${h.invoice_no} · ` : ""}{companyShort(hc) || h.company_name || "—"}</div>
+                              <div className="text-[10.5px] text-muted-foreground">{new Date(h.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.lines_saved} saved</div>
+                            </div>
+                            {h.attachment_url && <a href={h.attachment_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[10.5px] font-semibold">memo</a>}
                           </div>
-                          {h.attachment_url && <a href={h.attachment_url} target="_blank" rel="noreferrer" className="shrink-0 text-primary underline">memo</a>}
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
-                  </div>
+                  </>
                 )}
-              </div>
+              </>
             )}
 
             {stage === "review" && result && (
               <>
+                {/* Invoice card: company + memo date */}
+                <div className="rounded-3xl border bg-card p-3 space-y-2.5 shadow-sm">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 shrink-0 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 grid place-items-center text-xs font-bold">
+                      {(companyShort(coObj) || companyName || "?").slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <CompanyCombo value={companyName} onChange={setCompanyName} placeholder="Pick the company" />
+                    </div>
+                    {result.seller && !coObj && (
+                      <Button type="button" size="sm" variant="outline" className="shrink-0 h-9 rounded-xl gap-1" onClick={() => setAddCo(true)}>
+                        <Plus className="h-3.5 w-3.5" /> Add
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground px-0.5">
+                    {result.invoice_no && <span>Inv <b className="text-foreground">{result.invoice_no}</b></span>}
+                    {result.total_after_tax != null && <span>Total <b className="text-foreground">{result.total_after_tax.toFixed(2)}</b></span>}
+                    {attachment ? <a href={attachment} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">view scan</a> : <span className="text-amber-600">memo not attached</span>}
+                  </div>
+                  <label className="flex items-center gap-2.5 rounded-2xl bg-muted/60 px-3 py-2">
+                    <CalendarDays className="h-4.5 w-4.5 text-primary shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10.5px] font-semibold text-muted-foreground">Memo date (all rows)</div>
+                      <div className="text-sm font-bold">{fmtDate(masterDate)}</div>
+                    </div>
+                    {result.invoice_date && masterDate !== result.invoice_date && (
+                      <button type="button" className="shrink-0 rounded-full bg-background px-2 py-1 text-[10.5px] font-semibold" onClick={(e) => { e.preventDefault(); applyAllDates(result.invoice_date!); }}>invoice date</button>
+                    )}
+                    <span className="relative shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                      Change
+                      <input type="date" value={masterDate} onChange={(e) => applyAllDates(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Memo date" />
+                    </span>
+                  </label>
+                </div>
+
                 {dup && (
-                  <div className="rounded-xl bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
-                    ⛔ This invoice{dup.invoice_no ? ` (${dup.invoice_no})` : ""} was already imported on {new Date(dup.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} — {dup.lines_saved} lines saved. Saving again adds the prices twice.
+                  <div className="rounded-2xl bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+                    ⛔ Already imported on {new Date(dup.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} ({dup.lines_saved} lines). Saving again adds the prices twice.
                   </div>
                 )}
                 {layout && (
-                  <div className={cn("rounded-xl px-3 py-2 text-xs font-semibold",
+                  <div className={cn("rounded-2xl px-3 py-2 text-xs font-semibold",
                     layout.tone === "red" && "bg-destructive/10 text-destructive",
                     layout.tone === "amber" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
                     layout.tone === "info" && "bg-muted text-muted-foreground",
                     layout.tone === "ok" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>
                     {layout.tone === "red" ? "⛔ " : layout.tone === "amber" ? "⚠ " : layout.tone === "ok" ? "✓ " : ""}{layout.text}
+                    {result.totals_match === false && <div className="mt-0.5 text-amber-700 dark:text-amber-400">⚠ Lines don&apos;t add up to the total — check prices.</div>}
                   </div>
                 )}
-                {/* Invoice summary */}
-                <div className="rounded-2xl border bg-card p-3.5 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 shrink-0 rounded-lg bg-primary/10 text-primary grid place-items-center">
-                      <Building2 className="h-4 w-4" />
+
+                {/* KPIs */}
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[["lines", rows.length, ""], ["new", kNew, "text-sky-600"], ["changed", kChanged, "text-amber-600"], ["same", kSame, "text-muted-foreground"]].map(([l, n, c]) => (
+                    <div key={l as string} className="rounded-2xl border bg-card py-1.5 text-center">
+                      <div className={cn("text-base font-extrabold tabular-nums", c as string)}>{n as number}</div>
+                      <div className="text-[10px] font-semibold text-muted-foreground">{l as string}</div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <Label className="text-[11px]">Company (on all prices)</Label>
-                      <CompanyCombo value={companyName} onChange={setCompanyName} placeholder="Pick the company" />
-                    </div>
-                    {result.seller && (
-                      <Button type="button" size="sm" variant="outline" className="shrink-0 h-9 rounded-lg gap-1"
-                        onClick={() => setAddCo(true)}>
-                        <Plus className="h-3.5 w-3.5" /> Add company
-                      </Button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Label className="text-[11px] shrink-0">Memo date (all rows)</Label>
-                    <Input type="date" value={masterDate}
-                      onChange={(e) => applyAllDates(e.target.value)}
-                      className="h-9 rounded-lg" />
-                    {result.invoice_date && masterDate !== result.invoice_date && (
-                      <button type="button"
-                        className="shrink-0 rounded-lg bg-muted px-2 py-1 text-[11px] font-semibold text-foreground"
-                        onClick={() => applyAllDates(result.invoice_date!)}>
-                        use invoice date ({result.invoice_date})
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-                    {result.invoice_no && <span>Inv <b className="text-foreground">{result.invoice_no}</b></span>}
-                    {result.total_after_tax != null && <span>Total <b className="text-foreground">SAR {result.total_after_tax.toFixed(2)}</b></span>}
-                    {result.by_rule && <span className="inline-flex items-center gap-1 text-emerald-600"><Check className="h-3 w-3" /> company rules applied</span>}
-                    {result.totals_match === false && (
-                      <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
-                        ⚠ lines don't add up to the total — check the prices before saving
-                      </span>
-                    )}
-                    {attachment
-                      ? <a href={attachment} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-emerald-600 underline underline-offset-2"><Check className="h-3 w-3" /> memo attached · view scan</a>
-                      : <span className="text-amber-600">memo photo not attached — prices still save without it</span>}
-                    <button className="ml-auto inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 font-semibold text-foreground" onClick={() => setStage("pick")}>
-                      <RefreshCcw className="h-3 w-3" /> Rescan
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 border-t pt-2">
-                    <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg gap-1.5" disabled={pickBusy}
-                      onClick={() => setScanCam("append")}>
-                      {pickBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} Scan page
-                    </Button>
-                    <Button type="button" size="sm" variant="ghost" className="h-9 rounded-lg gap-1.5" disabled={pickBusy}
-                      onClick={() => addPageRef.current?.click()}>
-                      <Plus className="h-3.5 w-3.5" /> Page from file
-                    </Button>
-                    <input ref={addPageRef} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
-                      onChange={(e) => { void onPick([...(e.target.files ?? [])], { append: true, force: true }); e.target.value = ""; }} />
-                    <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg gap-1.5" disabled={pickBusy} onClick={() => void saveAll(true)}>
-                      <FileText className="h-3.5 w-3.5" /> Save + Purchase Tax
-                    </Button>
-                    <div className="ml-auto flex items-center gap-1.5">
-                      <Label className="text-[11px] shrink-0">Sale = buy +</Label>
-                      <Input type="number" inputMode="decimal" value={salePct} onChange={(e) => setSalePct(e.target.value)} className="h-9 w-16 rounded-lg" />
-                      <span className="text-[11px]">%</span>
-                      <Button type="button" size="sm" variant="outline" className="h-9 rounded-lg" onClick={applySalePct}>Fill empty</Button>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
+                {/* Filters + tools */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {([["save", `To save ${included}`], ["all", "All"], ["skip", "Skipped"], ["warn", `⚠ ${kWarn}`]] as const).map(([v, l]) => (
+                    <button key={v} type="button" onClick={() => setView(v)}
+                      className={cn("shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-bold", view === v ? "bg-foreground text-background border-foreground" : "bg-card text-muted-foreground")}>{l}</button>
+                  ))}
+                  <div className="ml-auto flex shrink-0 items-center gap-1">
+                    <button type="button" title="Scan another page" onClick={() => setScanCam("append")} disabled={pickBusy} className="h-8 w-8 rounded-full border bg-card grid place-items-center">{pickBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}</button>
+                    <button type="button" title="Page from file" onClick={() => addPageRef.current?.click()} disabled={pickBusy} className="h-8 w-8 rounded-full border bg-card grid place-items-center"><Plus className="h-3.5 w-3.5" /></button>
+                  </div>
+                  <input ref={addPageRef} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
+                    onChange={(e) => { void onPick([...(e.target.files ?? [])], { append: true, force: true }); e.target.value = ""; }} />
+                </div>
+                <div className="flex items-center gap-1.5 rounded-2xl border bg-card px-3 py-1.5">
+                  <span className="text-[11px] font-semibold text-muted-foreground">Sale price = buy +</span>
+                  <Input type="number" inputMode="decimal" value={salePct} onChange={(e) => setSalePct(e.target.value)} className="h-8 w-14 rounded-lg px-2 text-center" />
+                  <span className="text-[11px] font-semibold text-muted-foreground">%</span>
+                  <button type="button" onClick={applySalePct} className="ml-auto rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">Fill empty</button>
+                </div>
+
+                {dedupBusy && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking which products already exist…
+                  </div>
+                )}
+
                 {/* Rows */}
-                <div className="space-y-2.5">
-                  {dedupBusy && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking which products already exist…
-                    </div>
-                  )}
-                  {rows.map((r, i) => {
+                <div className="space-y-2">
+                  {shown.map((r) => {
                     const st = rowStatus(r);
+                    const ch = cheaper(r);
                     return (
-                      <div key={r.key} className={cn("rounded-2xl border bg-card p-3 space-y-2", !r.include && "opacity-55")}>
-                        <div className="flex items-start gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => setRow(r.key, { include: !r.include })}
-                            aria-label={r.include ? "Uncheck" : "Check"}
-                            className={cn(
-                              "mt-0.5 h-5 w-5 shrink-0 rounded-md border grid place-items-center transition",
-                              r.include ? "bg-primary border-primary text-primary-foreground" : "bg-card",
-                            )}>
-                            {r.include && <Check className="h-3.5 w-3.5" />}
-                          </button>
-                          <div className="flex-1 min-w-0 space-y-1.5">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-bold text-muted-foreground w-4 shrink-0">{i + 1}</span>
-                              <Input value={r.name}
-                                onChange={(e) => setRow(r.key, { name: e.target.value, match: null, recs: [] })}
-                                onBlur={(e) => { const v = e.target.value; if (v.trim()) void checkRows([{ ...r, name: v }], companyName); }}
-                                placeholder="Product name" className="h-9 rounded-lg text-sm font-medium" />
-                              <button
-                                type="button"
-                                disabled={!!r.match}
-                                onClick={() => { if (!r.match) setFindImgRow(r.key); }}
-                                title={r.imgState === "busy" ? "Finding a picture…" : "Find product image"}
-                                aria-label="Find product image"
-                                className={cn(
-                                  "relative h-9 w-9 shrink-0 rounded-lg border grid place-items-center overflow-hidden",
-                                  r.img ? "border-primary/40" : "bg-muted",
-                                )}>
-                                {r.img
-                                  ? <img src={r.img} alt="" className="h-full w-full object-cover" />
-                                  : r.imgState === "busy"
-                                    ? <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                                    : <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />}
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-3 gap-1.5">
-                              <div>
-                                <Label className="text-[10.5px]">Purchase price (VAT incl.) *</Label>
-                                <Input type="number" inputMode="decimal" step="0.01" value={r.price}
-                                  onChange={(e) => setRow(r.key, { price: e.target.value })}
-                                  placeholder="0.00" className="h-9 rounded-lg" />
-                              </div>
-                              <div>
-                                <Label className="text-[10.5px]">Sale price</Label>
-                                <Input type="number" inputMode="decimal" step="0.01" value={r.sale}
-                                  onChange={(e) => setRow(r.key, { sale: e.target.value })}
-                                  placeholder="optional" className="h-9 rounded-lg" />
-                              </div>
-                              <div>
-                                <Label className="text-[10.5px]">Memo date</Label>
-                                <Input type="date" value={r.date}
-                                  onChange={(e) => setRow(r.key, { date: e.target.value })}
-                                  className="h-9 rounded-lg" />
-                              </div>
-                            </div>
-                            {!dedupBusy && (
-                              <div className="flex items-center gap-2 text-[11px]">
-                                <span className={cn(
-                                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold",
-                                  st.tone === "new" && "bg-primary/10 text-primary",
-                                  st.tone === "update" && "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-                                  st.tone === "skip" && "bg-muted text-muted-foreground",
-                                  st.tone === "odd" && "bg-destructive/10 text-destructive",
-                                )}>
-                                  {st.tone === "skip" ? <SkipForward className="h-3 w-3" /> : st.tone === "update" ? <RefreshCcw className="h-3 w-3" /> : <Package className="h-3 w-3" />}
-                                  {st.label}
-                                </span>
-                                {r.match && r.linked && (
-                                  <span className="truncate text-muted-foreground">→ {r.match.name}</span>
-                                )}
-                                <button className="ml-auto shrink-0 text-primary underline underline-offset-2"
-                                  onClick={() => setLinkRow(r.key)}>
-                                  {r.match ? "change product" : "link to existing"}
-                                </button>
-                              </div>
-                            )}
-                            {r.note && <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Price {r.note}</div>}
-                            {(() => { const c = cheaper(r); return c ? <div className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">💡 Cheaper at {c.co}: {c.p.toFixed(2)} ({(Number(r.price) - c.p).toFixed(2)} less)</div> : null; })()}
-                            {r.code && <div className="text-[10px] text-muted-foreground">Item code {r.code}</div>}
+                      <div key={r.key} className={cn("rounded-3xl border bg-card p-2.5 flex gap-2.5", !r.include && "opacity-60")}>
+                        <button type="button" onClick={() => setRow(r.key, { include: !r.include })} aria-label={r.include ? "Uncheck" : "Check"}
+                          className={cn("mt-1 h-6 w-6 shrink-0 rounded-lg border-2 grid place-items-center", r.include ? "bg-primary border-primary text-primary-foreground" : "bg-card border-muted-foreground/30")}>
+                          {r.include && <Check className="h-4 w-4" />}
+                        </button>
+                        <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
+                          title="Find product image" aria-label="Find product image"
+                          className="h-12 w-12 shrink-0 rounded-2xl bg-muted grid place-items-center overflow-hidden">
+                          {r.img ? <img src={r.img} alt="" className="h-full w-full object-cover" />
+                            : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
+                        </button>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <Input value={r.name}
+                            onChange={(e) => setRow(r.key, { name: e.target.value, match: null, recs: [] })}
+                            onBlur={(e) => { const v = e.target.value; if (v.trim()) void checkRows([{ ...r, name: v }], companyName); }}
+                            placeholder="Product name" className="h-8 rounded-lg border-transparent bg-transparent px-1 text-[13px] font-bold shadow-none focus-visible:bg-background" />
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
+                              <span className="text-[9.5px] font-bold text-muted-foreground">BUY</span>
+                              <Input type="number" inputMode="decimal" step="0.01" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value })}
+                                placeholder="0.00" className="h-8 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
+                            </label>
+                            <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
+                              <span className="text-[9.5px] font-bold text-muted-foreground">SALE</span>
+                              <Input type="number" inputMode="decimal" step="0.01" value={r.sale} onChange={(e) => setRow(r.key, { sale: e.target.value })}
+                                placeholder="—" className="h-8 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
+                            </label>
                           </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px]">
+                            {!dedupBusy && (
+                              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 font-bold",
+                                st.tone === "new" && "bg-sky-500/10 text-sky-700 dark:text-sky-400",
+                                st.tone === "update" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                                st.tone === "skip" && "bg-muted text-muted-foreground",
+                                st.tone === "odd" && "bg-destructive/10 text-destructive")}>{st.label}</span>
+                            )}
+                            <span className="relative inline-flex items-center gap-1 font-semibold text-muted-foreground">
+                              <CalendarDays className="h-3 w-3" /> Memo {fmtDate(r.date)}
+                              <input type="date" value={r.date} onChange={(e) => setRow(r.key, { date: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Memo date" />
+                            </span>
+                            <button type="button" className="ml-auto font-semibold text-primary" onClick={() => setLinkRow(r.key)}>{r.match ? "change product" : "link to existing"}</button>
+                          </div>
+                          {r.match && r.linked && <div className="truncate text-[10.5px] text-muted-foreground">→ {r.match.name}</div>}
+                          {r.note && <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Price {r.note}</div>}
+                          {ch && <div className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">💡 Cheaper at {ch.co}: {ch.p.toFixed(2)}</div>}
+                          {r.code && <div className="text-[10px] text-muted-foreground">Item code {r.code}</div>}
                         </div>
                       </div>
                     );
                   })}
+                  {!shown.length && <div className="py-6 text-center text-xs text-muted-foreground">Nothing here</div>}
                 </div>
-
               </>
             )}
 
             {stage === "done" && done && (
-              <div className="space-y-3">
-                <div className="rounded-2xl border bg-card p-4 text-center">
-                  <div className="text-base font-bold text-emerald-600">✓ {done.saved} price(s) saved</div>
-                  <div className="text-xs text-muted-foreground mt-1">These got more expensive — check their sale price:</div>
+              <div className="space-y-3 pt-4">
+                <div className="text-center">
+                  <div className="mx-auto h-14 w-14 rounded-full bg-emerald-500/15 text-emerald-600 grid place-items-center"><Check className="h-7 w-7" /></div>
+                  <div className="mt-2 text-lg font-bold">{done.saved} price(s) saved</div>
+                  <div className="text-xs text-muted-foreground">These got more expensive — check their sale price</div>
                 </div>
-                <div className="rounded-2xl border bg-card divide-y">
+                <div className="rounded-3xl border bg-card divide-y">
                   {done.up.map((u, i) => (
-                    <div key={i} className="flex items-center gap-2 px-3 py-2 text-xs">
+                    <div key={i} className="flex items-center gap-2 px-3 py-2.5 text-xs">
                       <span className="min-w-0 flex-1 truncate font-semibold">{u.name}</span>
                       <span className="tabular-nums text-muted-foreground">{u.old.toFixed(2)} → <b className="text-destructive">{u.now.toFixed(2)}</b></span>
-                      <span className={cn("tabular-nums rounded-md px-1.5 py-0.5", u.sale != null && u.sale <= u.now ? "bg-destructive/10 text-destructive font-bold" : "bg-muted")}>
-                        Sale {u.sale != null ? u.sale.toFixed(2) : "—"}
-                      </span>
+                      <span className={cn("tabular-nums rounded-md px-1.5 py-0.5", u.sale != null && u.sale <= u.now ? "bg-destructive/10 text-destructive font-bold" : "bg-muted")}>Sale {u.sale != null ? u.sale.toFixed(2) : "—"}</span>
                     </div>
                   ))}
                 </div>
@@ -898,30 +886,29 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
             )}
           </div>
 
-          <DialogFooter className="p-3 border-t bg-background sm:justify-between gap-2">
+          <DialogFooter className="p-3 border-t bg-background flex-row gap-2 sm:justify-end">
             {stage === "review" ? (
               <>
-                <div className="text-[11px] text-muted-foreground sm:pr-2">
-                  {included} to save · {existing} already in your list
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving} className="rounded-xl">Close</Button>
-                  <Button onClick={() => void saveAll()} disabled={saving || dedupBusy} className="rounded-xl min-w-40 gap-2">
-                    {saving
-                      ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
-                      : <><Save className="h-4 w-4" /> Save import</>}
-                  </Button>
-                </div>
+                <Button variant="secondary" onClick={() => void saveAll(true)} disabled={saving || dedupBusy || pickBusy} className="h-12 flex-1 sm:flex-none rounded-2xl font-bold">Save + Tax</Button>
+                <Button onClick={() => void saveAll()} disabled={saving || dedupBusy} className="h-12 flex-1 sm:flex-none sm:min-w-44 rounded-2xl gap-2 font-bold">
+                  {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <>Save {included} price{included === 1 ? "" : "s"}</>}
+                </Button>
               </>
             ) : stage === "done" ? (
-              <Button onClick={() => onOpenChange(false)} className="rounded-xl w-full sm:w-auto">Done</Button>
+              <Button onClick={() => onOpenChange(false)} className="h-12 w-full rounded-2xl font-bold">Done</Button>
             ) : (
-              <>
-                <div className="text-[11px] text-muted-foreground sm:pr-2">Nothing is saved until you press Save import.</div>
-                <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pickBusy} className="rounded-xl">Cancel</Button>
-              </>
+              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pickBusy} className="h-11 w-full rounded-2xl">Cancel</Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Company picker sheet: search on top, "Not sure — try AI" always first */}
+      <Dialog open={coSheet} onOpenChange={setCoSheet}>
+        <DialogContent className="max-w-md p-4 pt-8 gap-3" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogTitle className="text-base font-bold">Whose invoice?</DialogTitle>
+          <CompanyPickList companies={companies as any[]} value={pickedCo} ruled={ruled} allowAuto
+            onChange={(id) => { setPickedCo(id); setCoSheet(false); }} />
         </DialogContent>
       </Dialog>
 

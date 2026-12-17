@@ -39,14 +39,14 @@ export function CompanyPickList({ companies, value, onChange, ruled, allowAuto, 
         <Input value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled}
           placeholder="Search company (short or full name)" className="h-11 rounded-xl pl-9" />
       </div>
-      <div className="max-h-[42dvh] overflow-y-auto rounded-xl border bg-background divide-y">
-        {allowAuto && !q.trim() && (
+      <div className="max-h-[60dvh] overflow-y-auto rounded-xl border bg-background divide-y">
+        {allowAuto && (
           <button type="button" disabled={disabled} onClick={() => onChange("auto")}
-            className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left", value === "auto" && "bg-primary/10")}>
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div>
+            className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left bg-gradient-to-r from-primary/10 to-sky-500/10", value === "auto" && "ring-2 ring-inset ring-primary")}>
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground"><Sparkles className="h-4 w-4" /></div>
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold">Not sure — let AI find it</div>
-              <div className="text-[11px] text-muted-foreground">For a company with no rules yet</div>
+              <div className="text-sm font-semibold">Not sure — try AI</div>
+              <div className="text-[11px] text-muted-foreground">AI finds the company from the invoice</div>
             </div>
             {value === "auto" && <Check className="h-4 w-4 text-primary" />}
           </button>
