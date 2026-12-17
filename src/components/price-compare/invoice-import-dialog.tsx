@@ -21,6 +21,7 @@ import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
+import { InvoiceReadingAnim } from "./invoice-reading-anim";
 import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
 import { DocScanCamera } from "@/components/doc-scan-camera";
 import { setPtHandoff } from "@/lib/pt-handoff";
@@ -140,6 +141,17 @@ async function pdfToCanvases(file: File): Promise<HTMLCanvasElement[]> {
 }
 
 /** All pages stacked into one JPEG (the memo attachment). */
+/** Small JPEG of a page for the reading animation. */
+function previewOf(c?: HTMLCanvasElement): string | null {
+  if (!c) return null;
+  try {
+    const w = 260, h = Math.round((c.height / c.width) * w);
+    const o = document.createElement("canvas"); o.width = w; o.height = h;
+    o.getContext("2d")!.drawImage(c, 0, 0, w, h);
+    return o.toDataURL("image/jpeg", 0.7);
+  } catch { return null; }
+}
+
 async function stitchPages(pages: HTMLCanvasElement[]): Promise<File> {
   const W = Math.min(1400, Math.max(...pages.map((p) => p.width)));
   const hs = pages.map((p) => Math.round(p.height * (W / p.width)));
@@ -169,6 +181,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [dedupBusy, setDedupBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pickBusy, setPickBusy] = useState(false);
+  const [readPrev, setReadPrev] = useState<{ src: string | null; pages: number } | null>(null);
   const [addCo, setAddCo] = useState(false);
   const [findImgRow, setFindImgRow] = useState<string | null>(null);
   const [linkRow, setLinkRow] = useState<string | null>(null);
@@ -263,6 +276,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     if (companiesQ.isFetching) { toast.error("Company list is still loading — try in a second."); return; }
     if ((opts.append ? pagesRef.current.length : 0) + pages.length > 6) { toast.error("Max 6 pages per invoice."); return; }
     setPickBusy(true);
+    setReadPrev({ src: previewOf(pages[0]), pages: pages.length });
     try {
       const allPages = opts.append ? [...pagesRef.current, ...pages] : pages;
       pagesRef.current = allPages;
@@ -344,7 +358,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       void dedup(fresh, co).then(() => autoFindImages(gen));
     } catch (e: any) {
       toast.error(e?.message ?? "Could not read this invoice");
-    } finally { setPickBusy(false); }
+    } finally { setPickBusy(false); setReadPrev(null); }
   }
 
   /** Same-name products already in the list? Same price from this company → unchecked (skip);
@@ -438,7 +452,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     const coId = (companies as any[]).find((c) => norm(c.name) === norm(co ?? ""))?.id ?? null;
     const sale = r.sale.trim() !== "" ? Number(r.sale) : null;
     const rec = {
-      record_date: r.date,
+      record_date: masterDate || r.date,
       market_name: null,
       supplier_name: co,
       purchase_price: Number(r.price),
@@ -477,7 +491,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       toast.error("Nothing to save — tick the rows you want to import."); return;
     }
     if (!companyName.trim()) { toast.error("Pick the company first."); return; }
-    const bad = toSave.find((r) => !(Number(r.price) > 0) || !r.date);
+    const bad = toSave.find((r) => !(Number(r.price) > 0) || !(masterDate || r.date));
     if (bad) { toast.error(`“${bad.name}” still needs a buy price and a memo date.`); return; }
     setSaving(true);
     const co = companyName.trim() || null;
@@ -659,6 +673,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                 </button>
 
                 <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">2 · Add the invoice</div>
+                {pickBusy && readPrev ? <InvoiceReadingAnim preview={readPrev.src} pages={readPrev.pages} /> : (
                 <button type="button" disabled={pickBusy} onClick={() => setScanCam("new")}
                   className={cn("flex w-full items-center gap-4 rounded-3xl px-5 py-6 text-left text-primary-foreground shadow-lg shadow-primary/25 bg-gradient-to-br from-primary to-teal-500 transition",
                     (!pickedCo || pickBusy) && "opacity-60")}>
@@ -670,6 +685,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     <div className="text-xs opacity-90">{pickBusy ? "Takes a few seconds" : "Page only · straight · clean"}</div>
                   </div>
                 </button>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="outline" className="h-11 gap-2 rounded-2xl bg-card" disabled={pickBusy} onClick={() => { if (!pickedCo) { toast.error("Pick the company first."); return; } galRef.current?.click(); }}>
                     <ImageIcon className="h-4 w-4" /> Gallery
@@ -740,7 +756,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   <label className="flex items-center gap-2.5 rounded-2xl bg-muted/60 px-3 py-2">
                     <CalendarDays className="h-4.5 w-4.5 text-primary shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[10.5px] font-semibold text-muted-foreground">Memo date (all rows)</div>
+                      <div className="text-[10.5px] font-semibold text-muted-foreground">Memo date · applies to all</div>
                       <div className="text-sm font-bold">{fmtDate(masterDate)}</div>
                     </div>
                     {result.invoice_date && masterDate !== result.invoice_date && (
@@ -811,53 +827,59 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     const st = rowStatus(r);
                     const ch = cheaper(r);
                     return (
-                      <div key={r.key} className={cn("rounded-3xl border bg-card p-2.5 flex gap-2.5", !r.include && "opacity-60")}>
-                        <button type="button" onClick={() => setRow(r.key, { include: !r.include })} aria-label={r.include ? "Uncheck" : "Check"}
-                          className={cn("mt-1 h-6 w-6 shrink-0 rounded-lg border-2 grid place-items-center", r.include ? "bg-primary border-primary text-primary-foreground" : "bg-card border-muted-foreground/30")}>
-                          {r.include && <Check className="h-4 w-4" />}
-                        </button>
-                        <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
-                          title="Find product image" aria-label="Find product image"
-                          className="h-12 w-12 shrink-0 rounded-2xl bg-muted grid place-items-center overflow-hidden">
-                          {r.img ? <img src={r.img} alt="" className="h-full w-full object-cover" />
-                            : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
-                        </button>
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <Input value={r.name}
-                            onChange={(e) => setRow(r.key, { name: e.target.value, match: null, recs: [] })}
+                      <div key={r.key} className={cn("rounded-3xl border bg-card p-2.5 space-y-2", !r.include && "opacity-60")}>
+                        <div className="flex items-start gap-2">
+                          <button type="button" onClick={() => setRow(r.key, { include: !r.include })} aria-label={r.include ? "Uncheck" : "Check"}
+                            className={cn("mt-0.5 h-6 w-6 shrink-0 rounded-lg border-2 grid place-items-center", r.include ? "bg-primary border-primary text-primary-foreground" : "bg-card border-muted-foreground/30")}>
+                            {r.include && <Check className="h-4 w-4" />}
+                          </button>
+                          <textarea value={r.name} rows={1}
+                            ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
+                            onChange={(e) => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; setRow(r.key, { name: e.target.value, match: null, recs: [] }); }}
                             onBlur={(e) => { const v = e.target.value; if (v.trim()) void checkRows([{ ...r, name: v }], companyName); }}
-                            placeholder="Product name" className="h-8 rounded-lg border-transparent bg-transparent px-1 text-[13px] font-bold shadow-none focus-visible:bg-background" />
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
-                              <span className="text-[9.5px] font-bold text-muted-foreground">BUY</span>
-                              <Input type="number" inputMode="decimal" step="0.01" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value })}
-                                placeholder="0.00" className="h-8 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
-                            </label>
-                            <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
-                              <span className="text-[9.5px] font-bold text-muted-foreground">SALE</span>
-                              <Input type="number" inputMode="decimal" step="0.01" value={r.sale} onChange={(e) => setRow(r.key, { sale: e.target.value })}
-                                placeholder="—" className="h-8 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
-                            </label>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px]">
-                            {!dedupBusy && (
-                              <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 font-bold",
-                                st.tone === "new" && "bg-sky-500/10 text-sky-700 dark:text-sky-400",
-                                st.tone === "update" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-                                st.tone === "skip" && "bg-muted text-muted-foreground",
-                                st.tone === "odd" && "bg-destructive/10 text-destructive")}>{st.label}</span>
-                            )}
-                            <span className="relative inline-flex items-center gap-1 font-semibold text-muted-foreground">
-                              <CalendarDays className="h-3 w-3" /> Memo {fmtDate(r.date)}
-                              <input type="date" value={r.date} onChange={(e) => setRow(r.key, { date: e.target.value })} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Memo date" />
-                            </span>
-                            <button type="button" className="ml-auto font-semibold text-primary" onClick={() => setLinkRow(r.key)}>{r.match ? "change product" : "link to existing"}</button>
-                          </div>
-                          {r.match && r.linked && <div className="truncate text-[10.5px] text-muted-foreground">→ {r.match.name}</div>}
-                          {r.note && <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Price {r.note}</div>}
-                          {ch && <div className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">💡 Cheaper at {ch.co}: {ch.p.toFixed(2)}</div>}
-                          {r.code && <div className="text-[10px] text-muted-foreground">Item code {r.code}</div>}
+                            placeholder="Product name"
+                            className="min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-[13.5px] font-bold leading-snug outline-none focus:border-input focus:bg-background" />
                         </div>
+                        <div className="flex gap-2.5">
+                          <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
+                            title="Find product image" aria-label="Find product image"
+                            className="h-16 w-16 shrink-0 rounded-2xl bg-muted grid place-items-center overflow-hidden">
+                            {r.img ? <img src={r.img} alt="" className="h-full w-full object-contain" />
+                              : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
+                          </button>
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
+                                <span className="text-[9.5px] font-bold text-muted-foreground">BUY</span>
+                                <Input type="number" inputMode="decimal" step="0.01" value={r.price} onChange={(e) => setRow(r.key, { price: e.target.value })}
+                                  placeholder="0.00" className="h-8 min-w-0 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
+                              </label>
+                              <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
+                                <span className="text-[9.5px] font-bold text-muted-foreground">SALE</span>
+                                <Input type="number" inputMode="decimal" step="0.01" value={r.sale} onChange={(e) => setRow(r.key, { sale: e.target.value })}
+                                  placeholder="—" className="h-8 min-w-0 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
+                              </label>
+                            </div>
+                            <div className="flex items-center gap-2 text-[10.5px]">
+                              {!dedupBusy ? (
+                                <span className={cn("inline-flex min-w-0 items-center truncate rounded-full px-2 py-0.5 font-bold",
+                                  st.tone === "new" && "bg-sky-500/10 text-sky-700 dark:text-sky-400",
+                                  st.tone === "update" && "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+                                  st.tone === "skip" && "bg-muted text-muted-foreground",
+                                  st.tone === "odd" && "bg-destructive/10 text-destructive")}>{st.label === "New product" ? "New" : st.label}</span>
+                              ) : <span />}
+                              <button type="button" className="ml-auto shrink-0 rounded-full border border-primary/30 px-2.5 py-0.5 font-semibold text-primary" onClick={() => setLinkRow(r.key)}>{r.match ? "Change" : "Link existing"}</button>
+                            </div>
+                          </div>
+                        </div>
+                        {(r.match && r.linked || r.note || ch || r.code) && (
+                          <div className="space-y-0.5 pl-[74px]">
+                            {r.match && r.linked && <div className="truncate text-[10.5px] text-muted-foreground">→ {r.match.name}</div>}
+                            {r.note && <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Price {r.note}</div>}
+                            {ch && <div className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">💡 Cheaper at {ch.co}: {ch.p.toFixed(2)}</div>}
+                            {r.code && <div className="text-[10px] text-muted-foreground">Item code {r.code}</div>}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
