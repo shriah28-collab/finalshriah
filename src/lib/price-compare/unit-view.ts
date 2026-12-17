@@ -13,6 +13,8 @@ export function setUnitView(u: PUnit) {
   try { localStorage.setItem(KEY, u); } catch { /* private mode */ }
   subs.forEach((f) => f());
 }
+/** The Carton / Piece tab was removed (17 Dec): prices are always ranked and shown per carton, with the piece price beside. */
 export function useUnitView(): PUnit {
-  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => cur, () => "ctn");
+  useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => cur, () => "ctn");
+  return "ctn";
 }

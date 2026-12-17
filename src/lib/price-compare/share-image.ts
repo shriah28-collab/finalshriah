@@ -13,9 +13,12 @@ export type PCShareData = {
   highest: { price: number; sub: string };
   companies: PCShareCompany[]; // cheapest first
   sharedBy: string;
+  /** Pieces per carton — when set, every price also shows its per-piece value. */
+  pcs?: number | null;
 };
 
 const money = (n: number) => n.toFixed(2);
+const ORANGE = "#b5651d";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const longDate = (ymd: string) => {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -124,7 +127,7 @@ export async function buildPriceCompareImage(d: PCShareData): Promise<Blob> {
   ctx.fillStyle = C.ink; ctx.font = `800 19px ${FONT}`;
   for (const l of nameLines) { ty += 24; ctx.fillText(l, tx, ty - 5); }
   if (d.salePrice) {
-    const a = "Sale price ", b = `SAR ${money(d.salePrice)}`;
+    const a = "Sale price ", b = `SAR ${money(d.salePrice)}${d.pcs ? ` · PC ${money(d.salePrice / d.pcs)}` : ""}`;
     ctx.font = `500 13px ${FONT}`; const aw = ctx.measureText(a).width;
     ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(b).width;
     rr(ctx, tx, ty + 8, aw + bw + 20, 28, 10); ctx.fillStyle = C.chip; ctx.fill();
@@ -142,6 +145,10 @@ export async function buildPriceCompareImage(d: PCShareData): Promise<Blob> {
     if (i) { ctx.beginPath(); ctx.moveTo(P + cw * i, statY); ctx.lineTo(P + cw * i, statY + statH); ctx.stroke(); }
     ctx.fillStyle = C.muted; ctx.font = `600 12px ${FONT}`; ctx.fillText(label, x, statY + 21);
     ctx.fillStyle = col; ctx.font = `800 20px ${FONT}`; ctx.fillText(v.price ? money(v.price) : "—", x, statY + 46);
+    if (d.pcs && v.price) {
+      const w = ctx.measureText(money(v.price)).width;
+      ctx.fillStyle = ORANGE; ctx.font = `800 10.5px ${FONT}`; ctx.fillText(fit(ctx, `PC ${money(v.price / d.pcs)}`, cw - 24 - w), x + w + 5, statY + 46);
+    }
     ctx.fillStyle = C.muted; ctx.font = `500 11.5px ${FONT}`; ctx.fillText(fit(ctx, v.sub || "—", cw - 20), x, statY + 66);
   });
 
@@ -168,10 +175,15 @@ export async function buildPriceCompareImage(d: PCShareData): Promise<Blob> {
     ctx.textAlign = "right"; ctx.fillStyle = C.ink; ctx.font = `800 17px ${FONT}`; ctx.fillText(money(r.c.price), right, py);
     const nw = ctx.measureText(money(r.c.price)).width;
     ctx.fillStyle = C.muted; ctx.font = `700 10px ${FONT}`; ctx.fillText("SAR ", right - nw, py); ctx.textAlign = "left";
+    let bw = 0;
     if (best) {
-      ctx.font = `700 11px ${FONT}`; const bw = ctx.measureText("Best price").width + 16;
+      ctx.font = `700 11px ${FONT}`; bw = ctx.measureText("Best price").width + 16;
       rr(ctx, right - bw, py + 6, bw, 20, 10); ctx.fillStyle = "#dcf2e6"; ctx.fill();
       ctx.fillStyle = C.green; ctx.fillText("Best price", right - bw + 8, py + 20);
+    }
+    if (d.pcs) {
+      ctx.textAlign = "right"; ctx.fillStyle = ORANGE; ctx.font = `800 11px ${FONT}`;
+      ctx.fillText(`PC ${money(r.c.price / d.pcs)}`, best ? right - bw - 6 : right, best ? py + 20 : py + 16); ctx.textAlign = "left";
     }
     y += r.h + 8;
   });

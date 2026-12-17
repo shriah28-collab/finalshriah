@@ -46,7 +46,7 @@ import {
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
-import { useUnitView, setUnitView } from "@/lib/price-compare/unit-view";
+import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -269,11 +269,11 @@ function PriceCompareInner() {
               {product && (<>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => pcExport().then((m) => m.exportPriceComparePDF(packName(product!.name, product!.pcs_per_ctn, unitView), summary, history, suppliers))}
+                onClick={() => pcExport().then((m) => m.exportPriceComparePDF(packName(product!.name, product!.pcs_per_ctn, unitView), summary, history, suppliers, product!.pcs_per_ctn))}
               ><FileText className="h-4 w-4 mr-2" />Export PDF</DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => pcExport().then((m) => m.exportPriceCompareExcel(packName(product!.name, product!.pcs_per_ctn, unitView), history, suppliers))}
+                onClick={() => pcExport().then((m) => m.exportPriceCompareExcel(packName(product!.name, product!.pcs_per_ctn, unitView), history, suppliers, product!.pcs_per_ctn))}
               ><FileSpreadsheet className="h-4 w-4 mr-2" />Export Excel</DropdownMenuItem>
               <DropdownMenuItem disabled={!product} onClick={() => window.print()}>
                 <Printer className="h-4 w-4 mr-2" />Print
@@ -295,6 +295,7 @@ function PriceCompareInner() {
                       return { name: l.top || raw, full: l.sub || null, price: r.purchase_price, date: r.record_date };
                     }),
                     sharedBy: user?.id ? displayProfile(myProfiles[user.id]) : "",
+                    pcs: product!.pcs_per_ctn,
                   }));
                 }}
               ><Share2 className="h-4 w-4 mr-2" />Share on WhatsApp</DropdownMenuItem>
@@ -388,6 +389,7 @@ function PriceCompareInner() {
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 text-primary px-2.5 py-1 text-xs font-semibold">
                       Sale <b className="tabular-nums">{SAR(summary.currentSell || saleShown || 0)}</b>{(summary.currentSell || saleShown) ? <span className="text-[10px] font-bold">/{unitLabel(unitView)}</span> : null}
+                      {(summary.currentSell || saleShown) && product.pcs_per_ctn ? <span className="ml-1 text-[11px] font-extrabold text-orange-700 dark:text-orange-400 tabular-nums">PC {((summary.currentSell || saleShown) / product.pcs_per_ctn).toFixed(2)}</span> : null}
                     </span>
                     <UserTag id={product.user_id} name={product.created_by_name} />
                   </div>
@@ -404,16 +406,8 @@ function PriceCompareInner() {
               </div>
             </div>
 
-            {/* Carton / Piece */}
+            {/* Pieces per carton (the Carton / Piece tab was removed: prices are per carton, piece price beside) */}
             <div className="mt-3 flex items-center gap-2">
-              <div className="flex flex-1 rounded-2xl bg-muted p-1">
-                {(["ctn", "pc"] as PUnit[]).map((u) => (
-                  <button key={u} type="button" onClick={() => setUnitView(u)}
-                    className={cn("flex-1 rounded-xl py-2 text-sm font-bold transition-colors", unitView === u ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
-                    {u === "ctn" ? "Carton" : "Piece"}
-                  </button>
-                ))}
-              </div>
               {product.pcs_per_ctn
                 ? <span className="shrink-0 rounded-xl bg-primary/10 px-2.5 py-2 text-xs font-bold text-primary">📦 {product.pcs_per_ctn} pcs / ctn</span>
                 : <button type="button" disabled={!canEdit} onClick={() => setProductFormOpen(true)} className="shrink-0 rounded-xl bg-amber-500/15 px-2.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-400">Set pcs / ctn</button>}
@@ -421,11 +415,11 @@ function PriceCompareInner() {
 
             {/* Lowest / latest / highest in one strip */}
             <div className="mt-3 grid grid-cols-3 rounded-[20px] border bg-card divide-x">
-              <PriceStat label={`Lowest /${unitLabel(unitView)}`} icon={<ArrowDown className="h-3 w-3" />} value={summary.lowest} tone="green"
+              <PriceStat pcs={product.pcs_per_ctn} label={`Lowest /${unitLabel(unitView)}`} icon={<ArrowDown className="h-3 w-3" />} value={summary.lowest} tone="green"
                 sub={lowestRow ? coLabel(lowestRow.supplier_name || lowestRow.market_name) : "—"} />
-              <PriceStat label={`Latest /${unitLabel(unitView)}`} value={latestRow?.purchase_price ?? 0}
+              <PriceStat pcs={product.pcs_per_ctn} label={`Latest /${unitLabel(unitView)}`} value={latestRow?.purchase_price ?? 0}
                 sub={latestRow?.record_date ? shortDate(latestRow.record_date) : "—"} />
-              <PriceStat label={`Highest /${unitLabel(unitView)}`} icon={<ArrowUp className="h-3 w-3" />} value={summary.highest} tone="red"
+              <PriceStat pcs={product.pcs_per_ctn} label={`Highest /${unitLabel(unitView)}`} icon={<ArrowUp className="h-3 w-3" />} value={summary.highest} tone="red"
                 sub={highestRow ? coLabel(highestRow.supplier_name || highestRow.market_name) : "—"} />
             </div>
 
@@ -684,7 +678,7 @@ function UserTag({ id, name, className }: { id?: string | null; name?: string | 
   );
 }
 
-function PriceStat({ label, value, sub, icon, tone }: { label: string; value: number; sub: string; icon?: React.ReactNode; tone?: "green" | "red" }) {
+function PriceStat({ label, value, sub, icon, tone, pcs }: { label: string; value: number; sub: string; icon?: React.ReactNode; tone?: "green" | "red"; pcs?: number | null }) {
   return (
     <div className="min-w-0 px-3 py-2.5">
       <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">{icon}{label}</div>
@@ -693,6 +687,7 @@ function PriceStat({ label, value, sub, icon, tone }: { label: string; value: nu
         tone === "red" && "text-red-600 dark:text-red-400")}>
         {value ? value.toFixed(2) : "—"}
       </div>
+      <div className={cn("text-[11px] font-extrabold tabular-nums", pcs && value ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground/60")}>PC {pcs && value ? (value / pcs).toFixed(2) : "—"}</div>
       <div className="mt-0.5 text-[10.5px] text-muted-foreground truncate">{sub || "—"}</div>
     </div>
   );
@@ -730,7 +725,7 @@ function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelet
             </>
           )}
         </div>
-        {(r.price_unit !== view || off) && (
+        {(
           <span className="mt-1 inline-block rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:text-sky-400">
             entered per {r.price_unit === "pc" ? "piece" : "carton"}: {entered.toFixed(2)}{off ? " · set pcs/ctn to compare" : ""}
           </span>
@@ -749,7 +744,7 @@ function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelet
       </div>
       <div className="shrink-0 text-right">
         <div className="text-[15px] font-bold tabular-nums"><span className="mr-0.5 text-[10.5px] font-semibold text-muted-foreground">SAR</span>{r.purchase_price.toFixed(2)}<span className="ml-0.5 text-[10px] font-bold text-muted-foreground">/{unitLabel(off ? r.price_unit : view)}</span></div>
-        {otherVal != null && <div className="text-[10.5px] text-muted-foreground tabular-nums">{unitLabel(other)} {otherVal.toFixed(2)}</div>}
+        {!off && <div className={cn("text-[11px] font-extrabold tabular-nums", otherVal != null ? "text-orange-700 dark:text-orange-400" : "text-muted-foreground/60")}>{unitLabel(other).toUpperCase()} {otherVal != null ? otherVal.toFixed(2) : "—"}</div>}
         {off ? null : isBest
           ? <span className="mt-1 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">Best price</span>
           : <div className="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400 tabular-nums">+{diff.toFixed(2)}</div>}
@@ -861,14 +856,6 @@ function LandingView({
             <ScanBarcode />
           </Button>
         </div>
-        <div className="mt-3 flex rounded-2xl bg-muted p-1">
-          {(["ctn", "pc"] as PUnit[]).map((u) => (
-            <button key={u} type="button" onClick={() => setUnitView(u)}
-              className={cn("flex-1 rounded-xl py-2 text-sm font-bold transition-colors", unitView === u ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
-              {u === "ctn" ? "Carton" : "Piece"}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Product list */}
@@ -957,7 +944,7 @@ function ProductListCard({
               ? <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">📦 {product.pcs_per_ctn} pcs/ctn</span>
               : <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">set pcs/ctn</span>}
             {hasRecords && otherVal != null && (
-              <span className={cn("rounded-md px-1.5 py-0.5 tabular-nums", other === "ctn" ? "bg-orange-500/15 text-orange-700 dark:text-orange-400" : "bg-blue-500/15 text-blue-700 dark:text-blue-400")}>
+              <span className={cn("rounded-md px-1.5 py-0.5 tabular-nums", "bg-orange-500/15 text-orange-700 dark:text-orange-400")}>
                 {unitLabel(other).toUpperCase()} {otherVal.toFixed(2)}
               </span>
             )}
