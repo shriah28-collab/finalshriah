@@ -189,6 +189,9 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [saving, setSaving] = useState(false);
   const [pickBusy, setPickBusy] = useState(false);
   const [scanRow, setScanRow] = useState<string | null>(null);
+  const [multiPick, setMultiPick] = useState<File[] | null>(null);
+  const [batch, setBatch] = useState<{ at: number; total: number } | null>(null);
+  const savingRef = useRef(false);
   const [bcWarn, setBcWarn] = useState<Record<string, string>>({});
   const [readPrev, setReadPrev] = useState<{ src: string | null; pages: number } | null>(null);
   const [addCo, setAddCo] = useState(false);
@@ -282,6 +285,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     setDup(null);
     if (coId && st.result.invoice_no) findImport(coId, st.result.invoice_no).then(setDup).catch(() => {});
     setStage("review");
+    if (st.needsCheck) { const gen = genRef.current; void dedup(st.rows as ImportRow[], st.companyName ?? "").then(() => autoFindImages(gen)); }
   }
   async function discardDraft(id: string) {
     try { await deleteImportDraft(id); toast.success("Draft removed"); } catch (e: any) { toast.error(e?.message ?? "Could not remove the draft"); }
@@ -308,8 +312,9 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
   /** Files picked (photos, several pages, or a PDF) → pages → blur check → one stitched memo
    *  attachment → AI reads every page → review rows. `append` adds pages to the current review. */
-  async function onPick(files: File[], opts: { append?: boolean; force?: boolean } = {}) {
+  async function onPick(files: File[], opts: { append?: boolean; force?: boolean; asOne?: boolean } = {}) {
     if (!files.length) return;
+    if (files.length > 1 && !opts.append && !opts.asOne && !opts.force) { setMultiPick(files); return; }
     const pages: HTMLCanvasElement[] = [];
     try {
       setPickBusy(true);
@@ -326,19 +331,37 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     await onPages(pages, opts);
   }
 
+  /** Several separate invoices at once: each photo (or PDF) is read on its own and kept as a draft. */
+  async function readMany(files: File[]) {
+    setMultiPick(null);
+    let ok = 0, failed = 0;
+    for (let i = 0; i < files.length; i++) {
+      setBatch({ at: i + 1, total: files.length });
+      const f = files[i];
+      try {
+        const pages = f.type === "application/pdf" || /\.pdf$/i.test(f.name) ? await pdfToCanvases(f) : [await fileToCanvas(await toJpegIfHeic(f), 4000)];
+        if (await onPages(pages.slice(0, 6), { batch: true })) ok++; else failed++;
+      } catch { failed++; }
+    }
+    setBatch(null);
+    void draftsQ.refetch();
+    if (ok) toast.success(`${ok} invoice(s) read — open each one under “Unfinished” to check and save.`);
+    if (failed) toast.error(`${failed} invoice(s) could not be read — try them again one by one.`);
+  }
+
   /** Pages (scanned or opened) → AI reads every page → review rows. */
-  async function onPages(pages: HTMLCanvasElement[], opts: { append?: boolean } = {}) {
-    if (!pages.length) return;
-    if (!pickedCo) { toast.error("Pick the company first."); return; }
+  async function onPages(pages: HTMLCanvasElement[], opts: { append?: boolean; batch?: boolean } = {}): Promise<boolean> {
+    if (!pages.length) return false;
+    if (!pickedCo) { toast.error("Pick the company first."); return false; }
     // Background refresh (e.g. coming back from the gallery) must not block the scan: use the list we have,
     // and only wait for it when there is no list yet.
     let coList = companies as any[];
     if (!coList.length) {
       const r = await companiesQ.refetch();
       coList = (r.data as any[]) ?? [];
-      if (!coList.length) { toast.error("Company list could not load — check the internet and try again."); return; }
+      if (!coList.length) { toast.error("Company list could not load — check the internet and try again."); return false; }
     }
-    if ((opts.append ? pagesRef.current.length : 0) + pages.length > 6) { toast.error("Max 6 pages per invoice."); return; }
+    if ((opts.append ? pagesRef.current.length : 0) + pages.length > 6) { toast.error("Max 6 pages per invoice."); return false; }
     setPickBusy(true);
     setReadPrev({ src: previewOf(pages[0]), pages: pages.length });
     try {
@@ -364,16 +387,16 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           const c2 = coList.find((c) => c.id === r.company_key);
           const ru2 = rules.get(r.company_key) ?? null;
           if (c2) {
-            pc = c2; ru = ru2; setPickedCo(c2.id);
+            pc = c2; ru = ru2; if (!opts.batch) setPickedCo(c2.id);
             // AI found a taught company → read again focused on that company's rules (much more exact).
             if (ru2) r = await one(image, c2, ru2);
           }
         }
         results.push(r);
       }
-      setRule(ru);
+      if (!opts.batch) setRule(ru);
       const coId = pc?.id ?? null;
-      if (!opts.append) aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
+      if (!opts.append && !opts.batch) aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
 
       const head = results[0];
       const merged: InvoiceItemsResult = opts.append && result
@@ -387,11 +410,11 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
             items: results.flatMap((x) => x.items),
             totals_match: results.every((x) => x.totals_match !== false),
           };
-      setResult(merged);
+      if (!opts.batch) setResult(merged);
       const co = opts.append ? companyName : (pc?.name ?? head.company_text ?? "");
-      if (!opts.append) setCompanyName(co);
+      if (!opts.append && !opts.batch) setCompanyName(co);
       const date = opts.append ? (masterDate || riyadhToday()) : (merged.invoice_date || riyadhToday());
-      if (!opts.append) setMasterDate(date);
+      if (!opts.append && !opts.batch) setMasterDate(date);
       const fresh = results.flatMap((x) => x.items).map((it): ImportRow => {
         // Line check: qty × unit price must equal the printed line amount; if not, trust the line amount.
         let price = it.unit_price;
@@ -411,6 +434,15 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null, barcode: "",
         };
       });
+      if (opts.batch) {
+        // Several separate invoices: each one becomes a draft, checked later from "Unfinished".
+        const att = await memoUpload;
+        await saveImportDraft(null, {
+          company_id: coId, company_name: co || null, invoice_no: merged.invoice_no ?? null, line_count: fresh.length,
+          state: { v: 1, result: merged, companyName: co, masterDate: date, attachment: att, pickedCo: coId ?? pickedCo, salePct, rows: fresh, needsCheck: true },
+        });
+        return true;
+      }
       genRef.current++;
       const gen = genRef.current;
       if (!opts.append) { draftIdRef.current = null; setDraftId(null); draftSkip.current = false; }
@@ -421,8 +453,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       setDup(null);
       if (!opts.append && coId && merged.invoice_no) findImport(coId, merged.invoice_no).then(setDup).catch(() => {});
       void dedup(fresh, co).then(() => autoFindImages(gen));
+      return true;
     } catch (e: any) {
       toast.error(e?.message ?? "Could not read this invoice");
+      return false;
     } finally { setPickBusy(false); setReadPrev(null); }
   }
 
@@ -559,7 +593,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
   /** Save every checked row sequentially — an entry-rule approval pause mid-way
    *  retried only for the row it stopped on. */
+  /** One save at a time — a double tap used to save the whole invoice twice. */
   async function saveAll(toPt = false) {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    try { await saveAllOnce(toPt); } finally { savingRef.current = false; }
+  }
+  async function saveAllOnce(toPt = false) {
     // Name memory also for linked rows that are skipped (same price).
     const coIdNow = (companies as any[]).find((c) => norm(c.name) === norm(companyName))?.id ?? null;
     if (coIdNow) await Promise.all(rows.filter((r) => !r.include && r.match && (r.linked || r.code) && (r.code || nameKey(r.invoiceName) !== nameKey(r.match.name)))
@@ -790,8 +830,29 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     <div className="text-[11px] text-muted-foreground">Retake it straight, in good light, with the whole page inside.</div>
                     <div className="grid grid-cols-2 gap-2">
                       <Button variant="outline" className="h-10 rounded-xl" onClick={() => { setBlurPending(null); setScanCam("new"); }}>Retake</Button>
-                      <Button variant="outline" className="h-10 rounded-xl" disabled={pickBusy} onClick={() => void onPick(blurPending, { force: true })}>Use anyway</Button>
+                      <Button variant="outline" className="h-10 rounded-xl" disabled={pickBusy} onClick={() => void onPick(blurPending, { force: true, asOne: true })}>Use anyway</Button>
                     </div>
+                  </div>
+                )}
+                {multiPick && (
+                  <div className="rounded-2xl border border-primary/40 bg-primary/5 p-3 space-y-2">
+                    <div className="text-sm font-semibold">{multiPick.length} files picked — what are they?</div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <Button className="h-11 rounded-xl justify-start gap-2" disabled={pickBusy} onClick={() => void readMany(multiPick)}>
+                        <FileText className="h-4 w-4" /> {multiPick.length} separate invoices
+                      </Button>
+                      <Button variant="outline" className="h-11 rounded-xl justify-start gap-2" disabled={pickBusy || multiPick.length > 6}
+                        onClick={() => { const f = multiPick; setMultiPick(null); void onPick(f, { asOne: true }); }}>
+                        <ImageIcon className="h-4 w-4" /> Pages of ONE invoice{multiPick.length > 6 ? " (max 6)" : ""}
+                      </Button>
+                      <button type="button" className="text-[11px] font-semibold text-muted-foreground" onClick={() => setMultiPick(null)}>Cancel</button>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">Separate invoices are read one by one and wait under “Unfinished” for you to check and save.</div>
+                  </div>
+                )}
+                {batch && (
+                  <div className="rounded-2xl border bg-card px-3 py-2 text-sm font-semibold">
+                    Reading invoice {batch.at} of {batch.total}… <span className="text-[11px] font-normal text-muted-foreground">keep this page open</span>
                   </div>
                 )}
                 {!!draftsQ.data?.length && (

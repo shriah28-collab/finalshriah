@@ -1336,3 +1336,7 @@ Discard	تجاهل	বাদ দাও
 Draft removed	تم حذف المسودة	ড্রাফট মুছে ফেলা হয়েছে
 Link	ربط	লিংক
 Company list could not load — check the internet and try again.	تعذر تحميل قائمة الشركات — تحقق من الإنترنت وحاول مرة أخرى.	কোম্পানির লিস্ট লোড হয়নি — ইন্টারনেট দেখে আবার চেষ্টা কর।
+separate invoices	فواتير منفصلة	আলাদা ইনভয়েস
+Pages of ONE invoice	صفحات فاتورة واحدة	একটা ইনভয়েসের পাতা
+keep this page open	أبقِ هذه الصفحة مفتوحة	এই পেজ খোলা রাখ
+Separate invoices are read one by one and wait under “Unfinished” for you to check and save.	تُقرأ الفواتير المنفصلة واحدة تلو الأخرى وتنتظر تحت «غير مكتمل» لتراجعها وتحفظها.	আলাদা ইনভয়েসগুলো একটা একটা করে পড়া হবে, তারপর “Unfinished”-এ থাকবে — দেখে সেভ করবি।
