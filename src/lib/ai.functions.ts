@@ -282,7 +282,7 @@ export const aiDraftInvoiceRules = createServerFn({ method: "POST" })
     let j: any = null;
     try { j = parseJsonLoose(out); } catch { /* plain text answer */ }
     // Bengali is token-heavy: if the JSON was cut off, still keep the rules text (never the raw JSON).
-    let rulesText = txt(j?.rules);
+    let rulesText: string | null = typeof j?.rules === "string" && j.rules.trim() ? j.rules : null; // not txt(): that cuts at 200 chars
     if (!rulesText) {
       const m = out.match(/"rules"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"(?:seller_name|vat_number|columns)"|"\s*}\s*$|$)/);
       rulesText = m ? m[1] : out;
