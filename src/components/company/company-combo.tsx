@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Building2, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { companyLines, findCompany, useCompanyDirectory, type DirCompany } from "@/lib/company-directory";
+import { companyLines, companyMatches, findCompany, useCompanyDirectory, type DirCompany } from "@/lib/company-directory";
 import { cn } from "@/lib/utils";
 import { useLocalName } from "@/lib/local-names";
 
@@ -44,7 +44,7 @@ export function CompanyCombo({ value, onChange, placeholder = "Search or type co
   const rows = useMemo(() => {
     const list: DirCompany[] = (dir.data ?? []).filter((c) => c.is_active);
     const hit = (s?: string | null) => !q || (s ?? "").toLowerCase().includes(q);
-    const companies = list.filter((c) => hit(c.code) || hit(c.name) || hit(c.arabic_name));
+    const companies = list.filter((c) => companyMatches(c, q));
     const known = new Set(list.flatMap((c) => [c.name, c.code, c.arabic_name].filter(Boolean).map((s) => s!.toLowerCase())));
     const others = [...new Set(extra)].filter((s) => s && !known.has(s.toLowerCase()) && hit(s));
     return { companies: companies.slice(0, 40), others: others.slice(0, 10) };

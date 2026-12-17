@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-export type DirCompany = { id: string; code: string | null; name: string; arabic_name: string | null; is_active: boolean };
+export type DirCompany = { id: string; code: string | null; name: string; arabic_name: string | null; is_active: boolean; legal_name?: string | null; vat_number?: string | null };
 
 export const COMPANY_DIR_KEY = ["company-directory"] as const;
 
@@ -36,4 +36,16 @@ export function companyLines(c: DirCompany | undefined, fallback?: string | null
   if (!c) return { top: fallback?.trim() || "—", sub: "" };
   const top = c.code?.trim() || c.name;
   return { top, sub: top === c.name ? "" : c.name };
+}
+
+/** One search rule for every company picker: Short Name, English name, legal English name, Arabic name or VAT number. */
+export function companyMatches(
+  c: { code?: string | null; name?: string | null; legal_name?: string | null; arabic_name?: string | null; vat_number?: string | null },
+  q: string,
+): boolean {
+  const n = q.trim().toLowerCase();
+  if (!n) return true;
+  const ns = n.replace(/\s+/g, "");
+  return [c.code, c.name, c.legal_name, c.arabic_name].some((x) => (x ?? "").toLowerCase().includes(n))
+    || (!!ns && (c.vat_number ?? "").replace(/\s+/g, "").includes(ns));
 }

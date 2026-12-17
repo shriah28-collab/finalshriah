@@ -1,3 +1,4 @@
+import { companyMatches } from "@/lib/company-directory";
 import { createFileRoute } from "@tanstack/react-router";
 import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
@@ -597,7 +598,7 @@ function CompanyPicker({ companies, value, onChange }: { companies: any[]; value
   const short = (c: any) => c.code || c.name;
   const legal = (c: any) => c.legal_name || (c.code ? c.name : "");
   const nq = q.trim().toLowerCase();
-  const list = nq ? active.filter((c) => [c.code, c.name, c.legal_name, c.arabic_name, c.vat_number].some((v) => v && String(v).toLowerCase().includes(nq))) : active;
+  const list = nq ? active.filter((c) => companyMatches(c as any, nq)) : active;
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}>
       <PopoverTrigger asChild>

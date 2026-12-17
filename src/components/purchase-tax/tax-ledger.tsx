@@ -55,7 +55,7 @@ export function TaxLedgerTab({ shops }: { shops: { id: string; name: string }[] 
   const companies = useMemo(() => [...new Map(data.map((r) => [r.company_id, r.purchaser_companies?.name ?? "—"])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [data]);
   const companyOptions = useMemo(() => [{ value: "", label: "All Companies" }, ...companies.map(([id, name]) => {
     const supplier = data.find((row) => row.company_id === id)?.purchaser_companies;
-    return { value: id, label: name, secondary: supplier?.legal_name, search: [supplier?.arabic_name, supplier?.vat_number, supplier?.cr_number, ...data.filter((row) => row.company_id === id).map((row) => row.supplier_vat_no)].filter(Boolean).join(" ") };
+    return { value: id, label: name, secondary: supplier?.legal_name, search: [supplier?.legal_name, supplier?.arabic_name, supplier?.vat_number, supplier?.cr_number, ...data.filter((row) => row.company_id === id).map((row) => row.supplier_vat_no)].filter(Boolean).join(" ") };
   })], [companies, data]);
   const buyers = useMemo(() => [...new Set(data.map((r) => r.created_by))], [data]);
   const rows = useMemo(() => {

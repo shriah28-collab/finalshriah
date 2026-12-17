@@ -1,3 +1,4 @@
+import { companyMatches } from "@/lib/company-directory";
 import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -43,7 +44,7 @@ export function CompaniesPanel({ keys, renderDialog, headerActions, hideAdd, sup
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     const r = data.filter((c) => (filter === "all" || (filter === "active") === c.is_active)
-      && (!s || c.name.toLowerCase().includes(s) || (c.code ?? "").toLowerCase().includes(s) || (c.phone ?? "").replace(/\s/g, "").includes(s.replace(/\s/g, ""))));
+      && (!s || companyMatches(c as any, s) || (c.phone ?? "").replace(/\s/g, "").includes(s.replace(/\s/g, ""))));
     return [...r].sort((a, b) => sort === "alpha" ? a.name.localeCompare(b.name)
       : sort === "added" ? b.created_at.localeCompare(a.created_at) : b.updated_at.localeCompare(a.updated_at));
   }, [data, q, filter, sort]);

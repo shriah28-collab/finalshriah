@@ -14,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
+import { CompanySearchSelect, companyShort } from "@/components/price-compare/company-pick-list";
+import { companyMatches } from "@/lib/company-directory";
 import { nativeScan, nativeScannerAvailable } from "@/lib/native-doc-scan";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { aiDraftInvoiceRules, aiScanInvoiceItems, type InvoiceItemsResult, type InvoiceRuleDraft } from "@/lib/ai.functions";
@@ -64,7 +65,6 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   const [teachPhotoUrl, setTeachPhotoUrl] = useState<string | null>(null);
   const [teachBusy, setTeachBusy] = useState(false);
   const [ruleQ, setRuleQ] = useState("");
-  const [coSheet, setCoSheet] = useState(false);
   const [teachFp, setTeachFp] = useState<InvoiceFingerprint | null>(null);
   /** Result of reading the sample with the current rules text. */
   const [test, setTest] = useState<{ text: string; r: InvoiceItemsResult } | null>(null);
@@ -185,7 +185,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
 
   const ruledSet = new Set(rules ? [...rules.keys()] : []);
   const teachCo = (companies as any[]).find((c: any) => c.id === teachCompany) ?? null;
-  const shownRules = rulesList.filter((r) => !ruleQ.trim() || coName(r.company_id).toLowerCase().includes(ruleQ.trim().toLowerCase()));
+  const shownRules = rulesList.filter((r) => { const c = companies.find((x: any) => x.id === r.company_id) as any; return !ruleQ.trim() || (c ? companyMatches(c, ruleQ) : coName(r.company_id).toLowerCase().includes(ruleQ.trim().toLowerCase())); });
   const tested = !!test && test.text === teachText.trim();
 
   async function pickSample() {
@@ -205,7 +205,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg h-[92dvh] sm:h-[85dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent className="max-w-lg h-[92dvh] sm:h-[85dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" onInteractOutside={(e) => e.preventDefault()} onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader className="px-4 pt-4 pb-3 text-left">
             <div className="flex items-center gap-3 pr-8">
               {stage === "teach"
@@ -268,10 +268,9 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
 
             {stage === "teach" && (
               <div className="space-y-2.5">
-                <Step n={1} done={!!teachCo} title="Company" right={<button type="button" onClick={() => setCoSheet(true)} className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{teachCo ? "Change" : "Pick"}</button>}>
-                  {teachCo
-                    ? <div className="text-[11.5px] text-muted-foreground">{companyShort(teachCo)} · {teachCo.legal_name || teachCo.name}{teachCo.vat_number ? ` · VAT ${teachCo.vat_number}` : ""}</div>
-                    : <div className="text-[11.5px] text-muted-foreground">Which supplier is this rule for?</div>}
+                <Step n={1} done={!!teachCo} title="Company">
+                  <CompanySearchSelect companies={companies as any[]} value={teachCompany} ruled={ruledSet}
+                    onChange={(id) => openTeachKeep(id)} />
                 </Step>
 
                 <Step n={2} done={!!(teachPhoto || rules?.get(teachCompany)?.sample_url)} title="Sample invoice"
@@ -336,13 +335,6 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={coSheet} onOpenChange={setCoSheet}>
-        <DialogContent className="max-w-md p-4 pt-8 gap-3" onOpenAutoFocus={(e) => e.preventDefault()}>
-          <DialogTitle className="text-base font-bold">Which company?</DialogTitle>
-          <CompanyPickList companies={companies as any[]} value={teachCompany} ruled={ruledSet}
-            onChange={(id) => { openTeachKeep(id); setCoSheet(false); }} />
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
