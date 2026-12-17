@@ -276,12 +276,18 @@ export const aiDraftInvoiceRules = createServerFn({ method: "POST" })
       "Never invent columns; say 'এই স্যাম্পলে নেই' when not visible. Do not copy full product names.\n" +
       'Answer ONLY JSON: {"rules":"<the Bengali sheet, lines separated by \\n>","seller_name":"as printed or null","vat_number":"15 digits or null","columns":["column headers exactly as printed, left to right"]}\n' +
       `The shop calls this seller "${data.company}".`;
-    const req = { system, user: "Draft the instruction sheet for this invoice layout.", imageDataUrl: data.image, maxTokens: 2500, feature: "Invoice rules draft", userId: (context as any).userId };
+    const req = { system, user: "Draft the instruction sheet for this invoice layout.", imageDataUrl: data.image, maxTokens: 7000, feature: "Invoice rules draft", userId: (context as any).userId };
     const by = (process.env.ANTHROPIC_API_KEY ? "claude" : "free") as "claude" | "free";
     const out = await aiComplete({ ...req, provider: by, tier: "smart" });
     let j: any = null;
     try { j = parseJsonLoose(out); } catch { /* plain text answer */ }
-    const text = (txt(j?.rules) ?? out).replace(/\\n/g, "\n").trim().slice(0, 6000);
+    // Bengali is token-heavy: if the JSON was cut off, still keep the rules text (never the raw JSON).
+    let rulesText = txt(j?.rules);
+    if (!rulesText) {
+      const m = out.match(/"rules"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"(?:seller_name|vat_number|columns)"|"\s*}\s*$|$)/);
+      rulesText = m ? m[1] : out;
+    }
+    const text = rulesText.replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/^\s*\{?\s*"rules"\s*:\s*"/, "").trim().slice(0, 8000);
     return {
       text,
       fingerprint: {
