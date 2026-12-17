@@ -601,6 +601,7 @@ function PriceCompareInner() {
       {product && (
         <RecordFormDialog
           pcs={product?.pcs_per_ctn ?? null}
+          unit={product?.sale_price_unit ?? "ctn"}
           open={recordFormOpen}
           onOpenChange={setRecordFormOpen}
           productId={product.id}

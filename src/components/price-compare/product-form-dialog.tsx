@@ -240,7 +240,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
           market_name: null,
           supplier_name: b.company_name.trim() || null,
           purchase_price: Number(b.purchase_price) || 0,
-          price_unit: b.price_unit,
+          price_unit: b.id ? b.price_unit : (form.sale_price_unit ?? "ctn"),
           selling_price: null,
           offer_price: null,
           notes: null,
@@ -371,7 +371,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <Label className="text-xs font-medium">Sale Price</Label>
-                      <UnitChips size="sm" value={form.sale_price_unit ?? "ctn"} onChange={(u) => setField("sale_price_unit", u)} labels={["per Carton", "per Piece"]} />
+                      <span className="text-[11px] font-bold text-muted-foreground">per {(form.sale_price_unit ?? "ctn") === "pc" ? "Piece" : "Carton"}</span>
                     </div>
                     <Input
                       type="number" inputMode="decimal" step="0.01"
@@ -395,6 +395,13 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                       />
                       <span className="text-xs text-muted-foreground">pcs · leave empty if unknown</span>
                     </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold">Prices are per</div>
+                      <div className="text-[10.5px] text-muted-foreground">Sale + every company price</div>
+                    </div>
+                    <UnitChips size="sm" value={form.sale_price_unit ?? "ctn"} onChange={(u) => setField("sale_price_unit", u)} labels={["Carton", "Piece"]} />
                   </div>
                 </div>
 
@@ -480,6 +487,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                   canRemove={!(visibleBlocks.length === 1 && !b.id)}
                   suppliers={suppliers}
                   pcs={form.pcs_per_ctn ?? null}
+                  unit={b.id ? b.price_unit : (form.sale_price_unit ?? "ctn")}
                   onToggle={() => toggleCollapse(b.key)}
                   onChange={(patch) => updateBlock(b.key, patch)}
                   onRemove={() => removeBlock(b.key)}
@@ -549,10 +557,11 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
 /* ---------- Purchase Card ---------- */
 
 function PurchaseCard({
-  block, index, canRemove, suppliers, pcs,
+  block, index, canRemove, suppliers, pcs, unit,
   onToggle, onChange, onRemove, onFile, onAddCompany,
 }: {
   pcs: number | null;
+  unit: "ctn" | "pc";
   block: PurchaseBlock;
   index: number;
   canRemove: boolean;
@@ -616,13 +625,9 @@ function PurchaseCard({
               <CompanyCombo value={block.company_name} onChange={(v) => onChange({ company_name: v })} extra={suppliers} onAddNew={onAddCompany} />
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs font-medium">Price is for</Label>
-              <UnitChips size="sm" value={block.price_unit} onChange={(u) => onChange({ price_unit: u })} labels={["1 Carton", "1 Piece"]} />
-            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Purchase Price</Label>
+                <Label className="text-xs font-medium">Purchase Price <span className="text-muted-foreground">/ {unit === "pc" ? "piece" : "carton"}</span></Label>
                 <Input
                   type="number" inputMode="decimal" step="0.01"
                   value={block.purchase_price}
@@ -630,7 +635,7 @@ function PurchaseCard({
                   placeholder="0.00"
                   className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
                 />
-                <ConvHint price={Number(block.purchase_price) || 0} unit={block.price_unit} pcs={pcs} />
+                <ConvHint price={Number(block.purchase_price) || 0} unit={unit} pcs={pcs} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium">Invoice Date</Label>
