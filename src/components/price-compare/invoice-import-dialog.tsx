@@ -23,6 +23,7 @@ import { FindProductImageDialog } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { InvoiceReadingAnim } from "./invoice-reading-anim";
 import { BarcodeScanner } from "@/components/barcode-scanner";
+import { bestLookalike, prepareRules } from "@/lib/price-compare/fuzzy-match";
 import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
 import { DocScanCamera } from "@/components/doc-scan-camera";
 import { setPtHandoff } from "@/lib/pt-handoff";
@@ -38,6 +39,7 @@ import {
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
+  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -82,6 +84,8 @@ type ImportRow = {
   qty: number | null;
   /** Product barcode (scanned or typed in Check prices); saved to the product. */
   barcode: string;
+  /** Not the same name, but looks like this existing product (owner links it with one tap). */
+  suggest?: { p: PCProduct; score: number } | null;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -194,6 +198,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [pickedCo, setPickedCo] = useState("");
   const [rule, setRule] = useState<InvoiceImportRule | null>(null);
   const rulesQ = useQuery({ queryKey: ["pc-invoice-rules"], enabled: open, queryFn: () => loadInvoiceRules() });
+  const matchQ = useQuery({ queryKey: ["pc-match-rules"], enabled: open, queryFn: () => loadMatchRules() });
+  const matchRef = useRef(prepareRules([]));
+  matchRef.current = useMemo(() => prepareRules(matchQ.data ?? []), [matchQ.data]);
+  const draftsQ = useQuery({ queryKey: ["pc-import-drafts"], enabled: open, queryFn: () => listImportDrafts() });
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const draftIdRef = useRef<string | null>(null);
+  const draftSkip = useRef(false);
+  const draftChain = useRef<Promise<unknown>>(Promise.resolve());
   const aliasesRef = useRef<Map<string, string>>(new Map());
   const pagesRef = useRef<HTMLCanvasElement[]>([]);
   const addPageRef = useRef<HTMLInputElement>(null);
@@ -235,8 +247,48 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   // Fresh dialog on every open
   useEffect(() => {
     if (!open) genRef.current++; // stop background picture searches
-    if (open) { setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); setRule(null); setDup(null); setBlurPending(null); setDone(null); pagesRef.current = []; }
+    if (open) { draftIdRef.current = null; draftSkip.current = false; setDraftId(null); setStage("pick"); setResult(null); setRows([]); setAttachment(null); setCompanyName(""); setMasterDate(""); setRule(null); setDup(null); setBlurPending(null); setDone(null); pagesRef.current = []; }
   }, [open]);
+
+  // Draft: every change in Check prices is kept (any device can continue it); removed after a full save.
+  useEffect(() => {
+    if (!open || stage !== "review" || !result || !rows.length || draftSkip.current) return;
+    const t = setTimeout(() => {
+      const state = {
+        v: 1, result, companyName, masterDate, attachment, pickedCo, salePct,
+        rows: rows.map((r) => ({ ...r, imgState: r.imgState === "busy" ? "idle" : r.imgState })),
+      };
+      const coId = pickedCo && pickedCo !== "auto" ? pickedCo : null;
+      draftChain.current = draftChain.current.then(() =>
+        saveImportDraft(draftIdRef.current, { company_id: coId, company_name: companyName || null, invoice_no: result.invoice_no ?? null, line_count: rows.length, state })
+          .then((id) => { if (!draftSkip.current) { draftIdRef.current = id; setDraftId(id); } })
+          .catch(() => {}));
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [open, stage, result, rows, companyName, masterDate, attachment, salePct, pickedCo]);
+
+  async function resumeDraft(d: PCImportDraft) {
+    const st = d.state ?? {};
+    if (!st.result || !Array.isArray(st.rows)) { toast.error("This draft could not be opened."); return; }
+    genRef.current++;
+    draftSkip.current = false; draftIdRef.current = d.id; setDraftId(d.id);
+    pagesRef.current = [];
+    setResult(st.result); setCompanyName(st.companyName ?? ""); setMasterDate(st.masterDate ?? "");
+    setAttachment(st.attachment ?? null); setPickedCo(st.pickedCo ?? ""); setSalePct(st.salePct ?? "15");
+    setRows(st.rows as ImportRow[]); setBcWarn({}); setView("save");
+    const coId = st.pickedCo && st.pickedCo !== "auto" ? st.pickedCo : d.company_id;
+    setRule(coId ? rulesQ.data?.get(coId) ?? null : null);
+    aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
+    setDup(null);
+    if (coId && st.result.invoice_no) findImport(coId, st.result.invoice_no).then(setDup).catch(() => {});
+    setStage("review");
+  }
+  async function discardDraft(id: string) {
+    try { await deleteImportDraft(id); toast.success("Draft removed"); } catch (e: any) { toast.error(e?.message ?? "Could not remove the draft"); }
+    void draftsQ.refetch();
+  }
+
+  useEffect(() => { if (open && stage === "pick") void draftsQ.refetch(); }, [open, stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const aiCompanies = useMemo(() =>
     (companies as any[]).filter((c) => c.is_active && (!c.review_status || c.review_status === "approved"))
@@ -354,6 +406,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       });
       genRef.current++;
       const gen = genRef.current;
+      if (!opts.append) { draftIdRef.current = null; setDraftId(null); draftSkip.current = false; }
       setRows((rs) => (opts.append ? [...rs, ...fresh] : fresh));
       setStage("review");
       setAttachment(await memoUpload);
@@ -371,10 +424,12 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   async function checkRows(list: ImportRow[], co: string) {
     const names = [...new Set(list.map((r) => nameKey(r.name)).filter(Boolean))];
     const found = new Map<string, PCProduct | null>();
+    const pool = new Map<string, PCProduct[]>();
     await Promise.all(names.map(async (n) => {
       const src = list.find((r) => nameKey(r.name) === n)!;
       const res = await searchProducts({ q: firstWord(src.name), limit: 200 }).catch(() => [] as PCProduct[]);
       found.set(n, res.find((p) => nameKey(p.name) === n) ?? null);
+      pool.set(n, res);
     }));
     await Promise.all(list.map(async (r) => {
       const aliasId = (r.code ? aliasesRef.current.get(codeKey(r.code)) : undefined)
@@ -388,7 +443,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const same = !!m && last > 0 && Number(r.price) === last;
       const ref = last || recs[0]?.p || 0;
       const odd = ref > 0 && Math.abs(Number(r.price) - ref) / ref > 0.3;
-      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same && !odd, linked: !!viaAlias, barcode: x.barcode || m?.barcode || "" } : x));
+      const suggest = m ? null : bestLookalike(r.name, pool.get(nameKey(r.name)) ?? [], matchRef.current);
+      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same && !odd, linked: !!viaAlias, barcode: x.barcode || m?.barcode || "", suggest } : x));
     }));
   }
   /** Barcode already used by another product? Warn (the owner decides). */
@@ -407,7 +463,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     setRows((rs) => rs.map((x) => {
       if (x.key !== key) return x;
       const last = lastFor({ recs }, companyName);
-      return { ...x, match: p, recs, linked: true, include: !(last > 0 && Number(x.price) === last), img: x.img ?? p.image_url ?? null, barcode: x.barcode || p.barcode || "" };
+      return { ...x, match: p, recs, linked: true, suggest: null, include: !(last > 0 && Number(x.price) === last), img: x.img ?? p.image_url ?? null, barcode: x.barcode || p.barcode || "" };
     }));
   }
   async function dedup(list: ImportRow[], co: string) {
@@ -426,7 +482,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     for (const key of rowsRef.current.map((r) => r.key)) {
       if (genRef.current !== gen || !openRef.current) return;
       const r = rowsRef.current.find((x) => x.key === key);
-      if (!r || !r.include || !r.name.trim() || r.img) continue; // unchecked rows cost no image credit
+      if (!r || !r.include || !r.name.trim() || r.img || (!r.match && r.suggest)) continue; // unchecked rows and look-alikes cost no image credit
       if (r.match) { // product already exists → use its picture, never search again
         setRow(r.key, r.match.image_url ? { img: r.match.image_url, imgState: "found" } : { imgState: "none" });
         continue;
@@ -552,6 +608,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       return;
     }
     toast.success(`Imported ${out.ok} product price(s)${coLabel}.`);
+    draftSkip.current = true;
+    const doneDraft = draftIdRef.current;
+    draftIdRef.current = null; setDraftId(null);
+    if (doneDraft) void draftChain.current.then(() => deleteImportDraft(doneDraft)).catch(() => {}).then(() => draftsQ.refetch());
     // Price went up vs the last known price → show a short list so the sale price can be checked.
     const up = toSave.filter((r) => r.match).map((r) => {
       const old = lastFor(r, companyName) || r.recs[0]?.p || 0;
@@ -727,6 +787,27 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     </div>
                   </div>
                 )}
+                {!!draftsQ.data?.length && (
+                  <>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 px-1 pt-1">Unfinished</div>
+                    <div className="space-y-1.5">
+                      {draftsQ.data.map((d) => {
+                        const dc = (companies as any[]).find((c) => c.id === d.company_id);
+                        return (
+                          <div key={d.id} className="flex items-center gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-3 py-2">
+                            <div className="h-8 w-8 shrink-0 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-400 grid place-items-center text-[11px] font-bold">{(companyShort(dc) || d.company_name || "?").slice(0, 2).toUpperCase()}</div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[12.5px] font-semibold">{companyShort(dc) || d.company_name || "—"}{d.invoice_no ? ` · Inv ${d.invoice_no}` : ""}</div>
+                              <div className="text-[10.5px] text-muted-foreground">{d.line_count} lines · {new Date(d.updated_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
+                            </div>
+                            <button type="button" onClick={() => void discardDraft(d.id)} className="shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold text-muted-foreground">Discard</button>
+                            <button type="button" onClick={() => void resumeDraft(d)} className="shrink-0 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground">Continue</button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
                 {!!historyQ.data?.length && (
                   <>
                     <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1 pt-1">Recent</div>
@@ -898,6 +979,17 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                             </div>
                           </div>
                         </div>
+                        {!r.match && r.suggest && (
+                          <div className="ml-[74px] flex items-center gap-2 rounded-xl bg-sky-500/10 px-2.5 py-1.5">
+                            <div className="min-w-0 flex-1 text-[11px] leading-snug">
+                              <span className="font-semibold text-sky-700 dark:text-sky-400">💡 Looks like: </span>
+                              <span className="font-semibold">{r.suggest.p.name}</span>
+                              <span className="text-muted-foreground"> ({Math.round(r.suggest.score * 100)}%)</span>
+                            </div>
+                            <button type="button" onClick={() => void linkTo(r.key, r.suggest!.p)} className="shrink-0 rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-bold text-white">Link</button>
+                            <button type="button" onClick={() => setRow(r.key, { suggest: null })} aria-label="Not this product" className="shrink-0 px-1 text-[13px] text-muted-foreground">✕</button>
+                          </div>
+                        )}
                         <div className="flex items-center gap-1.5 pl-[74px]">
                           <div className="relative min-w-0 flex-1">
                             <Input value={r.barcode} inputMode="numeric" placeholder="Barcode" aria-label="Barcode"

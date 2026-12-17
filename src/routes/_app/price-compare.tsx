@@ -32,6 +32,7 @@ import { ProductFormDialog } from "@/components/price-compare/product-form-dialo
 import { RecordFormDialog } from "@/components/price-compare/record-form-dialog";
 import { InvoiceImportDialog } from "@/components/price-compare/invoice-import-dialog";
 import { InvoiceRulesDialog } from "@/components/price-compare/invoice-rules-dialog";
+import { MatchRulesDialog } from "@/components/price-compare/match-rules-dialog";
 import { CompanyCombo, useCompanyLabel } from "@/components/company/company-combo";
 import { companyLines, findCompany, useCompanyDirectory } from "@/lib/company-directory";
 import { useAuth } from "@/hooks/use-auth";
@@ -127,6 +128,7 @@ function PriceCompareInner() {
   const [addCompanyOpen, setAddCompanyOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [matchOpen, setMatchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   
@@ -281,11 +283,14 @@ function PriceCompareInner() {
                   <DropdownMenuItem onClick={() => setImportOpen(true)}>
                     <Upload className="h-4 w-4 mr-2" />Import from Invoice
                   </DropdownMenuItem>
-                  {access.isAdmin && (
+                  {access.isAdmin && (<>
                     <DropdownMenuItem onClick={() => setRulesOpen(true)}>
                       <BookOpenText className="h-4 w-4 mr-2" />Invoice Rules (teach a company)
                     </DropdownMenuItem>
-                  )}
+                    <DropdownMenuItem onClick={() => setMatchOpen(true)}>
+                      <SlidersHorizontal className="h-4 w-4 mr-2" />Matching Rules (similar names)
+                    </DropdownMenuItem>
+                  </>)}
                 </>
               )}
               <DropdownMenuItem onClick={() => setAddCompanyOpen(true)}>
@@ -514,6 +519,7 @@ function PriceCompareInner() {
         onSelect={handleSelect}
         recent={[]}
       />
+      <MatchRulesDialog open={matchOpen} onOpenChange={setMatchOpen} />
       <InvoiceRulesDialog
         open={rulesOpen}
         onOpenChange={setRulesOpen}

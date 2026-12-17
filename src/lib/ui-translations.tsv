@@ -1325,3 +1325,13 @@ Company not found — pick it again.	الشركة غير موجودة — اخت
 Barcode	الباركود	বারকোড
 Scan barcode	مسح الباركود	বারকোড স্ক্যান
 Same barcode is on another line of this invoice.	نفس الباركود موجود في سطر آخر من هذه الفاتورة.	এই ইনভয়েসের আরেকটা লাইনে একই বারকোড আছে।
+Matching Rules	قواعد المطابقة	ম্যাচিং নিয়ম
+Matching Rules (similar names)	قواعد المطابقة (أسماء متشابهة)	ম্যাচিং নিয়ম (কাছাকাছি নাম)
+Same meaning	نفس المعنى	একই মানে
+Must match	يجب أن يتطابق	অবশ্যই মিলতে হবে
+Ignore	تجاهل	বাদ দাও
+Unfinished	غير مكتمل	অসম্পূর্ণ
+Continue	متابعة	চালিয়ে যাও
+Discard	تجاهل	বাদ দাও
+Draft removed	تم حذف المسودة	ড্রাফট মুছে ফেলা হয়েছে
+Link	ربط	লিংক

@@ -531,3 +531,50 @@ export function withDeltas(rows: PCRecord[]): PCHistoryRow[] {
   });
   return out.reverse();
 }
+
+/* ---------- Import drafts (resume an unfinished Check prices) ---------- */
+export type PCImportDraft = { id: string; created_by: string; company_id: string | null; company_name: string | null; invoice_no: string | null; line_count: number; state: any; updated_at: string };
+export async function saveImportDraft(id: string | null, d: { company_id: string | null; company_name: string | null; invoice_no: string | null; line_count: number; state: any }): Promise<string> {
+  const row = { ...d, updated_at: new Date().toISOString() };
+  if (id) {
+    const { error } = await (supabase as any).from("price_compare_import_drafts").update(row).eq("id", id);
+    if (error) throw error;
+    return id;
+  }
+  const { data, error } = await (supabase as any).from("price_compare_import_drafts").insert(row).select("id").single();
+  if (error) throw error;
+  return data.id as string;
+}
+/** My drafts (admins also see staff drafts). Drafts older than 7 days are removed first. */
+export async function listImportDrafts(): Promise<PCImportDraft[]> {
+  const { data: u } = await supabase.auth.getUser();
+  const me = u.user?.id;
+  if (me) await (supabase as any).from("price_compare_import_drafts").delete().eq("created_by", me).lt("updated_at", new Date(Date.now() - 7 * 864e5).toISOString());
+  const { data, error } = await (supabase as any).from("price_compare_import_drafts")
+    .select("id,created_by,company_id,company_name,invoice_no,line_count,state,updated_at").order("updated_at", { ascending: false }).limit(10);
+  if (error) throw error;
+  return (data ?? []) as PCImportDraft[];
+}
+export async function deleteImportDraft(id: string): Promise<void> {
+  const { error } = await (supabase as any).from("price_compare_import_drafts").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/* ---------- Product matching rules (owner) ---------- */
+export type PCMatchRule = { id: string; kind: "same" | "ignore" | "must"; words: string[] };
+export async function loadMatchRules(): Promise<PCMatchRule[]> {
+  const { data, error } = await (supabase as any).from("price_compare_match_rules").select("id,kind,words").order("created_at");
+  if (error) throw error;
+  return (data ?? []) as PCMatchRule[];
+}
+export async function addMatchRule(kind: PCMatchRule["kind"], words: string[]): Promise<void> {
+  const clean = [...new Set(words.map((w) => w.trim().toUpperCase()).filter(Boolean))];
+  if (!clean.length) throw new Error("Write at least one word.");
+  if (kind === "same" && clean.length < 2) throw new Error("Write two or more words that mean the same.");
+  const { error } = await (supabase as any).from("price_compare_match_rules").insert({ kind, words: clean });
+  if (error) throw error;
+}
+export async function deleteMatchRule(id: string): Promise<void> {
+  const { error } = await (supabase as any).from("price_compare_match_rules").delete().eq("id", id);
+  if (error) throw error;
+}
