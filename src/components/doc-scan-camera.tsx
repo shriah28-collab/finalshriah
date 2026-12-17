@@ -150,7 +150,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { stopCam(); onClose(); } }}>
-      <DialogContent data-no-swipe className="relative flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 sm:h-[92dvh] sm:rounded-2xl"
+      <DialogContent data-no-swipe className="flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 sm:h-[92dvh] sm:rounded-2xl"
         onInteractOutside={(e) => e.preventDefault()}>
         <DialogTitle className="sr-only">Scan invoice</DialogTitle>
         <div ref={box} className="relative flex flex-1 items-center justify-center overflow-hidden">
