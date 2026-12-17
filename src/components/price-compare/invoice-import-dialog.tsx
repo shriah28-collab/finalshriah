@@ -1060,7 +1060,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                                 Packing
                                 <input type="number" inputMode="numeric" min={1} value={r.pack ?? r.match?.pcs_per_ctn ?? ""} placeholder="?"
                                   onChange={(e) => setRow(r.key, { pack: Number(e.target.value) > 0 ? Math.round(Number(e.target.value)) : null })}
-                                  className="h-7 w-12 rounded-lg border bg-background px-1.5 text-center text-xs font-bold" />
+                                  style={{ padding: "0 4px", minHeight: 0 }} className="h-7 w-14 rounded-lg border bg-background text-center text-xs font-bold" />
                                 pcs
                               </label>
                             </div>
