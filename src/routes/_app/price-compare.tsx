@@ -7,7 +7,7 @@ import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
 // No dependency on shop/wholesale/warehouse/purchase-history.
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
@@ -58,6 +58,25 @@ import { useProfileMap, displayProfile } from "@/hooks/use-profile-map";
 import { toast } from "sonner";
 
 /** Newest cached product-price summaries (any product list), used as a stand-in while the list reloads. */
+/** Phone keyboard open (visible screen much shorter than the window) — floating buttons hide so they don't cover the list. */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const check = () => {
+      const a = document.activeElement as HTMLElement | null;
+      const typing = !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && (a as HTMLInputElement).type !== "file";
+      setOpen(typing && (!vv || vv.height < window.innerHeight * 0.8 || window.matchMedia("(pointer: coarse)").matches));
+    };
+    const later = () => setTimeout(check, 50);
+    vv?.addEventListener("resize", check);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => { vv?.removeEventListener("resize", check); document.removeEventListener("focusin", check); document.removeEventListener("focusout", later); };
+  }, []);
+  return open;
+}
+
 function lastSummaries(qc: ReturnType<typeof useQueryClient>) {
   let best: { t: number; d: unknown } | null = null;
   for (const q of qc.getQueryCache().findAll({ queryKey: ["pc-landing-summaries"] })) {
@@ -161,6 +180,7 @@ function PriceCompareInner() {
     staleTime: 5 * 60_000,
   });
 
+  const kbOpen = useKeyboardOpen();
   const unitView = useUnitView();
   const rawRows = historyQuery.data ?? [];
   // Every price shown in the chosen unit (carton / piece). Prices that can't be converted (pieces per
@@ -499,7 +519,7 @@ function PriceCompareInner() {
             </Button>
           </div>
         </div>
-      ) : canCreate && (
+      ) : canCreate && !kbOpen && (
         <button
           onClick={() => setNewProductOpen(true)}
           className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.75rem)] right-4 md:bottom-5 z-40 h-13 px-5 py-3.5 rounded-2xl inline-flex items-center gap-2 shadow-xl bg-primary text-primary-foreground font-bold text-sm hover:scale-105 transition-all print:hidden"
