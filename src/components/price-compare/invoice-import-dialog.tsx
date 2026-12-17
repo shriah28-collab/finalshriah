@@ -24,6 +24,7 @@ import { ProductPickerDialog } from "@/components/price-compare/product-picker-d
 import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
 import { DocScanCamera } from "@/components/doc-scan-camera";
 import { setPtHandoff } from "@/lib/pt-handoff";
+import { nativeScan, nativeScannerAvailable } from "@/lib/native-doc-scan";
 import { useNavigate } from "@tanstack/react-router";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
@@ -179,7 +180,19 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const pagesRef = useRef<HTMLCanvasElement[]>([]);
   const addPageRef = useRef<HTMLInputElement>(null);
   const [blurPending, setBlurPending] = useState<File[] | null>(null);
-  const [scanCam, setScanCam] = useState<null | "new" | "append">(null);
+  const [scanCamState, setScanCamState] = useState<null | "new" | "append">(null);
+  const scanCam = scanCamState;
+  /** Android app → Google's document scanner (page only, straight, clean); browser → web scanner. */
+  const setScanCam = (mode: null | "new" | "append") => {
+    if (!mode) { setScanCamState(null); return; }
+    if (!pickedCo) { toast.error("Pick the company first."); return; }
+    if (nativeScannerAvailable()) {
+      void nativeScan(6).then((pages) => { if (pages.length) void onPages(pages, { append: mode === "append" }); })
+        .catch((e: any) => { toast.error(e?.message ?? "Scanner failed — using the camera instead"); setScanCamState(mode); });
+      return;
+    }
+    setScanCamState(mode);
+  };
   const [dup, setDup] = useState<PCImport | null>(null);
   const [salePct, setSalePct] = useState("15");
   const [done, setDone] = useState<{ saved: number; up: { name: string; old: number; now: number; sale: number | null }[] } | null>(null);
