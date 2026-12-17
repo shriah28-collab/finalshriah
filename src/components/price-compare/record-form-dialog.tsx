@@ -16,6 +16,8 @@ import {
   createRecord, updateRecord, listSuppliers, type PCRecord, type PCRecordInput,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { UnitChips, ConvHint } from "./unit-chips";
+import type { PUnit } from "@/lib/price-compare/queries";
 
 type Props = {
   open: boolean;
@@ -23,14 +25,16 @@ type Props = {
   productId: string;
   record?: PCRecord | null;
   onSaved: (r: PCRecord) => void;
+  /** Pieces in one carton of this product (for the "= x per piece" hint). */
+  pcs?: number | null;
 };
 
-type Form = { company: string; price: string; date: string; memo: string | null; mime: string | null };
+type Form = { company: string; price: string; unit: PUnit; date: string; memo: string | null; mime: string | null };
 
 const isPdfUrl = (u: string | null, mime: string | null) => !!u && (mime === "application/pdf" || /\.pdf(\?|$)/i.test(u));
 
-export function RecordFormDialog({ open, onOpenChange, productId, record, onSaved }: Props) {
-  const [form, setForm] = useState<Form>({ company: "", price: "", date: riyadhToday(), memo: null, mime: null });
+export function RecordFormDialog({ open, onOpenChange, productId, record, onSaved, pcs }: Props) {
+  const [form, setForm] = useState<Form>({ company: "", price: "", unit: "ctn", date: riyadhToday(), memo: null, mime: null });
   const [addCo, setAddCo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -39,8 +43,8 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
   useEffect(() => {
     if (!open) return;
     setForm(record
-      ? { company: record.supplier_name ?? "", price: record.purchase_price ? String(record.purchase_price) : "", date: record.record_date, memo: record.image_url, mime: null }
-      : { company: "", price: "", date: riyadhToday(), memo: null, mime: null });
+      ? { company: record.supplier_name ?? "", price: record.purchase_price ? String(record.purchase_price) : "", unit: record.price_unit ?? "ctn", date: record.record_date, memo: record.image_url, mime: null }
+      : { company: "", price: "", unit: "ctn", date: riyadhToday(), memo: null, mime: null });
   }, [open, record]);
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
@@ -69,6 +73,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
         market_name: record?.market_name ?? null,
         supplier_name: form.company.trim(),
         purchase_price: Number(form.price),
+        price_unit: form.unit,
         selling_price: record?.selling_price ?? null,
         offer_price: record?.offer_price ?? null,
         notes: record?.notes ?? null,
@@ -97,12 +102,17 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
             <CompanyCombo value={form.company} onChange={(v) => set({ company: v })} extra={suppliersQ.data ?? []} onAddNew={() => setAddCo(true)} />
             {addCo && <SupplierFormDialog value="new" onClose={() => setAddCo(false)} onSaved={(n) => set({ company: n })} />}
           </div>
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-xs font-medium">Price is for</Label>
+            <UnitChips value={form.unit} onChange={(u) => set({ unit: u })} labels={["1 Carton", "1 Piece"]} />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Purchase Price *</Label>
               <Input type="number" inputMode="decimal" step="0.01" placeholder="0.00"
                 value={form.price} onChange={(e) => set({ price: e.target.value })}
                 className="h-11 rounded-xl" />
+              <ConvHint price={Number(form.price)} unit={form.unit} pcs={pcs} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Invoice Date *</Label>

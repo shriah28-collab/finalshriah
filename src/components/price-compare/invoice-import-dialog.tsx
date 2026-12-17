@@ -22,6 +22,7 @@ import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { InvoiceReadingAnim } from "./invoice-reading-anim";
+import { UnitChips, ConvHint } from "./unit-chips";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { bestLookalike, prepareRules } from "@/lib/price-compare/fuzzy-match";
 import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
@@ -39,7 +40,7 @@ import {
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
-  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft,
+  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft, convPrice, type PUnit,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -71,7 +72,11 @@ type ImportRow = {
   /** Existing product with the same (normalized) name, if any. */
   match: PCProduct | null;
   /** Matched product's price records, newest first (company + price). */
-  recs: { s: string | null; p: number }[];
+  recs: { s: string | null; p: number; u: PUnit }[];
+  /** Unit the price is for (read from the invoice: CTN / PCS) — owner can switch it. */
+  unit: PUnit;
+  /** Pieces in one carton read from the invoice (Packing) or typed; empty = use the product's own number. */
+  pack: number | null;
   /** Matched through the name memory or linked by hand (not by same name). */
   linked: boolean;
   /** Price was corrected from the printed line total. */
@@ -96,8 +101,12 @@ const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/
 /** Search word for the product lookup: the first real word of the name. */
 const firstWord = (s: string) => (s.match(/[A-Za-z\u0600-\u06ff]{2,}/)?.[0] ?? s.trim()).slice(0, 40);
 let coAlias: (s: string) => string = (s) => norm(s);
-const lastFor = (r: { recs: { s: string | null; p: number }[] }, co: string) =>
-  r.recs.find((x) => coAlias(x.s ?? "") === coAlias(co))?.p ?? 0;
+type RecLike = { recs: { s: string | null; p: number; u: PUnit }[]; unit: PUnit; pack: number | null; match: PCProduct | null };
+/** Pieces per carton for this line: invoice Packing first, else the product's own number. */
+const rowPcs = (r: Pick<RecLike, "pack" | "match">) => r.pack ?? r.match?.pcs_per_ctn ?? null;
+/** An older price of this product in the line's unit (0 when it can't be converted). */
+const recIn = (r: RecLike, x?: { p: number; u: PUnit }) => (x ? convPrice(x.p, x.u, rowPcs(r), r.unit) ?? 0 : 0);
+const lastFor = (r: RecLike, co: string) => recIn(r, r.recs.find((x) => coAlias(x.s ?? "") === coAlias(co)));
 
 /** Canvas → JPEG data URL, longest side ≤ max (same limits as the memo scanner). */
 function canvasToDataUrl(c: HTMLCanvasElement, max = 1400, q = 0.8): string {
@@ -278,7 +287,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     pagesRef.current = [];
     setResult(st.result); setCompanyName(st.companyName ?? ""); setMasterDate(st.masterDate ?? "");
     setAttachment(st.attachment ?? null); setPickedCo(st.pickedCo ?? ""); setSalePct(st.salePct ?? "15");
-    setRows(st.rows as ImportRow[]); setBcWarn({}); setView("save");
+    setRows((st.rows as ImportRow[]).map((r) => ({ ...r, unit: r.unit ?? "ctn", pack: r.pack ?? null, recs: (r.recs ?? []).map((x: any) => ({ ...x, u: x.u ?? "ctn" })) })));
+    setBcWarn({}); setView("save");
     const coId = st.pickedCo && st.pickedCo !== "auto" ? st.pickedCo : d.company_id;
     setRule(coId ? rulesQ.data?.get(coId) ?? null : null);
     aliasesRef.current = coId ? await loadNameAliases(coId).catch(() => new Map()) : new Map();
@@ -432,6 +442,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           price: price != null ? String(price) : "", sale: "", date,
           include: true, img: null, imgState: "idle", match: null, recs: [], linked: false, note,
           aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null, barcode: "",
+          unit: it.unit ?? "ctn", pack: it.packing ?? null,
         };
       });
       if (opts.batch) {
@@ -478,11 +489,12 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const viaAlias = aliasId ? await getProductById(aliasId).catch(() => null) : null;
       const m = viaAlias ?? found.get(nameKey(r.name)) ?? null;
       const recs = m
-        ? (await loadRecords(m.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price) }))
+        ? (await loadRecords(m.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price), u: x.price_unit }))
         : [];
-      const last = m ? lastFor({ recs }, co) : 0;
-      const same = !!m && last > 0 && Number(r.price) === last;
-      const ref = last || recs[0]?.p || 0;
+      const rl: RecLike = { recs, unit: r.unit, pack: r.pack, match: m };
+      const last = m ? lastFor(rl, co) : 0;
+      const same = !!m && last > 0 && Math.abs(Number(r.price) - last) < 0.005;
+      const ref = last || recIn(rl, recs[0]);
       const odd = ref > 0 && Math.abs(Number(r.price) - ref) / ref > 0.3;
       const suggest = m ? null : bestLookalike(r.name, pool.get(nameKey(r.name)) ?? [], matchRef.current);
       setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same && !odd, linked: !!viaAlias, barcode: x.barcode || m?.barcode || "", suggest } : x));
@@ -500,11 +512,11 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   }
   /** Owner links an invoice line to an existing product by hand (remembered on save). */
   async function linkTo(key: string, p: PCProduct) {
-    const recs = (await loadRecords(p.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price) }));
+    const recs = (await loadRecords(p.id, { from: null, to: null, supplier: null }).catch(() => [])).map((x) => ({ s: x.supplier_name, p: Number(x.purchase_price), u: x.price_unit }));
     setRows((rs) => rs.map((x) => {
       if (x.key !== key) return x;
-      const last = lastFor({ recs }, companyName);
-      return { ...x, match: p, recs, linked: true, suggest: null, include: !(last > 0 && Number(x.price) === last), img: x.img ?? p.image_url ?? null, barcode: x.barcode || p.barcode || "" };
+      const last = lastFor({ recs, unit: x.unit, pack: x.pack, match: p }, companyName);
+      return { ...x, match: p, recs, linked: true, suggest: null, include: !(last > 0 && Math.abs(Number(x.price) - last) < 0.005), img: x.img ?? p.image_url ?? null, barcode: x.barcode || p.barcode || "" };
     }));
   }
   async function dedup(list: ImportRow[], co: string) {
@@ -552,11 +564,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   function rowStatus(r: ImportRow): { label: string; tone: "new" | "skip" | "update" | "odd" } {
     if (!r.match) return { label: "New product", tone: "new" };
     const last = lastFor(r, companyName);
-    if (last > 0 && Number(r.price) === last) return { label: "Already added, same price — skip", tone: "skip" };
-    const ref = last || r.recs[0]?.p || 0;
+    const u = r.unit === "pc" ? "/pc" : "/ctn";
+    if (last > 0 && Math.abs(Number(r.price) - last) < 0.005) return { label: "Already added, same price — skip", tone: "skip" };
+    if (!last && r.recs.some((x) => coAlias(x.s ?? "") === coAlias(companyName)) && !rowPcs(r))
+      return { label: "Last price was in another unit — set Packing to compare", tone: "update" };
+    const ref = last || recIn(r, r.recs[0]);
     if (ref > 0 && Math.abs(Number(r.price) - ref) / ref > 0.3)
-      return { label: `Check price! Was ${ref.toFixed(2)} — tick to save`, tone: "odd" };
-    return { label: last > 0 ? `Price changed (last ${last.toFixed(2)}) — update` : "Exists — first price from this company", tone: "update" };
+      return { label: `Check price! Was ${ref.toFixed(2)}${u} — tick to save`, tone: "odd" };
+    return { label: last > 0 ? `${Number(r.price) > last ? "↑" : "↓"} was ${last.toFixed(2)}${u} — update` : "Exists — first price from this company", tone: "update" };
   }
 
   /** One row: existing product → add its price record + merge sale/image; new → create both. */
@@ -568,6 +583,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       market_name: null,
       supplier_name: co,
       purchase_price: Number(r.price),
+      price_unit: r.unit,
       selling_price: null,
       offer_price: null,
       notes: null,
@@ -576,6 +592,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     if (r.match) {
       await updateProduct(r.match.id, {
         sale_price: sale ?? r.match.sale_price,
+        ...(sale != null ? { sale_price_unit: r.unit } : {}),
+        ...(r.pack && !r.match.pcs_per_ctn ? { pcs_per_ctn: r.pack } : {}),
         image_url: r.img ?? r.match.image_url,
         ...(r.barcode.trim() && r.barcode.trim() !== (r.match.barcode ?? "") ? { barcode: r.barcode.trim() } : {}),
       });
@@ -584,7 +602,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     } else {
       const p = await createProduct({
         name: r.name.trim(), barcode: r.barcode.trim() || null, category: null, brand: null, unit: null,
-        notes: null, image_url: r.img ?? null, sale_price: sale,
+        notes: null, image_url: r.img ?? null, sale_price: sale, sale_price_unit: r.unit, pcs_per_ctn: r.pack ?? null,
       });
       await createRecord({ ...rec, product_id: p.id });
       if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(p.name))) await saveNameAlias(coId, r.invoiceName, p.id, r.code).catch(() => {});
@@ -661,7 +679,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     if (doneDraft) void draftChain.current.then(() => deleteImportDraft(doneDraft)).catch(() => {}).then(() => draftsQ.refetch());
     // Price went up vs the last known price → show a short list so the sale price can be checked.
     const up = toSave.filter((r) => r.match).map((r) => {
-      const old = lastFor(r, companyName) || r.recs[0]?.p || 0;
+      const old = lastFor(r, companyName) || recIn(r, r.recs[0]);
       return { name: r.match!.name, old, now: Number(r.price), sale: r.sale.trim() ? Number(r.sale) : r.match!.sale_price ?? null };
     }).filter((x) => x.old > 0 && x.now > x.old + 0.004);
     if (toPt) {
@@ -715,9 +733,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     for (const x of r.recs) { // newest first → first per company = its latest price
       const k = coAlias(x.s ?? ""); if (!x.s || seen.has(k)) continue; seen.add(k);
       if (k === coAlias(companyName)) continue;
-      if (x.p < Number(r.price) - 0.004 && (!best || x.p < best.p)) {
+      const xp = recIn(r, x);
+      if (xp > 0 && xp < Number(r.price) - 0.004 && (!best || xp < best.p)) {
         const c = (companies as any[]).find((c) => [c.code, c.name, c.legal_name, c.arabic_name].some((v) => v && norm(v) === norm(x.s!)));
-        best = { co: companyShort(c) || x.s, p: x.p };
+        best = { co: companyShort(c) || x.s, p: xp };
       }
     }
     return best;
@@ -1035,6 +1054,21 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                                   placeholder="—" className="h-8 min-w-0 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-0" />
                               </label>
                             </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <UnitChips size="sm" value={r.unit} onChange={(u) => setRow(r.key, { unit: u })} />
+                              <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                                Packing
+                                <input type="number" inputMode="numeric" min={1} value={r.pack ?? r.match?.pcs_per_ctn ?? ""} placeholder="?"
+                                  onChange={(e) => setRow(r.key, { pack: Number(e.target.value) > 0 ? Math.round(Number(e.target.value)) : null })}
+                                  className="h-7 w-12 rounded-lg border bg-background px-1.5 text-center text-xs font-bold" />
+                                pcs
+                              </label>
+                            </div>
+                            <ConvHint price={Number(r.price) || 0} unit={r.unit} pcs={rowPcs(r)} />
+                            {r.match?.pcs_per_ctn && r.pack && r.pack !== r.match.pcs_per_ctn && (
+                              <div className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ Product says {r.match.pcs_per_ctn} pcs/ctn, invoice says {r.pack}</div>
+                            )}
+                            {r.pack && !r.match?.pcs_per_ctn && <div className="text-[10.5px] text-primary">✓ {r.pack} pcs/ctn will be saved to the product</div>}
                             <div className="flex items-center gap-2 text-[10.5px]">
                               {!dedupBusy ? (
                                 <span className={cn("inline-flex min-w-0 items-center truncate rounded-full px-2 py-0.5 font-bold",

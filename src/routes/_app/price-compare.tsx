@@ -42,10 +42,11 @@ import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
   loadRecords, computeSummary, bySupplier, withDeltas,
   listSuppliers, findProductByBarcode, deleteRecord, deleteProduct,
-  searchProducts, loadProductSummaries,
+  searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, type PUnit,
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
+import { useUnitView, setUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -160,10 +161,21 @@ function PriceCompareInner() {
     staleTime: 5 * 60_000,
   });
 
-  const rows = historyQuery.data ?? [];
+  const unitView = useUnitView();
+  const rawRows = historyQuery.data ?? [];
+  // Every price shown in the chosen unit (carton / piece). Prices that can't be converted (pieces per
+  // carton unknown) stay as entered and are left out of lowest / latest / highest.
+  const viewed = useMemo(() => viewRecords(rawRows, product?.pcs_per_ctn, unitView), [rawRows, product?.pcs_per_ctn, unitView]);
+  const rows = useMemo(() => viewed.filter((r) => !r.unit_off), [viewed]);
+  const offRows = useMemo(() => viewed.filter((r) => r.unit_off), [viewed]);
+  const saleShown = useMemo(() => {
+    if (!product?.sale_price) return 0;
+    return convPrice(product.sale_price, product.sale_price_unit ?? "ctn", product.pcs_per_ctn, unitView) ?? 0;
+  }, [product, unitView]);
   const summary = useMemo(() => computeSummary(rows), [rows]);
   const history = useMemo(() => withDeltas(rows), [rows]);
   const sortedRows = useMemo(() => [...rows].sort((a, b) => a.purchase_price - b.purchase_price), [rows]);
+  const listRows = useMemo(() => [...sortedRows, ...offRows], [sortedRows, offRows]);
   const localName = useLocalName();
   const suppliers = useMemo(() => bySupplier(rows), [rows]);
 
@@ -250,9 +262,9 @@ function PriceCompareInner() {
                 onClick={() => {
                   const lbl = (r: PCRecord | null) => (r ? coLabel(r.supplier_name || r.market_name) : "");
                   void import("@/lib/price-compare/share-image").then((m) => m.sharePriceCompareImage({
-                    productName: product!.name,
+                    productName: product!.name + (unitView === "pc" ? " · per piece" : ""),
                     imageUrl: product!.image_url,
-                    salePrice: summary.currentSell || product!.sale_price || 0,
+                    salePrice: summary.currentSell || saleShown || 0,
                     lowest: { price: summary.lowest, sub: lbl(lowestRow) },
                     latest: { price: latestRow?.purchase_price ?? 0, sub: latestRow?.record_date ? shortDate(latestRow.record_date) : "" },
                     highest: { price: summary.highest, sub: lbl(highestRow) },
@@ -353,7 +365,7 @@ function PriceCompareInner() {
                   )}
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 text-primary px-2.5 py-1 text-xs font-semibold">
-                      Sale <b className="tabular-nums">{SAR(summary.currentSell || product.sale_price || 0)}</b>
+                      Sale <b className="tabular-nums">{SAR(summary.currentSell || saleShown || 0)}</b>{(summary.currentSell || saleShown) ? <span className="text-[10px] font-bold">/{unitLabel(unitView)}</span> : null}
                     </span>
                     <UserTag id={product.user_id} name={product.created_by_name} />
                   </div>
@@ -370,13 +382,28 @@ function PriceCompareInner() {
               </div>
             </div>
 
+            {/* Carton / Piece */}
+            <div className="mt-3 flex items-center gap-2">
+              <div className="flex flex-1 rounded-2xl bg-muted p-1">
+                {(["ctn", "pc"] as PUnit[]).map((u) => (
+                  <button key={u} type="button" onClick={() => setUnitView(u)}
+                    className={cn("flex-1 rounded-xl py-2 text-sm font-bold transition-colors", unitView === u ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
+                    {u === "ctn" ? "Carton" : "Piece"}
+                  </button>
+                ))}
+              </div>
+              {product.pcs_per_ctn
+                ? <span className="shrink-0 rounded-xl bg-primary/10 px-2.5 py-2 text-xs font-bold text-primary">📦 {product.pcs_per_ctn} pcs / ctn</span>
+                : <button type="button" disabled={!canEdit} onClick={() => setProductFormOpen(true)} className="shrink-0 rounded-xl bg-amber-500/15 px-2.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-400">Set pcs / ctn</button>}
+            </div>
+
             {/* Lowest / latest / highest in one strip */}
             <div className="mt-3 grid grid-cols-3 rounded-[20px] border bg-card divide-x">
-              <PriceStat label="Lowest" icon={<ArrowDown className="h-3 w-3" />} value={summary.lowest} tone="green"
+              <PriceStat label={`Lowest /${unitLabel(unitView)}`} icon={<ArrowDown className="h-3 w-3" />} value={summary.lowest} tone="green"
                 sub={lowestRow ? coLabel(lowestRow.supplier_name || lowestRow.market_name) : "—"} />
-              <PriceStat label="Latest" value={latestRow?.purchase_price ?? 0}
+              <PriceStat label={`Latest /${unitLabel(unitView)}`} value={latestRow?.purchase_price ?? 0}
                 sub={latestRow?.record_date ? shortDate(latestRow.record_date) : "—"} />
-              <PriceStat label="Highest" icon={<ArrowUp className="h-3 w-3" />} value={summary.highest} tone="red"
+              <PriceStat label={`Highest /${unitLabel(unitView)}`} icon={<ArrowUp className="h-3 w-3" />} value={summary.highest} tone="red"
                 sub={highestRow ? coLabel(highestRow.supplier_name || highestRow.market_name) : "—"} />
             </div>
 
@@ -426,17 +453,19 @@ function PriceCompareInner() {
                 <h2 className="text-sm font-bold">Companies</h2>
                 <span className="text-[11px] text-muted-foreground">Cheapest first</span>
               </div>
-              {sortedRows.length ? (
+              {listRows.length ? (
                 <div className="rounded-[20px] border bg-card overflow-hidden divide-y">
-                  {sortedRows.map((r, i) => (
+                  {listRows.map((r, i) => (
                     <CompanyRow
                       key={r.id}
                       r={r}
                       rank={i + 1}
-                      best={sortedRows[0].purchase_price}
+                      best={sortedRows[0]?.purchase_price ?? 0}
+                      view={unitView}
+                      pcs={product.pcs_per_ctn ?? null}
                       canEdit={canEdit}
                       canDel={canDel}
-                      onEdit={() => { setEditingRecord(r); setRecordFormOpen(true); }}
+                      onEdit={() => { setEditingRecord(rawRows.find((x) => x.id === r.id) ?? r); setRecordFormOpen(true); }}
                       onDelete={() => setConfirmDelRecord(r)}
                       onOpenFile={(u) => setLightbox(u)}
                     />
@@ -554,6 +583,7 @@ function PriceCompareInner() {
       />
       {product && (
         <RecordFormDialog
+          pcs={product?.pcs_per_ctn ?? null}
           open={recordFormOpen}
           onOpenChange={setRecordFormOpen}
           productId={product.id}
@@ -645,13 +675,17 @@ function PriceStat({ label, value, sub, icon, tone }: { label: string; value: nu
   );
 }
 
-function CompanyRow({ r, rank, best, canEdit, canDel, onEdit, onDelete, onOpenFile }: {
-  r: PCRecord; rank: number; best: number; canEdit: boolean; canDel: boolean;
+function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelete, onOpenFile }: {
+  r: PCRecord; rank: number; best: number; view: PUnit; pcs: number | null; canEdit: boolean; canDel: boolean;
   onEdit: () => void; onDelete: () => void; onOpenFile: (url: string) => void;
 }) {
   const profiles = useProfileMap();
-  const isBest = rank === 1 || r.purchase_price === best;
+  const off = !!r.unit_off;
+  const isBest = !off && (rank === 1 || r.purchase_price === best);
   const diff = r.purchase_price - best;
+  const entered = r.entered_price ?? r.purchase_price;
+  const other: PUnit = view === "ctn" ? "pc" : "ctn";
+  const otherVal = off ? null : convPrice(entered, r.price_unit, pcs, other);
   const editor = r.updated_by ? displayProfile(profiles[r.updated_by]) : "";
   return (
     <div className="flex items-start gap-3 p-3">
@@ -673,6 +707,11 @@ function CompanyRow({ r, rank, best, canEdit, canDel, onEdit, onDelete, onOpenFi
             </>
           )}
         </div>
+        {(r.price_unit !== view || off) && (
+          <span className="mt-1 inline-block rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-700 dark:text-sky-400">
+            entered per {r.price_unit === "pc" ? "piece" : "carton"}: {entered.toFixed(2)}{off ? " · set pcs/ctn to compare" : ""}
+          </span>
+        )}
         {r.notes && <div className="mt-1 text-[11px] text-muted-foreground line-clamp-2">{r.notes}</div>}
         {r.image_url && (
           <button
@@ -686,8 +725,9 @@ function CompanyRow({ r, rank, best, canEdit, canDel, onEdit, onDelete, onOpenFi
         )}
       </div>
       <div className="shrink-0 text-right">
-        <div className="text-[15px] font-bold tabular-nums"><span className="mr-0.5 text-[10.5px] font-semibold text-muted-foreground">SAR</span>{r.purchase_price.toFixed(2)}</div>
-        {isBest
+        <div className="text-[15px] font-bold tabular-nums"><span className="mr-0.5 text-[10.5px] font-semibold text-muted-foreground">SAR</span>{r.purchase_price.toFixed(2)}<span className="ml-0.5 text-[10px] font-bold text-muted-foreground">/{unitLabel(off ? r.price_unit : view)}</span></div>
+        {otherVal != null && <div className="text-[10.5px] text-muted-foreground tabular-nums">{unitLabel(other)} {otherVal.toFixed(2)}</div>}
+        {off ? null : isBest
           ? <span className="mt-1 inline-block rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">Best price</span>
           : <div className="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400 tabular-nums">+{diff.toFixed(2)}</div>}
       </div>
@@ -753,10 +793,12 @@ function LandingView({
   const products = productsQuery.data ?? [];
   const productIds = useMemo(() => products.map((p) => p.id), [products]);
 
+  const unitView = useUnitView();
+  const pcsKey = useMemo(() => products.map((p) => p.pcs_per_ctn ?? 0).join(","), [products]);
   const summariesQuery = useQuery({
-    queryKey: ["pc-landing-summaries", productIds],
+    queryKey: ["pc-landing-summaries", productIds, unitView, pcsKey],
     enabled: productIds.length > 0,
-    queryFn: () => loadProductSummaries(productIds),
+    queryFn: () => loadProductSummaries(productIds, { pcs: new Map(products.map((p) => [p.id, p.pcs_per_ctn ?? null])), view: unitView }),
     staleTime: 30_000,
     // Keep the old prices on screen while the list changes or the page comes back (e.g. after a delete) — no flash.
     placeholderData: (prev) => prev ?? (lastSummaries(qc) as any),
@@ -795,6 +837,14 @@ function LandingView({
           >
             <ScanBarcode />
           </Button>
+        </div>
+        <div className="mt-3 flex rounded-2xl bg-muted p-1">
+          {(["ctn", "pc"] as PUnit[]).map((u) => (
+            <button key={u} type="button" onClick={() => setUnitView(u)}
+              className={cn("flex-1 rounded-xl py-2 text-sm font-bold transition-colors", unitView === u ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
+              {u === "ctn" ? "Carton" : "Piece"}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -836,6 +886,10 @@ function ProductListCard({
   const lowestDate = summary?.lowestCompanyLastDate ?? "";
   const hasRecords = lowest > 0;
   const local = ln(product.name);
+  const view = useUnitView();
+  const shownUnit = summary?.unit ?? view;
+  const other: PUnit = shownUnit === "ctn" ? "pc" : "ctn";
+  const otherVal = hasRecords ? convPrice(lowest, shownUnit, product.pcs_per_ctn, other) : null;
 
   return (
     <button
@@ -862,12 +916,20 @@ function ProductListCard({
           {lowestDate && <span className="shrink-0">· {shortDate(lowestDate)}</span>}
           <UserTag id={product.user_id} name={product.created_by_name} className="min-w-0 flex-1 before:content-['·'] before:mr-0.5" />
         </div>
+        <div className="mt-0.5 text-[11px]">
+          {product.pcs_per_ctn
+            ? <span className="text-muted-foreground">📦 {product.pcs_per_ctn} pcs/ctn</span>
+            : <span className="rounded-md bg-amber-500/15 px-1.5 py-px font-semibold text-amber-700 dark:text-amber-400">set pcs/ctn</span>}
+        </div>
       </div>
 
       <div className="shrink-0">
         {hasRecords ? (
-          <div className="rounded-[14px] bg-primary/10 px-2 py-1.5 text-[15px] font-extrabold tabular-nums text-foreground">
-            <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}
+          <div className="text-right">
+            <div className="rounded-[14px] bg-primary/10 px-2 py-1.5 text-[15px] font-extrabold tabular-nums text-foreground">
+              <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}<span className="ml-0.5 text-[10px] font-bold text-muted-foreground">/{unitLabel(shownUnit)}</span>
+            </div>
+            <div className="mt-0.5 text-[10.5px] text-muted-foreground tabular-nums">{otherVal != null ? `${unitLabel(other)} ${otherVal.toFixed(2)}` : shownUnit !== view ? "pcs not set" : ""}</div>
           </div>
         ) : pending ? (
           <div className="h-8 w-20 animate-pulse rounded-[14px] bg-muted" />

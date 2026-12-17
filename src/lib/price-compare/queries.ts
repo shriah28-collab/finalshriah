@@ -15,6 +15,10 @@ export type PCProduct = {
   notes: string | null;
   image_url: string | null;
   sale_price: number | null;
+  /** Pieces in one carton (owner sets it); null = not known. */
+  pcs_per_ctn?: number | null;
+  /** Unit of sale_price. */
+  sale_price_unit?: PUnit;
   user_id: string;
   created_by_name?: string | null;
   created_by_role?: string | null;
@@ -22,6 +26,7 @@ export type PCProduct = {
 };
 
 export type PCProductInput = Omit<PCProduct, "id" | "user_id" | "created_by_name" | "created_by_role" | "created_at">;
+export type PUnit = "ctn" | "pc";
 
 
 export type PCRecord = {
@@ -31,6 +36,12 @@ export type PCRecord = {
   market_name: string | null;
   supplier_name: string | null;
   purchase_price: number;
+  /** Unit the price was entered in (old prices: carton). */
+  price_unit: PUnit;
+  /** Set by viewRecords: the price as entered, before converting to the view unit. */
+  entered_price?: number;
+  /** Set by viewRecords: could not be converted (pieces per carton unknown) — shown as entered, left out of lowest/highest. */
+  unit_off?: boolean;
   selling_price: number | null;
   offer_price: number | null;
   notes: string | null;
@@ -43,7 +54,7 @@ export type PCRecord = {
   updated_at?: string | null;
 };
 
-export type PCRecordInput = Omit<PCRecord, "id" | "created_at" | "user_id" | "updated_by" | "updated_at">;
+export type PCRecordInput = Omit<PCRecord, "id" | "created_at" | "user_id" | "updated_by" | "updated_at" | "entered_price" | "unit_off">;
 
 export type PCFilters = {
   from: string | null;
@@ -64,6 +75,8 @@ function mapProduct(r: any): PCProduct {
     notes: r.notes ?? null,
     image_url: r.image_url ?? null,
     sale_price: r.sale_price == null ? null : Number(r.sale_price),
+    pcs_per_ctn: r.pcs_per_ctn == null ? null : Number(r.pcs_per_ctn),
+    sale_price_unit: r.sale_price_unit === "pc" ? "pc" : "ctn",
     user_id: r.user_id,
     created_by_name: r.created_by_name ?? null,
     created_by_role: r.created_by_role ?? null,
@@ -81,7 +94,7 @@ export async function searchProducts(opts: {
   const offset = opts.offset ?? 0;
   let qb: any = supabase
     .from("price_compare_products")
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .order("name", { ascending: true })
     .range(offset, offset + limit - 1);
   const term = opts.q.trim();
@@ -95,7 +108,7 @@ export async function searchProducts(opts: {
 export async function findProductByBarcode(code: string): Promise<PCProduct | null> {
   const { data } = await supabase
     .from("price_compare_products")
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .eq("barcode", code)
     .limit(1)
     .maybeSingle();
@@ -105,7 +118,7 @@ export async function findProductByBarcode(code: string): Promise<PCProduct | nu
 export async function getProductById(id: string): Promise<PCProduct | null> {
   const { data } = await supabase
     .from("price_compare_products")
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .eq("id", id)
     .maybeSingle();
   return data ? mapProduct(data) : null;
@@ -126,21 +139,21 @@ export async function createProduct(input: PCProductInput): Promise<PCProduct> {
   const { data: userData } = await supabase.auth.getUser();
   const user_id = userData.user?.id;
   if (!user_id) throw new Error("Not signed in");
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("price_compare_products")
     .insert({ ...input, user_id })
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .single();
   if (error) throw error;
   return mapProduct(data);
 }
 
 export async function updateProduct(id: string, input: Partial<PCProductInput>): Promise<PCProduct> {
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("price_compare_products")
     .update(input)
     .eq("id", id)
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .single();
   if (error) throw error;
   return mapProduct(data);
@@ -313,6 +326,7 @@ function mapRecord(r: any): PCRecord {
     market_name: r.market_name ?? null,
     supplier_name: r.supplier_name ?? null,
     purchase_price: Number(r.purchase_price) || 0,
+    price_unit: r.price_unit === "pc" ? "pc" : "ctn",
     selling_price: r.selling_price == null ? null : Number(r.selling_price),
     offer_price: r.offer_price == null ? null : Number(r.offer_price),
     notes: r.notes ?? null,
@@ -357,7 +371,7 @@ export async function createRecord(input: PCRecordInput): Promise<PCRecord> {
   const { data: userData } = await supabase.auth.getUser();
   const user_id = userData.user?.id;
   if (!user_id) throw new Error("Not signed in");
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("price_compare_records")
     .insert({ ...input, user_id })
     .select("*")
@@ -367,7 +381,7 @@ export async function createRecord(input: PCRecordInput): Promise<PCRecord> {
 }
 
 export async function updateRecord(id: string, input: Partial<PCRecordInput>): Promise<PCRecord> {
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("price_compare_records")
     .update(input)
     .eq("id", id)
@@ -392,15 +406,17 @@ export type PCProductSummary = {
   lowestMarket: string | null;
   lowestCompanyLastDate: string | null;
   latestUserId: string | null;
+  /** Unit of `lowest`. */
+  unit: PUnit;
 };
 
 /** Aggregate records for many products in a single query (read-only helper). */
-export async function loadProductSummaries(ids: string[]): Promise<Map<string, PCProductSummary>> {
+export async function loadProductSummaries(ids: string[], units?: { pcs: Map<string, number | null>; view: PUnit }): Promise<Map<string, PCProductSummary>> {
   const out = new Map<string, PCProductSummary>();
   if (!ids.length) return out;
   const { data, error } = await supabase
     .from("price_compare_records")
-    .select("product_id,purchase_price,supplier_name,market_name,record_date,user_id")
+    .select("product_id,purchase_price,price_unit,supplier_name,market_name,record_date,user_id")
     .in("product_id", ids);
   if (error) throw error;
   const byProd = new Map<string, any[]>();
@@ -408,7 +424,17 @@ export async function loadProductSummaries(ids: string[]): Promise<Map<string, P
     if (!byProd.has(r.product_id)) byProd.set(r.product_id, []);
     byProd.get(r.product_id)!.push(r);
   }
-  for (const [pid, rows] of byProd) {
+  for (const [pid, raw] of byProd) {
+    // Show every price in the chosen unit (carton / piece); prices that can't be converted keep their own unit.
+    const view = units?.view ?? "ctn";
+    const pcs = units?.pcs.get(pid) ?? null;
+    const conv = raw.map((r) => {
+      const v = convPrice(Number(r.purchase_price) || 0, r.price_unit === "pc" ? "pc" : "ctn", pcs, view);
+      return v == null ? { ...r, unit_off: true } : { ...r, purchase_price: v };
+    });
+    const ok = conv.filter((r) => !r.unit_off);
+    const rows = ok.length ? ok : conv;
+    const shownUnit: PUnit = ok.length ? view : (raw[0]?.price_unit === "pc" ? "pc" : "ctn");
     const prices = rows.map((r) => Number(r.purchase_price) || 0).filter((p) => p > 0);
     const suppliers = new Set<string>();
     let lastDate = "";
@@ -445,6 +471,7 @@ export async function loadProductSummaries(ids: string[]): Promise<Map<string, P
       lowestMarket: lowestRow?.market_name ?? null,
       lowestCompanyLastDate: lowestCompanyLastDate || null,
       latestUserId: latestRow?.user_id ?? null,
+      unit: shownUnit,
     });
   }
   return out;
@@ -578,3 +605,23 @@ export async function deleteMatchRule(id: string): Promise<void> {
   const { error } = await (supabase as any).from("price_compare_match_rules").delete().eq("id", id);
   if (error) throw error;
 }
+
+
+/* ---------- Carton / piece ---------- */
+/** Price of `from` unit expressed in `to` unit; null when pieces per carton are unknown. */
+export function convPrice(price: number, from: PUnit, pcs: number | null | undefined, to: PUnit): number | null {
+  if (from === to) return price;
+  if (!pcs || pcs <= 0) return null;
+  return to === "pc" ? price / pcs : price * pcs;
+}
+/** Records with prices in the view unit (purchase / selling / offer). Not convertible → kept as entered with unit_off. */
+export function viewRecords(rows: PCRecord[], pcs: number | null | undefined, view: PUnit): PCRecord[] {
+  return rows.map((r) => {
+    const v = convPrice(r.purchase_price, r.price_unit, pcs, view);
+    if (v == null) return { ...r, entered_price: r.purchase_price, unit_off: true };
+    const c = (x: number | null) => (x == null ? null : convPrice(x, r.price_unit, pcs, view));
+    return { ...r, entered_price: r.purchase_price, purchase_price: v, selling_price: c(r.selling_price), offer_price: c(r.offer_price), unit_off: false };
+  });
+}
+/** Unit name for labels. */
+export const unitLabel = (u: PUnit) => (u === "pc" ? "pc" : "ctn");

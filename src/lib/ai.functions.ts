@@ -78,6 +78,10 @@ export type InvoiceItemLine = {
   unit_price: number | null;
   /** The line's printed final amount (after discount + VAT) when the invoice shows one. */
   line_total?: number | null;
+  /** Unit the line's price is for, as printed (CTN / PCS…): carton or piece; null = not printed. */
+  unit?: "ctn" | "pc" | null;
+  /** Pieces in one carton (Packing / Pack / Qty per carton column), when printed. */
+  packing?: number | null;
   /** Supplier's item code / barcode printed on the line (not the line serial number). */
   code?: string | null;
 };
@@ -128,7 +132,10 @@ function parseItems(t: string): any[] {
     if (!it || typeof it !== "object") continue;
     const name = txt(it.name);
     if (!name || /^(total|sub-?total|vat|tax|discount|rounding|delivery|freight|payment|amount|cash|cheque|balance|advance|tender|net|gross)\b/i.test(name)) continue;
-    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat), line_total: num(it.line_total), code: (() => { const c = txt(it.code); return c && c.replace(/\W/g, "").length >= 3 ? c.slice(0, 40) : null; })() });
+    out.push({ name, qty: num(it.qty), unit_price: num(it.unit_price) ?? num(it.unit_price_before_vat), line_total: num(it.line_total),
+      unit: (() => { const u = String(it.unit ?? "").toLowerCase(); return /^(pc|pcs|piece|pieces|ea|each|unit|حبة|حبه)$/.test(u) ? "pc" as const : /^(ctn|carton|cartons|ctns|box|cs|case|كرتون)$/.test(u) ? "ctn" as const : null; })(),
+      packing: (() => { const n = num(it.packing); return n && n >= 2 && n <= 500 ? Math.round(n) : null; })(),
+      code: (() => { const c = txt(it.code); return c && c.replace(/\W/g, "").length >= 3 ? c.slice(0, 40) : null; })() });
   }
   return out;
 }
@@ -162,7 +169,7 @@ export const aiScanInvoiceItems = createServerFn({ method: "POST" })
       '{"company":"seller name as printed","company_index":<number from COMPANIES or null>,"vat_number":"seller VAT no. (15 digits) or null",' +
       '"invoice_no":"value next to Invoice No / رقم الفاتورة (never a salesman name, phone, customer or paper serial) or null","invoice_date":"YYYY-MM-DD or null","total_after_tax":<number or null>,' +
       '"columns":["item-table column headers exactly as printed, left to right, English if both languages"],' +
-      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>,"code":"the supplier item code or barcode printed on this line (Item Code / Barcode / رقم الصنف) — NOT the line serial number 1,2,3… — or null","line_total":<the line\'s final printed amount after discount and VAT (e.g. Total Amount / Net / الإجمالي column) or null if the invoice has no such column>}>],' +
+      '"items":[<one object per REAL product line: {"name":"line as printed","qty":<number or null>,"unit_price":<VAT-inclusive price PER UNIT, follow the PRICE RULES, or null>,"code":"the supplier item code or barcode printed on this line (Item Code / Barcode / رقم الصنف) — NOT the line serial number 1,2,3… — or null","line_total":<the line\'s final printed amount after discount and VAT (e.g. Total Amount / Net / الإجمالي column) or null if the invoice has no such column>,"unit":"the unit that unit_price is for: the UOM / Unit printed on this line (e.g. CTN, PCS, BOX); if you divided by the packing to get a price per piece, write PCS; or null","packing":<pieces in one carton from a Packing / Pack / Pcs per Ctn column, or null>}>],' +
       '"seller":<same seller object as in COMPANIES style, null when company_index is set>}\n' +
       "Rules: the seller is the company that ISSUED the invoice (NOT the buyer, the buyer is ShRiAh / the shop). " +
       "IGNORE HANDWRITING: shop staff write on invoices — tick marks (✓, /, V, U/, 7 before a name), crossed-out lines, circles, handwritten dates or numbers, PAID/مدفوع stamps and signatures are NOT part of the invoice. Never put them in a name, quantity, price or date; read only the printed text (e.g. a line printed 'PEPSI-LIGHT ULBA' with a pen tick before it is 'PEPSI-LIGHT ULBA'). " +
