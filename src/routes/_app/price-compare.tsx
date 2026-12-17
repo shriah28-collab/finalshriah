@@ -158,6 +158,7 @@ function PriceCompareInner() {
   const [listQuery, setListQuery] = useState("");
   const [listCategory, setListCategory] = useState<string | null>(null);
   const [newProductOpen, setNewProductOpen] = useState(false);
+  const [newProductName, setNewProductName] = useState("");
   const debouncedListQuery = useDebouncedValue(listQuery, 150);
 
   const filters: PCFilters = useMemo(() => {
@@ -361,7 +362,7 @@ function PriceCompareInner() {
             onCategoryChange={setListCategory}
             onSelect={handleSelect}
             onScan={() => setScanOpen(true)}
-            onAdd={() => setNewProductOpen(true)}
+            onAdd={(name?: string) => { setNewProductName(name ?? ""); setNewProductOpen(true); }}
             canAdd={canCreate}
             menu={moreMenu}
           />
@@ -521,7 +522,7 @@ function PriceCompareInner() {
         </div>
       ) : canCreate && !kbOpen && (
         <button
-          onClick={() => setNewProductOpen(true)}
+          onClick={() => { setNewProductName(""); setNewProductOpen(true); }}
           className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.75rem)] right-4 md:bottom-5 z-40 h-13 px-5 py-3.5 rounded-2xl inline-flex items-center gap-2 shadow-xl bg-primary text-primary-foreground font-bold text-sm hover:scale-105 transition-all print:hidden"
           aria-label="Add Product"
         >
@@ -595,6 +596,7 @@ function PriceCompareInner() {
         open={newProductOpen}
         onOpenChange={setNewProductOpen}
         product={null}
+        initialName={newProductName}
         onSaved={(p) => {
           setNewProductOpen(false);
           qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
@@ -799,7 +801,7 @@ function LandingView({
   onCategoryChange: (c: string | null) => void;
   onSelect: (p: PCProduct) => void;
   onScan: () => void;
-  onAdd: () => void;
+  onAdd: (name?: string) => void;
   canAdd?: boolean;
   menu?: React.ReactNode;
 }) {
@@ -878,9 +880,21 @@ function LandingView({
             ))}
           </div>
         ) : products.length === 0 ? (
-          <EmptyState hasQuery={!!debouncedQuery || !!category} />
+          <>
+            {canAdd && debouncedQuery.trim() && (
+              <button type="button" onClick={() => onAdd(query.trim())}
+                className="w-full flex items-center gap-3 rounded-[18px] border-2 border-dashed border-primary/40 bg-primary/5 p-3 text-left active:bg-primary/10">
+                <span className="h-10 w-10 shrink-0 rounded-xl bg-primary text-primary-foreground grid place-items-center"><Plus className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold">Add to product list</span>
+                  <span className="block text-xs text-muted-foreground break-words">“{query.trim()}”</span>
+                </span>
+              </button>
+            )}
+            <EmptyState hasQuery={!!debouncedQuery || !!category} />
+          </>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-1.5">
             {products.map((p) => (
               <ProductListCard
                 key={p.id}
@@ -915,48 +929,50 @@ function ProductListCard({
   return (
     <button
       onClick={onSelect}
-      className="w-full text-left flex items-center gap-3 p-2.5 rounded-[20px] border bg-card shadow-sm transition-colors hover:bg-accent/40 active:bg-accent/60"
+      className="w-full text-left flex items-start gap-2 px-2.5 py-2 rounded-[18px] border bg-card shadow-sm transition-colors hover:bg-accent/40 active:bg-accent/60"
     >
-      <div className="h-[54px] w-[54px] shrink-0 rounded-[14px] bg-muted overflow-hidden grid place-items-center">
+      <div className="h-11 w-11 shrink-0 rounded-[11px] bg-muted overflow-hidden grid place-items-center">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy" />
         ) : (
-          <Package className="h-6 w-6 text-muted-foreground" />
+          <Package className="h-5 w-5 text-muted-foreground" />
         )}
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] font-bold leading-snug line-clamp-2">{packName(product.name, product.pcs_per_ctn, view)}{packMismatch(product.name, product.pcs_per_ctn) && <span className="ml-1 text-amber-600" title="Name says another pack size">⚠</span>}</div>
-        {local && local !== product.name && <div className="mt-0.5 text-xs text-muted-foreground truncate">{local}</div>}
-        <div className="mt-1 flex items-center gap-1 whitespace-nowrap overflow-hidden text-xs text-muted-foreground">
+        <div className="text-[13.5px] font-extrabold leading-tight break-words">{packName(product.name, product.pcs_per_ctn, view)}{packMismatch(product.name, product.pcs_per_ctn) && <span className="ml-1 text-amber-600" title="Name says another pack size">⚠</span>}</div>
+        {local && local !== product.name && <div className="text-[11px] text-muted-foreground truncate">{local}</div>}
+        <div className="mt-px flex items-center gap-1 whitespace-nowrap overflow-hidden text-[10.5px] text-muted-foreground">
           {lowestCompany && (
             <span className="inline-flex min-w-0 max-w-[55%] shrink-0 items-center gap-1 font-medium text-foreground/80">
-              <Store className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{coLabel(lowestCompany)}</span>
+              <Store className="h-3 w-3 shrink-0 text-muted-foreground" /><span className="truncate">{coLabel(lowestCompany)}</span>
             </span>
           )}
           {lowestDate && <span className="shrink-0">· {shortDate(lowestDate)}</span>}
           <UserTag id={product.user_id} name={product.created_by_name} className="min-w-0 flex-1 before:content-['·'] before:mr-0.5" />
         </div>
-        <div className="mt-0.5 text-[11px]">
-          {product.pcs_per_ctn
-            ? <span className="text-muted-foreground">📦 {product.pcs_per_ctn} pcs/ctn</span>
-            : <span className="rounded-md bg-amber-500/15 px-1.5 py-px font-semibold text-amber-700 dark:text-amber-400">set pcs/ctn</span>}
-        </div>
-      </div>
-
-      <div className="shrink-0">
-        {hasRecords ? (
-          <div className="text-right">
-            <div className="rounded-[14px] bg-primary/10 px-2 py-1.5 text-[15px] font-extrabold tabular-nums text-foreground">
-              <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}<span className="ml-0.5 text-[10px] font-bold text-muted-foreground">/{unitLabel(shownUnit)}</span>
-            </div>
-            <div className="mt-0.5 text-[10.5px] text-muted-foreground tabular-nums">{otherVal != null ? `${unitLabel(other)} ${otherVal.toFixed(2)}` : shownUnit !== view ? "pcs not set" : ""}</div>
+        <div className="mt-1 flex items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1 overflow-hidden text-[10px] font-bold whitespace-nowrap">
+            {product.pcs_per_ctn
+              ? <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">📦 {product.pcs_per_ctn} pcs/ctn</span>
+              : <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">set pcs/ctn</span>}
+            {hasRecords && otherVal != null && (
+              <span className={cn("rounded-md px-1.5 py-0.5 tabular-nums", other === "ctn" ? "bg-orange-500/15 text-orange-700 dark:text-orange-400" : "bg-blue-500/15 text-blue-700 dark:text-blue-400")}>
+                {unitLabel(other).toUpperCase()} {otherVal.toFixed(2)}
+              </span>
+            )}
+            {hasRecords && otherVal == null && shownUnit !== view && <span className="text-muted-foreground">pcs not set</span>}
           </div>
-        ) : pending ? (
-          <div className="h-8 w-20 animate-pulse rounded-[14px] bg-muted" />
-        ) : (
-          <div className="max-w-[84px] text-right text-[11px] font-semibold text-muted-foreground">No price records yet.</div>
-        )}
+          {hasRecords ? (
+            <div className="shrink-0 rounded-[11px] bg-primary/10 px-2 py-0.5 text-[14px] font-extrabold tabular-nums text-foreground">
+              <span className="mr-0.5 text-[10px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}<span className="ml-0.5 text-[10px] font-bold text-muted-foreground">/{unitLabel(shownUnit)}</span>
+            </div>
+          ) : pending ? (
+            <div className="h-6 w-20 shrink-0 animate-pulse rounded-[11px] bg-muted" />
+          ) : (
+            <div className="shrink-0 text-[10.5px] font-semibold text-muted-foreground">No price records yet.</div>
+          )}
+        </div>
       </div>
     </button>
   );

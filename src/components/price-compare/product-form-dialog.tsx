@@ -34,6 +34,8 @@ type Props = {
   onSaved: (p: PCProduct) => void;
   /** Shown as a red button at the bottom when editing (only pass when the user may delete). */
   onDelete?: () => void;
+  /** Prefill for a new product (e.g. the text typed in the search bar). */
+  initialName?: string;
 };
 
 type PurchaseBlock = {
@@ -79,7 +81,7 @@ function recordToBlock(r: PCRecord): PurchaseBlock {
   };
 }
 
-export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDelete }: Props) {
+export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDelete, initialName }: Props) {
   const [form, setForm] = useState<PCProductInput>(EMPTY_PRODUCT);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<PurchaseBlock[]>([newBlock()]);
@@ -111,10 +113,13 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
       });
     } else {
       setEditingId(null);
-      setForm(EMPTY_PRODUCT);
+      const t = (initialName ?? "").trim();
+      const isCode = /^\d{6,}$/.test(t);
+      setForm({ ...EMPTY_PRODUCT, name: isCode ? "" : t, barcode: isCode ? t : EMPTY_PRODUCT.barcode });
       setBlocks([newBlock()]);
     }
     void listSuppliers().then(setSuppliers).catch(() => setSuppliers([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, product]);
 
   // Search products as user types name (only when not already editing a loaded product)
@@ -290,17 +295,20 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                   <Popover open={nameFocused && (nameOptions.length > 0 || nameLoading)}>
                     <PopoverAnchor asChild>
                       <div className="relative">
-                        <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <Input
+                        <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-[15px] pointer-events-none" />
+                        <textarea
+                          rows={1}
                           value={form.name}
-                          onChange={(e) => { setField("name", e.target.value); setEditingId((id) => id); }}
+                          ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.max(44, el.scrollHeight + 2)}px`; } }}
+                          onChange={(e) => { setField("name", e.target.value.replace(/\n/g, " ")); setEditingId((id) => id); }}
                           onFocus={() => setNameFocused(true)}
                           onBlur={() => setTimeout(() => setNameFocused(false), 150)}
                           placeholder="Search or type new name"
-                          className="h-11 pl-9 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
+                          className="block w-full resize-none overflow-hidden rounded-xl border border-input bg-transparent text-base leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                          style={{ padding: "11px 12px 11px 36px", minHeight: 44, borderRadius: 12 }}
                         />
                         {nameLoading && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground absolute right-3 top-[15px]" />
                         )}
                       </div>
                     </PopoverAnchor>
