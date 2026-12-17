@@ -40,8 +40,19 @@ export function useRbaSelf() {
     initialData: () => { const raw = readBoot<unknown>("rba", user?.id); return raw === undefined ? undefined : parseAccess(raw); },
     initialDataUpdatedAt: 0,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("rba_access_of", { _uid: user!.id });
-      if (error) throw error;
+      const ask = async () => {
+        const { data, error } = await (supabase as any).rpc("rba_access_of", { _uid: user!.id });
+        if (error) throw error;
+        return data;
+      };
+      let data = await ask();
+      // Empty access right after waking the app is usually a stale login token — renew once and ask again.
+      const raw = readBoot<unknown>("rba", user?.id);
+      const knew = raw !== undefined && parseAccess(raw).keys.size > 0;
+      if (knew && parseAccess(data).keys.size === 0) {
+        await supabase.auth.refreshSession().catch(() => null);
+        data = await ask();
+      }
       writeBoot("rba", user?.id, data);
       return parseAccess(data);
     },

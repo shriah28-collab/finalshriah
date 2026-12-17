@@ -64,7 +64,7 @@ export function useUserAccess(): UserAccess {
     initialData: () => readBoot<Basics>("access", user?.id),
     initialDataUpdatedAt: 0,
     queryFn: async () => {
-      const out = await (async (): Promise<Basics> => {
+      const load = async (): Promise<Basics> => {
       const { data, error } = await (supabase as any).rpc("my_access_basics");
       if (!error && data) {
         return {
@@ -81,13 +81,29 @@ export function useUserAccess(): UserAccess {
         supabase.from("user_shop_access").select("shop_id").eq("user_id", user!.id),
         (supabase as any).from("profiles").select("landing_page").eq("id", user!.id).maybeSingle(),
       ]);
+      // A failed read (e.g. the login token is being renewed after the app was asleep) must not
+      // look like "no access" — throw so the last known access stays on screen and React Query retries.
+      const failed = r.error || g.error || sh.error || pr.error;
+      if (failed) throw failed;
       return {
         roles: (r.data ?? []).map((x: any) => String(x.role)),
         grants: (g.data ?? []).map((x: any) => String(x.page_key)),
         shopIds: (sh.data ?? []).map((x: any) => String(x.shop_id)),
         landingPage: (pr.data?.landing_page as string | null) ?? null,
       };
-      })();
+      };
+      let out = await load();
+      // Empty answer while this device knew real access before: usually a stale token right after
+      // waking up. Renew the session once and ask again before believing it.
+      const known = readBoot<Basics>("access", user?.id);
+      if (!out.roles.length && !out.grants.length && known && (known.roles.length || known.grants.length)) {
+        await supabase.auth.refreshSession().catch(() => null);
+        out = await load();
+        if (!out.roles.length && !out.grants.length) {
+          await new Promise((ok) => setTimeout(ok, 1500));
+          out = await load();
+        }
+      }
       writeBoot("access", user?.id, out);
       return out;
     },
