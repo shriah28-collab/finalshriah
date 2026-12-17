@@ -40,7 +40,7 @@ import {
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
-  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft, convPrice, type PUnit,
+  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft, convPrice, packName, type PUnit,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -1033,6 +1033,9 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                             placeholder="Product name" style={{ borderColor: "transparent", boxShadow: "none", minHeight: 0 }}
                             onFocus={(e) => { e.currentTarget.style.borderColor = ""; }}
                             className="min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-[13.5px] font-bold leading-snug outline-none focus:border-input focus:bg-background" />
+                          {r.unit === "ctn" && rowPcs(r) && packName(r.name, rowPcs(r), "ctn") !== r.name && (
+                            <span className="mt-1 shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary">×{rowPcs(r)} pcs</span>
+                          )}
                         </div>
                         <div className="flex gap-2.5">
                           <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}

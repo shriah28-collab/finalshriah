@@ -625,3 +625,21 @@ export function viewRecords(rows: PCRecord[], pcs: number | null | undefined, vi
 }
 /** Unit name for labels. */
 export const unitLabel = (u: PUnit) => (u === "pc" ? "pc" : "ctn");
+
+/** Pack numbers already written in a name: *30, X30, ×30, 30*, 6X … */
+function packNumbers(name: string): number[] {
+  const out: number[] = [];
+  for (const m of name.matchAll(/[*x×]\s*(\d{1,3})(?!\s*(?:ml|l|ltr|g|gm|kg|oz|lb|cm|mm)\b)|(\d{1,3})\s*[*x×]/gi)) out.push(Number(m[1] ?? m[2]));
+  return out.filter((n) => n > 1);
+}
+/** Name as shown on the Carton tab: "Almarai Milk 1L ×12 pcs" (skipped when the name already says it). */
+export function packName(name: string, pcs: number | null | undefined, view: PUnit): string {
+  if (view !== "ctn" || !pcs || pcs < 2) return name;
+  return packNumbers(name).includes(pcs) ? name : `${name} ×${pcs} pcs`;
+}
+/** Name says another pack size than "Pieces in 1 carton" (e.g. *24 but 12 set). */
+export function packMismatch(name: string, pcs: number | null | undefined): boolean {
+  if (!pcs) return false;
+  const nums = packNumbers(name);
+  return nums.length > 0 && !nums.includes(pcs);
+}

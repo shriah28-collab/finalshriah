@@ -19,6 +19,8 @@ import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
 import { toast } from "sonner";
 import { LName } from "@/lib/local-names";
+import { useUnitView } from "@/lib/price-compare/unit-view";
+import { packName } from "@/lib/price-compare/queries";
 
 type Props = {
   open: boolean;
@@ -257,6 +259,7 @@ function ProductRow({
   isFav: boolean; onFav: (id: string) => void;
   onEdit: (p: PCProduct) => void; onDelete: (p: PCProduct) => void;
 }) {
+  const unitView = useUnitView();
   return (
     <div className="flex items-center gap-2 rounded-lg border bg-card p-2 hover:bg-accent/40 transition-colors">
       <button className="flex items-center gap-3 flex-1 min-w-0 text-left" onClick={() => onSelect(p)}>
@@ -268,7 +271,7 @@ function ProductRow({
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium truncate"><LName text={p.name} /></div>
+          <div className="text-sm font-medium truncate"><LName text={p.name} />{unitView === "ctn" && packName(p.name, p.pcs_per_ctn, "ctn") !== p.name && <span className="ml-1 text-primary">×{p.pcs_per_ctn} pcs</span>}</div>
           <div className="text-[11px] text-muted-foreground truncate">
             {p.barcode ? `Barcode: ${p.barcode}` : "No barcode"}
             {p.brand ? ` · ${p.brand}` : ""}

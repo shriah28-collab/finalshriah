@@ -42,7 +42,7 @@ import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
   loadRecords, computeSummary, bySupplier, withDeltas,
   listSuppliers, findProductByBarcode, deleteRecord, deleteProduct,
-  searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, type PUnit,
+  searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, packName, packMismatch, type PUnit,
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
@@ -248,11 +248,11 @@ function PriceCompareInner() {
               {product && (<>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => pcExport().then((m) => m.exportPriceComparePDF(product!.name, summary, history, suppliers))}
+                onClick={() => pcExport().then((m) => m.exportPriceComparePDF(packName(product!.name, product!.pcs_per_ctn, unitView), summary, history, suppliers))}
               ><FileText className="h-4 w-4 mr-2" />Export PDF</DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!product || !history.length}
-                onClick={() => pcExport().then((m) => m.exportPriceCompareExcel(product!.name, history, suppliers))}
+                onClick={() => pcExport().then((m) => m.exportPriceCompareExcel(packName(product!.name, product!.pcs_per_ctn, unitView), history, suppliers))}
               ><FileSpreadsheet className="h-4 w-4 mr-2" />Export Excel</DropdownMenuItem>
               <DropdownMenuItem disabled={!product} onClick={() => window.print()}>
                 <Printer className="h-4 w-4 mr-2" />Print
@@ -262,7 +262,7 @@ function PriceCompareInner() {
                 onClick={() => {
                   const lbl = (r: PCRecord | null) => (r ? coLabel(r.supplier_name || r.market_name) : "");
                   void import("@/lib/price-compare/share-image").then((m) => m.sharePriceCompareImage({
-                    productName: product!.name + (unitView === "pc" ? " · per piece" : ""),
+                    productName: packName(product!.name, product!.pcs_per_ctn, unitView) + (unitView === "pc" ? " · per piece" : ""),
                     imageUrl: product!.image_url,
                     salePrice: summary.currentSell || saleShown || 0,
                     lowest: { price: summary.lowest, sub: lbl(lowestRow) },
@@ -359,7 +359,8 @@ function PriceCompareInner() {
                     : <Package className="h-7 w-7 text-muted-foreground" />}
                 </button>
                 <div className="flex-1 min-w-0">
-                  <div className="text-base font-bold leading-tight line-clamp-2"><LName text={product.name} /></div>
+                  <div className="text-base font-bold leading-tight line-clamp-2"><LName text={product.name} />{unitView === "ctn" && packName(product.name, product.pcs_per_ctn, "ctn") !== product.name && <span className="ml-1 text-primary">×{product.pcs_per_ctn} pcs</span>}</div>
+                  {packMismatch(product.name, product.pcs_per_ctn) && <div className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">⚠ Name says another pack size than {product.pcs_per_ctn} pcs/ctn</div>}
                   {localName(product.name) !== product.name && (
                     <div className="mt-0.5 text-xs text-muted-foreground truncate">{product.name}</div>
                   )}
@@ -905,7 +906,7 @@ function ProductListCard({
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] font-bold leading-snug line-clamp-2">{product.name}</div>
+        <div className="text-[15px] font-bold leading-snug line-clamp-2">{packName(product.name, product.pcs_per_ctn, view)}{packMismatch(product.name, product.pcs_per_ctn) && <span className="ml-1 text-amber-600" title="Name says another pack size">⚠</span>}</div>
         {local && local !== product.name && <div className="mt-0.5 text-xs text-muted-foreground truncate">{local}</div>}
         <div className="mt-1 flex items-center gap-1 whitespace-nowrap overflow-hidden text-xs text-muted-foreground">
           {lowestCompany && (
