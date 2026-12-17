@@ -1322,3 +1322,6 @@ Search name, Arabic name or VAT	ابحث بالاسم أو الاسم العرب
 Close list	إغلاق القائمة	লিস্ট বন্ধ
 Reading the sample with these rules…	جارٍ قراءة العينة بهذه القواعد…	এই নিয়মে স্যাম্পল পড়া হচ্ছে…
 Company not found — pick it again.	الشركة غير موجودة — اخترها مرة أخرى.	কোম্পানি পাওয়া যায়নি — আবার বাছাই কর।
+Barcode	الباركود	বারকোড
+Scan barcode	مسح الباركود	বারকোড স্ক্যান
+Same barcode is on another line of this invoice.	نفس الباركود موجود في سطر آخر من هذه الفاتورة.	এই ইনভয়েসের আরেকটা লাইনে একই বারকোড আছে।

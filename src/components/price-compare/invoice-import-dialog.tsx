@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CompanyCombo } from "@/components/company/company-combo";
 import {
   Camera, Image as ImageIcon, Loader2, Sparkles, Plus, Save, FileText,
-  RefreshCcw, Check, SkipForward, Building2, Package, ChevronLeft, Search, ScanLine, CalendarDays,
+  RefreshCcw, Check, SkipForward, Building2, Package, ChevronLeft, Search, ScanLine, CalendarDays, ScanBarcode,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-
 import { FindProductImageDialog } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { InvoiceReadingAnim } from "./invoice-reading-anim";
+import { BarcodeScanner } from "@/components/barcode-scanner";
 import { CompanyPickList, companyShort } from "@/components/price-compare/company-pick-list";
 import { DocScanCamera } from "@/components/doc-scan-camera";
 import { setPtHandoff } from "@/lib/pt-handoff";
@@ -79,6 +80,8 @@ type ImportRow = {
   /** Supplier item code / barcode printed on the line. */
   code: string | null;
   qty: number | null;
+  /** Product barcode (scanned or typed in Check prices); saved to the product. */
+  barcode: string;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -181,6 +184,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [dedupBusy, setDedupBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pickBusy, setPickBusy] = useState(false);
+  const [scanRow, setScanRow] = useState<string | null>(null);
+  const [bcWarn, setBcWarn] = useState<Record<string, string>>({});
   const [readPrev, setReadPrev] = useState<{ src: string | null; pages: number } | null>(null);
   const [addCo, setAddCo] = useState(false);
   const [findImgRow, setFindImgRow] = useState<string | null>(null);
@@ -344,7 +349,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           key: uid(), invoiceName: it.name, name: it.name,
           price: price != null ? String(price) : "", sale: "", date,
           include: true, img: null, imgState: "idle", match: null, recs: [], linked: false, note,
-          aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null,
+          aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null, barcode: "",
         };
       });
       genRef.current++;
@@ -383,8 +388,18 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const same = !!m && last > 0 && Number(r.price) === last;
       const ref = last || recs[0]?.p || 0;
       const odd = ref > 0 && Math.abs(Number(r.price) - ref) / ref > 0.3;
-      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same && !odd, linked: !!viaAlias } : x));
+      setRows((rs) => rs.map((x) => x.key === r.key ? { ...x, match: m, recs, include: !same && !odd, linked: !!viaAlias, barcode: x.barcode || m?.barcode || "" } : x));
     }));
+  }
+  /** Barcode already used by another product? Warn (the owner decides). */
+  async function checkBarcode(key: string, code: string) {
+    const c = code.trim();
+    const row = rowsRef.current.find((x) => x.key === key);
+    if (!c || !row) { setBcWarn((w) => ({ ...w, [key]: "" })); return; }
+    const hit = (await searchProducts({ q: c, category: null, limit: 5 }).catch(() => [])).find((p) => (p.barcode ?? "") === c);
+    const other = hit && hit.id !== row.match?.id ? hit : null;
+    const dupInList = rowsRef.current.some((x) => x.key !== key && x.barcode.trim() === c);
+    setBcWarn((w) => ({ ...w, [key]: other ? `This barcode is already on "${other.name}" — link to it instead?` : dupInList ? "Same barcode is on another line of this invoice." : "" }));
   }
   /** Owner links an invoice line to an existing product by hand (remembered on save). */
   async function linkTo(key: string, p: PCProduct) {
@@ -392,7 +407,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     setRows((rs) => rs.map((x) => {
       if (x.key !== key) return x;
       const last = lastFor({ recs }, companyName);
-      return { ...x, match: p, recs, linked: true, include: !(last > 0 && Number(x.price) === last), img: x.img ?? p.image_url ?? null };
+      return { ...x, match: p, recs, linked: true, include: !(last > 0 && Number(x.price) === last), img: x.img ?? p.image_url ?? null, barcode: x.barcode || p.barcode || "" };
     }));
   }
   async function dedup(list: ImportRow[], co: string) {
@@ -465,12 +480,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       await updateProduct(r.match.id, {
         sale_price: sale ?? r.match.sale_price,
         image_url: r.img ?? r.match.image_url,
+        ...(r.barcode.trim() && r.barcode.trim() !== (r.match.barcode ?? "") ? { barcode: r.barcode.trim() } : {}),
       });
       await createRecord({ ...rec, product_id: r.match.id });
       if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(r.match.name))) await saveNameAlias(coId, r.invoiceName, r.match.id, r.code).catch(() => {});
     } else {
       const p = await createProduct({
-        name: r.name.trim(), barcode: null, category: null, brand: null, unit: null,
+        name: r.name.trim(), barcode: r.barcode.trim() || null, category: null, brand: null, unit: null,
         notes: null, image_url: r.img ?? null, sale_price: sale,
       });
       await createRecord({ ...rec, product_id: p.id });
@@ -882,6 +898,17 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                             </div>
                           </div>
                         </div>
+                        <div className="flex items-center gap-1.5 pl-[74px]">
+                          <div className="relative min-w-0 flex-1">
+                            <Input value={r.barcode} inputMode="numeric" placeholder="Barcode" aria-label="Barcode"
+                              onChange={(e) => setRow(r.key, { barcode: e.target.value.replace(/\s+/g, "") })}
+                              onBlur={(e) => void checkBarcode(r.key, e.target.value)}
+                              className="h-8 rounded-xl bg-muted/40 px-2.5 text-xs font-semibold tracking-wide" />
+                          </div>
+                          <button type="button" onClick={() => setScanRow(r.key)} aria-label="Scan barcode" title="Scan barcode"
+                            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ScanBarcode className="h-4 w-4" /></button>
+                        </div>
+                        {bcWarn[r.key] && <div className="pl-[74px] text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">⚠ {bcWarn[r.key]}</div>}
                         {(r.match && r.linked || r.note || ch || r.code) && (
                           <div className="space-y-0.5 pl-[74px]">
                             {r.match && r.linked && <div className="truncate text-[10.5px] text-muted-foreground">→ {r.match.name}</div>}
@@ -934,6 +961,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <BarcodeScanner
+        open={!!scanRow}
+        onOpenChange={(o) => { if (!o) setScanRow(null); }}
+        onDetected={(code) => { const k = scanRow; setScanRow(null); if (k) { setRow(k, { barcode: code }); void checkBarcode(k, code); } }}
+        mode="single"
+        title="Scan barcode"
+      />
 
       {/* Company picker sheet: search on top, "Not sure — try AI" always first */}
       <Dialog open={coSheet} onOpenChange={setCoSheet}>
