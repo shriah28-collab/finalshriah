@@ -8,7 +8,7 @@ import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // No dependency on shop/wholesale/warehouse/purchase-history.
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   Search, Plus, Pencil, Trash2,
@@ -198,15 +198,19 @@ function PriceCompareInner() {
 
   async function doDeleteProduct() {
     if (!product) return;
+    const gone = product;
+    // Go back to the list at once and hide the product there; the delete runs in the background.
+    setConfirmDelProduct(false);
+    setProduct(null);
+    qc.setQueriesData({ queryKey: ["pc-landing-products"] }, (old: any) => Array.isArray(old) ? old.filter((p: any) => p.id !== gone.id) : old);
     try {
-      await deleteProduct(product.id);
+      await deleteProduct(gone.id);
       toast.success("Product deleted");
-      setProduct(null);
-      setConfirmDelProduct(false);
-      qc.invalidateQueries({ queryKey: ["price-compare"] });
-      qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
     } catch (e: any) {
       { if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Delete failed"); }
+    } finally {
+      qc.invalidateQueries({ queryKey: ["price-compare"] });
+      qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
     }
   }
 
@@ -726,6 +730,7 @@ function LandingView({
     queryKey: ["pc-landing-products", debouncedQuery, category],
     queryFn: () => searchProducts({ q: debouncedQuery, category, limit: 200 }),
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 
   const products = productsQuery.data ?? [];
@@ -736,6 +741,8 @@ function LandingView({
     enabled: productIds.length > 0,
     queryFn: () => loadProductSummaries(productIds),
     staleTime: 30_000,
+    // Keep the old prices on screen while the list changes (e.g. after a delete) — no "No price records" flash.
+    placeholderData: keepPreviousData,
   });
 
   const summaries = summariesQuery.data;
@@ -791,6 +798,7 @@ function LandingView({
                 key={p.id}
                 product={p}
                 summary={summaries?.get(p.id)}
+                pending={summariesQuery.isFetching && !summaries?.has(p.id)}
                 onSelect={() => onSelect(p)}
               />
             ))}
@@ -802,8 +810,8 @@ function LandingView({
 }
 
 function ProductListCard({
-  product, summary, onSelect,
-}: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void }) {
+  product, summary, onSelect, pending,
+}: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void; pending?: boolean }) {
   const ln = useLocalName();
   const lowest = summary?.lowest ?? 0;
   const coLabel = useCompanyLabel();
@@ -844,6 +852,8 @@ function ProductListCard({
           <div className="rounded-[14px] bg-primary/10 px-2 py-1.5 text-[15px] font-extrabold tabular-nums text-foreground">
             <span className="mr-0.5 text-[10.5px] font-bold text-primary">SAR</span>{lowest.toFixed(2)}
           </div>
+        ) : pending ? (
+          <div className="h-8 w-20 animate-pulse rounded-[14px] bg-muted" />
         ) : (
           <div className="max-w-[84px] text-right text-[11px] font-semibold text-muted-foreground">No price records yet.</div>
         )}
