@@ -173,7 +173,7 @@ export function PurchaseDetailsDialog({ open, onOpenChange, purchaseId }: Props)
               <MetaRow label="Supplier" value={p.supplier_name || "—"} sub={p.supplier_mobile || undefined} />
               <MetaRow label="Invoice / Memo #" value={p.invoice_number != null ? `#${p.invoice_number}` : "—"} />
               {p.memo_date && (
-                <MetaRow label="Memo Date" value={new Date(p.memo_date).toLocaleDateString()} />
+                <MetaRow label="Invoice Date" value={new Date(p.memo_date).toLocaleDateString()} />
               )}
               <MetaRow label="Created By" value={createdByName} icon={<User2 className="h-3.5 w-3.5" />} />
               {p.txn_date && (

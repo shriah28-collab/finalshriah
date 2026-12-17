@@ -492,9 +492,9 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     }
     if (!companyName.trim()) { toast.error("Pick the company first."); return; }
     if (result?.invoice_date && masterDate && masterDate !== result.invoice_date
-      && !window.confirm(`Invoice date is ${fmtDate(result.invoice_date)} but memo date is ${fmtDate(masterDate)}. Save anyway?`)) return;
+      && !window.confirm(`Invoice shows ${fmtDate(result.invoice_date)} but you picked ${fmtDate(masterDate)}. Save anyway?`)) return;
     const bad = toSave.find((r) => !(Number(r.price) > 0) || !(masterDate || r.date));
-    if (bad) { toast.error(`“${bad.name}” still needs a buy price and a memo date.`); return; }
+    if (bad) { toast.error(`“${bad.name}” still needs a buy price and an invoice date.`); return; }
     setSaving(true);
     const co = companyName.trim() || null;
     const out = { ok: 0, failed: [] as string[] };
@@ -759,7 +759,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   <label className={cn("flex items-center gap-2.5 rounded-2xl px-3 py-2", dateOff ? "bg-amber-500/15 ring-1 ring-amber-500/50" : "bg-muted/60")}>
                     <CalendarDays className="h-4.5 w-4.5 text-primary shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[10.5px] font-semibold text-muted-foreground">Memo date · applies to all</div>
+                      <div className="text-[10.5px] font-semibold text-muted-foreground">Invoice date · applies to all</div>
                       <div className="text-sm font-bold">{fmtDate(masterDate)}</div>
                     </div>
                     {result.invoice_date && masterDate !== result.invoice_date && (
@@ -767,7 +767,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                     )}
                     <span className="relative shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
                       Change
-                      <input type="date" value={masterDate} onChange={(e) => applyAllDates(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Memo date" />
+                      <input type="date" value={masterDate} onChange={(e) => applyAllDates(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer" aria-label="Invoice date" />
                     </span>
                   </label>
                   {dateOff && (
@@ -775,7 +775,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                       ⚠ Invoice says {fmtDate(result.invoice_date!)} — you picked {fmtDate(masterDate)}. Check the date.
                     </div>
                   )}
-                  {!result.invoice_date && <div className="px-1 text-[11px] text-muted-foreground">Date not found on the invoice — set the memo date yourself.</div>}
+                  {!result.invoice_date && <div className="px-1 text-[11px] text-muted-foreground">Date not found on the invoice — set the invoice date yourself.</div>}
                 </div>
 
                 {dup && (

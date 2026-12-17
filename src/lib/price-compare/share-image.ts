@@ -162,7 +162,7 @@ export async function buildPriceCompareImage(d: PCShareData): Promise<Blob> {
     ctx.fillStyle = C.ink; ctx.font = `700 14px ${FONT}`; ctx.fillText(fit(ctx, r.c.name, r.tw), x, ly);
     ctx.fillStyle = C.muted; ctx.font = `500 11.5px ${FONT}`;
     if (r.hasFull) { ly += 16; ctx.fillText(fit(ctx, r.c.full!, r.tw), x, ly); }
-    ly += 18; ctx.fillText(fit(ctx, `Memo date: ${longDate(r.c.date)}`, r.tw), x, ly);
+    ly += 18; ctx.fillText(fit(ctx, `Invoice date: ${longDate(r.c.date)}`, r.tw), x, ly);
     const right = P + IW - 12;
     const py = best ? y + r.h / 2 - 3 : y + r.h / 2 + 6;
     ctx.textAlign = "right"; ctx.fillStyle = C.ink; ctx.font = `800 17px ${FONT}`; ctx.fillText(money(r.c.price), right, py);

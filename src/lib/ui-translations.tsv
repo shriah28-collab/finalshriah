@@ -1312,3 +1312,9 @@ Link existing	ربط بمنتج موجود	আগের প্রোডাক্
 New	جديد	নতুন
 Memo date · applies to all	تاريخ الفاتورة · للجميع	মেমো তারিখ · সবগুলোতে
 Date not found on the invoice — set the memo date yourself.	لم يُعثر على التاريخ في الفاتورة — اختر تاريخ الفاتورة بنفسك.	ইনভয়েসে তারিখ পাওয়া যায়নি — মেমো তারিখ নিজে দে।
+Invoice Date	تاريخ الفاتورة	ইনভয়েসের তারিখ
+Invoice Date *	تاريخ الفاتورة *	ইনভয়েসের তারিখ *
+Invoice date · applies to all	تاريخ الفاتورة · للجميع	ইনভয়েসের তারিখ · সবগুলোতে
+Invoice date is required	تاريخ الفاتورة مطلوب	ইনভয়েসের তারিখ দিতে হবে
+Invoice date is required for each purchase	تاريخ الفاتورة مطلوب لكل عملية شراء	প্রতিটি কেনার জন্য ইনভয়েসের তারিখ দিতে হবে
+Date not found on the invoice — set the invoice date yourself.	لم يُعثر على التاريخ في الفاتورة — اختر تاريخ الفاتورة بنفسك.	ইনভয়েসে তারিখ পাওয়া যায়নি — ইনভয়েসের তারিখ নিজে দে।

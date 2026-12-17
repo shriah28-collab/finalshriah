@@ -196,7 +196,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
       if (b.company_name.trim() || b.purchase_price || b.memo_url) {
         if (!b.company_name.trim()) { toast.error("Company name is required for each purchase"); return; }
         if (!(Number(b.purchase_price) > 0)) { toast.error("Purchase price is required for each purchase"); return; }
-        if (!b.memo_date) { toast.error("Memo date is required for each purchase"); return; }
+        if (!b.memo_date) { toast.error("Invoice date is required for each purchase"); return; }
       }
     }
 
@@ -595,7 +595,7 @@ function PurchaseCard({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Memo Date</Label>
+                <Label className="text-xs font-medium">Invoice Date</Label>
                 <Input
                   type="date"
                   value={block.memo_date}

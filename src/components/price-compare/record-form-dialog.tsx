@@ -59,7 +59,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
   async function submit() {
     if (!form.company.trim()) { toast.error("Company name is required"); return; }
     if (!(Number(form.price) > 0)) { toast.error("Purchase price is required"); return; }
-    if (!form.date) { toast.error("Memo date is required"); return; }
+    if (!form.date) { toast.error("Invoice date is required"); return; }
     setSaving(true);
     try {
       // Fields not shown here (market, selling, offer, notes) are kept as they were on old records.
@@ -105,7 +105,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
                 className="h-11 rounded-xl" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Memo Date *</Label>
+              <Label className="text-xs font-medium">Invoice Date *</Label>
               <Input type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} className="h-11 rounded-xl" />
             </div>
           </div>

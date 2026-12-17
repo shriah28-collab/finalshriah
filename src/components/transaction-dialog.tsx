@@ -806,7 +806,7 @@ export function TransactionDialog({
                   />
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Memo Date <span className="normal-case text-muted-foreground/70">(supplier invoice date)</span>
+                      Invoice Date
                     </label>
                     <Input
                       type="date"
