@@ -635,6 +635,16 @@ function packNumbers(name: string): number[] {
   for (const m of name.matchAll(/(?<![\d.])(\d{1,3})(?=\s*[*x×])/gi)) out.push(Number(m[1]));
   return out.filter((n) => n > 1);
 }
+/** Pieces per carton guessed from a name: "18*500ML" → 18, "500*18" → 18, "185*30" → 30, "(28+1)*4" → 4. */
+export function packFromName(name: string): number | null {
+  const after: number[] = [], before: number[] = [];
+  for (const m of name.matchAll(/[*x×]\s*(\d{1,3})(?![\d.])(?!\s*(?:ml|l|ltr|lr|g|gm|gr|kg|oz|lb|cm|mm)\b)/gi)) after.push(Number(m[1]));
+  for (const m of name.matchAll(/(?<![\d.])(\d{1,3})(?=\s*[*x×])(?!\s*[*x×]\s*\d{1,3}\s*(?:ml|l|ltr|lr|g|gm|gr|kg|oz|lb)\b(?!\S))/gi)) before.push(Number(m[1]));
+  const ok = (n: number) => n >= 2 && n <= 100;
+  // a size like 500ML right after the sign means the number before the sign is the pack
+  for (const m of name.matchAll(/(?<![\d.])(\d{1,3})\s*[*x×]\s*\d+(?:\.\d+)?\s*(?:ml|l|ltr|lr|g|gm|gr|kg|oz|lb)\b/gi)) if (ok(Number(m[1]))) return Number(m[1]);
+  return after.find(ok) ?? before.find(ok) ?? null;
+}
 /** Name as shown on the Carton tab: "Almarai Milk 1L ×12 pcs" (skipped when the name already says it). */
 export function packName(name: string, pcs: number | null | undefined, view: PUnit): string {
   if (view !== "ctn" || !pcs || pcs < 2) return name;

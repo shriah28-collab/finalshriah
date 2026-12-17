@@ -40,7 +40,7 @@ import {
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
-  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft, convPrice, packName, type PUnit,
+  saveImportDraft, listImportDrafts, deleteImportDraft, loadMatchRules, type PCImportDraft, convPrice, packName, packFromName, type PUnit,
 } from "@/lib/price-compare/queries";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -287,7 +287,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     pagesRef.current = [];
     setResult(st.result); setCompanyName(st.companyName ?? ""); setMasterDate(st.masterDate ?? "");
     setAttachment(st.attachment ?? null); setPickedCo(st.pickedCo ?? ""); setSalePct(st.salePct ?? "15");
-    setRows((st.rows as ImportRow[]).map((r) => ({ ...r, unit: r.unit ?? "ctn", pack: r.pack ?? null, recs: (r.recs ?? []).map((x: any) => ({ ...x, u: x.u ?? "ctn" })) })));
+    setRows((st.rows as ImportRow[]).map((r) => ({ ...r, unit: r.unit ?? "ctn", pack: r.pack ?? packFromName(r.name ?? ""), recs: (r.recs ?? []).map((x: any) => ({ ...x, u: x.u ?? "ctn" })) })));
     setBcWarn({}); setView("save");
     const coId = st.pickedCo && st.pickedCo !== "auto" ? st.pickedCo : d.company_id;
     setRule(coId ? rulesQ.data?.get(coId) ?? null : null);
@@ -442,7 +442,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           price: price != null ? String(price) : "", sale: "", date,
           include: true, img: null, imgState: "idle", match: null, recs: [], linked: false, note,
           aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null, barcode: "",
-          unit: it.unit ?? "ctn", pack: it.packing ?? null,
+          unit: it.unit ?? "ctn", pack: it.packing ?? packFromName(it.name),
         };
       });
       if (opts.batch) {
