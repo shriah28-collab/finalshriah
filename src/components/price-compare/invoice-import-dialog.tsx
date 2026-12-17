@@ -330,7 +330,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   async function onPages(pages: HTMLCanvasElement[], opts: { append?: boolean } = {}) {
     if (!pages.length) return;
     if (!pickedCo) { toast.error("Pick the company first."); return; }
-    if (companiesQ.isFetching) { toast.error("Company list is still loading — try in a second."); return; }
+    // Background refresh (e.g. coming back from the gallery) must not block the scan: use the list we have,
+    // and only wait for it when there is no list yet.
+    let coList = companies as any[];
+    if (!coList.length) {
+      const r = await companiesQ.refetch();
+      coList = (r.data as any[]) ?? [];
+      if (!coList.length) { toast.error("Company list could not load — check the internet and try again."); return; }
+    }
     if ((opts.append ? pagesRef.current.length : 0) + pages.length > 6) { toast.error("Max 6 pages per invoice."); return; }
     setPickBusy(true);
     setReadPrev({ src: previewOf(pages[0]), pages: pages.length });
@@ -341,7 +348,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const memoUpload = uploadAttachmentFile(await stitchPages(allPages)).catch(() => null);
 
       const rules = rulesQ.data ?? ((await loadInvoiceRules().catch(() => new Map())) as Map<string, InvoiceImportRule>);
-      let pc = pickedCo !== "auto" ? (companies as any[]).find((c) => c.id === pickedCo) : null;
+      let pc = pickedCo !== "auto" ? coList.find((c) => c.id === pickedCo) : null;
       let ru = pc ? rules.get(pc.id) ?? null : null;
       const exCache = new Map<string, string[]>();
       const examples = async (id: string) => exCache.get(id) ?? (exCache.set(id, await correctionExamples(id).catch(() => [])), exCache.get(id)!);
@@ -354,7 +361,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         const image = canvasToDataUrl(pg);
         let r: InvoiceItemsResult = await one(image, pc, ru);
         if (!pc && r.company_key) {
-          const c2 = (companies as any[]).find((c) => c.id === r.company_key);
+          const c2 = coList.find((c) => c.id === r.company_key);
           const ru2 = rules.get(r.company_key) ?? null;
           if (c2) {
             pc = c2; ru = ru2; setPickedCo(c2.id);
