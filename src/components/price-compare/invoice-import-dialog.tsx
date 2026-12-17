@@ -836,13 +836,14 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                           <textarea value={r.name} rows={1}
                             ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
                             onChange={(e) => { e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; setRow(r.key, { name: e.target.value, match: null, recs: [] }); }}
-                            onBlur={(e) => { const v = e.target.value; if (v.trim()) void checkRows([{ ...r, name: v }], companyName); }}
-                            placeholder="Product name"
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "transparent"; const v = e.target.value; if (v.trim()) void checkRows([{ ...r, name: v }], companyName); }}
+                            placeholder="Product name" style={{ borderColor: "transparent", boxShadow: "none", minHeight: 0 }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = ""; }}
                             className="min-w-0 flex-1 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-[13.5px] font-bold leading-snug outline-none focus:border-input focus:bg-background" />
                         </div>
                         <div className="flex gap-2.5">
                           <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
-                            title="Find product image" aria-label="Find product image"
+                            title="Find product image" aria-label="Find product image" style={{ borderRadius: 14 }}
                             className="h-16 w-16 shrink-0 rounded-2xl bg-muted grid place-items-center overflow-hidden">
                             {r.img ? <img src={r.img} alt="" className="h-full w-full object-contain" />
                               : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
