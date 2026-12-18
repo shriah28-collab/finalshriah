@@ -14,7 +14,7 @@ import {
   Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
   SlidersHorizontal, Image as ImageIcon, FileIcon, Upload, BookOpenText, X, User, Database, Store, ScanBarcode,
-  Wand2, Mic, Camera, Loader2,
+  Wand2, Mic, Camera, Loader2, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -184,6 +184,7 @@ function PriceCompareInner() {
   const [filterOpen, setFilterOpen] = useState(false);
   
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [quick, setQuick] = useState<PCProduct | null>(null);
 
   // Landing (list) state
   const [listQuery, setListQuery] = useState("");
@@ -401,6 +402,7 @@ function PriceCompareInner() {
             canAdd={canCreate}
             menu={moreMenu}
             onViewImage={(u) => setLightbox(u)}
+            onQuick={(p) => setQuick(p)}
           />
         ) : (
           <>
@@ -580,6 +582,15 @@ function PriceCompareInner() {
           </div>
         </SheetContent>
       </Sheet>
+
+      {quick && (
+        <ProductQuickView
+          product={quick}
+          onClose={() => setQuick(null)}
+          onOpen={() => { const p = quick; setQuick(null); handleSelect(p); }}
+          sharedBy={user?.id ? displayProfile(myProfiles[user.id]) : ""}
+        />
+      )}
 
       {/* Attachment lightbox */}
       {lightbox && (
@@ -823,9 +834,10 @@ function CompanyLine({ name, userId }: { name?: string | null; userId?: string |
 
 function LandingView({
   query, onQueryChange, debouncedQuery, category,
-  onSelect, onScan, onAdd, canAdd = true, menu, onViewImage,
+  onSelect, onScan, onAdd, canAdd = true, menu, onViewImage, onQuick,
 }: {
   onViewImage?: (url: string) => void;
+  onQuick?: (p: PCProduct) => void;
   query: string;
   onQueryChange: (v: string) => void;
   debouncedQuery: string;
@@ -1068,6 +1080,7 @@ function LandingView({
                   onSelect(p);
                 }}
                 onViewImage={onViewImage}
+                onQuick={onQuick}
               />
             ))}
           </div>
@@ -1078,8 +1091,8 @@ function LandingView({
 }
 
 function ProductListCard({
-  product, summary, onSelect, pending, onViewImage,
-}: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void; pending?: boolean; onViewImage?: (url: string) => void }) {
+  product, summary, onSelect, pending, onViewImage, onQuick,
+}: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void; pending?: boolean; onViewImage?: (url: string) => void; onQuick?: (p: PCProduct) => void }) {
   const ln = useLocalName();
   const lowest = summary?.lowest ?? 0;
   const coLabel = useCompanyLabel();
@@ -1100,7 +1113,7 @@ function ProductListCard({
       <div className="h-11 w-11 shrink-0 rounded-[11px] bg-muted overflow-hidden grid place-items-center">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy"
-            onClick={(e) => { if (onViewImage) { e.stopPropagation(); onViewImage(product.image_url!); } }} />
+            onClick={(e) => { if (onQuick) { e.stopPropagation(); onQuick(product); } else if (onViewImage) { e.stopPropagation(); onViewImage(product.image_url!); } }} />
         ) : (
           <Package className="h-5 w-5 text-muted-foreground" />
         )}
@@ -1171,3 +1184,95 @@ function EmptyState({ hasQuery }: { hasQuery: boolean }) {
   );
 }
 
+
+
+/** Tap a product photo in the list: photo + name + sale + companies (cheapest first, top 3). */
+function ProductQuickView({ product, onClose, onOpen, sharedBy }: { product: PCProduct; onClose: () => void; onOpen: () => void; sharedBy: string }) {
+  const coLabel = useCompanyLabel();
+  const [big, setBig] = useState(false);
+  useBackClose(true, (o) => { if (!o) onClose(); });
+  const q = useQuery({
+    queryKey: ["pc-quick", product.id],
+    queryFn: () => loadRecords(product.id, { from: null, to: null, supplier: null }),
+    staleTime: 60_000,
+  });
+  const pcs = product.pcs_per_ctn;
+  const rows = viewRecords(q.data ?? [], pcs, "ctn");
+  // latest price of each company, cheapest first
+  const latest = new Map<string, PCRecord>();
+  for (const r of [...rows].sort((a, b) => (a.record_date < b.record_date ? 1 : a.record_date > b.record_date ? -1 : a.created_at < b.created_at ? 1 : -1))) {
+    const k = r.supplier_name || r.market_name || "—";
+    if (!latest.has(k)) latest.set(k, r);
+  }
+  const cos = [...latest.values()].sort((a, b) => (a.unit_off ? 1 : 0) - (b.unit_off ? 1 : 0) || a.purchase_price - b.purchase_price);
+  const sale = convPrice(Number(product.sale_price) || 0, (product.sale_price_unit ?? "ctn") as PUnit, pcs, "ctn") ?? (Number(product.sale_price) || 0);
+  const pc = (v: number) => (pcs ? (v / pcs).toFixed(2) : null);
+
+  function share() {
+    const prices = cos.filter((r) => !r.unit_off).map((r) => r.purchase_price);
+    const lo = cos.find((r) => !r.unit_off) ?? null;
+    const hi = [...cos].filter((r) => !r.unit_off).sort((a, b) => b.purchase_price - a.purchase_price)[0] ?? null;
+    const newest = [...rows].sort((a, b) => (a.record_date < b.record_date ? 1 : -1))[0] ?? null;
+    void import("@/lib/price-compare/share-image").then((m) => m.sharePriceCompareImage({
+      productName: packName(product.name, pcs, "ctn"),
+      imageUrl: product.image_url,
+      salePrice: sale,
+      lowest: { price: prices.length ? Math.min(...prices) : 0, sub: lo ? coLabel(lo.supplier_name || lo.market_name) : "" },
+      latest: { price: newest?.purchase_price ?? 0, sub: newest?.record_date ? shortDate(newest.record_date) : "" },
+      highest: { price: prices.length ? Math.max(...prices) : 0, sub: hi ? coLabel(hi.supplier_name || hi.market_name) : "" },
+      companies: cos.map((r) => ({ name: coLabel(r.supplier_name || r.market_name) || "—", full: null, price: r.purchase_price, date: r.record_date })),
+      sharedBy,
+      pcs,
+    }));
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-3" onClick={onClose}>
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute top-4 right-4 h-10 w-10 grid place-items-center rounded-xl bg-white/15 text-white"><X className="h-5 w-5" /></button>
+      <div className="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <button type="button" onClick={() => setBig((b) => !b)} className="block w-full bg-white" aria-label="Zoom photo">
+          {product.image_url
+            ? <img src={product.image_url} alt={product.name} className={cn("mx-auto w-full object-contain transition-all", big ? "max-h-[70dvh]" : "h-52")} />
+            : <div className="h-40 grid place-items-center"><Package className="h-10 w-10 text-muted-foreground" /></div>}
+        </button>
+        <div className="border-t p-4 space-y-2.5">
+          <div className="text-lg font-extrabold leading-tight break-words">{packName(product.name, pcs, "ctn")}</div>
+          <div className="flex flex-wrap gap-1.5 text-[12px] font-bold">
+            {pcs ? <span className="rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">📦 {pcs} pcs/ctn</span>
+              : <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-amber-700 dark:text-amber-400">set pcs/ctn</span>}
+            {sale > 0 && <span className="rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">Sale {sale.toFixed(2)}{pc(sale) && <span className="text-orange-700 dark:text-orange-400"> · PC {pc(sale)}</span>}</span>}
+            {product.barcode && <span className="rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">▥ {product.barcode}</span>}
+          </div>
+          {q.isLoading ? (
+            <div className="h-24 animate-pulse rounded-2xl bg-muted" />
+          ) : cos.length ? (
+            <div className="overflow-hidden rounded-2xl border">
+              {cos.slice(0, 3).map((r, i) => (
+                <div key={r.id} className={cn("flex items-center gap-2.5 border-t px-3 py-2 first:border-t-0", i === 0 && !r.unit_off && "bg-emerald-500/10")}>
+                  <span className={cn("h-6 w-6 shrink-0 grid place-items-center rounded-lg text-[11px] font-extrabold", i === 0 && !r.unit_off ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground")}>{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13.5px] font-bold">{coLabel(r.supplier_name || r.market_name) || "—"}{i === 0 && !r.unit_off && <span className="ml-1.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400">BEST</span>}</div>
+                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">{shortDate(r.record_date)} · <UserTag id={r.user_id} className="min-w-0" /></div>
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <div className="text-[15px] font-extrabold">{r.purchase_price.toFixed(2)}{r.unit_off && <span className="ml-0.5 text-[10px] text-muted-foreground">/{r.price_unit === "pc" ? "pc" : "ctn"}</span>}</div>
+                    {!r.unit_off && <div className="text-[11px] font-extrabold text-orange-700 dark:text-orange-400">PC {pc(r.purchase_price) ?? "—"}</div>}
+                  </div>
+                </div>
+              ))}
+              {cos.length > 3 && (
+                <button type="button" onClick={onOpen} className="w-full border-t py-2 text-[12.5px] font-bold text-primary">+{cos.length - 3} more {cos.length - 3 === 1 ? "company" : "companies"} ›</button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-muted/50 p-3 text-center text-sm text-muted-foreground">No price records yet.</div>
+          )}
+          <div className="flex gap-2 pt-1">
+            <Button type="button" variant="secondary" className="h-11 flex-1 rounded-2xl gap-1.5 font-bold" disabled={!cos.length} onClick={share}><Share2 className="h-4 w-4" />Share</Button>
+            <Button type="button" className="h-11 flex-[1.4] rounded-2xl font-bold" onClick={onOpen}>Open details <ChevronRight className="h-4 w-4" /></Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
