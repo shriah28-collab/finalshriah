@@ -1,0 +1,93 @@
+// Price Compare search that forgives spelling mistakes and also looks at
+// barcode, item codes / invoice names, company names, brand, category and Bangla names.
+import { supabase } from "@/integrations/supabase/client";
+import { cachedLocalName } from "@/lib/local-names";
+import { loadMatchRules, searchProducts, type PCProduct } from "./queries";
+import { close, prepareRules, type MatchRules } from "./fuzzy-match";
+
+type Row = { p: PCProduct; name: string[]; extra: string[]; company: string[]; codes: string[] };
+type Index = { rows: Row[]; rules: MatchRules; at: number };
+
+let cache: Promise<Index> | null = null;
+let cacheAt = 0;
+
+/** Call after a product is added / renamed so the next search sees it. */
+export function resetSearchIndex() { cache = null; }
+
+const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9.\u0600-\u06FF\u0980-\u09FF]+/g, " ").trim();
+function toks(s: string | null | undefined, r: MatchRules): string[] {
+  if (!s) return [];
+  return norm(s).split(" ").filter(Boolean).map((w) => r.syn.get(w) ?? w);
+}
+
+async function build(): Promise<Index> {
+  const [prods, aliases, recs, ruleList] = await Promise.all([
+    searchProducts({ q: "", limit: 5000 }),
+    (supabase as any).from("price_compare_name_aliases").select("product_id,invoice_name,item_code").limit(10000),
+    (supabase as any).from("price_compare_records").select("product_id,supplier_name").limit(20000),
+    loadMatchRules().catch(() => []),
+  ]);
+  const rules = prepareRules(ruleList);
+  const extra = new Map<string, string[]>(), codes = new Map<string, string[]>(), cos = new Map<string, Set<string>>();
+  for (const a of aliases.data ?? []) {
+    if (a.invoice_name) (extra.get(a.product_id) ?? extra.set(a.product_id, []).get(a.product_id)!).push(a.invoice_name);
+    if (a.item_code) (codes.get(a.product_id) ?? codes.set(a.product_id, []).get(a.product_id)!).push(String(a.item_code));
+  }
+  for (const r of recs.data ?? []) if (r.supplier_name) (cos.get(r.product_id) ?? cos.set(r.product_id, new Set()).get(r.product_id)!).add(r.supplier_name);
+  const rows: Row[] = prods.map((p) => ({
+    p,
+    name: toks(p.name, rules),
+    extra: [...(extra.get(p.id) ?? []), p.brand, p.category, p.notes].flatMap((x) => toks(x, rules)),
+    company: [...(cos.get(p.id) ?? [])].flatMap((x) => toks(x, rules)),
+    codes: [p.barcode, ...(codes.get(p.id) ?? [])].filter(Boolean).map((c) => String(c).toUpperCase()),
+  }));
+  return { rows, rules, at: Date.now() };
+}
+
+function index(): Promise<Index> {
+  if (!cache || Date.now() - cacheAt > 60_000) { cacheAt = Date.now(); cache = build().catch((e) => { cache = null; throw e; }); }
+  return cache;
+}
+
+/** How well one typed word matches a list of words (0…1). */
+function wordHit(q: string, list: string[]): number {
+  let best = 0;
+  for (const t of list) {
+    if (t === q) return 1;
+    if (t.startsWith(q)) best = Math.max(best, 0.95);
+    else if (q.length >= 3 && t.includes(q)) best = Math.max(best, 0.85);
+    else if (q.length >= 4 && close(q, t)) best = Math.max(best, 0.75);
+  }
+  return best;
+}
+
+export async function smartSearch(q: string, opts: { category?: string | null; limit?: number } = {}): Promise<PCProduct[]> {
+  const { rows, rules } = await index();
+  const raw = q.trim();
+  if (!raw) return rows.map((r) => r.p).slice(0, opts.limit ?? 200);
+  const qt = toks(raw, rules).filter((w) => !rules.ignore.has(w));
+  const digits = raw.replace(/\s/g, "").toUpperCase();
+  const out: { p: PCProduct; s: number }[] = [];
+  for (const r of rows) {
+    if (opts.category && r.p.category !== opts.category) continue;
+    let s = 0;
+    // barcode / item code typed or scanned
+    if (digits.length >= 4 && r.codes.some((c) => c === digits)) s = 100;
+    else if (digits.length >= 5 && r.codes.some((c) => c.includes(digits))) s = 50;
+    if (!s && qt.length) {
+      const bn = cachedLocalName(r.p.name);
+      const bnT = bn ? toks(bn, rules) : [];
+      let sum = 0, missed = 0;
+      for (const w of qt) {
+        const h = Math.max(wordHit(w, r.name), wordHit(w, bnT), 0.9 * wordHit(w, r.extra), 0.7 * wordHit(w, r.company));
+        if (h < 0.5) missed++;
+        sum += h;
+      }
+      const allowMiss = Math.floor(qt.length / 3);
+      if (missed <= allowMiss) s = sum / qt.length;
+    }
+    if (s >= 0.5) out.push({ p: r.p, s });
+  }
+  out.sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name));
+  return out.slice(0, opts.limit ?? 200).map((x) => x.p);
+}

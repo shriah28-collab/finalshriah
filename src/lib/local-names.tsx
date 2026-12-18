@@ -40,6 +40,9 @@ function useVersion() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => ver, () => 0);
 }
 
+/** Bangla name already known on this device (for search), or "". */
+export function cachedLocalName(name: string): string { return map.get(name.trim()) ?? ""; }
+
 /** Returns a function that gives the local-language name (falls back to the original). */
 export function useLocalName(): (name?: string | null) => string {
   const { lang } = useI18n();

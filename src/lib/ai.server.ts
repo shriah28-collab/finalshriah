@@ -64,7 +64,7 @@ const WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 // Free model that can also read photos (used for memo scan when no Claude key is set).
 const WORKERS_AI_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
-async function workersAiBinding(): Promise<any | null> {
+export async function workersAiBinding(): Promise<any | null> {
   try {
     const mod: any = await import(/* @vite-ignore */ "cloudflare:workers");
     return mod?.env?.AI ?? null;

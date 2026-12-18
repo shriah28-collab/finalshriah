@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { amount, checkInvoiceNo, validInvoiceDate, validVat } from "@/lib/invoice-checks";
-import { aiComplete, aiFreeThenClaude, logAiNote, parseJsonLoose, AiError } from "@/lib/ai.server";
+import { aiComplete, aiFreeThenClaude, logAiNote, parseJsonLoose, AiError, workersAiBinding } from "@/lib/ai.server";
 
 function wrap<T>(fn: () => Promise<T>): Promise<T> {
   return fn().catch((e) => { if (e instanceof AiError) throw new Error(e.message); throw e; });
@@ -507,4 +507,42 @@ export const aiScanMemo = createServerFn({ method: "POST" })
       by,
     };
     return res;
+  }));
+
+/** Price Compare voice search: short recording → English text (Bengali / Arabic speech is translated). Free Workers AI Whisper. */
+export const aiTranscribe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ audio: z.string().min(100).max(3_000_000) }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const ai = await workersAiBinding();
+    if (!ai) throw new AiError("Voice search is not available right now.");
+    const model = "@cf/openai/whisper-large-v3-turbo";
+    try {
+      const out: any = await ai.run(model, { audio: data.audio, task: "translate" });
+      const text = String(out?.text ?? out?.result?.text ?? "").replace(/[.!?。]+$/g, "").trim();
+      await logAiNote({ system: "", user: "", feature: "Voice search", userId: (context as any).userId } as any, model, `ok: ${text.slice(0, 80)}`);
+      return { text };
+    } catch (e: any) {
+      await logAiNote({ system: "", user: "", feature: "Voice search", userId: (context as any).userId } as any, model, `error: ${String(e?.message ?? e).slice(0, 160)}`);
+      throw new AiError("Could not understand the voice. Try again.");
+    }
+  }));
+
+/** Price Compare photo search: what product is in this photo? Free vision model first, then Claude Haiku. */
+export const aiIdentifyProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ image: z.string().startsWith("data:image/").max(4_000_000) }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const req = {
+      system:
+        "You look at a photo of a grocery / supermarket product (Saudi Arabia). Read the package. " +
+        'Answer ONLY JSON: {"brand":"brand in English or null","name":"short product name in English as printed, e.g. Banana Milk","size":"size as printed e.g. 125ml, 1.5L, 400g or null","barcode":"digits if a barcode number is clearly readable, else null"}',
+      user: "What product is this?",
+      imageDataUrl: data.image, maxTokens: 200, feature: "Photo search", userId: (context as any).userId,
+    };
+    const ok = (t: string) => { const j: any = parseJsonLoose(t); return !!(j && (j.name || j.brand)); };
+    const r = await aiFreeThenClaude(req as any, ok);
+    const j: any = parseJsonLoose(r.text) ?? {};
+    const clean = (v: any) => (typeof v === "string" && v.trim() && v.trim().toLowerCase() !== "null" ? v.trim().slice(0, 80) : null);
+    return { brand: clean(j.brand), name: clean(j.name), size: clean(j.size), barcode: clean(j.barcode)?.replace(/\D/g, "") || null, by: r.by };
   }));

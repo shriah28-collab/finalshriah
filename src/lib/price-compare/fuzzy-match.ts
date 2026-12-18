@@ -38,7 +38,7 @@ function words(name: string, r: MatchRules): string[] {
 }
 
 /** Edit distance ≤ 1 for short words, ≤ 2 for long ones (COCOLATE ≈ CHOCOLATE). */
-function close(a: string, b: string): boolean {
+export function close(a: string, b: string): boolean {
   if (a === b) return true;
   const lim = Math.max(a.length, b.length) >= 7 ? 2 : 1;
   if (Math.abs(a.length - b.length) > lim) return false;

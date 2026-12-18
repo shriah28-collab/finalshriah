@@ -14,7 +14,7 @@ import {
   Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
   SlidersHorizontal, Image as ImageIcon, FileIcon, Upload, BookOpenText, X, User, Database, Store, ScanBarcode,
-  Wand2,
+  Wand2, Mic, Camera, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,6 +49,8 @@ import {
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
+import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
+import { aiTranscribe, aiIdentifyProduct } from "@/lib/ai.functions";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
@@ -624,7 +626,7 @@ function PriceCompareInner() {
         product={null}
         initialName={newProductName}
         onSaved={(p) => {
-          setNewProductOpen(false);
+          setNewProductOpen(false); resetSearchIndex();
           qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
           qc.invalidateQueries({ queryKey: ["pc-landing-categories"] });
           setProduct(p);
@@ -835,9 +837,55 @@ function LandingView({
   menu?: React.ReactNode;
 }) {
   const qc = useQueryClient();
+  const [voice, setVoice] = useState<"idle" | "rec" | "busy">("idle");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const recRef = useRef<{ mr: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> } | null>(null);
+  async function toggleVoice() {
+    if (recRef.current) { recRef.current.mr.stop(); return; }
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { toast.error("Microphone not allowed here. Tip: use the 🎤 on your keyboard, or update the app."); return; }
+    const mr = new MediaRecorder(stream);
+    const chunks: BlobPart[] = [];
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    mr.onstop = async () => {
+      clearTimeout(recRef.current?.timer); recRef.current = null;
+      stream.getTracks().forEach((t) => t.stop());
+      setVoice("busy");
+      try {
+        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(blob); });
+        const r = await aiTranscribe({ data: { audio: b64 } });
+        if (r.text) onQueryChange(r.text); else toast.message("Didn't catch that — try again");
+      } catch (e: any) { toast.error(e?.message ?? "Voice search failed"); }
+      finally { setVoice("idle"); }
+    };
+    mr.start();
+    recRef.current = { mr, stream, timer: setTimeout(() => { if (mr.state === "recording") mr.stop(); }, 6000) };
+    setVoice("rec");
+  }
+  async function searchByPhoto(file: File | null) {
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+      const r = await aiIdentifyProduct({ data: { image: c.toDataURL("image/jpeg", 0.82) } });
+      const q = r.barcode && r.barcode.length >= 8 && (await smartSearch(r.barcode)).length
+        ? r.barcode
+        : [r.brand, r.name, r.size].filter(Boolean).join(" ");
+      if (q) onQueryChange(q); else toast.message("Could not recognise the product");
+    } catch (e: any) { toast.error(e?.message ?? "Photo search failed"); }
+    finally { setPhotoBusy(false); }
+  }
   const productsQuery = useQuery({
     queryKey: ["pc-landing-products", debouncedQuery, category],
-    queryFn: () => searchProducts({ q: debouncedQuery, category, limit: 200 }),
+    queryFn: () => debouncedQuery.trim()
+      ? smartSearch(debouncedQuery, { category, limit: 200 })
+      : searchProducts({ q: debouncedQuery, category, limit: 200 }),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
@@ -877,18 +925,31 @@ function LandingView({
           <Input
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Search name, barcode, SKU…"
-            className="h-[60px] pl-12 pr-[68px] rounded-[20px] bg-card border-border/80 text-base shadow-sm"
+            placeholder={voice === "rec" ? "Listening… tap 🎤 to stop" : voice === "busy" || photoBusy ? "Understanding…" : "Search name, barcode, company…"}
+            className="h-[60px] pl-12 pr-[148px] rounded-[20px] bg-card border-border/80 text-base shadow-sm"
           />
-          <Button
-            type="button"
-            size="icon"
-            onClick={onScan}
-            aria-label="Scan Barcode"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-12 w-[52px] rounded-[15px] shadow-sm [&_svg]:size-6"
-          >
-            <ScanBarcode />
-          </Button>
+          <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            <button type="button" onClick={toggleVoice} aria-label="Voice search" disabled={voice === "busy"}
+              className={cn("h-11 w-10 grid place-items-center rounded-[13px] transition",
+                voice === "rec" ? "bg-red-500 text-white animate-pulse" : "text-muted-foreground hover:bg-muted")}>
+              {voice === "busy" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic className="h-5 w-5" />}
+            </button>
+            <button type="button" onClick={() => photoRef.current?.click()} aria-label="Search by photo" disabled={photoBusy}
+              className="h-11 w-10 grid place-items-center rounded-[13px] text-muted-foreground hover:bg-muted">
+              {photoBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+            </button>
+            <Button
+              type="button"
+              size="icon"
+              onClick={onScan}
+              aria-label="Scan Barcode"
+              className="h-12 w-[52px] rounded-[15px] shadow-sm [&_svg]:size-6"
+            >
+              <ScanBarcode />
+            </Button>
+          </div>
+          <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden"
+            onChange={(e) => { void searchByPhoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
         </div>
       </div>
 
