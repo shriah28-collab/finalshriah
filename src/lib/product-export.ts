@@ -1,3 +1,4 @@
+import { riyadhDateOf } from "@/lib/riyadh-time";
 // Product export engine — produces an .xlsx file whose headers are the exact
 // aliases understood by the existing Vyapar/generic import parser
 // (src/lib/vyapar-import.ts), so the round-trip
@@ -68,8 +69,7 @@ export function buildProductRows(
 }
 
 export function productExportFileName(d = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `Products_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.xlsx`;
+  return `Products_${riyadhDateOf(d)}.xlsx`;
 }
 
 export function buildProductWorkbookBlob(

@@ -5,6 +5,7 @@
 // so the export stays in sync with the tracked BACKUP_TABLES set.
 
 import { supabase } from "@/integrations/supabase/client";
+import { riyadhDateOf, riyadhTimeOf } from "@/lib/riyadh-time";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { jsPDF } from "jspdf";
@@ -30,12 +31,11 @@ export type ExportResult = {
 
 function stampParts() {
   const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
   return {
-    date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
-    time: `${p(d.getHours())}-${p(d.getMinutes())}`,
+    date: riyadhDateOf(d),
+    time: riyadhTimeOf(d).slice(0, 5).replace(":", "-"),
     iso: d.toISOString(),
-    human: d.toLocaleString(),
+    human: `${riyadhDateOf(d)} ${riyadhTimeOf(d).slice(0, 5)}`,
   };
 }
 

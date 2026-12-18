@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import { walletRowsToSheet, type WalletRow } from "./employee-wallet";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { riyadhDateOf, riyadhTimeOf } from "@/lib/riyadh-time";
 export { shareWalletWhatsApp } from "./employee-wallet";
 
 export function exportWalletExcel(rows: WalletRow[], nameLookup: (id: string) => string, filename = "employee-wallet") {
@@ -23,7 +24,7 @@ export function exportWalletPDF(
   doc.setFontSize(14);
   doc.text(title, pageW / 2, 40, { align: "center" });
   doc.setFontSize(9);
-  doc.text(`Generated: ${new Date().toLocaleString()}`, pageW / 2, 56, { align: "center" });
+  doc.text(`Generated: ${riyadhDateOf()} ${riyadhTimeOf()} (Riyadh)`, pageW / 2, 56, { align: "center" });
 
   let y = 88;
   const headers = ["Date", "Employee", "Type", "Category", "Amount", "Note"];
