@@ -180,7 +180,7 @@ function cellValue(p: PrintProduct, field: FieldId, categoryMap?: Map<string, { 
     case "sale_price": return fmtMoney(p.price);
     case "stock": return String(p.stock ?? 0);
     case "min_stock": return String(p.min_stock ?? 0);
-    case "stock_value": return fmtMoney(Number(p.stock ?? 0) * Number(p.purchase_price ?? 0));
+    case "stock_value": return fmtMoney(Math.max(0, Number(p.stock ?? 0)) * Math.max(0, Number(p.purchase_price ?? 0)));
     case "location": return esc(p.location || "—");
     case "expiry": return fmtDate((p as any).expiry_date);
     case "notes": return esc(p.description || "—");

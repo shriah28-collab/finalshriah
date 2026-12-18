@@ -37,7 +37,7 @@ export async function answerStock(text: string): Promise<AnswerCard | null> {
   const sub = subject(text);
   if (!sub || has(text, /\btotal\b/)) {
     const units = items.reduce((s, x) => s + num(x.stock), 0);
-    const cost = items.reduce((s, x) => s + num(x.stock) * num(x.purchase_price), 0);
+    const cost = items.reduce((s, x) => s + Math.max(0, num(x.stock)) * Math.max(0, num(x.purchase_price)), 0);
     const low = items.filter((x) => num(x.min_stock) > 0 && num(x.stock) <= num(x.min_stock));
     const out = items.filter((x) => num(x.stock) <= 0);
     return {
@@ -242,7 +242,7 @@ export async function answerEmployee(text: string): Promise<AnswerCard | null> {
     ]);
     const given = ent.filter((x) => x.entry_type === "given").reduce((s, x) => s + num(x.amount), 0);
     const recv = ent.filter((x) => x.entry_type === "received").reduce((s, x) => s + num(x.amount), 0);
-    stats.push({ label: "Given to employee", value: sar(given) }, { label: "Received from employee", value: sar(recv) }, { label: "Wallet expenses", value: sar(exp.reduce((s, x) => s + num(x.amount), 0)) }, { label: "Monthly salary", value: e.monthly_salary ? sar(num(e.monthly_salary)) : "—" });
+    stats.push({ label: "Given to employee", value: sar(given) }, { label: "Received from employee", value: sar(recv) }, { label: "Wallet expenses", value: sar(exp.reduce((s, x) => s + (x.status === "rejected" ? 0 : num(x.amount)), 0)) }, { label: "Monthly salary", value: e.monthly_salary ? sar(num(e.monthly_salary)) : "—" });
     rows.push({ a: "Shop", b: e.shop_name ?? "—" }, { a: "Mobile", b: e.mobile ?? "—" }, { a: "Iqama", b: e.iqama ?? "—" }, { a: "Status", b: e.status ?? "active" });
   }
   return { title: hit[0].name, sub: hit.length > 1 ? `Also close: ${hit.slice(1).map((x) => x.name).join(", ")}` : "Employee", stats, rows, link: { label: "Open Employee", to: `/employees/${hit[0].id}` } };

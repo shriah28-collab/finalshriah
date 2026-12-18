@@ -411,7 +411,7 @@ function EmployeeExpensesAdminSection({ employeeId }: { employeeId: string }) {
       const amt = Number(r.amount);
       if (r.kind === "deposit") {
         if (r.status === "verified") { d += amt; if (r.txn_date.startsWith(monthPrefix)) dm += amt; }
-      } else {
+      } else if (r.status !== "rejected") {
         e += amt; if (r.txn_date.startsWith(monthPrefix)) em += amt;
       }
     }

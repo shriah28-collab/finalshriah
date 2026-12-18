@@ -196,7 +196,7 @@ function DailyClosingPage() {
     }
     return distTargets.map((n) => ({
       name: n,
-      amount: Math.floor(byShop.get(n) || 0),
+      amount: Math.round((byShop.get(n) || 0) * 100) / 100,
     }));
   }, [tomorrowPurchases, shopList, distTargets]);
 
@@ -730,11 +730,11 @@ function DailyClosingPage() {
                   </span>
                 ) : (
                   <Input
-                    type="number" inputMode="numeric" step="1" min="0"
+                    type="number" inputMode="decimal" step="0.01" min="0"
                     value={row.amount === 0 ? "" : String(row.amount)}
                     placeholder={String(autoVal)}
                     onChange={(e) => {
-                      const v = Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, "")) || 0));
+                      const v = Math.max(0, Math.round((Number(e.target.value) || 0) * 100) / 100);
                       setDistribution((prev) =>
                         prev.map((r, i) => (i === idx ? { ...r, amount: v } : r)),
                       );
@@ -854,10 +854,10 @@ function DailyClosingPage() {
                 className="h-10 flex-1 text-[13px]"
               />
               <Input
-                type="number" inputMode="numeric" step="1" placeholder="0"
+                type="number" inputMode="decimal" step="0.01" placeholder="0"
                 value={h.amount === 0 ? "" : String(h.amount)}
                 onChange={(e) => {
-                  const v = Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, "")) || 0));
+                  const v = Math.max(0, Math.round((Number(e.target.value) || 0) * 100) / 100);
                   setHolders((prev) =>
                     prev.map((row, i) => i === idx ? { ...row, amount: v } : row),
                   );

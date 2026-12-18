@@ -39,6 +39,8 @@ export function computeWalletTotals(rows: WalletRow[]): WalletTotals {
         if (r.txn_date.startsWith(monthPrefix)) dm += Number(r.amount);
       }
     } else {
+      // A rejected expense never counted: it was not accepted, so it must not reduce the balance.
+      if (r.status === "rejected") continue;
       e += Number(r.amount);
       if (r.txn_date.startsWith(monthPrefix)) em += Number(r.amount);
     }
