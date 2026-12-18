@@ -83,9 +83,59 @@ export async function cleanProductImage(url: string): Promise<string> {
   const t = `${base}/cdn-cgi/image/segment=foreground,background=white,fit=pad,width=1000,height=1000,quality=88,format=jpeg/${url}`;
   const r = await fetch(t);
   if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) throw new Error(`Clean failed (${r.status})`);
-  const blob = await r.blob();
+  let blob = await r.blob();
+  try { blob = await straightenOnWhite(blob); } catch { /* keep the cleaned photo as it is */ }
   const path = `clean-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
   if (error) throw error;
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/**
+ * On a white background: turn a tilted product upright (long side vertical, up to ±45°),
+ * then crop to the product and centre it on a 1000×1000 white square.
+ */
+export async function straightenOnWhite(input: Blob): Promise<Blob> {
+  const bmp = await createImageBitmap(input);
+  const isInk = (d: Uint8ClampedArray, i: number) => Math.min(d[i], d[i + 1], d[i + 2]) < 238;
+  // 1) tilt from the product's shape (small copy)
+  const sc = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
+  const sw = Math.max(1, Math.round(bmp.width * sc)), sh = Math.max(1, Math.round(bmp.height * sc));
+  const sCan = document.createElement("canvas"); sCan.width = sw; sCan.height = sh;
+  const sx = sCan.getContext("2d")!; sx.fillStyle = "#fff"; sx.fillRect(0, 0, sw, sh); sx.drawImage(bmp, 0, 0, sw, sh);
+  const sd = sx.getImageData(0, 0, sw, sh).data;
+  let n = 0, mx = 0, my = 0;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (isInk(sd, (y * sw + x) * 4)) { n++; mx += x; my += y; }
+  if (n < 50) return input;
+  mx /= n; my /= n;
+  let cxx = 0, cyy = 0, cxy = 0;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (isInk(sd, (y * sw + x) * 4)) { const dx = x - mx, dy = y - my; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; }
+  const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+  const l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+  let rot = 0;
+  if (l2 > 0 && l1 / l2 > 1.6) {
+    const a = 0.5 * Math.atan2(2 * cxy, cxx - cyy); // major-axis angle from the x-axis
+    let toVertical = Math.PI / 2 - a;               // rotate so the long side stands up
+    while (toVertical > Math.PI / 2) toVertical -= Math.PI;
+    while (toVertical < -Math.PI / 2) toVertical += Math.PI;
+    const deg = (toVertical * 180) / Math.PI;
+    if (Math.abs(deg) >= 3 && Math.abs(deg) <= 45) rot = toVertical;
+  }
+  // 2) rotate the full image on white
+  const W = bmp.width, H = bmp.height, c = Math.abs(Math.cos(rot)), s2 = Math.abs(Math.sin(rot));
+  const RW = Math.ceil(W * c + H * s2), RH = Math.ceil(W * s2 + H * c);
+  const r = document.createElement("canvas"); r.width = RW; r.height = RH;
+  const rx = r.getContext("2d")!; rx.fillStyle = "#fff"; rx.fillRect(0, 0, RW, RH);
+  rx.translate(RW / 2, RH / 2); rx.rotate(rot); rx.drawImage(bmp, -W / 2, -H / 2);
+  // 3) crop to the product and centre it on a white square
+  const rd = rx.getImageData(0, 0, RW, RH).data;
+  let x0 = RW, y0 = RH, x1 = -1, y1 = -1;
+  for (let y = 0; y < RH; y += 2) for (let x = 0; x < RW; x += 2) if (isInk(rd, (y * RW + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return input;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, side = 1000, inner = side * 0.86, k = inner / Math.max(bw, bh);
+  const out = document.createElement("canvas"); out.width = side; out.height = side;
+  const ox = out.getContext("2d")!; ox.fillStyle = "#fff"; ox.fillRect(0, 0, side, side);
+  ox.imageSmoothingQuality = "high";
+  ox.drawImage(r, x0, y0, bw, bh, (side - bw * k) / 2, (side - bh * k) / 2, bw * k, bh * k);
+  return await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.9));
 }

@@ -366,6 +366,7 @@ function PriceCompareInner() {
             onAdd={(name?: string) => { setNewProductName(name ?? ""); setNewProductOpen(true); }}
             canAdd={canCreate}
             menu={moreMenu}
+            onViewImage={(u) => setLightbox(u)}
           />
         ) : (
           <>
@@ -788,8 +789,9 @@ function CompanyLine({ name, userId }: { name?: string | null; userId?: string |
 
 function LandingView({
   query, onQueryChange, debouncedQuery, category,
-  onSelect, onScan, onAdd, canAdd = true, menu,
+  onSelect, onScan, onAdd, canAdd = true, menu, onViewImage,
 }: {
+  onViewImage?: (url: string) => void;
   query: string;
   onQueryChange: (v: string) => void;
   debouncedQuery: string;
@@ -890,6 +892,7 @@ function LandingView({
                 summary={summaries?.get(p.id)}
                 pending={summariesQuery.isFetching && !summaries?.has(p.id)}
                 onSelect={() => onSelect(p)}
+                onViewImage={onViewImage}
               />
             ))}
           </div>
@@ -900,8 +903,8 @@ function LandingView({
 }
 
 function ProductListCard({
-  product, summary, onSelect, pending,
-}: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void; pending?: boolean }) {
+  product, summary, onSelect, pending, onViewImage,
+}: { product: PCProduct; summary: import("@/lib/price-compare/queries").PCProductSummary | undefined; onSelect: () => void; pending?: boolean; onViewImage?: (url: string) => void }) {
   const ln = useLocalName();
   const lowest = summary?.lowest ?? 0;
   const coLabel = useCompanyLabel();
@@ -921,7 +924,8 @@ function ProductListCard({
     >
       <div className="h-11 w-11 shrink-0 rounded-[11px] bg-muted overflow-hidden grid place-items-center">
         {product.image_url ? (
-          <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy" />
+          <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy"
+            onClick={(e) => { if (onViewImage) { e.stopPropagation(); onViewImage(product.image_url!); } }} />
         ) : (
           <Package className="h-5 w-5 text-muted-foreground" />
         )}

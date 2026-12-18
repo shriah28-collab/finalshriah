@@ -174,6 +174,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
   }
 
   const [cleaning, setCleaning] = useState(false);
+  const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [photoAlt, setPhotoAlt] = useState<{ clean: string; original: string; showing: "clean" | "original" } | null>(null);
   useEffect(() => { if (!open) setPhotoAlt(null); }, [open]);
   async function onImageFile(file: File | null) {
@@ -292,7 +293,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 <div className="relative h-[78px] w-[78px] shrink-0">
                   {form.image_url ? (
                     <>
-                      <img src={form.image_url} alt="" className="h-full w-full object-cover border bg-white" style={{ borderRadius: 18 }} />
+                      <img src={form.image_url} alt="" onClick={() => setZoomImg(form.image_url)} className="h-full w-full object-cover border bg-white cursor-zoom-in" style={{ borderRadius: 18 }} />
                       {cleaning && (
                         <div className="absolute inset-0 grid place-items-center bg-background/70 text-center text-[10px] font-bold text-primary" style={{ borderRadius: 18 }}>
                           <span className="flex flex-col items-center gap-1"><Sparkles className="h-4 w-4 animate-pulse" />Cleaning…</span>
@@ -507,6 +508,12 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
               {saving ? (<><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Saving…</>) : (editingId ? "Update Product" : "Save Product")}
             </Button>
           </DialogFooter>
+          {zoomImg && (
+            <div className="absolute inset-0 z-50 grid place-items-center bg-black/90 p-3" onClick={() => setZoomImg(null)}>
+              <button type="button" onClick={() => setZoomImg(null)} aria-label="Close" className="absolute top-3 right-3 h-10 w-10 grid place-items-center rounded-full bg-white/15 text-white"><X className="h-5 w-5" /></button>
+              <img src={zoomImg} alt="" className="max-h-full max-w-full rounded-xl bg-white" style={{ touchAction: "pinch-zoom" }} />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
       {addCoFor && <SupplierFormDialog value="new" onClose={() => setAddCoFor(null)} onSaved={(n) => { updateBlock(addCoFor, { company_name: n }); }} />}
