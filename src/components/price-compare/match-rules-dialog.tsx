@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Loader2, Mic, Package, Plus, Search, X } from "lucide-react";
 import { smartSearch } from "@/lib/price-compare/smart-search";
-import { deleteVoiceAlias, loadVoiceMemory, teachVoice } from "@/lib/price-compare/voice";
+import { deleteVoiceAlias, loadVoiceMemory, teachVoice, nativeSpeechAvailable, nativeListen, nativeStop, startCleanRecording } from "@/lib/price-compare/voice";
+import { aiTranscribe } from "@/lib/ai.functions";
 import type { PCProduct } from "@/lib/price-compare/queries";
 import { addMatchRule, deleteMatchRule, loadMatchRules, type PCMatchRule } from "@/lib/price-compare/queries";
 
@@ -98,6 +99,35 @@ function VoiceNames({ open }: { open: boolean }) {
   const [prod, setProd] = useState<PCProduct | null>(null);
   const [say, setSay] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mic, setMic] = useState<"idle" | "rec" | "busy">("idle");
+  const [level, setLevel] = useState(0);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+
+  /** Say it the way people say it → the phone's own text for it is what will be matched later. */
+  async function listen() {
+    if (mic === "rec") { if (recRef.current) recRef.current.stop(); else nativeStop(); return; }
+    const addHeard = (list: string[]) => {
+      const uniq = [...new Set(list.map((x) => x.trim()).filter(Boolean))];
+      if (!uniq.length) { toast.message("Didn't hear anything — try again"); return; }
+      setSay((cur) => [...new Set([...cur.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean), ...uniq])].join(", "));
+    };
+    try {
+      if (nativeSpeechAvailable()) {
+        setMic("rec");
+        addHeard(await nativeListen(setLevel));
+        return;
+      }
+      const rec = startCleanRecording(setLevel);
+      recRef.current = rec; setMic("rec");
+      const blob = await rec.done; recRef.current = null;
+      if (!blob) { toast.message("Didn't hear anything — try again"); return; }
+      setMic("busy");
+      const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(blob); });
+      const r = await aiTranscribe({ data: { audio: b64 } });
+      addHeard([r.heard || r.text]);
+    } catch (e: any) { toast.error(e?.message ?? "Microphone not available"); }
+    finally { recRef.current = null; setMic("idle"); setLevel(0); }
+  }
 
   const groups = new Map<string, { name: string; items: { id?: string; heard: string; manual: boolean; hits: number }[] }>();
   for (const m of mem.data ?? []) {
@@ -154,7 +184,7 @@ function VoiceNames({ open }: { open: boolean }) {
       {prod && (
         <div className="rounded-2xl border bg-card p-3 space-y-2">
           <div className="text-sm font-bold">2 · How do people say it?</div>
-          <div className="text-[11px] text-muted-foreground">Any language or spelling. Several at once with commas, e.g. <b>kudrat, কুদরত, kodred</b></div>
+          <div className="text-[11px] text-muted-foreground">Tap 🎤 and say it the way people say it (best) — or type. Several with commas, e.g. <b>kudrat, কুদরত</b>. Then tap +.</div>
           <div className="flex flex-wrap gap-1.5">
             {(groups.get(prod.id)?.items ?? []).map((i) => (
               <span key={i.id ?? i.heard} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold">
@@ -164,7 +194,10 @@ function VoiceNames({ open }: { open: boolean }) {
             ))}
           </div>
           <div className="flex gap-2">
-            <Input value={say} onChange={(e) => setSay(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder="What people say…" className="h-10 rounded-xl" />
+            <Input value={say} onChange={(e) => setSay(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder={mic === "rec" ? "Listening… say it" : "What people say…"} className="h-10 rounded-xl" />
+            <Button type="button" variant={mic === "rec" ? "destructive" : "secondary"} className="h-10 w-10 shrink-0 rounded-xl p-0" disabled={mic === "busy"} onClick={() => void listen()} aria-label="Say it">
+              {mic === "busy" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" style={mic === "rec" ? { transform: `scale(${1 + level * 0.6})` } : undefined} />}
+            </Button>
             <Button type="button" className="h-10 rounded-xl px-3" disabled={busy || !say.trim()} onClick={() => void add()}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             </Button>
