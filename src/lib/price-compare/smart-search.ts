@@ -21,11 +21,12 @@ function toks(s: string | null | undefined, r: MatchRules): string[] {
 }
 
 async function build(): Promise<Index> {
-  const [prods, aliases, recs, ruleList] = await Promise.all([
+  const [prods, aliases, recs, ruleList, voice] = await Promise.all([
     searchProducts({ q: "", limit: 5000 }),
     (supabase as any).from("price_compare_name_aliases").select("product_id,invoice_name,item_code").limit(10000),
     (supabase as any).from("price_compare_records").select("product_id,supplier_name").limit(20000),
     loadMatchRules().catch(() => []),
+    (supabase as any).from("price_compare_voice_aliases").select("product_id,heard").limit(5000),
   ]);
   const rules = prepareRules(ruleList);
   const extra = new Map<string, string[]>(), codes = new Map<string, string[]>(), cos = new Map<string, Set<string>>();
@@ -33,11 +34,14 @@ async function build(): Promise<Index> {
     if (a.invoice_name) (extra.get(a.product_id) ?? extra.set(a.product_id, []).get(a.product_id)!).push(a.invoice_name);
     if (a.item_code) (codes.get(a.product_id) ?? codes.set(a.product_id, []).get(a.product_id)!).push(String(a.item_code));
   }
+  // Voice names (taught / learned): typing "kudrat" finds Code Red too
+  const said = new Map<string, string[]>();
+  for (const v of voice?.data ?? []) if (v.heard) (said.get(v.product_id) ?? said.set(v.product_id, []).get(v.product_id)!).push(v.heard);
   for (const r of recs.data ?? []) if (r.supplier_name) (cos.get(r.product_id) ?? cos.set(r.product_id, new Set()).get(r.product_id)!).add(r.supplier_name);
   const rows: Row[] = prods.map((p) => ({
     p,
     name: toks(p.name, rules),
-    extra: [...(extra.get(p.id) ?? []), p.brand, p.category, p.notes].flatMap((x) => toks(x, rules)),
+    extra: [...(extra.get(p.id) ?? []), ...(said.get(p.id) ?? []), p.brand, p.category, p.notes].flatMap((x) => toks(x, rules)),
     company: [...(cos.get(p.id) ?? [])].flatMap((x) => toks(x, rules)),
     codes: [p.barcode, ...(codes.get(p.id) ?? [])].filter(Boolean).map((c) => String(c).toUpperCase()),
   }));

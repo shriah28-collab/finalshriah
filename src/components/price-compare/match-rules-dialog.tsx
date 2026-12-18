@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Loader2, Mic, Package, Plus, Search, X } from "lucide-react";
-import { smartSearch } from "@/lib/price-compare/smart-search";
+import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
 import { deleteVoiceAlias, loadVoiceMemory, teachVoice, nativeSpeechAvailable, nativeListen, nativeStop, startCleanRecording } from "@/lib/price-compare/voice";
 import { aiTranscribe } from "@/lib/ai.functions";
 import type { PCProduct } from "@/lib/price-compare/queries";
@@ -141,6 +141,7 @@ function VoiceNames({ open }: { open: boolean }) {
     try {
       await teachVoice(prod.id, say.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean));
       setSay("");
+      resetSearchIndex();
       await qc.invalidateQueries({ queryKey: ["pc-voice-mem"] });
       toast.success("Saved");
     } catch (e: any) { toast.error(e?.message ?? "Could not save"); }
@@ -148,7 +149,7 @@ function VoiceNames({ open }: { open: boolean }) {
   }
   async function remove(id?: string) {
     if (!id) return;
-    try { await deleteVoiceAlias(id); await qc.invalidateQueries({ queryKey: ["pc-voice-mem"] }); }
+    try { await deleteVoiceAlias(id); resetSearchIndex(); await qc.invalidateQueries({ queryKey: ["pc-voice-mem"] }); }
     catch (e: any) { toast.error(e?.message ?? "Could not remove"); }
   }
 
