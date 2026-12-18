@@ -532,20 +532,21 @@ export const aiTranscribe = createServerFn({ method: "POST" })
     if (!heard) return { text: "", heard };
     let text = heard;
     if (names.length) {
-      // The speaker may say the name in Bengali / Arabic / Hindi / Urdu or with an accent → pick our product by sound.
+      // The speaker may say the name in Bengali / Arabic / Hindi / Urdu or with an accent → pick OUR product by sound (by number, so it can't invent a name).
       try {
         const r = await aiComplete({
           provider: "free",
           system:
             "A shop worker in Saudi Arabia said a product name out loud (Bengali, Arabic, Hindi, Urdu or English, any accent). " +
-            "Speech-to-text gave the TRANSCRIPT below, maybe in the wrong script or misspelt. Find which product(s) from the LIST he meant by how it SOUNDS " +
-            "(e.g. 'আলমারাই কলা দুধ' or 'المراعي موز' → Almarai Banana Milk). " +
-            'Answer ONLY JSON: {"query":"2-4 English search words taken from the best matching product name in the LIST, or an English transliteration if nothing fits"}',
-          user: `TRANSCRIPT: ${heard}\nLIST:\n${names.join("\n")}`,
-          maxTokens: 80, feature: "Voice search", userId,
+            "Speech-to-text gave the TRANSCRIPT, often misheard. Choose the product from the numbered LIST that sounds most like it " +
+            "(brand first, then flavour / type / size). Only use numbers from the LIST. If nothing is close, use -1. " +
+            'Answer ONLY JSON: {"pick": <number>}',
+          user: `TRANSCRIPT: ${heard}\nLIST:\n${names.map((n, i) => `${i}. ${n}`).join("\n")}`,
+          maxTokens: 30, feature: "Voice search", userId,
         } as any);
         const j: any = parseJsonLoose(r);
-        if (j?.query && typeof j.query === "string") text = j.query.trim().slice(0, 80);
+        const k = Number(j?.pick);
+        if (Number.isInteger(k) && k >= 0 && k < names.length) text = names[k];
       } catch { /* keep what was heard */ }
     }
     await logAiNote({ system: "", user: "", feature: "Voice search", userId } as any, model, `heard: ${heard.slice(0, 60)} → ${text.slice(0, 60)}`);
