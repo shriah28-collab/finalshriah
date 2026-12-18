@@ -7,13 +7,14 @@ import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 // Price Compare — standalone independent module.
 // No dependency on shop/wholesale/warehouse/purchase-history.
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
   SlidersHorizontal, Image as ImageIcon, FileIcon, Upload, BookOpenText, X, User, Database, Store, ScanBarcode,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,8 @@ import {
   type PCFilters, type PCProduct, type PCRecord,
 } from "@/lib/price-compare/queries";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
+import { supabase as sbClean } from "@/integrations/supabase/client";
+import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
@@ -128,6 +131,31 @@ function PriceCompareInner() {
   const ruleOk = (v: boolean | undefined) => erPcAdmin || v !== false;
   const canDel = access.can("price_compare.delete") && ruleOk(pcr.can_delete), canEdit = access.can("price_compare.edit") && ruleOk(pcr.can_edit), canCreate = access.can("price_compare.create") && ruleOk(pcr.can_add);
   const qc = useQueryClient();
+  const cleaningRef = useRef(false);
+  async function cleanOldPhotos() {
+    if (cleaningRef.current) return;
+    const { data, error } = await (sbClean as any).from("price_compare_products").select("id,name,image_url");
+    if (error) { toast.error(error.message); return; }
+    const todo = ((data ?? []) as { id: string; name: string; image_url: string | null }[]).filter((p) => isUncleanedUpload(p.image_url));
+    if (!todo.length) { toast.success("All product photos are already clean"); return; }
+    if (!window.confirm(`Remove the background of ${todo.length} product photo(s)? The old photos are kept in storage.`)) return;
+    cleaningRef.current = true;
+    const t = toast.loading(`Cleaning photos… 0 / ${todo.length}`);
+    let ok = 0, bad = 0;
+    for (const [i, p] of todo.entries()) {
+      try {
+        const url = await cleanProductImage(p.image_url!);
+        const { error: e2 } = await (sbClean as any).from("price_compare_products").update({ image_url: url }).eq("id", p.id);
+        if (e2) throw e2;
+        ok++;
+      } catch { bad++; }
+      toast.loading(`Cleaning photos… ${i + 1} / ${todo.length}`, { id: t });
+    }
+    cleaningRef.current = false;
+    toast.success(`Cleaned ${ok} photo(s)${bad ? ` · ${bad} failed` : ""}`, { id: t });
+    qc.invalidateQueries({ queryKey: ["price-compare"] });
+    qc.invalidateQueries();
+  }
   const [pickerOpen, setPickerOpen] = useState(false);
   const [product, setProduct] = useState<PCProduct | null>(null);
   // Phone Back / swipe while a product is open: go back to the product list, not to the previous page.
@@ -323,6 +351,9 @@ function PriceCompareInner() {
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setMatchOpen(true)}>
                       <SlidersHorizontal className="h-4 w-4 mr-2" />Matching Rules (similar names)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void cleanOldPhotos()}>
+                      <Wand2 className="h-4 w-4 mr-2" />Clean old product photos
                     </DropdownMenuItem>
                   </>)}
                 </>

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { uploadProductImage, cleanProductImage, uploadAttachmentFile } from "@/lib/image-upload";
+import { uploadProductImage, cleanProductImage, rotateImageUrl, uploadAttachmentFile } from "@/lib/image-upload";
 import {
   createProduct, updateProduct, loadRecords, createRecord, updateRecord, deleteRecord,
   searchProducts, listSuppliers, getProductById,
@@ -296,7 +296,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                       <img src={form.image_url} alt="" onClick={() => setZoomImg(form.image_url)} className="h-full w-full object-cover border bg-white cursor-zoom-in" style={{ borderRadius: 18 }} />
                       {cleaning && (
                         <div className="absolute inset-0 grid place-items-center bg-background/70 text-center text-[10px] font-bold text-primary" style={{ borderRadius: 18 }}>
-                          <span className="flex flex-col items-center gap-1"><Sparkles className="h-4 w-4 animate-pulse" />Cleaning…</span>
+                          <span className="flex flex-col items-center gap-1"><Sparkles className="h-4 w-4 animate-pulse" />Working…</span>
                         </div>
                       )}
                       <button type="button" onClick={() => setField("image_url", null)} aria-label="Remove image"
@@ -368,16 +368,42 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 </div>
               </div>
 
-              {photoAlt && form.image_url && (
-                <div className="-mt-1 flex items-center gap-2 text-[11px]">
-                  <span className="font-bold text-primary">✨ {photoAlt.showing === "clean" ? "Background removed" : "Original photo"}</span>
-                  <button type="button" className="rounded-full bg-muted px-2.5 py-1 font-bold"
-                    onClick={() => {
-                      const next = photoAlt.showing === "clean" ? "original" : "clean";
-                      setPhotoAlt({ ...photoAlt, showing: next });
-                      setField("image_url", next === "clean" ? photoAlt.clean : photoAlt.original);
+              {form.image_url && (
+                <div className="-mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {photoAlt && <span className="font-bold text-primary">✨ {photoAlt.showing === "clean" ? "Background removed" : "Original photo"}</span>}
+                  {photoAlt && (
+                    <button type="button" className="rounded-full bg-muted px-2.5 py-1 font-bold" disabled={cleaning}
+                      onClick={() => {
+                        const next = photoAlt.showing === "clean" ? "original" : "clean";
+                        setPhotoAlt({ ...photoAlt, showing: next });
+                        setField("image_url", next === "clean" ? photoAlt.clean : photoAlt.original);
+                      }}>
+                      {photoAlt.showing === "clean" ? "Use original" : "Use cleaned"}
+                    </button>
+                  )}
+                  {!photoAlt && (
+                    <button type="button" className="rounded-full bg-primary/10 px-2.5 py-1 font-bold text-primary" disabled={cleaning || uploadingImage}
+                      onClick={async () => {
+                        const orig = form.image_url!;
+                        setCleaning(true);
+                        try { const clean = await cleanProductImage(orig); setField("image_url", clean); setPhotoAlt({ clean, original: orig, showing: "clean" }); }
+                        catch { toast.error("Background could not be removed"); }
+                        finally { setCleaning(false); }
+                      }}>
+                      ✨ Clean background
+                    </button>
+                  )}
+                  <button type="button" className="rounded-full bg-muted px-2.5 py-1 font-bold" disabled={cleaning || uploadingImage}
+                    onClick={async () => {
+                      setCleaning(true);
+                      try {
+                        const url = await rotateImageUrl(form.image_url!);
+                        setField("image_url", url);
+                        if (photoAlt) setPhotoAlt(photoAlt.showing === "clean" ? { ...photoAlt, clean: url } : { ...photoAlt, original: url });
+                      } catch { toast.error("Could not rotate the photo"); }
+                      finally { setCleaning(false); }
                     }}>
-                    {photoAlt.showing === "clean" ? "Use original" : "Use cleaned"}
+                    ↻ Rotate
                   </button>
                 </div>
               )}

@@ -133,9 +133,62 @@ export async function straightenOnWhite(input: Blob): Promise<Blob> {
   for (let y = 0; y < RH; y += 2) for (let x = 0; x < RW; x += 2) if (isInk(rd, (y * RW + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return input;
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, side = 1000, inner = side * 0.86, k = inner / Math.max(bw, bh);
+  autoLevels(rx, RW, RH, isInk);
   const out = document.createElement("canvas"); out.width = side; out.height = side;
   const ox = out.getContext("2d")!; ox.fillStyle = "#fff"; ox.fillRect(0, 0, side, side);
   ox.imageSmoothingQuality = "high";
-  ox.drawImage(r, x0, y0, bw, bh, (side - bw * k) / 2, (side - bh * k) / 2, bw * k, bh * k);
+  const dw = bw * k, dh = bh * k, dx = (side - dw) / 2, dy = (side - dh) / 2;
+  // soft floor shadow under the product
+  ox.save(); ox.filter = "blur(14px)"; ox.fillStyle = "rgba(0,0,0,0.20)";
+  ox.beginPath(); ox.ellipse(side / 2, dy + dh - 4, dw * 0.42, Math.max(8, dh * 0.035), 0, 0, Math.PI * 2); ox.fill(); ox.restore();
+  // white in the product layer stays see-through (multiply), so the shadow shows
+  ox.globalCompositeOperation = "multiply";
+  ox.drawImage(r, x0, y0, bw, bh, dx, dy, dw, dh);
+  ox.globalCompositeOperation = "source-over";
   return await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.9));
+}
+
+/** Brighter, neutral colours: stretch the product's own pixels (1%–99%) per channel, gently. */
+function autoLevels(ctx: CanvasRenderingContext2D, w: number, h: number, isInk: (d: Uint8ClampedArray, i: number) => boolean) {
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  let n = 0;
+  for (let i = 0; i < d.length; i += 16) if (isInk(d, i)) { hist[0][d[i]]++; hist[1][d[i + 1]]++; hist[2][d[i + 2]]++; n++; }
+  if (n < 200) return;
+  const pct = (hgram: Uint32Array, p: number) => { let acc = 0; const t = n * p; for (let v = 0; v < 256; v++) { acc += hgram[v]; if (acc >= t) return v; } return 255; };
+  // Only brighten (never darken): lift each channel so its bright end reaches ~245 (max ×1.35).
+  // Different lifts per channel also remove a yellow / blue tint from shop lights.
+  const lut = hist.map((hg) => {
+    const hi = pct(hg, 0.99), gain = hi > 0 && hi < 245 ? Math.min(1.35, 245 / hi) : 1, t = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) t[v] = Math.round(v * gain);
+    return t;
+  });
+  for (let i = 0; i < d.length; i += 4) if (isInk(d, i)) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
+  ctx.putImageData(img, 0, 0);
+}
+
+async function uploadJpeg(blob: Blob, prefix: string): Promise<string> {
+  const path = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+  if (error) throw error;
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** Turn a stored photo by 90° (clockwise) and save it as a new file. */
+export async function rotateImageUrl(url: string, clockwise = true): Promise<string> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("Could not load the photo");
+  const bmp = await createImageBitmap(await r.blob());
+  const c = document.createElement("canvas"); c.width = bmp.height; c.height = bmp.width;
+  const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.translate(c.width / 2, c.height / 2); x.rotate((clockwise ? 1 : -1) * Math.PI / 2); x.drawImage(bmp, -bmp.width / 2, -bmp.height / 2);
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.9));
+  return uploadJpeg(blob, "rot");
+}
+
+/** Photos that can still be cleaned: our own uploads that were not cleaned yet (not Find-image copies). */
+export function isUncleanedUpload(url: string | null | undefined): boolean {
+  if (!url || !url.includes(`/object/public/${BUCKET}/`)) return false;
+  const file = url.split("/").pop() ?? "";
+  return !/^(clean|web|rot)-/.test(file);
 }
