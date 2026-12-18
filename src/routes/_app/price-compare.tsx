@@ -861,6 +861,7 @@ function LandingView({
   }
   const [voiceInfo, setVoiceInfo] = useState<{ heard: string } | null>(null);
   const [fixOpen, setFixOpen] = useState(false);
+  const [fbDone, setFbDone] = useState("");
   function applyVoice(text: string, heard: string) {
     onQueryChange(text);
     lastVoiceRef.current = { heard, text, at: Date.now() };
@@ -933,6 +934,10 @@ function LandingView({
   });
 
   const products = productsQuery.data ?? [];
+  // 👍 / 👎 feedback: voice → what was heard; typing → what was typed (3+ letters, not a barcode)
+  const typed = debouncedQuery.trim();
+  const fbTerm = voiceInfo?.heard || (typed.length >= 3 && !/^\d{5,}$/.test(typed) ? typed : "");
+  const fbKey = `${fbTerm}|${products[0]?.id ?? ""}`;
   const productIds = useMemo(() => products.map((p) => p.id), [products]);
 
   const unitView = useUnitView();
@@ -993,12 +998,22 @@ function LandingView({
           <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden"
             onChange={(e) => { void searchByPhoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
         </div>
-        {voiceInfo && (
-          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-[12.5px]">
-            <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">Heard: <b className="text-foreground">“{voiceInfo.heard}”</b></span>
-            <button type="button" onClick={() => setFixOpen(true)} className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 font-bold text-primary">Wrong? Pick</button>
-            <button type="button" aria-label="Close" onClick={() => setVoiceInfo(null)} className="shrink-0 text-muted-foreground"><X className="h-4 w-4" /></button>
+        {fbTerm && products.length > 0 && !productsQuery.isFetching && fbDone !== fbKey && (
+          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-muted/60 px-3 py-1.5 text-[12.5px]">
+            {voiceInfo ? <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              {voiceInfo ? "Heard" : "Top result right?"} <b className="text-foreground">“{fbTerm}”</b>
+            </span>
+            <button type="button" aria-label="Right" title="Right — remember this"
+              onClick={() => {
+                const p = products[0];
+                void learnVoice(fbTerm, p.id).then(() => { resetSearchIndex(); toast.success(`Remembered: “${fbTerm}” = ${p.name}`); }).catch(() => toast.error("Could not save"));
+                setFbDone(fbKey); setVoiceInfo(null); lastVoiceRef.current = null;
+              }}
+              className="shrink-0 h-8 w-9 grid place-items-center rounded-full bg-emerald-500/15 text-base active:scale-95">👍</button>
+            <button type="button" aria-label="Wrong" title="Wrong — pick the right one" onClick={() => setFixOpen(true)}
+              className="shrink-0 h-8 w-9 grid place-items-center rounded-full bg-red-500/10 text-base active:scale-95">👎</button>
+            <button type="button" aria-label="Close" onClick={() => { setFbDone(fbKey); setVoiceInfo(null); }} className="shrink-0 text-muted-foreground"><X className="h-4 w-4" /></button>
           </div>
         )}
         <ProductPickerDialog
@@ -1007,10 +1022,9 @@ function LandingView({
           recent={[]}
           onSelect={(p) => {
             setFixOpen(false);
-            if (voiceInfo) {
-              void learnVoice(voiceInfo.heard, p.id).then(() => toast.success(`Learned: “${voiceInfo.heard}” = ${p.name}`)).catch(() => {});
-            }
-            lastVoiceRef.current = null; setVoiceInfo(null);
+            const term = fbTerm;
+            if (term) void learnVoice(term, p.id).then(() => { resetSearchIndex(); toast.success(`Remembered: “${term}” = ${p.name}`); }).catch(() => {});
+            setFbDone(fbKey); lastVoiceRef.current = null; setVoiceInfo(null);
             onSelect(p);
           }}
         />

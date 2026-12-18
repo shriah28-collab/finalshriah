@@ -4,8 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { cachedLocalName } from "@/lib/local-names";
 import { loadMatchRules, searchProducts, type PCProduct } from "./queries";
 import { close, prepareRules, type MatchRules } from "./fuzzy-match";
+import { alike, voiceKey } from "./voice";
 
-type Row = { p: PCProduct; name: string[]; extra: string[]; company: string[]; codes: string[] };
+type Row = { p: PCProduct; name: string[]; extra: string[]; company: string[]; codes: string[]; said: string[] };
 type Index = { rows: Row[]; rules: MatchRules; at: number };
 
 let cache: Promise<Index> | null = null;
@@ -44,6 +45,7 @@ async function build(): Promise<Index> {
     extra: [...(extra.get(p.id) ?? []), ...(said.get(p.id) ?? []), p.brand, p.category, p.notes].flatMap((x) => toks(x, rules)),
     company: [...(cos.get(p.id) ?? [])].flatMap((x) => toks(x, rules)),
     codes: [p.barcode, ...(codes.get(p.id) ?? [])].filter(Boolean).map((c) => String(c).toUpperCase()),
+    said: (said.get(p.id) ?? []).map((x) => voiceKey(x)),
   }));
   return { rows, rules, at: Date.now() };
 }
@@ -90,6 +92,9 @@ export async function smartSearch(q: string, opts: { category?: string | null; l
       const allowMiss = Math.floor(qt.length / 3);
       if (missed <= allowMiss) s = sum / qt.length;
     }
+    // taught / 👍 for (nearly) this phrase → always on top
+    const qk = voiceKey(raw);
+    if (qk && r.said.some((k) => k === qk || alike(k, qk) >= 0.85)) s = Math.max(s, 10);
     if (s >= 0.5) out.push({ p: r.p, s });
   }
   out.sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name));
