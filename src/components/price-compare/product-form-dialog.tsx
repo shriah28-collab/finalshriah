@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { uploadProductImage, uploadAttachmentFile } from "@/lib/image-upload";
+import { uploadProductImage, cleanProductImage, uploadAttachmentFile } from "@/lib/image-upload";
 import {
   createProduct, updateProduct, loadRecords, createRecord, updateRecord, deleteRecord,
   searchProducts, listSuppliers, getProductById,
@@ -173,12 +173,25 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
     }
   }
 
+  const [cleaning, setCleaning] = useState(false);
+  const [photoAlt, setPhotoAlt] = useState<{ clean: string; original: string; showing: "clean" | "original" } | null>(null);
+  useEffect(() => { if (!open) setPhotoAlt(null); }, [open]);
   async function onImageFile(file: File | null) {
     if (!file) return;
     setUploadingImage(true);
+    setPhotoAlt(null);
     try {
       const url = await uploadProductImage(file);
       setField("image_url", url);
+      // AI: remove the background → white square. The original stays one tap away.
+      setCleaning(true);
+      try {
+        const clean = await cleanProductImage(url);
+        setField("image_url", clean);
+        setPhotoAlt({ clean, original: url, showing: "clean" });
+      } catch {
+        toast.message("Kept the original photo (background could not be removed)");
+      } finally { setCleaning(false); }
     } catch (e: any) { toast.error(e?.message ?? "Upload failed"); }
     finally { setUploadingImage(false); }
   }
@@ -279,7 +292,12 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 <div className="relative h-[78px] w-[78px] shrink-0">
                   {form.image_url ? (
                     <>
-                      <img src={form.image_url} alt="" className="h-full w-full object-cover border" style={{ borderRadius: 18 }} />
+                      <img src={form.image_url} alt="" className="h-full w-full object-cover border bg-white" style={{ borderRadius: 18 }} />
+                      {cleaning && (
+                        <div className="absolute inset-0 grid place-items-center bg-background/70 text-center text-[10px] font-bold text-primary" style={{ borderRadius: 18 }}>
+                          <span className="flex flex-col items-center gap-1"><Sparkles className="h-4 w-4 animate-pulse" />Cleaning…</span>
+                        </div>
+                      )}
                       <button type="button" onClick={() => setField("image_url", null)} aria-label="Remove image"
                         className="absolute -top-1.5 -right-1.5 h-6 w-6 grid place-items-center rounded-full bg-black/75 text-white shadow">
                         <X className="h-3.5 w-3.5" />
@@ -349,6 +367,19 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 </div>
               </div>
 
+              {photoAlt && form.image_url && (
+                <div className="-mt-1 flex items-center gap-2 text-[11px]">
+                  <span className="font-bold text-primary">✨ {photoAlt.showing === "clean" ? "Background removed" : "Original photo"}</span>
+                  <button type="button" className="rounded-full bg-muted px-2.5 py-1 font-bold"
+                    onClick={() => {
+                      const next = photoAlt.showing === "clean" ? "original" : "clean";
+                      setPhotoAlt({ ...photoAlt, showing: next });
+                      setField("image_url", next === "clean" ? photoAlt.clean : photoAlt.original);
+                    }}>
+                    {photoAlt.showing === "clean" ? "Use original" : "Use cleaned"}
+                  </button>
+                </div>
+              )}
               <input ref={galleryRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => { onImageFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
               <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
@@ -472,7 +503,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving} className="rounded-xl">
               Cancel
             </Button>
-            <Button onClick={submit} disabled={saving || uploadingImage} className="rounded-xl min-w-32">
+            <Button onClick={submit} disabled={saving || uploadingImage || cleaning} className="rounded-xl min-w-32">
               {saving ? (<><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Saving…</>) : (editingId ? "Update Product" : "Save Product")}
             </Button>
           </DialogFooter>

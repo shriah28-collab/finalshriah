@@ -73,3 +73,19 @@ export async function uploadAttachmentFile(original: File): Promise<string> {
   return data.publicUrl;
 }
 
+
+/**
+ * Product photo with the background removed and a white square background
+ * (Cloudflare Images "segment=foreground" on shriah.shop). Returns the new public URL.
+ */
+export async function cleanProductImage(url: string): Promise<string> {
+  const base = typeof location !== "undefined" && /(^|\.)shriah\.shop$/.test(location.hostname) ? "" : "https://shriah.shop";
+  const t = `${base}/cdn-cgi/image/segment=foreground,background=white,fit=pad,width=1000,height=1000,quality=88,format=jpeg/${url}`;
+  const r = await fetch(t);
+  if (!r.ok || !(r.headers.get("content-type") ?? "").startsWith("image/")) throw new Error(`Clean failed (${r.status})`);
+  const blob = await r.blob();
+  const path = `clean-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+  if (error) throw error;
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
