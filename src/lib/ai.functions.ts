@@ -518,8 +518,8 @@ async function matchVoice(heard: string[], names: string[], examples: { heard: s
       provider: "free",
       system:
         "Shop workers in Saudi Arabia (mostly Bangladeshi) say product names out loud in a MIX of Bengali, Arabic, Hindi and English, " +
-        "often mispronounced (e.g. Code Red → 'kudrot', Almarai Banana Milk → 'merai kolar halib': kola = banana in Bengali, halib = milk in Arabic). " +
-        "Speech-to-text gave one or more GUESSES of what was said (any script, often wrong). Choose the product from the numbered LIST that it sounds like or means. " +
+        "often mispronounced or with only part of the name (e.g. only the brand's second word). Words can be translated (kola = banana in Bengali, halib = milk in Arabic). " +
+        "Speech-to-text gave one or more GUESSES of what was said (any script, often wrong). Choose the product from the numbered LIST whose name SOUNDS most like it (compare spelling/sound of every word, e.g. 'cooker' ≈ 'CROCKER') or means it. " +
         "Think about sound AND meaning in all these languages. Only use numbers from the LIST; if nothing is close use -1. " +
         'Answer ONLY JSON: {"pick": <number>}',
       user: `${ex ? `PAST CORRECT MATCHES:\n${ex}\n\n` : ""}GUESSES: ${heard.map((h) => `"${h}"`).join(" | ")}\nLIST:\n${names.map((n, i) => `${i}. ${n}`).join("\n")}`,

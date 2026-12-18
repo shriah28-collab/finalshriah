@@ -41,27 +41,72 @@ export async function nativeListen(onLevel?: (v: number) => void, onPartial?: (t
 }
 export function nativeStop() { void Speech.stop().catch(() => {}); }
 
-export type VoiceMemory = { key: string; heard: string; name: string; productId: string; hits: number }[];
+export type VoiceMemory = { id?: string; key: string; heard: string; name: string; productId: string; hits: number; manual: boolean }[];
 
 export async function loadVoiceMemory(): Promise<VoiceMemory> {
   const { data } = await (supabase as any)
     .from("price_compare_voice_aliases")
-    .select("heard_key,heard,hits,product_id,price_compare_products(name)")
+    .select("id,heard_key,heard,hits,manual,product_id,price_compare_products(name)")
     .order("hits", { ascending: false })
     .limit(400);
   return (data ?? [])
     .filter((r: any) => r.price_compare_products?.name)
-    .map((r: any) => ({ key: r.heard_key, heard: r.heard ?? r.heard_key, name: r.price_compare_products.name, productId: r.product_id, hits: r.hits }));
+    .map((r: any) => ({ id: r.id, key: r.heard_key, heard: r.heard ?? r.heard_key, name: r.price_compare_products.name, productId: r.product_id, hits: r.hits, manual: !!r.manual }));
 }
 
-/** A product we already learned for exactly this phrase (most used wins). */
+function lev(a: string, b: string): number {
+  if (a === b) return 0;
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+/** 0…1 how alike two words / phrases look. */
+export function alike(a: string, b: string): number {
+  if (!a || !b) return 0;
+  return 1 - lev(a, b) / Math.max(a.length, b.length);
+}
+
+/** A product we already learned for this phrase — exact, or close enough ("kukar" ≈ "cooker", "kudrot" ≈ "kudrat"). */
 export function learnedMatch(heard: string[], mem: VoiceMemory): string | null {
+  let best: { name: string; s: number; hits: number } | null = null;
   for (const h of heard) {
     const k = voiceKey(h);
-    const hit = mem.find((m) => m.key === k);
-    if (hit) return hit.name;
+    if (!k) continue;
+    for (const m of mem) {
+      const s = m.key === k ? 1 : alike(k, m.key);
+      if (s >= 0.8 && (!best || s > best.s || (s === best.s && m.hits > best.hits))) best = { name: m.name, s, hits: m.hits };
+    }
   }
-  return null;
+  return best?.name ?? null;
+}
+
+const words = (s: string) => voiceKey(s).split(" ").filter((w) => w.length >= 2);
+
+/**
+ * Short list for the AI: products whose words look like what was heard (e.g. "cooker" → CROCKER),
+ * plus products taught for similar phrases. Non-Latin speech (Bengali / Arabic letters) → whole list.
+ */
+export function voiceCandidates(heard: string[], names: string[], mem: VoiceMemory, max = 15): string[] {
+  const latin = heard.some((h) => /[a-z]{2,}/i.test(h));
+  if (!latin || names.length <= max) return names;
+  const hw = [...new Set(heard.flatMap(words))].filter((w) => w.length >= 3);
+  const scored = names.map((n) => {
+    const nw = words(n);
+    let s = 0;
+    for (const w of hw) { let b = 0; for (const x of nw) b = Math.max(b, alike(w, x), x.startsWith(w) || w.startsWith(x) ? 0.85 : 0); s = Math.max(s, b); }
+    return { n, s };
+  });
+  for (const m of mem) {
+    const sim = Math.max(...heard.map((h) => alike(voiceKey(h), m.key)));
+    const row = scored.find((x) => x.n === m.name);
+    if (row && sim >= 0.5) row.s = Math.max(row.s, sim + 0.1);
+  }
+  return scored.sort((a, b) => b.s - a.s).slice(0, max).map((x) => x.n);
 }
 
 export async function learnVoice(heard: string, productId: string) {
@@ -115,4 +160,19 @@ export function startCleanRecording(onLevel: (v: number) => void): { stop: () =>
     return result;
   })();
   return { stop: () => stopFn(), done };
+}
+
+/** Owner teaches: "when someone says this, it means that product". */
+export async function teachVoice(productId: string, phrases: string[]) {
+  for (const p of phrases) {
+    const k = voiceKey(p);
+    if (!k) continue;
+    const { error } = await (supabase as any).from("price_compare_voice_aliases")
+      .upsert({ heard_key: k, heard: p.trim(), product_id: productId, hits: 100, manual: true }, { onConflict: "heard_key,product_id" });
+    if (error) throw error;
+  }
+}
+export async function deleteVoiceAlias(id: string) {
+  const { error } = await (supabase as any).from("price_compare_voice_aliases").delete().eq("id", id);
+  if (error) throw error;
 }

@@ -4,7 +4,10 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Loader2, Plus, X } from "lucide-react";
+import { Loader2, Mic, Package, Plus, Search, X } from "lucide-react";
+import { smartSearch } from "@/lib/price-compare/smart-search";
+import { deleteVoiceAlias, loadVoiceMemory, teachVoice } from "@/lib/price-compare/voice";
+import type { PCProduct } from "@/lib/price-compare/queries";
 import { addMatchRule, deleteMatchRule, loadMatchRules, type PCMatchRule } from "@/lib/price-compare/queries";
 
 const KINDS: { kind: PCMatchRule["kind"]; title: string; help: string; ph: string }[] = [
@@ -19,6 +22,7 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
   const q = useQuery({ queryKey: ["pc-match-rules"], enabled: open, queryFn: () => loadMatchRules() });
   const [text, setText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<"voice" | "names">("voice");
 
   async function add(kind: PCMatchRule["kind"]) {
     const raw = (text[kind] ?? "").trim();
@@ -42,10 +46,17 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
       <DialogContent data-no-swipe className="max-w-lg max-h-[92dvh] overflow-y-auto p-4 gap-3" onOpenAutoFocus={(e) => e.preventDefault()}>
         <div>
           <DialogTitle className="text-lg font-bold">Matching Rules</DialogTitle>
-          <p className="text-xs text-muted-foreground">Import from Invoice uses these to say “Looks like: …”. Size and pack (245ml, *30) must always match.</p>
+          <p className="text-xs text-muted-foreground">Voice names: what people SAY → which product. Invoice name rules: used by Import from Invoice (“Looks like: …”).</p>
         </div>
-        {q.isLoading && <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
-        {KINDS.map(({ kind, title, help, ph }) => {
+        <div className="flex rounded-xl bg-muted p-1">
+          {([["voice", "🎤 Voice names"], ["names", "Invoice name rules"]] as const).map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setTab(k)}
+              className={"flex-1 rounded-[9px] py-2 text-[13px] font-bold " + (tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
+          ))}
+        </div>
+        {tab === "voice" && <VoiceNames open={open} />}
+        {tab === "names" && q.isLoading && <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
+        {tab === "names" && KINDS.map(({ kind, title, help, ph }) => {
           const list = (q.data ?? []).filter((r) => r.kind === kind);
           return (
             <div key={kind} className="rounded-2xl border bg-card p-3 space-y-2">
@@ -75,5 +86,111 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
         })}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Owner teaches voice search: pick a product, then add the ways people say it ("kudrat", "বেটি কুকার"…). */
+function VoiceNames({ open }: { open: boolean }) {
+  const qc = useQueryClient();
+  const mem = useQuery({ queryKey: ["pc-voice-mem"], enabled: open, queryFn: () => loadVoiceMemory() });
+  const [find, setFind] = useState("");
+  const found = useQuery({ queryKey: ["pc-voice-find", find], enabled: open && find.trim().length > 0, queryFn: () => smartSearch(find, { limit: 8 }) });
+  const [prod, setProd] = useState<PCProduct | null>(null);
+  const [say, setSay] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const groups = new Map<string, { name: string; items: { id?: string; heard: string; manual: boolean; hits: number }[] }>();
+  for (const m of mem.data ?? []) {
+    const g = groups.get(m.productId) ?? groups.set(m.productId, { name: m.name, items: [] }).get(m.productId)!;
+    g.items.push({ id: m.id, heard: m.heard, manual: m.manual, hits: m.hits });
+  }
+
+  async function add() {
+    if (!prod || !say.trim()) return;
+    setBusy(true);
+    try {
+      await teachVoice(prod.id, say.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean));
+      setSay("");
+      await qc.invalidateQueries({ queryKey: ["pc-voice-mem"] });
+      toast.success("Saved");
+    } catch (e: any) { toast.error(e?.message ?? "Could not save"); }
+    finally { setBusy(false); }
+  }
+  async function remove(id?: string) {
+    if (!id) return;
+    try { await deleteVoiceAlias(id); await qc.invalidateQueries({ queryKey: ["pc-voice-mem"] }); }
+    catch (e: any) { toast.error(e?.message ?? "Could not remove"); }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl border bg-card p-3 space-y-2">
+        <div className="text-sm font-bold">1 · Pick a product</div>
+        {prod ? (
+          <div className="flex items-center gap-2 rounded-xl bg-primary/5 border border-primary/20 p-2">
+            {prod.image_url ? <img src={prod.image_url} alt="" className="h-9 w-9 rounded-lg object-cover" /> : <span className="h-9 w-9 grid place-items-center rounded-lg bg-muted"><Package className="h-4 w-4" /></span>}
+            <span className="min-w-0 flex-1 text-[13px] font-bold leading-tight break-words">{prod.name}</span>
+            <button type="button" onClick={() => setProd(null)} className="text-xs font-bold text-primary">Change</button>
+          </div>
+        ) : (
+          <>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search product…" className="h-10 rounded-xl pl-9" />
+            </div>
+            <div className="space-y-1">
+              {(found.data ?? []).map((p) => (
+                <button key={p.id} type="button" onClick={() => { setProd(p); setFind(""); }}
+                  className="w-full flex items-center gap-2 rounded-xl border px-2 py-1.5 text-left active:bg-muted">
+                  {p.image_url ? <img src={p.image_url} alt="" className="h-8 w-8 rounded-md object-cover" /> : <span className="h-8 w-8 grid place-items-center rounded-md bg-muted"><Package className="h-4 w-4" /></span>}
+                  <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-tight break-words">{p.name}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {prod && (
+        <div className="rounded-2xl border bg-card p-3 space-y-2">
+          <div className="text-sm font-bold">2 · How do people say it?</div>
+          <div className="text-[11px] text-muted-foreground">Any language or spelling. Several at once with commas, e.g. <b>kudrat, কুদরত, kodred</b></div>
+          <div className="flex flex-wrap gap-1.5">
+            {(groups.get(prod.id)?.items ?? []).map((i) => (
+              <span key={i.id ?? i.heard} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold">
+                <Mic className="h-3 w-3 text-muted-foreground" />{i.heard}
+                <button type="button" aria-label="Remove" onClick={() => void remove(i.id)} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input value={say} onChange={(e) => setSay(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder="What people say…" className="h-10 rounded-xl" />
+            <Button type="button" className="h-10 rounded-xl px-3" disabled={busy || !say.trim()} onClick={() => void add()}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-2xl border bg-card p-3 space-y-2">
+        <div className="text-sm font-bold">Taught & learned</div>
+        {mem.isLoading && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+        {!mem.isLoading && !groups.size && <div className="text-[11px] text-muted-foreground">Nothing yet</div>}
+        {[...groups.entries()].map(([pid, g]) => (
+          <div key={pid} className="border-t pt-2 first:border-t-0 first:pt-0">
+            <div className="text-[12.5px] font-bold leading-tight">{g.name}</div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {g.items.map((i) => (
+                <span key={i.id ?? i.heard} className={"inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold " + (i.manual ? "bg-primary/10 text-primary" : "bg-muted")}>
+                  {i.heard}{!i.manual && i.hits > 1 ? ` ×${i.hits}` : ""}
+                  <button type="button" aria-label="Remove" onClick={() => void remove(i.id)} className="opacity-70"><X className="h-3 w-3" /></button>
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="text-[10.5px] text-muted-foreground">Blue = taught here · grey = learned from “Wrong? Pick” / searches</div>
+      </div>
+    </div>
   );
 }

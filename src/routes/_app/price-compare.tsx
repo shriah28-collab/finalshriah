@@ -51,7 +51,7 @@ import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
 import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
 import { aiTranscribe, aiIdentifyProduct, aiMatchVoice } from "@/lib/ai.functions";
-import { nativeSpeechAvailable, nativeListen, nativeStop, loadVoiceMemory, learnedMatch, learnVoice, startCleanRecording, type VoiceMemory } from "@/lib/price-compare/voice";
+import { nativeSpeechAvailable, nativeListen, nativeStop, loadVoiceMemory, learnedMatch, learnVoice, startCleanRecording, voiceCandidates, alike, voiceKey, type VoiceMemory } from "@/lib/price-compare/voice";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
@@ -353,7 +353,7 @@ function PriceCompareInner() {
                       <BookOpenText className="h-4 w-4 mr-2" />Invoice Rules (teach a company)
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setMatchOpen(true)}>
-                      <SlidersHorizontal className="h-4 w-4 mr-2" />Matching Rules (similar names)
+                      <SlidersHorizontal className="h-4 w-4 mr-2" />Matching Rules (voice & names)
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => void cleanOldPhotos()}>
                       <Wand2 className="h-4 w-4 mr-2" />Clean old product photos
@@ -851,10 +851,20 @@ function LandingView({
     ]);
     return { names: prods.map((p) => p.name), mem, examples: mem.slice(0, 40).map((m) => ({ heard: m.heard, name: m.name })) };
   }
+  /** Short list by sound + examples close to what was heard. */
+  function forAi(heard: string[], ctx: Awaited<ReturnType<typeof voiceContext>>) {
+    const names = voiceCandidates(heard, ctx.names, ctx.mem);
+    const ex = [...ctx.mem]
+      .map((m) => ({ m, s: Math.max(...heard.map((h) => alike(voiceKey(h), m.key))) }))
+      .sort((a, b) => b.s - a.s).slice(0, 25).map(({ m }) => ({ heard: m.heard, name: m.name }));
+    return { names, examples: ex };
+  }
+  const [voiceInfo, setVoiceInfo] = useState<{ heard: string } | null>(null);
+  const [fixOpen, setFixOpen] = useState(false);
   function applyVoice(text: string, heard: string) {
     onQueryChange(text);
     lastVoiceRef.current = { heard, text, at: Date.now() };
-    if (heard && heard !== text) toast.message(`Heard: “${heard}”`);
+    setVoiceInfo(heard ? { heard } : null);
   }
   async function toggleVoice() {
     if (recRef.current) { recRef.current.stop(); return; }
@@ -869,7 +879,7 @@ function LandingView({
         const ctx = await voiceContext();
         const learned = learnedMatch(heard, ctx.mem);
         if (learned) { applyVoice(learned, heard[0]); return; }
-        const r = await aiMatchVoice({ data: { heard, names: ctx.names, examples: ctx.examples } });
+        const r = await aiMatchVoice({ data: { heard, ...forAi(heard, ctx) } });
         applyVoice(r.text, heard[0]);
       } catch (e: any) { toast.error(e?.message ?? "Voice search failed"); }
       finally { setVoice("idle"); }
@@ -956,7 +966,7 @@ function LandingView({
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
           <Input
             value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
+            onChange={(e) => { onQueryChange(e.target.value); setVoiceInfo(null); }}
             placeholder={voice === "rec" ? "Listening… say the product name" : voice === "busy" || photoBusy ? "Understanding…" : "Search name, barcode, company…"}
             className="h-[60px] pl-12 pr-[148px] rounded-[20px] bg-card border-border/80 text-base shadow-sm"
           />
@@ -983,6 +993,27 @@ function LandingView({
           <input ref={photoRef} type="file" accept="image/*" capture="environment" className="hidden"
             onChange={(e) => { void searchByPhoto(e.target.files?.[0] ?? null); e.target.value = ""; }} />
         </div>
+        {voiceInfo && (
+          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-[12.5px]">
+            <Mic className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">Heard: <b className="text-foreground">“{voiceInfo.heard}”</b></span>
+            <button type="button" onClick={() => setFixOpen(true)} className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 font-bold text-primary">Wrong? Pick</button>
+            <button type="button" aria-label="Close" onClick={() => setVoiceInfo(null)} className="shrink-0 text-muted-foreground"><X className="h-4 w-4" /></button>
+          </div>
+        )}
+        <ProductPickerDialog
+          open={fixOpen}
+          onOpenChange={setFixOpen}
+          recent={[]}
+          onSelect={(p) => {
+            setFixOpen(false);
+            if (voiceInfo) {
+              void learnVoice(voiceInfo.heard, p.id).then(() => toast.success(`Learned: “${voiceInfo.heard}” = ${p.name}`)).catch(() => {});
+            }
+            lastVoiceRef.current = null; setVoiceInfo(null);
+            onSelect(p);
+          }}
+        />
       </div>
 
       {/* Product list */}
@@ -1018,7 +1049,8 @@ function LandingView({
                 onSelect={() => {
                   const lv = lastVoiceRef.current;
                   // learn: the product opened within 90 s after a voice search is what was meant
-                  if (lv && Date.now() - lv.at < 90_000) { void learnVoice(lv.heard, p.id).catch(() => {}); lastVoiceRef.current = null; }
+                  // opening the product the voice search chose = it was right → remember it (wrong ones are fixed with "Wrong? Pick")
+                  if (lv && Date.now() - lv.at < 90_000 && p.name === lv.text) { void learnVoice(lv.heard, p.id).catch(() => {}); lastVoiceRef.current = null; }
                   onSelect(p);
                 }}
                 onViewImage={onViewImage}
