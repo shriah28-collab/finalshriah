@@ -3,7 +3,13 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 
-const Speech = registerPlugin<{ listen(o: { prompt?: string; lang?: string }): Promise<{ matches: string[] }> }>("Speech");
+type SpeechApi = {
+  listen(o: { lang?: string }): Promise<{ matches: string[] }>;
+  stop(): Promise<void>;
+  addListener(ev: "level", fn: (e: { v: number }) => void): Promise<{ remove: () => void }>;
+  addListener(ev: "partial", fn: (e: { text: string }) => void): Promise<{ remove: () => void }>;
+};
+const Speech = registerPlugin<SpeechApi>("Speech");
 
 /** Same rule as pc_voice_learn() in the database. */
 export function voiceKey(s: string): string {
@@ -14,16 +20,26 @@ export function nativeSpeechAvailable(): boolean {
   try { return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Speech"); } catch { return false; }
 }
 
-/** Up to 5 guesses from the phone's Google recogniser; [] when cancelled. */
-export async function nativeListen(): Promise<string[]> {
+/**
+ * Phone's Google recogniser with NO popup — the mic just turns on. Up to 5 guesses; [] when nothing heard.
+ * onLevel 0…1 for the live meter, onPartial shows words while speaking.
+ */
+export async function nativeListen(onLevel?: (v: number) => void, onPartial?: (t: string) => void): Promise<string[]> {
+  const subs: { remove: () => void }[] = [];
   try {
-    const r = await Speech.listen({ prompt: "Say the product name" });
+    if (onLevel) subs.push(await Speech.addListener("level", (e) => onLevel(Number(e.v) || 0)));
+    if (onPartial) subs.push(await Speech.addListener("partial", (e) => onPartial(e.text)));
+    const r = await Speech.listen({});
     return (r.matches ?? []).map((s) => s.trim()).filter(Boolean);
   } catch (e: any) {
     if (e?.code === "CANCELLED" || /cancel/i.test(String(e?.message))) return [];
     throw e;
+  } finally {
+    subs.forEach((x) => x.remove());
+    onLevel?.(0);
   }
 }
+export function nativeStop() { void Speech.stop().catch(() => {}); }
 
 export type VoiceMemory = { key: string; heard: string; name: string; productId: string; hits: number }[];
 

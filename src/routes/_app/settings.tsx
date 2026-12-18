@@ -23,6 +23,7 @@ import { DeleteDataSettings } from '@/components/settings/delete-data-settings';
 import { GoogleSheetsSettings } from '@/components/settings/google-sheets-settings';
 import { FindImageSettings } from '@/components/settings/find-image-settings';
 import { useUserAccess } from '@/hooks/use-user-access';
+import { AppUpdateCard } from "@/components/app-update-card";
 const RecycleBin = lazy(() => import('@/components/recycle-bin').then(module => ({ default: module.RecycleBin })));
 const LazyFallback = () => <p role="status" className="py-8 text-sm text-muted-foreground">Loading…</p>;
 function OpenActivityLog() {
@@ -136,6 +137,7 @@ function SettingsPage() {
         </section>)}
         {!filtered.length && <p className="px-2 py-3 text-sm text-muted-foreground">No matching settings.</p>}
       </nav>
+      <AppUpdateCard />
       {accountBlock}
     </div>
   );
@@ -163,6 +165,7 @@ function SettingsPage() {
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" /></button>)}</div>
       </section>)}
       {!filtered.length && <p className="px-2 py-3 text-sm text-muted-foreground">No matching settings.</p>}
+      <AppUpdateCard />
       <section>
         <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted-foreground">Workspace & account</h2>
         <div className="overflow-hidden rounded-2xl border border-border bg-card">

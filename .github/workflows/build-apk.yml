@@ -4,6 +4,8 @@ on:
   push:
     branches: [cloudflare-migration]
     paths: ['.github/workflows/build-apk.yml', 'android/**']
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -44,3 +46,17 @@ jobs:
           name: ShRiAh-ERP-apk
           path: ShRiAh-ERP.apk
           retention-days: 30
+      # In-app update: every signed APK becomes a public GitHub Release "apk-v<versionCode>"; the app checks /releases/latest.
+      - name: Publish release for in-app update
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          CODE=$(grep -oP 'versionCode \K[0-9]+' android/app/build.gradle)
+          NAME=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          if gh release view "apk-v$CODE" > /dev/null 2>&1; then
+            gh release upload "apk-v$CODE" ShRiAh-ERP.apk --clobber
+          else
+            gh release create "apk-v$CODE" ShRiAh-ERP.apk --title "ShRiAh ERP $NAME" --notes "${COMMIT_MSG:-App update}" --latest
+          fi

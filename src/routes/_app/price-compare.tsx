@@ -51,7 +51,7 @@ import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
 import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
 import { aiTranscribe, aiIdentifyProduct, aiMatchVoice } from "@/lib/ai.functions";
-import { nativeSpeechAvailable, nativeListen, loadVoiceMemory, learnedMatch, learnVoice, startCleanRecording, type VoiceMemory } from "@/lib/price-compare/voice";
+import { nativeSpeechAvailable, nativeListen, nativeStop, loadVoiceMemory, learnedMatch, learnVoice, startCleanRecording, type VoiceMemory } from "@/lib/price-compare/voice";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
@@ -860,9 +860,11 @@ function LandingView({
     if (recRef.current) { recRef.current.stop(); return; }
     // App: the phone's own Google recogniser (best for Bengali / Arabic mix)
     if (nativeSpeechAvailable()) {
+      if (voice === "rec") { nativeStop(); return; }
       try {
-        const heard = await nativeListen();
-        if (!heard.length) return;
+        setVoice("rec");
+        const heard = await nativeListen(setLevel, (t) => onQueryChange(t));
+        if (!heard.length) { toast.message("Didn't hear anything — try again"); return; }
         setVoice("busy");
         const ctx = await voiceContext();
         const learned = learnedMatch(heard, ctx.mem);
