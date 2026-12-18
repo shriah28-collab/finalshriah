@@ -509,17 +509,41 @@ export const aiScanMemo = createServerFn({ method: "POST" })
     return res;
   }));
 
-/** Price Compare voice search: short recording → search words in English, matched to our own product names. */
+/** Pick OUR product (by list number, so the AI can't invent names) from what was heard. */
+async function matchVoice(heard: string[], names: string[], examples: { heard: string; name: string }[], userId: string): Promise<string | null> {
+  if (!names.length || !heard.length) return null;
+  try {
+    const ex = examples.slice(0, 40).map((e) => `"${e.heard}" → ${e.name}`).join("\n");
+    const r = await aiComplete({
+      provider: "free",
+      system:
+        "Shop workers in Saudi Arabia (mostly Bangladeshi) say product names out loud in a MIX of Bengali, Arabic, Hindi and English, " +
+        "often mispronounced (e.g. Code Red → 'kudrot', Almarai Banana Milk → 'merai kolar halib': kola = banana in Bengali, halib = milk in Arabic). " +
+        "Speech-to-text gave one or more GUESSES of what was said (any script, often wrong). Choose the product from the numbered LIST that it sounds like or means. " +
+        "Think about sound AND meaning in all these languages. Only use numbers from the LIST; if nothing is close use -1. " +
+        'Answer ONLY JSON: {"pick": <number>}',
+      user: `${ex ? `PAST CORRECT MATCHES:\n${ex}\n\n` : ""}GUESSES: ${heard.map((h) => `"${h}"`).join(" | ")}\nLIST:\n${names.map((n, i) => `${i}. ${n}`).join("\n")}`,
+      maxTokens: 30, feature: "Voice search", userId,
+    } as any);
+    const j: any = parseJsonLoose(r);
+    const k = Number(j?.pick);
+    return Number.isInteger(k) && k >= 0 && k < names.length ? names[k] : null;
+  } catch { return null; }
+}
+
+const voiceNames = z.array(z.string().max(160)).max(800).optional();
+const voiceExamples = z.array(z.object({ heard: z.string().max(200), name: z.string().max(160) })).max(60).optional();
+
+/** Voice search in the browser: short recording → Whisper (free) → matched to our products. */
 export const aiTranscribe = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ audio: z.string().min(100).max(3_000_000), names: z.array(z.string().max(160)).max(800).optional() }).parse(i))
+  .inputValidator((i) => z.object({ audio: z.string().min(100).max(3_000_000), names: voiceNames, examples: voiceExamples }).parse(i))
   .handler(({ data, context }) => wrap(async () => {
     const ai = await workersAiBinding();
     if (!ai) throw new AiError("Voice search is not available right now.");
     const model = "@cf/openai/whisper-large-v3-turbo";
     const userId = (context as any).userId;
     const names = (data.names ?? []).slice(0, 800);
-    // Brand words help Whisper spell product names in English letters.
     const brands = [...new Set(names.map((n) => n.split(/[\s*(]+/)[0]).filter((w) => w && /[A-Za-z]{3,}/.test(w)))].slice(0, 80).join(", ");
     let heard = "";
     try {
@@ -530,27 +554,20 @@ export const aiTranscribe = createServerFn({ method: "POST" })
       throw new AiError("Could not understand the voice. Try again.");
     }
     if (!heard) return { text: "", heard };
-    let text = heard;
-    if (names.length) {
-      // The speaker may say the name in Bengali / Arabic / Hindi / Urdu or with an accent → pick OUR product by sound (by number, so it can't invent a name).
-      try {
-        const r = await aiComplete({
-          provider: "free",
-          system:
-            "A shop worker in Saudi Arabia said a product name out loud (Bengali, Arabic, Hindi, Urdu or English, any accent). " +
-            "Speech-to-text gave the TRANSCRIPT, often misheard. Choose the product from the numbered LIST that sounds most like it " +
-            "(brand first, then flavour / type / size). Only use numbers from the LIST. If nothing is close, use -1. " +
-            'Answer ONLY JSON: {"pick": <number>}',
-          user: `TRANSCRIPT: ${heard}\nLIST:\n${names.map((n, i) => `${i}. ${n}`).join("\n")}`,
-          maxTokens: 30, feature: "Voice search", userId,
-        } as any);
-        const j: any = parseJsonLoose(r);
-        const k = Number(j?.pick);
-        if (Number.isInteger(k) && k >= 0 && k < names.length) text = names[k];
-      } catch { /* keep what was heard */ }
-    }
+    const text = (await matchVoice([heard], names, data.examples ?? [], userId)) ?? heard;
     await logAiNote({ system: "", user: "", feature: "Voice search", userId } as any, model, `heard: ${heard.slice(0, 60)} → ${text.slice(0, 60)}`);
     return { text, heard };
+  }));
+
+/** Voice search in the app: the phone's own Google recogniser gave guesses → matched to our products. */
+export const aiMatchVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => z.object({ heard: z.array(z.string().max(200)).min(1).max(5), names: voiceNames, examples: voiceExamples }).parse(i))
+  .handler(({ data, context }) => wrap(async () => {
+    const userId = (context as any).userId;
+    const text = (await matchVoice(data.heard, data.names ?? [], data.examples ?? [], userId)) ?? data.heard[0];
+    await logAiNote({ system: "", user: "", feature: "Voice search", userId } as any, "phone-speech", `heard: ${data.heard.join(" | ").slice(0, 80)} → ${text.slice(0, 60)}`);
+    return { text, heard: data.heard[0] };
   }));
 
 /** Price Compare photo search: what product is in this photo? Free vision model first, then Claude Haiku. */

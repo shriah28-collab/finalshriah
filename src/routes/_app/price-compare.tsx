@@ -50,7 +50,8 @@ import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
 import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
-import { aiTranscribe, aiIdentifyProduct } from "@/lib/ai.functions";
+import { aiTranscribe, aiIdentifyProduct, aiMatchVoice } from "@/lib/ai.functions";
+import { nativeSpeechAvailable, nativeListen, loadVoiceMemory, learnedMatch, learnVoice, startCleanRecording, type VoiceMemory } from "@/lib/price-compare/voice";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
 import { SAR } from "@/lib/format";
@@ -840,31 +841,59 @@ function LandingView({
   const [voice, setVoice] = useState<"idle" | "rec" | "busy">("idle");
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
-  const recRef = useRef<{ mr: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+  const [level, setLevel] = useState(0);
+  const lastVoiceRef = useRef<{ heard: string; text: string; at: number } | null>(null);
+  async function voiceContext() {
+    const [prods, mem] = await Promise.all([
+      smartSearch("", { limit: 800 }).catch(() => []),
+      loadVoiceMemory().catch(() => [] as VoiceMemory),
+    ]);
+    return { names: prods.map((p) => p.name), mem, examples: mem.slice(0, 40).map((m) => ({ heard: m.heard, name: m.name })) };
+  }
+  function applyVoice(text: string, heard: string) {
+    onQueryChange(text);
+    lastVoiceRef.current = { heard, text, at: Date.now() };
+    if (heard && heard !== text) toast.message(`Heard: “${heard}”`);
+  }
   async function toggleVoice() {
-    if (recRef.current) { recRef.current.mr.stop(); return; }
-    let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { toast.error("Microphone not allowed here. Tip: use the 🎤 on your keyboard, or update the app."); return; }
-    const mr = new MediaRecorder(stream);
-    const chunks: BlobPart[] = [];
-    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    mr.onstop = async () => {
-      clearTimeout(recRef.current?.timer); recRef.current = null;
-      stream.getTracks().forEach((t) => t.stop());
-      setVoice("busy");
+    if (recRef.current) { recRef.current.stop(); return; }
+    // App: the phone's own Google recogniser (best for Bengali / Arabic mix)
+    if (nativeSpeechAvailable()) {
       try {
-        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-        const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(blob); });
-        const names = (await smartSearch("", { limit: 800 }).catch(() => [])).map((p) => p.name);
-        const r = await aiTranscribe({ data: { audio: b64, names } });
-        if (r.text) { onQueryChange(r.text); if (r.heard && r.heard !== r.text) toast.message(`Heard: “${r.heard}”`); } else toast.message("Didn't catch that — try again");
+        const heard = await nativeListen();
+        if (!heard.length) return;
+        setVoice("busy");
+        const ctx = await voiceContext();
+        const learned = learnedMatch(heard, ctx.mem);
+        if (learned) { applyVoice(learned, heard[0]); return; }
+        const r = await aiMatchVoice({ data: { heard, names: ctx.names, examples: ctx.examples } });
+        applyVoice(r.text, heard[0]);
       } catch (e: any) { toast.error(e?.message ?? "Voice search failed"); }
       finally { setVoice("idle"); }
-    };
-    mr.start();
-    recRef.current = { mr, stream, timer: setTimeout(() => { if (mr.state === "recording") mr.stop(); }, 6000) };
+      return;
+    }
+    // Browser: clean recording → Whisper
+    let rec: ReturnType<typeof startCleanRecording>;
+    try { rec = startCleanRecording(setLevel); } catch { toast.error("Microphone not available"); return; }
+    recRef.current = rec;
     setVoice("rec");
+    let blob: Blob | null = null;
+    try { blob = await rec.done; }
+    catch { recRef.current = null; setVoice("idle"); toast.error("Microphone not allowed here. Tip: use the 🎤 on your keyboard, or update the app."); return; }
+    recRef.current = null;
+    if (!blob) { setVoice("idle"); toast.message("Didn't hear anything — try again"); return; }
+    setVoice("busy");
+    try {
+      const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(blob!); });
+      const ctx = await voiceContext();
+      const r = await aiTranscribe({ data: { audio: b64, names: ctx.names, examples: ctx.examples } });
+      const learned = r.heard ? learnedMatch([r.heard], ctx.mem) : null;
+      if (learned) applyVoice(learned, r.heard);
+      else if (r.text) applyVoice(r.text, r.heard);
+      else toast.message("Didn't catch that — try again");
+    } catch (e: any) { toast.error(e?.message ?? "Voice search failed"); }
+    finally { setVoice("idle"); }
   }
   async function searchByPhoto(file: File | null) {
     if (!file) return;
@@ -926,14 +955,14 @@ function LandingView({
           <Input
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={voice === "rec" ? "Listening… tap 🎤 to stop" : voice === "busy" || photoBusy ? "Understanding…" : "Search name, barcode, company…"}
+            placeholder={voice === "rec" ? "Listening… say the product name" : voice === "busy" || photoBusy ? "Understanding…" : "Search name, barcode, company…"}
             className="h-[60px] pl-12 pr-[148px] rounded-[20px] bg-card border-border/80 text-base shadow-sm"
           />
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
             <button type="button" onClick={toggleVoice} aria-label="Voice search" disabled={voice === "busy"}
               className={cn("h-11 w-10 grid place-items-center rounded-[13px] transition",
-                voice === "rec" ? "bg-red-500 text-white animate-pulse" : "text-muted-foreground hover:bg-muted")}>
-              {voice === "busy" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic className="h-5 w-5" />}
+                voice === "rec" ? "bg-red-500 text-white" : "text-muted-foreground hover:bg-muted")}>
+              {voice === "busy" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mic className="h-5 w-5" style={voice === "rec" ? { transform: `scale(${1 + level * 0.6})` } : undefined} />}
             </button>
             <button type="button" onClick={() => photoRef.current?.click()} aria-label="Search by photo" disabled={photoBusy}
               className="h-11 w-10 grid place-items-center rounded-[13px] text-muted-foreground hover:bg-muted">
@@ -984,7 +1013,12 @@ function LandingView({
                 product={p}
                 summary={summaries?.get(p.id)}
                 pending={summariesQuery.isFetching && !summaries?.has(p.id)}
-                onSelect={() => onSelect(p)}
+                onSelect={() => {
+                  const lv = lastVoiceRef.current;
+                  // learn: the product opened within 90 s after a voice search is what was meant
+                  if (lv && Date.now() - lv.at < 90_000) { void learnVoice(lv.heard, p.id).catch(() => {}); lastVoiceRef.current = null; }
+                  onSelect(p);
+                }}
                 onViewImage={onViewImage}
               />
             ))}
