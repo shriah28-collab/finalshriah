@@ -64,6 +64,8 @@ export function startCleanRecording(onLevel: (v: number) => void): { stop: () =>
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     });
     const ac = new AudioContext();
+    await ac.resume().catch(() => {});
+    const vad = ac.state === "running"; // if the level can't be read, just record up to 6 s
     const src = ac.createMediaStreamSource(stream);
     const an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
     const buf = new Float32Array(an.fftSize);
@@ -73,6 +75,7 @@ export function startCleanRecording(onLevel: (v: number) => void): { stop: () =>
     const started = Date.now();
     let spoke = false, lastLoud = Date.now(), noise = 0.01, raf = 0;
     const tick = () => {
+      if (!vad) { if (Date.now() - started > 6000) { spoke = true; stopFn(); return; } raf = requestAnimationFrame(tick); return; }
       an.getFloatTimeDomainData(buf);
       let sum = 0; for (const v of buf) sum += v * v;
       const rms = Math.sqrt(sum / buf.length);
@@ -88,7 +91,7 @@ export function startCleanRecording(onLevel: (v: number) => void): { stop: () =>
       mr.onstop = () => {
         cancelAnimationFrame(raf); onLevel(0);
         stream.getTracks().forEach((tr) => tr.stop()); void ac.close();
-        res(spoke && chunks.length ? new Blob(chunks, { type: mr.mimeType || "audio/webm" }) : null);
+        res((spoke || !vad) && chunks.length ? new Blob(chunks, { type: mr.mimeType || "audio/webm" }) : null);
       };
     });
     stopFn = () => { if (mr.state === "recording") mr.stop(); };
