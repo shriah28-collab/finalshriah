@@ -10,6 +10,7 @@ import { CompanyCombo } from "@/components/company/company-combo";
 import {
   Camera, Image as ImageIcon, Loader2, Sparkles, Plus, Save, FileText,
   RefreshCcw, Check, SkipForward, Building2, Package, ChevronLeft, Search, ScanLine, CalendarDays, ScanBarcode,
+  X as XIcon,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -240,6 +241,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [dup, setDup] = useState<PCImport | null>(null);
   const [salePct, setSalePct] = useState("15");
   const [done, setDone] = useState<{ saved: number; up: { name: string; old: number; now: number; sale: number | null }[] } | null>(null);
+  const [viewMemo, setViewMemo] = useState<{ url: string; title: string } | null>(null);
   const historyQ = useQuery({ queryKey: ["pc-imports"], enabled: open, queryFn: () => listImports(15) });
   // Records may hold the short name, the English name or the Arabic name — compare by company.
   coAlias = (x: string) => {
@@ -902,14 +904,18 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                       {historyQ.data.slice(0, 6).map((h) => {
                         const hc = (companies as any[]).find((c) => c.id === h.company_id);
                         return (
-                          <div key={h.id} className="flex items-center gap-3 rounded-2xl border bg-card px-3 py-2">
-                            <div className="h-8 w-8 shrink-0 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 grid place-items-center text-[11px] font-bold">{(companyShort(hc) || h.company_name || "?").slice(0, 2).toUpperCase()}</div>
+                          <button key={h.id} type="button" disabled={!h.attachment_url}
+                            onClick={() => h.attachment_url && setViewMemo({ url: h.attachment_url, title: `${h.invoice_no ? `Inv ${h.invoice_no} · ` : ""}${companyShort(hc) || h.company_name || ""}` })}
+                            className="w-full text-left flex items-center gap-3 rounded-2xl border bg-card px-3 py-2 active:bg-accent/60 disabled:opacity-100">
+                            {h.attachment_url && !/\.pdf(\?|$)/i.test(h.attachment_url)
+                              ? <img src={h.attachment_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 object-cover border" style={{ borderRadius: 10 }} />
+                              : <div className="h-10 w-10 shrink-0 rounded-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 grid place-items-center text-[11px] font-bold">{(companyShort(hc) || h.company_name || "?").slice(0, 2).toUpperCase()}</div>}
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[12.5px] font-semibold">{h.invoice_no ? `Inv ${h.invoice_no} · ` : ""}{companyShort(hc) || h.company_name || "—"}</div>
                               <div className="text-[10.5px] text-muted-foreground">{new Date(h.created_at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · {h.lines_saved} saved</div>
                             </div>
-                            {h.attachment_url && <a href={h.attachment_url} target="_blank" rel="noreferrer" className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[10.5px] font-semibold">memo</a>}
-                          </div>
+                            {h.attachment_url ? <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[10.5px] font-bold text-primary">View</span> : <span className="shrink-0 text-[10.5px] text-muted-foreground">no photo</span>}
+                          </button>
                         );
                       })}
                     </div>
@@ -1156,6 +1162,20 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pickBusy} className="h-11 w-full rounded-2xl">Cancel</Button>
             )}
           </DialogFooter>
+          {viewMemo && (
+            <div className="absolute inset-0 z-50 flex flex-col bg-black/95" onClick={() => setViewMemo(null)}>
+              <div className="flex items-center gap-2 px-3 py-2 text-white" onClick={(e) => e.stopPropagation()}>
+                <div className="min-w-0 flex-1 truncate text-sm font-semibold">{viewMemo.title}</div>
+                <a href={viewMemo.url} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold">Open</a>
+                <button type="button" onClick={() => setViewMemo(null)} className="h-9 w-9 grid place-items-center rounded-full bg-white/15" aria-label="Close"><XIcon className="h-4 w-4" /></button>
+              </div>
+              <div className="flex-1 overflow-auto" style={{ touchAction: "pinch-zoom pan-x pan-y" }} onClick={(e) => e.stopPropagation()}>
+                {/\.pdf(\?|$)/i.test(viewMemo.url)
+                  ? <iframe src={viewMemo.url} title="Invoice" className="h-full w-full bg-white" />
+                  : <img src={viewMemo.url} alt="Invoice" className="mx-auto w-full max-w-none" />}
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

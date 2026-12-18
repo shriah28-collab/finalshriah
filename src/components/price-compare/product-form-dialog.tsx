@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
 import {
   Camera, X, ScanLine, Plus, Trash2, FileText, Package, Building2,
-  ChevronDown, ChevronUp, ImagePlus, Search, Loader2, Sparkles, Upload,
+  ChevronDown, ChevronUp, ImagePlus, Search, Loader2, Sparkles, Upload, Paperclip,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -266,32 +266,33 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
-          <DialogHeader className="px-5 py-4 border-b bg-gradient-to-b from-muted/40 to-transparent">
+          <DialogHeader className="px-5 pt-4 pb-3">
             <DialogTitle className="text-lg font-semibold tracking-tight">
               {editingId ? "Edit Product" : "Add Product"}
             </DialogTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Save product details once, then add unlimited company prices.
-            </p>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 bg-muted/20">
-            {/* Product Information Card */}
-            <section className="rounded-2xl border bg-card shadow-sm p-4 space-y-4 animate-in fade-in-50">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary grid place-items-center">
-                  <Package className="h-4 w-4" />
+          <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 space-y-4">
+            {/* Product */}
+            <section className="space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="relative h-[78px] w-[78px] shrink-0">
+                  {form.image_url ? (
+                    <>
+                      <img src={form.image_url} alt="" className="h-full w-full object-cover border" style={{ borderRadius: 18 }} />
+                      <button type="button" onClick={() => setField("image_url", null)} aria-label="Remove image"
+                        className="absolute -top-1.5 -right-1.5 h-6 w-6 grid place-items-center rounded-full bg-black/75 text-white shadow">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  ) : (
+                    <div className="h-full w-full grid place-items-center border-2 border-dashed bg-muted/40" style={{ borderRadius: 18 }}>
+                      {uploadingImage ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : <ImagePlus className="h-6 w-6 text-muted-foreground" />}
+                    </div>
+                  )}
                 </div>
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold leading-tight">Product Information</h3>
-                  <p className="text-[11px] text-muted-foreground">Entered once per product</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4">
-                {/* Name with autocomplete */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">Product Name *</Label>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">Product name *</Label>
                   <Popover open={nameFocused && (nameOptions.length > 0 || nameLoading)}>
                     <PopoverAnchor asChild>
                       <div className="relative">
@@ -346,137 +347,90 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                     </PopoverContent>
                   </Popover>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-1 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Barcode</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        value={form.barcode ?? ""}
-                        onChange={(e) => setField("barcode", e.target.value)}
-                        placeholder="Scan or enter"
-                        className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-                      />
-                      <Button
-                        type="button" variant="outline" size="icon"
-                        onClick={() => setScanOpen(true)}
-                        title="Scan barcode"
-                        className="h-11 w-11 rounded-xl shrink-0"
-                      >
-                        <ScanLine className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
+              <input ref={galleryRef} type="file" accept="image/*" className="hidden"
+                onChange={(e) => { onImageFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+              <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
+                onChange={(e) => { onImageFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+              <div className="grid grid-cols-[1fr_1fr_1.25fr] gap-2">
+                <Button type="button" variant="outline" disabled={uploadingImage}
+                  onClick={() => cameraRef.current?.click()} className="h-10 rounded-xl gap-1.5 px-2 text-[13px] font-bold">
+                  <Camera className="h-4 w-4" /> Camera
+                </Button>
+                <Button type="button" variant="outline" disabled={uploadingImage}
+                  onClick={() => galleryRef.current?.click()} className="h-10 rounded-xl gap-1.5 px-2 text-[13px] font-bold">
+                  <Upload className="h-4 w-4" /> Gallery
+                </Button>
+                <Button type="button" variant="outline" disabled={uploadingImage}
+                  onClick={() => {
+                    if (!form.name.trim()) { toast.error("Enter Product Name first"); return; }
+                    setFindOpen(true);
+                  }}
+                  className="h-10 rounded-xl gap-1.5 px-2 text-[13px] font-bold border-primary/50 bg-primary/5 text-primary hover:bg-primary/10">
+                  <Sparkles className="h-4 w-4" /> Find image
+                </Button>
+              </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label className="text-xs font-medium">Sale Price</Label>
-                      <span className="text-[11px] font-bold text-muted-foreground">per {(form.sale_price_unit ?? "ctn") === "pc" ? "Piece" : "Carton"}</span>
-                    </div>
-                    <Input
-                      type="number" inputMode="decimal" step="0.01"
-                      value={form.sale_price ?? ""}
-                      onChange={(e) => setField("sale_price",
-                        e.target.value === "" ? null : Number(e.target.value))}
-                      placeholder="0.00"
-                      className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-                    />
-                    <ConvHint price={Number(form.sale_price) || 0} unit={form.sale_price_unit ?? "ctn"} pcs={form.pcs_per_ctn} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Pieces in 1 carton</Label>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="number" inputMode="numeric" step="1" min="1"
-                        value={form.pcs_per_ctn ?? ""}
-                        onChange={(e) => setField("pcs_per_ctn", e.target.value === "" ? null : Number(e.target.value))}
-                        placeholder="e.g. 24"
-                        className="h-11 w-28 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-                      />
-                      <span className="text-xs text-muted-foreground">pcs · leave empty if unknown</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold">Prices are per</div>
-                      <div className="text-[10.5px] text-muted-foreground">Sale + every company price</div>
-                    </div>
-                    <UnitChips size="sm" value={form.sale_price_unit ?? "ctn"} onChange={(u) => setField("sale_price_unit", u)} labels={["Carton", "Piece"]} />
-                  </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Barcode</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={form.barcode ?? ""}
+                    onChange={(e) => setField("barcode", e.target.value)}
+                    placeholder="Scan or type"
+                    className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
+                  />
+                  <Button type="button" variant="secondary" size="icon" onClick={() => setScanOpen(true)}
+                    title="Scan barcode" className="h-11 w-11 rounded-xl shrink-0">
+                    <ScanLine className="h-4 w-4" />
+                  </Button>
                 </div>
+              </div>
 
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium">Product Image</Label>
-                  {form.image_url ? (
-                    <div className="relative w-full aspect-[4/3] max-h-56 rounded-2xl overflow-hidden border bg-muted">
-                      <img src={form.image_url} alt="" className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => setField("image_url", null)}
-                        className="absolute top-2 right-2 bg-black/70 hover:bg-black rounded-full p-1.5 transition"
-                        aria-label="Remove image"
-                      >
-                        <X className="h-3.5 w-3.5 text-white" />
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">Pcs in 1 carton</Label>
+                  <Input
+                    type="number" inputMode="numeric" step="1" min="1"
+                    value={form.pcs_per_ctn ?? ""}
+                    onChange={(e) => setField("pcs_per_ctn", e.target.value === "" ? null : Number(e.target.value))}
+                    placeholder="e.g. 24"
+                    className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">Prices per</Label>
+                  <div className="flex h-11 rounded-xl bg-muted p-1">
+                    {(["ctn", "pc"] as const).map((u) => (
+                      <button key={u} type="button" onClick={() => setField("sale_price_unit", u)}
+                        className={cn("flex-1 rounded-[9px] text-[13px] font-bold transition",
+                          (form.sale_price_unit ?? "ctn") === u ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>
+                        {u === "ctn" ? "Carton" : "Piece"}
                       </button>
-                    </div>
-                  ) : (
-                    <div className={cn(
-                      "flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed",
-                      "h-36 bg-muted/40 transition",
-                    )}>
-                      <div className="h-10 w-10 rounded-full bg-background grid place-items-center shadow-sm">
-                        {uploadingImage
-                          ? <Loader2 className="h-4 w-4 animate-spin" />
-                          : <ImagePlus className="h-4 w-4 text-muted-foreground" />}
-                      </div>
-                      <div className="text-xs font-medium">
-                        {uploadingImage ? "Uploading…" : "Add a product photo"}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">Camera, Gallery, or Find online</div>
-                    </div>
-                  )}
-
-                  <input ref={galleryRef} type="file" accept="image/*" className="hidden"
-                    onChange={(e) => { onImageFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-                  <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
-                    onChange={(e) => { onImageFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-
-                  <div className="grid grid-cols-3 gap-2 pt-1">
-                    <Button type="button" variant="outline" size="sm" disabled={uploadingImage}
-                      onClick={() => cameraRef.current?.click()} className="h-10 rounded-xl gap-1.5">
-                      <Camera className="h-4 w-4" /> Camera
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" disabled={uploadingImage}
-                      onClick={() => galleryRef.current?.click()} className="h-10 rounded-xl gap-1.5">
-                      <Upload className="h-4 w-4" /> Gallery
-                    </Button>
-                    <Button type="button" variant="outline" size="sm" disabled={uploadingImage}
-                      onClick={() => {
-                        if (!form.name.trim()) { toast.error("Enter Product Name first"); return; }
-                        setFindOpen(true);
-                      }}
-                      className="h-10 rounded-xl gap-1.5 border-primary/40 text-primary hover:bg-primary/10">
-                      <Sparkles className="h-4 w-4" /> Find
-                    </Button>
+                    ))}
                   </div>
                 </div>
               </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Sale price / {(form.sale_price_unit ?? "ctn") === "pc" ? "piece" : "carton"}</Label>
+                <Input
+                  type="number" inputMode="decimal" step="0.01"
+                  value={form.sale_price ?? ""}
+                  onChange={(e) => setField("sale_price", e.target.value === "" ? null : Number(e.target.value))}
+                  placeholder="0.00"
+                  className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
+                />
+                <ConvHint price={Number(form.sale_price) || 0} unit={form.sale_price_unit ?? "ctn"} pcs={form.pcs_per_ctn} />
+              </div>
             </section>
 
-            {/* Purchase Information Cards */}
-            <section className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary grid place-items-center">
-                    <Building2 className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold leading-tight">Purchase Information</h3>
-                    <p className="text-[11px] text-muted-foreground">
-                      {visibleBlocks.length} {visibleBlocks.length === 1 ? "company" : "companies"}
-                    </p>
-                  </div>
-                </div>
+            {/* Company prices */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between px-0.5 pt-1">
+                <h3 className="text-sm font-extrabold">Company prices</h3>
+                <span className="text-xs font-semibold text-muted-foreground">{visibleBlocks.length}</span>
               </div>
 
               {visibleBlocks.map((b, idx) => (
@@ -496,18 +450,10 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 />
               ))}
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={addBlock}
-                className={cn(
-                  "w-full h-12 rounded-xl border-2 border-dashed border-primary/30",
-                  "text-primary hover:bg-primary/5 hover:border-primary/50 transition",
-                  "font-medium",
-                )}
-              >
-                <Plus className="h-4 w-4 mr-1.5" /> Add Another Company
-              </Button>
+              <button type="button" onClick={addBlock}
+                className="w-full h-12 rounded-xl border-2 border-dashed border-primary/30 text-primary font-bold text-sm hover:bg-primary/5 flex items-center justify-center gap-1.5">
+                <Plus className="h-4 w-4" /> Add another company
+              </button>
             </section>
 
             {editingId && product && editingId === product.id && onDelete && (
@@ -572,134 +518,57 @@ function PurchaseCard({
   onFile: (f: File | null) => void;
   onAddCompany?: () => void;
 }) {
-  const contentRef = useRef<HTMLDivElement>(null);
 
 
 
   const isPdf = !!(block.memo_url && (block.memo_mime === "application/pdf" || /\.pdf(\?|$)/i.test(block.memo_url)));
-  const summary = block.company_name || `Purchase #${index + 1}`;
 
   return (
-    <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-accent/40 transition"
-      >
-        <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary grid place-items-center text-xs font-semibold shrink-0">
-          {index + 1}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium truncate">{summary}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {block.purchase_price ? `${block.purchase_price} · ${block.memo_date}` : "Tap to fill details"}
-          </div>
-        </div>
-        {canRemove && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onRemove(); }}
-            className="h-8 w-8 grid place-items-center rounded-lg text-destructive hover:bg-destructive/10 transition"
-            title="Remove"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+    <div className="relative rounded-2xl border bg-card p-2.5 space-y-2">
+      {canRemove && (
+        <button type="button" onClick={onRemove} title="Remove"
+          className="absolute -top-2 -right-2 z-10 h-7 w-7 grid place-items-center rounded-full border bg-background text-destructive shadow-sm">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+      <CompanyCombo value={block.company_name} onChange={(v) => onChange({ company_name: v })} extra={suppliers} onAddNew={onAddCompany} />
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          type="number" inputMode="decimal" step="0.01"
+          value={block.purchase_price}
+          onChange={(e) => onChange({ purchase_price: e.target.value })}
+          placeholder={`Buy / ${unit === "pc" ? "piece" : "carton"}`}
+          aria-label="Purchase price"
+          className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
+        />
+        <Input
+          type="date"
+          value={block.memo_date}
+          onChange={(e) => onChange({ memo_date: e.target.value })}
+          aria-label="Invoice date"
+          className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
+        />
+      </div>
+      <div className="flex items-center justify-between gap-2 min-h-6">
+        <ConvHint price={Number(block.purchase_price) || 0} unit={unit} pcs={pcs} className="min-w-0" />
+        {block.memo_url === "__uploading__" ? (
+          <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading…</span>
+        ) : block.memo_url ? (
+          <span className="ml-auto flex items-center gap-1.5">
+            <a href={block.memo_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-primary">
+              {isPdf ? <FileText className="h-4 w-4" /> : <img src={block.memo_url} alt="" className="h-7 w-7 rounded-md object-cover border" />}
+              Invoice
+            </a>
+            <button type="button" onClick={() => onChange({ memo_url: null, memo_mime: null })} className="h-6 w-6 grid place-items-center rounded-md text-muted-foreground hover:bg-muted" aria-label="Remove invoice">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </span>
+        ) : (
+          <label className="ml-auto flex cursor-pointer items-center gap-1 text-xs font-bold text-primary">
+            <Paperclip className="h-3.5 w-3.5" /> Invoice photo
+            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
+          </label>
         )}
-        {block.collapsed
-          ? <ChevronDown className="h-4 w-4 text-muted-foreground" />
-          : <ChevronUp className="h-4 w-4 text-muted-foreground" />}
-      </button>
-
-      <div
-        ref={contentRef}
-        className={cn(
-          "grid transition-all duration-300 ease-out",
-          block.collapsed ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="px-4 pb-4 pt-1 space-y-3 border-t bg-muted/20">
-            {/* Company autocomplete */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Company Name</Label>
-              <CompanyCombo value={block.company_name} onChange={(v) => onChange({ company_name: v })} extra={suppliers} onAddNew={onAddCompany} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Purchase Price <span className="text-muted-foreground">/ {unit === "pc" ? "piece" : "carton"}</span></Label>
-                <Input
-                  type="number" inputMode="decimal" step="0.01"
-                  value={block.purchase_price}
-                  onChange={(e) => onChange({ purchase_price: e.target.value })}
-                  placeholder="0.00"
-                  className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-                />
-                <ConvHint price={Number(block.purchase_price) || 0} unit={unit} pcs={pcs} />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium">Invoice Date</Label>
-                <Input
-                  type="date"
-                  value={block.memo_date}
-                  onChange={(e) => onChange({ memo_date: e.target.value })}
-                  className="h-11 rounded-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Memo (Image or PDF)</Label>
-              {block.memo_url && block.memo_url !== "__uploading__" ? (
-                <div className="flex items-center gap-3 rounded-xl border bg-background p-2.5">
-                  {isPdf ? (
-                    <div className="flex-1 flex items-center gap-2 min-w-0">
-                      <div className="h-12 w-12 rounded-lg bg-muted grid place-items-center shrink-0">
-                        <FileText className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                      <a href={block.memo_url} target="_blank" rel="noreferrer"
-                         className="text-xs text-primary truncate hover:underline">
-                        View PDF
-                      </a>
-                    </div>
-                  ) : (
-                    <>
-                      <a href={block.memo_url} target="_blank" rel="noreferrer" className="shrink-0">
-                        <img src={block.memo_url} alt=""
-                             className="h-14 w-14 rounded-lg object-cover border" />
-                      </a>
-                      <div className="text-xs text-muted-foreground flex-1">Attached</div>
-                    </>
-                  )}
-                  <Button type="button" size="icon" variant="ghost"
-                          onClick={() => onChange({ memo_url: null, memo_mime: null })}
-                          className="h-8 w-8 rounded-lg">
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
-                <label className={cn(
-                  "flex items-center justify-center gap-2 rounded-xl border-2 border-dashed",
-                  "h-20 cursor-pointer bg-muted/40 hover:bg-accent/40 hover:border-primary/40 transition",
-                )}>
-                  {block.memo_url === "__uploading__" ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span className="text-xs">Uploading…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Camera className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-xs font-medium">Attach image or PDF</span>
-                    </>
-                  )}
-                  <input type="file" accept="image/*,application/pdf" className="hidden"
-                         onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
-                </label>
-              )}
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );
