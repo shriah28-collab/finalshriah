@@ -700,7 +700,7 @@ function AiInsightsPage() {
 
   const currentPlaceholder = ROTATING_PLACEHOLDERS[placeholderIdx];
 
-  const renderBubble = (b: Bubble): JSX.Element => {
+  const renderBubble = (b: Bubble): React.JSX.Element => {
           if (b.kind === "user") {
             return (
               <div key={b.id} className="flex justify-end animate-fade-in">

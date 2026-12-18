@@ -314,7 +314,7 @@ function logCard(i: OpsIntent, f: OpsFacts, now: number): OpsCard {
   }
   if (i.kind === "count") return { title: "Deleted & Changed Log count", sub: i.action || i.module ? `Among the latest ${l.rows.length}` : undefined, stats: [{ label: "All entries in log", value: String(l.total) }, { label: `${modLabel(i.module)} · ${actLabel(i.action)}`, value: String(rows.length) }], link };
   if (i.kind === "when") return { title: "When it happened", sub: rows[0] ? `Latest: ${rows[0].action} · ${rows[0].module}` : "Nothing found in the log", stats: [{ label: "Latest (Saudi time)", value: rows[0] ? `${rows[0].day} ${rows[0].time}` : "—" }], rows: list, link };
-  if (noMatch && i.kind !== "count") return { title: "Nothing matches that in the log", sub: `No ${modLabel(i.module)} · ${actLabel(i.action)} in the latest log entries. Showing the latest entries instead.`, stats: [{ label: "Entries in log", value: String(l.total) }], rows: list, link };
+  if (noMatch) return { title: "Nothing matches that in the log", sub: `No ${modLabel(i.module)} · ${actLabel(i.action)} in the latest log entries. Showing the latest entries instead.`, stats: [{ label: "Entries in log", value: String(l.total) }], rows: list, link };
   if (i.kind === "who") return { title: "Who did it", sub: rows[0] ? `Latest: ${rows[0].who || "unknown"} — ${rows[0].action} ${rows[0].module}` : "Nothing found in the log", stats: [{ label: "Entries in log", value: String(l.total) }], rows: list, link };
   return { title: "Deleted & Changed Log", sub: i.sheet ? "The same list is in the Google Sheet tab 'Deleted and Changed Log'" : "Latest deletes and edits", stats: [{ label: "Entries in log", value: String(l.total) }, { label: "Shown", value: String(list.length) }], rows: list, link };
 }

@@ -95,7 +95,7 @@ export function DeleteDataSettings() {
                 <span className="text-xs text-muted-foreground">{q.isPending ? '…' : `${q.data?.groups[g.key] ?? 0} records`}</span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{g.description}</p>
-              {'warning' in g && g.warning && <p className="mt-1 text-xs text-destructive">{g.warning}</p>}
+              {(g as { warning?: string }).warning && <p className="mt-1 text-xs text-destructive">{(g as { warning?: string }).warning}</p>}
             </div>
           </label>
         ))}
