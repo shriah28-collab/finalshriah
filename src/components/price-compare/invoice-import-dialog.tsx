@@ -34,7 +34,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
-import { uploadAttachmentFile } from "@/lib/image-upload";
+import { uploadAttachmentFile, uploadProductImage, cleanProductImage } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   createProduct, updateProduct, deleteProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
@@ -242,6 +242,19 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [salePct, setSalePct] = useState("15");
   const [done, setDone] = useState<{ saved: number; up: { name: string; old: number; now: number; sale: number | null }[] } | null>(null);
   const [viewMemo, setViewMemo] = useState<{ url: string; title: string } | null>(null);
+  const [photoBusy, setPhotoBusy] = useState<Record<string, boolean>>({});
+  /** Camera photo for one line: same as Add Product — upload, remove background, straighten, white square. */
+  async function rowPhoto(key: string, file: File | null) {
+    if (!file) return;
+    setPhotoBusy((b) => ({ ...b, [key]: true }));
+    try {
+      const url = await uploadProductImage(file);
+      let finalUrl = url;
+      try { finalUrl = await cleanProductImage(url); } catch { toast.message("Kept the original photo (background could not be removed)"); }
+      setRow(key, { img: finalUrl, imgState: "found" });
+    } catch (e: any) { toast.error(e?.message ?? "Photo upload failed"); }
+    finally { setPhotoBusy((b) => { const n = { ...b }; delete n[key]; return n; }); }
+  }
   const historyQ = useQuery({ queryKey: ["pc-imports"], enabled: open, queryFn: () => listImports(15) });
   // Records may hold the short name, the English name or the Arabic name — compare by company.
   coAlias = (x: string) => {
@@ -1050,12 +1063,21 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                           )}
                         </div>
                         <div className="flex gap-2.5">
-                          <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
-                            title="Find product image" aria-label="Find product image" style={{ borderRadius: 14 }}
-                            className="h-16 w-16 shrink-0 rounded-2xl bg-muted grid place-items-center overflow-hidden">
-                            {r.img ? <img src={r.img} alt="" className="h-full w-full object-contain" />
-                              : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
-                          </button>
+                          <div className="flex w-16 shrink-0 flex-col items-center gap-1">
+                            <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
+                              title="Find product image" aria-label="Find product image" style={{ borderRadius: 14 }}
+                              className="relative h-16 w-16 rounded-2xl bg-muted grid place-items-center overflow-hidden">
+                              {r.img ? <img src={r.img} alt="" className="h-full w-full object-contain bg-white" />
+                                : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
+                              {photoBusy[r.key] && <span className="absolute inset-0 grid place-items-center bg-background/75 text-[9px] font-bold text-primary"><Loader2 className="h-4 w-4 animate-spin" /></span>}
+                            </button>
+                            <label title="Take a photo" aria-label="Take a photo"
+                              className={cn("flex h-7 w-16 cursor-pointer items-center justify-center gap-1 rounded-lg border bg-card text-[10.5px] font-bold text-primary active:bg-muted", photoBusy[r.key] && "pointer-events-none opacity-60")}>
+                              <Camera className="h-3.5 w-3.5" />Photo
+                              <input type="file" accept="image/*" capture="environment" className="hidden"
+                                onChange={(e) => { void rowPhoto(r.key, e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                            </label>
+                          </div>
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="grid grid-cols-2 gap-1.5">
                               <label className="flex items-center gap-1 rounded-xl border bg-muted/40 px-2">
