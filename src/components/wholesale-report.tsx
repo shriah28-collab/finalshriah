@@ -493,8 +493,8 @@ function StockValue({ sk }: { sk: string }) {
           name: p.name,
           stock: Number(p.stock ?? 0),
           min: Number(p.min_stock ?? 0),
-          purchaseVal: Number(p.stock ?? 0) * Number(p.purchase_price ?? 0),
-          saleVal: Number(p.stock ?? 0) * Number(p.price ?? 0),
+          purchaseVal: Math.max(0, Number(p.stock ?? 0)) * Math.max(0, Number(p.purchase_price ?? 0)),
+          saleVal: Math.max(0, Number(p.stock ?? 0)) * Math.max(0, Number(p.price ?? 0)),
         }))
         .sort((a, b) => b.purchaseVal - a.purchaseVal),
     [data],

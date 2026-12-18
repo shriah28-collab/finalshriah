@@ -525,6 +525,9 @@ export function TransactionDialog({
         throw new Error("Supplier name required");
       }
       if (lines.length === 0) throw new Error("Add at least one product");
+      // Paid more than the invoice total would silently lose the extra money from the customer's ledger.
+      if (kind === "sale" && paidAmount - total > 0.009)
+        throw new Error(`Paid (${paidAmount.toFixed(2)}) is more than the invoice total (${total.toFixed(2)}). Enter the invoice total here and record the extra as a customer advance payment.`);
       if (kind === "sale" && sd.restricted) {
         if (editId && !sd.can("allow_invoice_edit")) throw new PermissionError("allow_invoice_edit");
         if (subtotal > 0 && discount / subtotal * 100 > sd.maxDiscount + 0.0001)

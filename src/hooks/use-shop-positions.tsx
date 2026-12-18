@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { riyadhToday } from "@/lib/riyadh-time";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -18,11 +19,8 @@ export type ShopPositionTotals = {
 type ShopPositionRange = { from?: string | null; to?: string | null };
 
 function defaultMonthRange(): Required<Pick<ShopPositionRange, "from" | "to">> {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = d.getMonth();
-  const fmt = (dt: Date) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-  return { from: fmt(new Date(y, m, 1)), to: fmt(d) };
+  const today = riyadhToday(); // Saudi business date, not the phone's timezone
+  return { from: `${today.slice(0, 7)}-01`, to: today };
 }
 
 function entryKey(e: any) {

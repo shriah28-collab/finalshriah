@@ -1,5 +1,5 @@
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { createFileRoute } from "@tanstack/react-router";
+import { riyadhToday } from "@/lib/riyadh-time";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -70,6 +70,7 @@ type SnapshotPayload = {
   meta: {
     company_opening: number;
     generated_at: string;
+    wholesale_as_of?: string; // end of the snapshot month: stock and receivable are as of this date
   };
 };
 
@@ -90,8 +91,8 @@ function monthLabel(year: number, month0: number): string {
   return new Date(year, month0, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 function previousMonth(): { year: number; month0: number } {
-  const d = new Date();
-  d.setDate(1); d.setMonth(d.getMonth() - 1);
+  const [y, m] = riyadhToday().split("-").map(Number); // Saudi month, not the phone's
+  const d = new Date(y, m - 2, 1);
   return { year: d.getFullYear(), month0: d.getMonth() };
 }
 function parseMonthISO(iso: string): { year: number; month0: number } {
@@ -108,15 +109,11 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
   const from = monthFirstISO(year, month0);
   const to = monthLastISO(year, month0);
 
-  const [shopsRes, entriesRes, productsRes, customersRes, salesRes, paymentsRes, empRes, partiesRes] =
+  const [shopsRes, entriesRes, empRes, partiesRes] =
     await Promise.all([
       supabase.from("shops").select("*").eq("is_deleted", false),
       fetchAllRows(() => supabase.from("shop_entries").select("*").eq("is_deleted", false)
         .gte("txn_date", from).lte("txn_date", to)),
-      fetchAllRows(() => supabase.from("shop_products_safe").select("stock,purchase_price").eq("is_deleted", false)),
-      fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false)),
-      fetchAllRows(() => supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled")),
-      fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind")),
       // Employee entries: cumulative through end-of-month.
       fetchAllRows(() => supabase.from("employee_entries").select("entry_type,amount,txn_date")
         .eq("is_deleted", false).lte("txn_date", to)),
@@ -169,16 +166,11 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
   const totalCashPosition = shopSummaries.reduce((s, x) => s + x.cash_position, 0);
   const totalBankBalance = shopSummaries.reduce((s, x) => s + x.expected_balance, 0);
 
-  // --- wholesale (current snapshot — same formula as useWholesaleFinancials) ---
-  const currentStock = (productsRes.data ?? []).reduce((s: number, p: any) => {
-    return s + Math.max(0, Number(p.stock ?? 0)) * Math.max(0, Number(p.purchase_price ?? 0));
-  }, 0);
-  const openingDue = (customersRes.data ?? []).reduce((s: number, r: any) => s + Number(r.opening_due ?? 0), 0);
-  const dueSum = ((salesRes.data ?? []) as any[]).reduce((s, r) => s + Number(r.due_amount ?? 0), 0);
-  const paidIn = ((paymentsRes.data ?? []) as any[])
-    .filter((p) => p.kind === "payment_in")
-    .reduce((s, r) => s + unallocatedPaymentAmount(r), 0);
-  const receivable = Math.max(0, openingDue + dueSum - paidIn);
+  // --- wholesale: stock value and customer receivable as they were at the END of the selected month ---
+  const { data: wh, error: whErr } = await (supabase as any).rpc("wholesale_value_asof", { _to: to });
+  if (whErr) throw whErr;
+  const currentStock = Number((wh as any)?.current_stock ?? 0);
+  const receivable = Number((wh as any)?.receivable ?? 0);
   const wholesaleValue = currentStock + receivable;
 
   // --- employees (cumulative through end of selected month) ---
@@ -204,7 +196,7 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
     wholesale: { current_stock: currentStock, receivable, value: wholesaleValue },
     employees: { given, received, balance: given - received },
     suppliers: { total_due: totalSupplierDue },
-    meta: { company_opening: COMPANY_OPENING, generated_at: new Date().toISOString() },
+    meta: { company_opening: COMPANY_OPENING, generated_at: new Date().toISOString(), wholesale_as_of: to },
   };
 }
 

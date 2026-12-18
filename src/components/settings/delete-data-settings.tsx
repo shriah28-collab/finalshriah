@@ -8,10 +8,10 @@ import { Input } from '@/components/ui/input';
 import { useUserAccess } from '@/hooks/use-user-access';
 import { useAuth } from '@/hooks/use-auth';
 import { showActionError } from '@/lib/permission-warning';
-import { CONFIRM_PHRASE, SHOPS_GROUP, SHOPS_KEY, WIPE_GROUPS } from '@/lib/data-wipe';
+import { CONFIRM_PHRASE, SHOPS_GROUP, SHOPS_KEY, WIPE_GROUPS, tablesForGroups } from '@/lib/data-wipe';
 import { getWipeCounts, wipeBusinessData } from '@/lib/data-wipe.functions';
 import { clearQueryCache } from '@/lib/offline-cache';
-import { clearQueue } from '@/lib/offline-queue';
+import { clearQueueForTables } from '@/lib/offline-queue';
 
 export function DeleteDataSettings() {
   const access = useUserAccess();
@@ -21,8 +21,8 @@ export function DeleteDataSettings() {
   const wipe = useServerFn(wipeBusinessData);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirm, setConfirm] = useState('');
-  const [safety, setSafety] = useState(true);
-  const [files, setFiles] = useState(true);
+  const safety = true; // the server always requires a safety copy before deleting
+  const files = false; // file deletion is switched off on the server until it is verified module by module
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ counts: Record<string, number>; files: number; safetyCopy: string | null } | null>(null);
 
@@ -43,6 +43,9 @@ export function DeleteDataSettings() {
     setSelected((prev) => {
       let next = on ? [...new Set([...prev, key])] : prev.filter((k) => k !== key);
       if (!on && key !== SHOPS_KEY) next = next.filter((k) => k !== SHOPS_KEY);
+      // Purchase Tax (suppliers) cannot be deleted while Price Compare data still points at it.
+      if (on && key === 'purchase_tax') next = [...new Set([...next, 'price_compare'])];
+      if (!on && key === 'price_compare') next = next.filter((k) => k !== 'purchase_tax' && k !== SHOPS_KEY);
       return next;
     });
   };
@@ -52,11 +55,13 @@ export function DeleteDataSettings() {
   const run = async () => {
     setBusy(true);
     try {
+      const wipedTables = tablesForGroups(selected).tables;
+      const wipedAll = selected.length >= allDataKeys.length;
       const r = await wipe({ data: { groups: selected, confirm, deleteFiles: files, skipSafetyCopy: !safety } });
       setDone(r);
       setSelected([]);
       setConfirm('');
-      await clearQueue().catch(() => {});
+      await clearQueueForTables(wipedTables, files && wipedAll).catch(() => {});
       await clearQueryCache().catch(() => {});
       qc.clear();
       void q.refetch();
@@ -90,7 +95,7 @@ export function DeleteDataSettings() {
                 <span className="text-xs text-muted-foreground">{q.isPending ? '…' : `${q.data?.groups[g.key] ?? 0} records`}</span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{g.description}</p>
-              {'warning' in g && g.warning && <p className="mt-1 text-xs text-destructive">{g.warning}</p>}
+              {(g as { warning?: string }).warning && <p className="mt-1 text-xs text-destructive">{(g as { warning?: string }).warning}</p>}
             </div>
           </label>
         ))}
@@ -98,8 +103,8 @@ export function DeleteDataSettings() {
       {!shopsOk && <p className="text-xs text-destructive">To delete shops, every data group above must also be selected.</p>}
 
       <div className="space-y-3">
-        <label className="flex items-center gap-2 text-sm"><Checkbox checked={safety} onCheckedChange={(c) => setSafety(!!c)} />Save a safety copy first (recommended)</label>
-        <label className="flex items-center gap-2 text-sm"><Checkbox checked={files} onCheckedChange={(c) => setFiles(!!c)} />Also delete uploaded files (attachments, images)</label>
+        <label className="flex items-center gap-2 text-sm opacity-80"><Checkbox checked disabled />A safety copy is always saved first</label>
+        <p className="text-xs text-muted-foreground">Uploaded files (attachments, images) are kept; only records are deleted.</p>
         <div>
           <p className="mb-1 text-sm">Type <span className="font-mono font-semibold">{CONFIRM_PHRASE}</span> to confirm</p>
           <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={CONFIRM_PHRASE} autoComplete="off" />

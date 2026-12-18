@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import type { PCHistoryRow, PCSummary, PCSupplierRow } from "./queries";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { riyadhDateOf, riyadhTimeOf } from "@/lib/riyadh-time";
 
 export function exportPriceCompareExcel(
   productName: string,
@@ -58,7 +59,7 @@ export function exportPriceComparePDF(
   doc.text("Price Compare Report", pageW / 2, 40, { align: "center" });
   doc.setFontSize(10);
   doc.text(productName, pageW / 2, 58, { align: "center" });
-  doc.text(`Generated: ${new Date().toLocaleString()}`, pageW / 2, 72, { align: "center" });
+  doc.text(`Generated: ${riyadhDateOf()} ${riyadhTimeOf()} (Riyadh)`, pageW / 2, 72, { align: "center" });
 
   let y = 100;
   doc.setFont("helvetica", "bold");

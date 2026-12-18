@@ -24,9 +24,10 @@ import {
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { openSalesReturnInvoice } from "@/lib/sales-return-invoice/share";
 import { cn } from "@/lib/utils";
+import { sumSar, diffSar } from "@/lib/money";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
 
-type SaleItem = { product_id?: string; name: string; qty: number; price: number };
+type SaleItem = { product_id?: string; name: string; qty: number; price: number; free_qty?: number };
 type SaleRow = {
   id: string;
   invoice_number: number;
@@ -44,6 +45,7 @@ type LineDraft = {
   name: string;
   sold: number;
   already: number;
+  free: number;
   price: number;
   qty: number;
   reason: string;
@@ -52,6 +54,10 @@ type LineDraft = {
 type Step = 1 | 2 | 3;
 
 type Props = { open: boolean; onOpenChange: (v: boolean) => void };
+
+/** Money value of returning `qty` units: paid units come back first, free units are worth nothing (same rule as the server). */
+const lineValue = (l: { sold: number; already: number; free: number; price: number }, qty: number) =>
+  Math.min(qty, Math.max(0, l.sold - l.free - l.already)) * l.price;
 
 const keyOf = (it: { product_id?: string | null; name: string }) =>
   String(it.product_id ?? it.name);
@@ -120,6 +126,7 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
           name: it.name,
           sold: Number(it.qty) || 0,
           already,
+          free: Number(it.free_qty) || 0,
           price: Number(it.price) || 0,
           qty: 0,
           reason: "",
@@ -129,12 +136,16 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
   }, [step, sale, returned.data]);
 
   const totals = useMemo(() => {
-    const value = lines.reduce((s, l) => s + l.qty * l.price, 0);
+    const value = sumSar(lines.map((l) => lineValue(l, l.qty)));
     const totalQty = lines.reduce((s, l) => s + l.qty, 0);
     const oldBal = Number(balance.data?.current_due ?? 0);
-    const newBal = refundType === "due_reduction" ? oldBal - value : oldBal;
-    return { value, totalQty, oldBal, newBal };
-  }, [lines, balance.data, refundType]);
+    // The server first lowers this invoice's due; only the rest is credit or paid out in cash.
+    const dueReduce = Math.min(Math.max(0, Number(sale?.due_amount ?? 0)), value);
+    const rest = diffSar(value, dueReduce);
+    const cashOut = refundType === "cash" ? rest : 0;
+    const newBal = refundType === "due_reduction" ? oldBal - value : oldBal - dueReduce;
+    return { value, totalQty, oldBal, newBal, cashOut };
+  }, [lines, balance.data, refundType, sale]);
 
   const canSubmit =
     step === 3 &&
@@ -300,7 +311,7 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
                       </div>
                       {l.qty > 0 && (
                         <p className="mt-1 text-right text-xs font-semibold">
-                          Line: {SAR(l.qty * l.price)}
+                          Line: {SAR(lineValue(l, l.qty))}
                         </p>
                       )}
                     </div>
@@ -353,10 +364,10 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
                   bold
                   tone={totals.newBal < 0 ? "danger" : undefined}
                 />
-                {refundType === "cash" && (
+                {refundType === "cash" && totals.cashOut > 0 && (
                   <div className="mt-2 flex justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-200">
                     <span>Cash out to customer</span>
-                    <b>{SAR(totals.value)}</b>
+                    <b>{SAR(totals.cashOut)}</b>
                   </div>
                 )}
               </div>

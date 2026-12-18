@@ -153,7 +153,7 @@ export function AllEmployeeWalletPage() {
       if (r.kind === "deposit") {
         if (r.status === "verified") cur.deposit += Number(r.amount);
         else if (r.status === "pending") cur.pending += 1;
-      } else cur.expense += Number(r.amount);
+      } else if (r.status !== "rejected") cur.expense += Number(r.amount);
       cur.balance = cur.deposit - cur.expense;
       map.set(r.employee_id, cur);
     }

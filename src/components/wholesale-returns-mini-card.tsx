@@ -1,4 +1,5 @@
 import { FeatureHint } from "@/components/feature-hint";
+import { riyadhToday } from "@/lib/riyadh-time";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,12 +24,13 @@ export function WholesaleReturnsMiniCard() {
     staleTime: 60_000,
   });
 
-  const now = new Date();
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  // Day and month start in Saudi time, whatever timezone the phone is set to.
+  const todayYmd = riyadhToday();
+  const dayStart = new Date(`${todayYmd}T00:00:00+03:00`).getTime();
+  const monthStart = new Date(`${todayYmd.slice(0, 7)}-01T00:00:00+03:00`).getTime();
   const rows = q.data ?? [];
-  const today = rows.filter((r) => r.created_at >= dayStart).reduce((s, r) => s + Number(r.return_value), 0);
-  const monthly = rows.filter((r) => r.created_at >= monthStart).reduce((s, r) => s + Number(r.return_value), 0);
+  const today = rows.filter((r) => new Date(r.created_at).getTime() >= dayStart).reduce((s, r) => s + Number(r.return_value), 0);
+  const monthly = rows.filter((r) => new Date(r.created_at).getTime() >= monthStart).reduce((s, r) => s + Number(r.return_value), 0);
   const total = rows.reduce((s, r) => s + Number(r.return_value), 0);
 
   return (

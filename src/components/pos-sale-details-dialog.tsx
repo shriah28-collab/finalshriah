@@ -1,3 +1,4 @@
+import { sumSar, diffSar } from "@/lib/money";
 import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useUserAccess } from "@/hooks/use-user-access";
@@ -69,6 +70,17 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
       const { data, error } = await supabase.from("shop_sales").select("*").eq("id", saleId!).maybeSingle();
       if (error) throw error;
       return data as any;
+    },
+  });
+
+  // Due already removed from this invoice by earlier Sales Returns (return value minus what went to credit/cash).
+  const returnedDue = useQuery({
+    queryKey: ["pos-sale-returned-due", saleId],
+    enabled: open && !!saleId,
+    queryFn: async (): Promise<number> => {
+      const { data, error } = await supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", saleId!);
+      if (error) throw error;
+      return sumSar((data ?? []).map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
     },
   });
 
@@ -221,7 +233,16 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
       }
       if (Number(orig.total) !== totals.total) diff.total = { from: Number(orig.total), to: totals.total };
 
-      const newDue = Math.max(0, totals.total - (Number(draft.paid_amount) || 0));
+      if ((Number(draft.paid_amount) || 0) - totals.total > 0.009)
+        throw new Error("Paid is more than the invoice total. Enter the invoice total and record the extra as a customer advance payment.");
+      // Keep the due that earlier returns already removed from this invoice.
+      let returnedAlready = returnedDue.data;
+      if (returnedAlready === undefined) {
+        const { data: rr, error: rrErr } = await supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", draft.id);
+        if (rrErr) throw rrErr;
+        returnedAlready = sumSar((rr ?? []).map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
+      }
+      const newDue = Math.max(0, diffSar(diffSar(totals.total, draft.paid_amount), returnedAlready));
       const payload = {
         customer_id: draft.customer_id,
         customer_name: draft.customer_name,
@@ -350,8 +371,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
 
   const liveNewDue = useMemo(() => {
     if (!live) return 0;
-    return Math.max(0, totals.total - (Number(live.paid_amount) || 0));
-  }, [live, totals.total]);
+    return Math.max(0, totals.total - (Number(live.paid_amount) || 0) - (returnedDue.data ?? 0));
+  }, [live, totals.total, returnedDue.data]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

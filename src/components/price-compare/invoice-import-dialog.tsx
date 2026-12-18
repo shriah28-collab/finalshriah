@@ -37,7 +37,7 @@ import { handleEntryRuleError } from "@/lib/entry-rules";
 import { uploadAttachmentFile } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
-  createProduct, updateProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
+  createProduct, updateProduct, deleteProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
@@ -606,7 +606,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         name: r.name.trim(), barcode: r.barcode.trim() || null, category: null, brand: null, unit: null,
         notes: null, image_url: r.img ?? null, sale_price: sale, sale_price_unit: r.unit, pcs_per_ctn: r.pack ?? null,
       });
-      await createRecord({ ...rec, product_id: p.id });
+      try {
+        await createRecord({ ...rec, product_id: p.id });
+      } catch (e) {
+        // Do not leave an empty new product behind: a retry would create a second copy.
+        await deleteProduct(p.id).catch(() => {});
+        throw e;
+      }
       if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(p.name))) await saveNameAlias(coId, r.invoiceName, p.id, r.code).catch(() => {});
     }
   }

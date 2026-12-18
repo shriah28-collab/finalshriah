@@ -43,6 +43,8 @@ export const WIPE_GROUPS: WipeGroup[] = [
     tables: [
       "pt_audit", "pt_company_documents", "pt_daily_ledgers", "pt_day_verifications", "pt_entries", "pt_entry_attachments",
       "pt_ledger_closings", "pt_report_templates", "purchaser_companies",
+      // Price Compare invoice rules point at the supplier list, so they must go with it.
+      "price_compare_invoice_rules",
     ],
   },
   {
@@ -58,7 +60,10 @@ export const WIPE_GROUPS: WipeGroup[] = [
     key: "price_compare",
     label: "Price Compare",
     description: "Price Compare products and recorded prices.",
-    tables: ["price_compare_records", "price_compare_products"],
+    tables: [
+      "price_compare_records", "price_compare_products", "price_compare_name_aliases", "price_compare_imports",
+      "price_compare_import_drafts", "price_compare_import_corrections",
+    ],
   },
   {
     key: "logs",
@@ -81,5 +86,7 @@ export function tablesForGroups(keys: string[]): { tables: string[]; deleteShops
   const tables = WIPE_GROUPS.filter((g) => keys.includes(g.key)).flatMap((g) => g.tables);
   const deleteShops = keys.includes(SHOPS_KEY);
   if (deleteShops && WIPE_GROUPS.some((g) => !keys.includes(g.key))) throw new Error("To delete shops, select every data group as well.");
+  // Price Compare tables reference the supplier list; the database refuses to delete suppliers while they exist.
+  if (keys.includes("purchase_tax") && !keys.includes("price_compare")) throw new Error("To delete Purchase Tax & suppliers, select Price Compare as well.");
   return { tables: [...new Set(tables)], deleteShops };
 }
