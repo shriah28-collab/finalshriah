@@ -856,7 +856,8 @@ function LandingView({
       try {
         const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
         const b64 = await new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1] ?? ""); fr.onerror = rej; fr.readAsDataURL(blob); });
-        const r = await aiTranscribe({ data: { audio: b64 } });
+        const names = (await smartSearch("", { limit: 800 }).catch(() => [])).map((p) => p.name);
+        const r = await aiTranscribe({ data: { audio: b64, names } });
         if (r.text) onQueryChange(r.text); else toast.message("Didn't catch that — try again");
       } catch (e: any) { toast.error(e?.message ?? "Voice search failed"); }
       finally { setVoice("idle"); }
