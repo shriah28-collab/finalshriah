@@ -91,11 +91,13 @@ def main():
         n = cur.fetchone()[0]
         if n:
             fk_broken.append((con, n))
-    if fk_broken:
-        print(f"WARNING: rows pointing to missing parents: {fk_broken}")
+    # The backup file records how many rows each table had when it was taken.
+    manifest = (payload.get("manifest") or {}).get("row_counts") or {}
+    short = [(t, c, len(tables.get(t, []))) for t, c in manifest.items() if t != "__auth_users" and len(tables.get(t, [])) != c]
+    if bad or fk_broken or short:
+        conn.rollback()
+        sys.exit(f"Nothing was restored (rolled back). Row count mismatch: {bad}; rows pointing to missing parents: {fk_broken}; file differs from its own manifest: {short}")
     conn.commit()
-    if bad:
-        sys.exit(f"Row counts differ: {bad}")
     print("Restore finished: all row counts match the backup.")
 
 if __name__ == "__main__":

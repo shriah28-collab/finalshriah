@@ -51,8 +51,23 @@ export async function runBackup(env: BackupEnv, opts: { fileName?: string } = {}
     }
     let rows = 0;
     for (const v of Object.values(data)) rows += Array.isArray(v) ? v.length : 0;
+
+    // Integrity check: every table the database lists must be in the file with (almost) the same row count.
+    // A small shortfall is allowed because people keep working while the backup runs.
+    const counts: Record<string, number> = {};
+    for (const [t, v] of Object.entries(data)) counts[t] = (v as unknown[]).length;
+    const live = (await rpc("backup_table_list", {})) as { table_name: string; row_count: number }[];
+    const missing: string[] = [];
+    for (const t of live) {
+      if (t.table_name.startsWith("_")) continue;
+      const expected = Number(t.row_count);
+      const got = counts[t.table_name] ?? 0;
+      if (expected > 0 && got < expected - Math.max(5, Math.ceil(expected * 0.01))) missing.push(`${t.table_name} (${got}/${expected})`);
+    }
+    if (missing.length) throw new Error(`Backup is incomplete, not saved: ${missing.slice(0, 5).join(", ")}`);
+
     data["__auth_users"] = await rpc("backup_auth_users", {});
-    const json = JSON.stringify({ created_at: now.toISOString(), tables: data });
+    const json = JSON.stringify({ created_at: now.toISOString(), manifest: { row_counts: counts, auth_users: (data["__auth_users"] as unknown[] | null)?.length ?? 0 }, tables: data });
     const gz = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
 
     if (useDrive) {

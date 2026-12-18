@@ -415,3 +415,22 @@ export async function clearQueue() {
   for (const i of await s.all()) if (activeOwner && i.ownerId === activeOwner) await s.remove(i.seq!);
   await refreshState();
 }
+
+/** Table name of a queued REST item (`/rest/v1/<table>?...`), or null for storage/unknown items. */
+export function queuedTable(item: Pick<QueuedItem, "kind" | "url">): string | null {
+  if (item.kind !== "rest") return null;
+  const m = /\/rest\/v1\/([^/?#]+)/.exec(item.url);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+/** Remove only this user's queued items that belong to the given tables (used by Delete Data so other modules keep their pending entries). */
+export async function clearQueueForTables(tables: string[], includeStorage = false) {
+  const s = getStore(); if (!s) return;
+  const set = new Set(tables);
+  for (const i of await s.all()) {
+    if (!activeOwner || i.ownerId !== activeOwner) continue;
+    const t = queuedTable(i);
+    if ((t && set.has(t)) || (includeStorage && i.kind === "storage")) await s.remove(i.seq!);
+  }
+  await refreshState();
+}

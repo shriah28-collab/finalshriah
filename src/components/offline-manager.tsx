@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   discardItem, flushQueue, getQueueState, refreshState, retryItem, setOnQueued, subscribeQueue, setQueueOwner,
 } from "@/lib/offline-queue";
-import { restoreQueryCache, startQueryCachePersistence } from "@/lib/offline-cache";
+import { clearQueryCache, restoreQueryCache, startQueryCachePersistence } from "@/lib/offline-cache";
+import { useGlobalPreferences } from "@/components/global-preferences-provider";
 import { isOfflinePreview } from "@/lib/offline-support";
 
 function useOnline() {
@@ -71,11 +72,15 @@ export function OfflineManager() {
   }, [user?.id]);
 
   // Offline start: bring back the saved copy of the data. Online: keep the copy fresh.
+  // Only when the user turned Offline Mode on: otherwise nothing is copied to the device and any old copy is removed.
+  const { user: prefs, loading: prefsLoading } = useGlobalPreferences();
+  const offlineOn = prefs.offline;
   useEffect(() => {
-    if (!user) return undefined;
+    if (!user || prefsLoading) return undefined;
+    if (!offlineOn) { void clearQueryCache().catch(() => {}); return undefined; }
     if (navigator.onLine === false) void restoreQueryCache(qc, user.id).catch(() => {});
     return startQueryCachePersistence(qc, user.id);
-  }, [user?.id, qc]);
+  }, [user?.id, qc, offlineOn, prefsLoading]);
 
   useEffect(() => {
     void refreshState().then(() => { void sync(); });
