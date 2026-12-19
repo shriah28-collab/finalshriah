@@ -208,6 +208,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [findImgRow, setFindImgRow] = useState<string | null>(null);
   const triedImg = useRef(new Set<string>());
   const childClosedAt = useRef(0);
+  const allGenRef = useRef(-1);
   /** Tap the picture: first time → find + attach the best one; after that → show the found pictures to choose. */
   async function rowFindImage(key: string) {
     const r = rowsRef.current.find((x) => x.key === key);
@@ -562,7 +563,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
    * Runs in the background; per-row state shows "finding…" then the result.
    * Stops if the user rescans (gen changes) or closes the dialog.
    */
-  async function autoFindImages(gen: number) {
+  async function autoFindImages(gen: number, search = false) {
     for (const key of rowsRef.current.map((r) => r.key)) {
       if (genRef.current !== gen || !openRef.current) return;
       const r = rowsRef.current.find((x) => x.key === key);
@@ -571,6 +572,8 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
         setRow(r.key, r.match.image_url ? { img: r.match.image_url, imgState: "found" } : { imgState: "none" });
         continue;
       }
+      if (!search) continue; // new products: only when the user taps Find / Find all images
+      if (triedImg.current.has(imageCacheKey(r.name.trim(), null, null))) continue;
       setRow(r.key, { imgState: "busy" });
       try {
         // same as Add Product → Find image: best picture, results cached so the picker shows them again
@@ -1038,12 +1041,18 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   <input ref={addPageRef} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
                     onChange={(e) => { void onPick([...(e.target.files ?? [])], { append: true, force: true }); e.target.value = ""; }} />
                 </div>
-                <div className="flex items-center gap-1.5 rounded-2xl border bg-card px-3 py-1.5">
-                  <span className="text-[11px] font-semibold text-muted-foreground">Sale price = buy +</span>
-                  <Input type="number" inputMode="decimal" value={salePct} onChange={(e) => setSalePct(e.target.value)} className="h-8 w-14 rounded-lg px-2 text-center" />
-                  <span className="text-[11px] font-semibold text-muted-foreground">%</span>
-                  <button type="button" onClick={applySalePct} className="ml-auto rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">Fill empty</button>
-                </div>
+                {(() => {
+                  const need = rows.filter((r) => r.include && !r.match && !r.img && r.name.trim()).length;
+                  const busy = rows.some((r) => r.imgState === "busy");
+                  return need > 0 || busy ? (
+                    <button type="button" disabled={busy}
+                      onClick={() => { allGenRef.current = genRef.current; void autoFindImages(genRef.current, true); }}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-primary/30 bg-primary/5 py-2.5 text-[13px] font-bold text-primary disabled:opacity-70">
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                      {busy ? "Finding pictures…" : `Find all images (${need})`}
+                    </button>
+                  ) : null;
+                })()}
 
                 {dedupBusy && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
@@ -1076,13 +1085,19 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                         </div>
                         <div className="flex gap-2.5">
                           <div className="flex w-16 shrink-0 flex-col items-center gap-1">
-                            <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) void rowFindImage(r.key); }}
+                            <button type="button" onClick={() => { if (r.img) setViewMemo({ url: r.img, title: r.name }); else if (!r.match) void rowFindImage(r.key); }}
                               title="Find product image" aria-label="Find product image" style={{ borderRadius: 14 }}
                               className="relative h-16 w-16 rounded-2xl bg-muted grid place-items-center overflow-hidden">
                               {r.img ? <img src={r.img} alt="" className="h-full w-full object-contain bg-white" />
                                 : r.imgState === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <ImageIcon className="h-4 w-4 text-muted-foreground" />}
                               {photoBusy[r.key] && <span className="absolute inset-0 grid place-items-center bg-background/75 text-[9px] font-bold text-primary"><Loader2 className="h-4 w-4 animate-spin" /></span>}
                             </button>
+                            {!r.match && (
+                              <button type="button" disabled={r.imgState === "busy"} onClick={() => void rowFindImage(r.key)}
+                                className="flex h-7 w-16 items-center justify-center gap-1 rounded-lg border border-primary/30 bg-primary/5 text-[10.5px] font-bold text-primary active:bg-primary/10 disabled:opacity-60">
+                                {r.imgState === "busy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}Find
+                              </button>
+                            )}
                             <label title="Take a photo" aria-label="Take a photo"
                               className={cn("flex h-7 w-16 cursor-pointer items-center justify-center gap-1 rounded-lg border bg-card text-[10.5px] font-bold text-primary active:bg-muted", photoBusy[r.key] && "pointer-events-none opacity-60")}>
                               <Camera className="h-3.5 w-3.5" />Photo
