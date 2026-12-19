@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { SupplierFormDialog, type SupplierPrefill } from "@/components/purchase-tax/supplier-form";
-import { FindProductImageDialog } from "@/components/find-product-image-dialog";
+import { FindProductImageDialog, autoFindProductImage, imageCacheKey } from "@/components/find-product-image-dialog";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { InvoiceReadingAnim } from "./invoice-reading-anim";
 import { UnitChips, ConvHint } from "./unit-chips";
@@ -206,6 +206,22 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [readPrev, setReadPrev] = useState<{ src: string | null; pages: number } | null>(null);
   const [addCo, setAddCo] = useState(false);
   const [findImgRow, setFindImgRow] = useState<string | null>(null);
+  const triedImg = useRef(new Set<string>());
+  const childClosedAt = useRef(0);
+  /** Tap the picture: first time → find + attach the best one; after that → show the found pictures to choose. */
+  async function rowFindImage(key: string) {
+    const r = rowsRef.current.find((x) => x.key === key);
+    if (!r || !r.name.trim() || r.imgState === "busy") return;
+    const k = imageCacheKey(r.name.trim(), null, null);
+    if (r.img || triedImg.current.has(k)) { setFindImgRow(key); return; }
+    setRow(key, { imgState: "busy" });
+    try {
+      const url = await autoFindProductImage({ search: imgSearch, save: imgSave }, { name: r.name.trim(), limit: 4 });
+      triedImg.current.add(k);
+      if (url) setRow(key, { img: url, imgState: "found" });
+      else { setRow(key, { imgState: "none" }); setFindImgRow(key); }
+    } catch { setRow(key, { imgState: "none" }); setFindImgRow(key); }
+  }
   const [linkRow, setLinkRow] = useState<string | null>(null);
   /** Company picked BEFORE the scan ("auto" = let the AI find it). */
   const [pickedCo, setPickedCo] = useState("");
@@ -557,18 +573,10 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       }
       setRow(r.key, { imgState: "busy" });
       try {
-        let url: string | null = null;
-        if (!url) {
-          const res: any = await imgSearch({ data: { name: r.name.trim(), limit: 4 } });
-          if (genRef.current !== gen || !openRef.current) return;
-          const sugg = (res?.suggestions as any[])?.[0];
-          if (sugg) {
-            try {
-              const saved: any = await imgSave({ data: { url: sugg.image, fallbackUrl: sugg.thumbnail && sugg.thumbnail !== sugg.image ? sugg.thumbnail : undefined, queryText: r.name.trim(), title: sugg.title || r.name.trim() } });
-              url = saved?.url ?? null;
-            } catch { /* blocked or no credit — row just has no picture */ }
-          }
-        }
+        // same as Add Product → Find image: best picture, results cached so the picker shows them again
+        const url = await autoFindProductImage({ search: imgSearch, save: imgSave }, { name: r.name.trim(), limit: 4 });
+        triedImg.current.add(imageCacheKey(r.name.trim(), null, null));
+        if (genRef.current !== gen || !openRef.current) return;
         setRow(r.key, url ? { img: url, imgState: "found" } : { imgState: "none" });
       } catch {
         setRow(r.key, { imgState: "none" });
@@ -799,7 +807,11 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={(v) => {
+        // a small popup on top (or one that just closed) must not close the whole import
+        if (!v && (linkRow || findImgRow || addCo || coSheet || Date.now() - childClosedAt.current < 700)) return;
+        onOpenChange(v);
+      }}>
         <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" data-no-swipe
           onOpenAutoFocus={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
@@ -1064,7 +1076,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                         </div>
                         <div className="flex gap-2.5">
                           <div className="flex w-16 shrink-0 flex-col items-center gap-1">
-                            <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) setFindImgRow(r.key); }}
+                            <button type="button" disabled={!!r.match} onClick={() => { if (!r.match) void rowFindImage(r.key); }}
                               title="Find product image" aria-label="Find product image" style={{ borderRadius: 14 }}
                               className="relative h-16 w-16 rounded-2xl bg-muted grid place-items-center overflow-hidden">
                               {r.img ? <img src={r.img} alt="" className="h-full w-full object-contain bg-white" />
@@ -1241,7 +1253,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       {/* Link an invoice line to an existing product (remembered for this company) */}
       <ProductPickerDialog
         open={!!linkRowObj}
-        onOpenChange={(v) => { if (!v) setLinkRow(null); }}
+        onOpenChange={(v) => { if (!v) { setLinkRow(null); childClosedAt.current = Date.now(); } }}
         onSelect={(p: PCProduct) => { if (linkRowObj) void linkTo(linkRowObj.key, p); setLinkRow(null); }}
         recent={[]}
       />
@@ -1249,7 +1261,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       {/* Per-row picture finder (same credit-saving search as Find Product Image) */}
       <FindProductImageDialog
         open={!!findRow}
-        onOpenChange={(v) => { if (!v) setFindImgRow(null); }}
+        onOpenChange={(v) => { if (!v) { setFindImgRow(null); childClosedAt.current = Date.now(); } }}
         name={findRow?.name}
         onPicked={(url) => { if (findRow) setRow(findRow.key, { img: url }); }}
       />

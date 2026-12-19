@@ -31,12 +31,12 @@ function rank(list: Suggestion[]) {
  */
 export async function autoFindProductImage(
   fns: { search: (a: any) => Promise<any>; save: (a: any) => Promise<any> },
-  p: { name?: string | null; brand?: string | null; barcode?: string | null; itemCode?: string | null },
+  p: { name?: string | null; brand?: string | null; barcode?: string | null; itemCode?: string | null; limit?: number },
 ): Promise<string | null> {
   const key = imageCacheKey(p.name, p.brand, p.barcode);
   let cached = resultCache.get(key);
   if (!cached) {
-    const res: any = await fns.search({ data: { name: p.name ?? undefined, barcode: p.barcode ?? undefined, brand: p.brand ?? undefined, itemCode: p.itemCode ?? undefined } });
+    const res: any = await fns.search({ data: { name: p.name ?? undefined, barcode: p.barcode ?? undefined, brand: p.brand ?? undefined, itemCode: p.itemCode ?? undefined, ...(p.limit ? { limit: p.limit } : {}) } });
     cached = { items: res?.suggestions ?? [], next: res?.next ?? null, note: res?.from === "library" ? "Pictures you saved before — no credit used." : res?.from === "cache" ? "Saved earlier — no credit used." : (res?.note ?? "") };
     resultCache.set(key, cached);
   }

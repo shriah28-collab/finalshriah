@@ -180,6 +180,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
   const searchImgFn = useServerFn(searchProductImages);
   const saveImgFn = useServerFn(saveRemoteProductImage);
   const [finding, setFinding] = useState(false);
+  const childClosedAt = useRef(0);
   const autoKeyRef = useRef("");
   /** 1st tap: find + attach the best picture in the background. Same name again → show the earlier pictures. */
   async function onFindImage() {
@@ -297,10 +298,21 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
 
   const visibleBlocks = blocks.filter((b) => !b._deleted);
 
+  const childOpen = findOpen || scanOpen || !!addCoFor || !!zoomImg;
+  const wasChild = useRef(false);
+  useEffect(() => { if (wasChild.current && !childOpen) childClosedAt.current = Date.now(); wasChild.current = childOpen; }, [childOpen]);
+
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
+      <Dialog open={open} onOpenChange={(v) => {
+        // A popup on top (Find image, scanner, add company) or one that just closed must not close this form too
+        // (phone taps / Back / swipe on the small popup used to fall through to the form).
+        if (!v && (childOpen || Date.now() - childClosedAt.current < 700)) return;
+        onOpenChange(v);
+      }}>
+        <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => { if (childOpen || Date.now() - childClosedAt.current < 700) e.preventDefault(); }}
+          onEscapeKeyDown={(e) => { if (childOpen || Date.now() - childClosedAt.current < 700) e.preventDefault(); }}>
           <DialogHeader className="px-5 pt-4 pb-3">
             <DialogTitle className="text-lg font-semibold tracking-tight">
               {editingId ? "Edit Product" : "Add Product"}
