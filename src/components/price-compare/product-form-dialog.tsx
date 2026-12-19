@@ -23,7 +23,9 @@ import {
   type PCProduct, type PCProductInput, type PCRecord,
 } from "@/lib/price-compare/queries";
 import { BarcodeScanner } from "@/components/barcode-scanner";
-import { FindProductImageDialog } from "@/components/find-product-image-dialog";
+import { FindProductImageDialog, autoFindProductImage, imageCacheKey } from "@/components/find-product-image-dialog";
+import { useServerFn } from "@tanstack/react-start";
+import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { UnitChips, ConvHint } from "./unit-chips";
 import { riyadhToday } from "@/lib/riyadh-time";
 
@@ -175,8 +177,27 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
 
   const [cleaning, setCleaning] = useState(false);
   const [zoomImg, setZoomImg] = useState<string | null>(null);
+  const searchImgFn = useServerFn(searchProductImages);
+  const saveImgFn = useServerFn(saveRemoteProductImage);
+  const [finding, setFinding] = useState(false);
+  const autoKeyRef = useRef("");
+  /** 1st tap: find + attach the best picture in the background. Same name again → show the earlier pictures. */
+  async function onFindImage() {
+    if (!form.name.trim()) { toast.error("Enter Product Name first"); return; }
+    const key = imageCacheKey(form.name, form.brand, form.barcode);
+    // already tried for this name, or the product already has a picture → show the choices instead of replacing it
+    if (autoKeyRef.current === key || (form.image_url && !autoKeyRef.current)) { setFindOpen(true); return; }
+    setFinding(true);
+    try {
+      const url = await autoFindProductImage({ search: searchImgFn, save: saveImgFn }, { name: form.name, brand: form.brand, barcode: form.barcode });
+      autoKeyRef.current = key;
+      if (url) { setField("image_url", url); setPhotoAlt(null); toast.success("Picture added — tap Find image again for others"); }
+      else { toast.message("No good picture found — pick one"); setFindOpen(true); }
+    } catch (e: any) { toast.error(e?.message ?? "Image search failed"); }
+    finally { setFinding(false); }
+  }
   const [photoAlt, setPhotoAlt] = useState<{ clean: string; original: string; showing: "clean" | "original" } | null>(null);
-  useEffect(() => { if (!open) setPhotoAlt(null); }, [open]);
+  useEffect(() => { if (!open) { setPhotoAlt(null); autoKeyRef.current = ""; } }, [open]);
   async function onImageFile(file: File | null) {
     if (!file) return;
     setUploadingImage(true);
@@ -420,13 +441,10 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                   onClick={() => galleryRef.current?.click()} className="h-10 rounded-xl gap-1.5 px-2 text-[13px] font-bold">
                   <Upload className="h-4 w-4" /> Gallery
                 </Button>
-                <Button type="button" variant="outline" disabled={uploadingImage}
-                  onClick={() => {
-                    if (!form.name.trim()) { toast.error("Enter Product Name first"); return; }
-                    setFindOpen(true);
-                  }}
+                <Button type="button" variant="outline" disabled={uploadingImage || finding}
+                  onClick={() => void onFindImage()}
                   className="h-10 rounded-xl gap-1.5 px-2 text-[13px] font-bold border-primary/50 bg-primary/5 text-primary hover:bg-primary/10">
-                  <Sparkles className="h-4 w-4" /> Find image
+                  {finding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Find image
                 </Button>
               </div>
 

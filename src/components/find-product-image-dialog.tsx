@@ -9,6 +9,47 @@ import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-
 
 type Suggestion = { thumbnail: string; image: string; title: string; source: string; width?: number; height?: number };
 
+/** Results kept for this session, per product (name/brand/barcode): opening Find again shows them without a new search. */
+type Cached = { items: Suggestion[]; next: string | null; note: string };
+const resultCache = new Map<string, Cached>();
+export function imageCacheKey(name?: string | null, brand?: string | null, barcode?: string | null) {
+  return [brand, name, barcode].map((x) => (x ?? "").trim().toLowerCase()).join("|");
+}
+/** Best first: big enough and close to square. */
+function rank(list: Suggestion[]) {
+  const score = (x: Suggestion) => {
+    const w = x.width ?? 0, h = x.height ?? 0;
+    if (!w || !h) return 1;
+    return (Math.min(w, h) >= 400 ? 2 : 0) + (1 - Math.min(1, Math.abs(w / h - 1)));
+  };
+  return list.map((x, i) => ({ x, s: score(x) - i * 0.05 })).sort((a, b) => b.s - a.s).map((y) => y.x);
+}
+
+/**
+ * Find + attach the best picture without opening the dialog.
+ * Returns the saved URL (or null). The full list stays cached for the dialog.
+ */
+export async function autoFindProductImage(
+  fns: { search: (a: any) => Promise<any>; save: (a: any) => Promise<any> },
+  p: { name?: string | null; brand?: string | null; barcode?: string | null; itemCode?: string | null },
+): Promise<string | null> {
+  const key = imageCacheKey(p.name, p.brand, p.barcode);
+  let cached = resultCache.get(key);
+  if (!cached) {
+    const res: any = await fns.search({ data: { name: p.name ?? undefined, barcode: p.barcode ?? undefined, brand: p.brand ?? undefined, itemCode: p.itemCode ?? undefined } });
+    cached = { items: res?.suggestions ?? [], next: res?.next ?? null, note: res?.from === "library" ? "Pictures you saved before — no credit used." : res?.from === "cache" ? "Saved earlier — no credit used." : (res?.note ?? "") };
+    resultCache.set(key, cached);
+  }
+  const query = [p.brand, p.name].filter(Boolean).join(" ").trim();
+  for (const s of rank(cached.items).slice(0, 3)) {
+    try {
+      const r: any = await fns.save({ data: { url: s.image, fallbackUrl: s.thumbnail && s.thumbnail !== s.image && /^https?:/i.test(s.thumbnail) ? s.thumbnail : undefined, queryText: query || undefined, title: s.title || undefined } });
+      if (r?.url) return r.url as string;
+    } catch { /* try the next one */ }
+  }
+  return null;
+}
+
 type Props = {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -53,7 +94,9 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
       setItems(list);
       setNext(res?.next ?? null);
       setAllOff(!!res?.allOff);
-      setNote(res?.from === "library" ? "Pictures you saved before — no credit used." : res?.from === "cache" ? "Saved earlier — no credit used." : (res?.note ?? ""));
+      const nt = res?.from === "library" ? "Pictures you saved before — no credit used." : res?.from === "cache" ? "Saved earlier — no credit used." : (res?.note ?? "");
+      setNote(nt);
+      if (!q?.trim() && !provider && list.length) resultCache.set(imageCacheKey(name, brand, barcode), { items: list, next: res?.next ?? null, note: nt });
       if (!list.length && !res?.allOff) toast.message(`No images found. Try a different keyword.${res?.note ? ` (${res.note})` : ""}`);
     } catch (e: any) {
       toast.error(e?.message ?? "Search failed");
@@ -66,8 +109,10 @@ export function FindProductImageDialog({ open, onOpenChange, name, barcode, bran
     if (open) {
       const seed = [brand, name].filter(Boolean).join(" ").trim() || barcode || itemCode || "";
       setQuery(seed);
-      // Auto-fire first search using available hints
-      runSearch();
+      // Same product as last time → show the earlier pictures, no new search
+      const hit = resultCache.get(imageCacheKey(name, brand, barcode));
+      if (hit && hit.items.length) { setItems(hit.items); setNext(hit.next); setNote(hit.note); setShown(6); }
+      else runSearch();
     } else {
       setItems([]);
       setPicking(null);
