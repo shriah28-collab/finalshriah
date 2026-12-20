@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   bySupplier, changedFields, cheapestFirst, computeSummary, loadProductSummaries,
-  newestFirst, viewRecords, withDeltas, type PCRecord,
+  companyView, newestFirst, viewRecords, withDeltas, type PCRecord,
 } from "./queries";
 
 const fixture = vi.hoisted(() => ({ rows: [] as unknown[] }));
@@ -57,5 +57,32 @@ describe("Price Compare", () => {
     const row = { ...record("1", 24), notes: "Keep", selling_price: 34, image_url: "memo" };
     expect(changedFields(row, { purchase_price: 24 })).toEqual({});
     expect(changedFields(row, { purchase_price: 18, image_url: null })).toEqual({ purchase_price: 18, image_url: null });
+  });
+});
+
+describe("companyView", () => {
+  const rec = (id: string, company: string, price: number, date: string): PCRecord => ({
+    ...record(id, price), supplier_name: company, record_date: date,
+  });
+  // Company A: 40 on 01 Dec, 50 on 15 Dec. Company B: 45 on 05 Dec, 48 on 18 Dec.
+  const rows = [
+    rec("1", "A", 40, "2026-12-01"), rec("2", "A", 50, "2026-12-15"),
+    rec("3", "B", 45, "2026-12-05"), rec("4", "B", 48, "2026-12-18"),
+  ];
+
+  it("latest mode: newest record per company, cheapest first", () => {
+    expect(companyView(rows, "latest").map((r) => [r.supplier_name, r.purchase_price])).toEqual([["B", 48], ["A", 50]]);
+  });
+
+  it("historical mode: lowest record per company, cheapest first", () => {
+    expect(companyView(rows, "historical").map((r) => [r.supplier_name, r.purchase_price, r.record_date])).toEqual([
+      ["A", 40, "2026-12-01"], ["B", 45, "2026-12-05"],
+    ]);
+  });
+
+  it("does not change the input records", () => {
+    const before = rows.map((r) => r.purchase_price);
+    companyView(rows, "historical");
+    expect(rows.map((r) => r.purchase_price)).toEqual(before);
   });
 });

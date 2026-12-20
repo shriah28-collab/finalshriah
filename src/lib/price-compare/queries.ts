@@ -665,3 +665,26 @@ export function packMismatch(name: string, pcs: number | null | undefined): bool
   const nums = packNumbers(name);
   return nums.length > 0 && !nums.includes(pcs);
 }
+
+export type CompareMode = "latest" | "historical";
+
+/**
+ * One row per company, cheapest first.
+ * - latest: each company's newest record (by invoice date, then time / id) → today's price.
+ * - historical: each company's lowest record ever → its all-time low, with that record's date.
+ * Old records are never changed or removed here; this only chooses which one to show.
+ */
+export function companyView(rows: PCRecord[], mode: CompareMode): PCRecord[] {
+  const pick = new Map<string, PCRecord>();
+  for (const r of rows) {
+    const key = r.supplier_name || r.market_name || "—";
+    const cur = pick.get(key);
+    if (!cur) { pick.set(key, r); continue; }
+    if (mode === "latest") {
+      if (newestFirst(r, cur) < 0) pick.set(key, r);
+    } else if (r.purchase_price < cur.purchase_price || (r.purchase_price === cur.purchase_price && newestFirst(r, cur) < 0)) {
+      pick.set(key, r);
+    }
+  }
+  return [...pick.values()].sort(cheapestFirst);
+}

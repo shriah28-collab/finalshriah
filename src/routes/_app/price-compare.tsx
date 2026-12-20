@@ -28,7 +28,6 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Sheet, SheetContent, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
 import { ProductPickerDialog } from "@/components/price-compare/product-picker-dialog";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
@@ -36,7 +35,7 @@ import { RecordFormDialog } from "@/components/price-compare/record-form-dialog"
 import { InvoiceImportDialog } from "@/components/price-compare/invoice-import-dialog";
 import { InvoiceRulesDialog } from "@/components/price-compare/invoice-rules-dialog";
 import { MatchRulesDialog } from "@/components/price-compare/match-rules-dialog";
-import { CompanyCombo, useCompanyLabel } from "@/components/company/company-combo";
+import { useCompanyLabel } from "@/components/company/company-combo";
 import { companyLines, findCompany, useCompanyDirectory } from "@/lib/company-directory";
 import { useAuth } from "@/hooks/use-auth";
 import { LName, useLocalName } from "@/lib/local-names";
@@ -44,11 +43,10 @@ import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
   cheapestFirst, getProductById, loadRecords, computeSummary, bySupplier, withDeltas,
-  listSuppliers, findProductByBarcode, deleteRecord, deleteProduct,
+  findProductByBarcode, deleteRecord, deleteProduct,
   searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, packName, packMismatch, type PUnit,
-  type PCFilters, type PCProduct, type PCRecord,
+  type PCFilters, type PCProduct, type PCRecord, companyView, type CompareMode,
 } from "@/lib/price-compare/queries";
-import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
 import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
@@ -95,15 +93,8 @@ export const Route = createFileRoute("/_app/price-compare")({
   component: PriceComparePage,
 });
 
-type DatePreset = "today" | "week" | "month" | "all" | "custom";
-
-function presetBounds(p: DatePreset): { from: string | null; to: string | null } {
-  const today = riyadhToday();
-  if (p === "today") return { from: today, to: today };
-  if (p === "week") return { from: addDaysYmd(today, -6), to: today };
-  if (p === "month") return { from: monthStartYmd(today), to: today };
-  return { from: null, to: null };
-}
+// Price history is always shown in full (the date / company filters were removed).
+const ALL_RECORDS: PCFilters = { from: null, to: null, supplier: null };
 
 
 
@@ -158,10 +149,6 @@ function PriceCompareInner() {
   const [editingRecord, setEditingRecord] = useState<PCRecord | null>(null);
   const [confirmDelRecord, setConfirmDelRecord] = useState<PCRecord | null>(null);
   const [confirmDelProduct, setConfirmDelProduct] = useState(false);
-  const [preset, setPreset] = useState<DatePreset>("all");
-  const [customFrom, setCustomFrom] = useState<string>("");
-  const [customTo, setCustomTo] = useState<string>("");
-  const [supplier, setSupplier] = useState<string>("");
   const coLabel = useCompanyLabel();
   const { user } = useAuth();
   const myProfiles = useProfileMap();
@@ -171,9 +158,7 @@ function PriceCompareInner() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
-  const [draftSupplier, setDraftSupplier] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
-  
+
   const [lightbox, setLightbox] = useState<string | null>(null);
   const lightboxUrl = useMemoUrl(lightbox);
   const [quick, setQuick] = useState<PCProduct | null>(null);
@@ -185,25 +170,11 @@ function PriceCompareInner() {
   const [newProductName, setNewProductName] = useState("");
   const debouncedListQuery = useDebouncedValue(listQuery, 150);
 
-  const filters: PCFilters = useMemo(() => {
-    const b = preset === "custom"
-      ? { from: customFrom || null, to: customTo || null }
-      : presetBounds(preset);
-    return { from: b.from, to: b.to, supplier: supplier || null };
-  }, [preset, customFrom, customTo, supplier]);
-
-  const invalidRange = !!(filters.from && filters.to && filters.from > filters.to);
   const historyQuery = useQuery({
-    queryKey: ["price-compare", product?.id, user?.id, filters],
-    queryFn: () => loadRecords(product!.id, filters),
-    enabled: !!product && !invalidRange,
+    queryKey: ["price-compare", product?.id, user?.id],
+    queryFn: () => loadRecords(product!.id, ALL_RECORDS),
+    enabled: !!product,
     staleTime: 60_000,
-  });
-
-  const supplierListQuery = useQuery({
-    queryKey: ["price-compare-suppliers", user?.id],
-    queryFn: listSuppliers,
-    staleTime: 5 * 60_000,
   });
 
   const kbOpen = useKeyboardOpen();
@@ -221,7 +192,9 @@ function PriceCompareInner() {
   const summary = useMemo(() => computeSummary(rows, saleShown), [rows, saleShown]);
   const history = useMemo(() => withDeltas(rows), [rows]);
   const sortedRows = useMemo(() => [...rows].sort(cheapestFirst), [rows]);
-  const listRows = useMemo(() => [...sortedRows, ...offRows], [sortedRows, offRows]);
+  const [compareMode, setCompareMode] = useState<CompareMode>("latest");
+  const companyRows = useMemo(() => companyView(rows, compareMode), [rows, compareMode]);
+  const listRows = useMemo(() => [...companyRows, ...offRows], [companyRows, offRows]);
   const localName = useLocalName();
   const suppliers = useMemo(() => bySupplier(rows), [rows]);
 
@@ -231,15 +204,9 @@ function PriceCompareInner() {
   const highestRow = sortedRows.find(r => r.purchase_price === summary.highest);
   const lastUpdated = rawRows[0]?.record_date;
   const offSale = product?.sale_price && product.sale_price_unit === "pc" && !product.pcs_per_ctn;
-  const shareTitle = product ? packName(product.name, product.pcs_per_ctn, unitView) +
-    " · SAR/ctn · " + (filters.from || filters.to ? (filters.from || "…") + " – " + (filters.to || "…") : "All dates") +
-    (supplier ? " · " + supplier : "") : "";
-
-  const activeFilterCount =
-    (preset !== "all" ? 1 : 0) + (supplier ? 1 : 0);
+  const shareTitle = product ? packName(product.name, product.pcs_per_ctn, unitView) + " · SAR/ctn · All dates" : "";
 
   const handleSelect = useCallback((p: PCProduct) => {
-    setSupplier(""); setPreset("all"); setCustomFrom(""); setCustomTo("");
     setProduct(p);
     setPickerOpen(false);
   }, []);
@@ -432,7 +399,7 @@ function PriceCompareInner() {
                     <UserTag id={product.user_id} name={product.created_by_name} />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="truncate">{lastUpdated ? `Updated ${shortDate(lastUpdated)}` : historyQuery.isError ? "Price data unavailable" : invalidRange ? "Invalid dates" : activeFilterCount ? "No matching prices" : "No price records yet."}</span>
+                    <span className="truncate">{lastUpdated ? `Updated ${shortDate(lastUpdated)}` : historyQuery.isError ? "Price data unavailable" : historyQuery.isSuccess ? "No price records yet." : "Loading prices…"}</span>
                     {product.barcode && <span className="inline-flex items-center gap-1 max-w-full break-all"><Tag className="h-3 w-3" />{product.barcode}</span>}
                     {canEdit && (
                       <button onClick={() => setProductFormOpen(true)} className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary active:scale-95">
@@ -462,54 +429,24 @@ function PriceCompareInner() {
                 sub={highestRow ? coLabel(highestRow.supplier_name || highestRow.market_name) : "—"} />
             </div>
 
-            {/* Period + filter */}
-            <div className="mt-3 flex items-center gap-2 print:hidden">
-              <div className="flex-1 flex rounded-2xl bg-muted p-1 overflow-x-auto no-scrollbar">
-                {(["today", "week", "month", "custom", "all"] as DatePreset[]).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPreset(p)}
-                    className={cn(
-                      "flex-1 shrink-0 min-w-[52px] rounded-xl px-2 py-2 text-xs font-semibold transition-colors",
-                      preset === p ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
-                    )}
-                  >
-                    {p === "today" ? "Today" : p === "week" ? "Week" : p === "month" ? "Month" : p === "custom" ? "Custom" : "All"}
-                  </button>
-                ))}
-              </div>
-              <button
-                onClick={() => { setDraftSupplier(supplier); setFilterOpen(true); }}
-                aria-label="Filters"
-                className={cn(
-                  "relative h-11 w-11 shrink-0 rounded-2xl border grid place-items-center",
-                  supplier ? "bg-primary/10 border-primary text-primary" : "bg-card",
-                )}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-                <FeatureHint id="g:/price-compare|Price history" />
-                {activeFilterCount > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 min-w-4 rounded-full bg-primary text-primary-foreground text-[10px] grid place-items-center px-1">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-            </div>
-            {preset === "custom" && (
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Input type="date" aria-label="From date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="h-11 rounded-xl" />
-                <Input type="date" aria-label="To date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="h-11 rounded-xl" />
-              </div>
-            )}
-
-            {/* Companies, cheapest first */}
+            {/* Companies: today's prices (default) or each company's all-time lowest */}
             <div className="mt-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div role="tablist" aria-label="Price comparison mode" className="flex flex-1 rounded-2xl bg-muted p-1">
+                  {(["latest", "historical"] as CompareMode[]).map((m) => (
+                    <button key={m} type="button" role="tab" aria-selected={compareMode === m} onClick={() => setCompareMode(m)}
+                      className={cn("flex-1 h-10 rounded-xl px-2 text-[13px] font-semibold transition-colors",
+                        compareMode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground")}>
+                      {m === "latest" ? "Latest Prices" : "Historical Lowest"}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex items-baseline justify-between mb-2 px-1">
                 <h2 className="text-sm font-bold">Companies</h2>
-                <span className="text-[11px] text-muted-foreground">Historical low first</span>
+                <span className="text-[11px] text-muted-foreground">{compareMode === "latest" ? "Best current price first" : "All-time low first"}</span>
               </div>
-              {invalidRange ? <p role="alert" className="p-4 text-destructive">Start date must be on or before end date.</p>
-              : historyQuery.isError ? <Button variant="outline" onClick={() => void historyQuery.refetch()}>Could not load prices · Retry</Button>
+              {historyQuery.isError ? <Button variant="outline" onClick={() => void historyQuery.refetch()}>Could not load prices · Retry</Button>
               : listRows.length ? (
                 <div className="rounded-[20px] border bg-card overflow-hidden divide-y">
                   {listRows.map((r, i) => (
@@ -517,7 +454,7 @@ function PriceCompareInner() {
                       key={r.id}
                       r={r}
                       rank={i + 1}
-                      best={sortedRows[0]?.purchase_price ?? 0}
+                      best={companyRows[0]?.purchase_price ?? 0}
                       view={unitView}
                       pcs={product.pcs_per_ctn ?? null}
                       canEdit={canEdit}
@@ -530,10 +467,14 @@ function PriceCompareInner() {
                 </div>
               ) : (
                 <div className="rounded-[20px] border bg-card p-8 text-center text-sm text-muted-foreground">
-                  {historyQuery.isLoading ? "Loading…" : (
+                  {!historyQuery.isSuccess ? (
+                    <div className="space-y-2.5" aria-busy="true">
+                      {[0, 1, 2].map((i) => <div key={i} className="h-14 rounded-2xl bg-muted/50 animate-pulse" />)}
+                    </div>
+                  ) : (
                     <div className="space-y-3">
                       <ImageIcon className="h-8 w-8 mx-auto opacity-40" />
-                      <div>{activeFilterCount ? "No prices match these filters." : "No price records yet."}</div>
+                      <div>No price records yet.</div>
                     </div>
                   )}
                 </div>
@@ -565,27 +506,6 @@ function PriceCompareInner() {
           <FeatureHint id="g:/price-compare|Add product / Add price record" className="text-primary-foreground/70" />
         </button>
       )}
-
-      {/* Filter Sheet */}
-      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
-        <SheetContent side="bottom" className="rounded-t-2xl">
-          <SheetHeader>
-            <SheetTitle>Filters</SheetTitle>
-          </SheetHeader>
-          <div className="mt-4 space-y-4">
-            <div>
-              <div className="text-xs font-medium text-muted-foreground mb-1.5">Company</div>
-              <CompanyCombo value={draftSupplier} onChange={setDraftSupplier} placeholder="All companies" allowClear extra={supplierListQuery.data ?? []} />
-            </div>
-            <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => { setDraftSupplier(""); setSupplier(""); setPreset("all"); setCustomFrom(""); setCustomTo(""); }}>
-                Reset
-              </Button>
-              <Button className="flex-1" onClick={() => { setSupplier(draftSupplier.trim()); setFilterOpen(false); }}>Apply</Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
 
       {quick && (
         <ProductQuickView
@@ -847,6 +767,7 @@ function LandingView({
   const [voice, setVoice] = useState<"idle" | "rec" | "busy">("idle");
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
   const [level, setLevel] = useState(0);
   const lastVoiceRef = useRef<{ heard: string; text: string; at: number } | null>(null);
@@ -961,6 +882,15 @@ function LandingView({
 
   const summaries = summariesQuery.data;
 
+  // One tap empties the search: results, suggestions and the feedback bar reset, and the list
+  // goes back to the default products. The input keeps focus so the keyboard stays open.
+  function clearSearch() {
+    onQueryChange("");
+    setVoiceInfo(null);
+    lastVoiceRef.current = null;
+    searchRef.current?.focus();
+  }
+
   return (
     <div className="pt-4 pb-8 space-y-4">
       {/* Title + search (barcode scan inside the search box) */}
@@ -978,12 +908,19 @@ function LandingView({
         <div className="mt-4 relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground pointer-events-none" />
           <Input
+            ref={searchRef}
             value={query}
             onChange={(e) => { onQueryChange(e.target.value); setVoiceInfo(null); }}
             placeholder={voice === "rec" ? "Listening… say the product name" : voice === "busy" || photoBusy ? "Understanding…" : "Search name, barcode, company…"}
-            className="h-[60px] pl-12 pr-[148px] rounded-[20px] bg-card border-border/80 text-base shadow-sm"
+            className={cn("h-[60px] pl-12 rounded-[20px] bg-card border-border/80 text-base shadow-sm", query ? "pr-[192px]" : "pr-[148px]")}
           />
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            {query && (
+              <button type="button" aria-label="Clear search" onClick={clearSearch}
+                className="h-11 w-11 grid place-items-center rounded-[13px] text-muted-foreground hover:bg-muted active:scale-95">
+                <X className="h-5 w-5" />
+              </button>
+            )}
             <button type="button" onClick={toggleVoice} aria-label="Voice search" disabled={voice === "busy"}
               className={cn("h-11 w-10 grid place-items-center rounded-[13px] transition",
                 voice === "rec" ? "bg-red-500 text-white" : "text-muted-foreground hover:bg-muted")}>
