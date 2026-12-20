@@ -343,7 +343,7 @@ export function BarcodeScanner({
           // Bottom-sheet override: anchor to bottom, ~45dvh tall, rounded top.
           "left-0 right-0 top-auto bottom-0 translate-x-0 translate-y-0",
           "flex h-[45dvh] max-h-[45dvh] w-screen max-w-none flex-col gap-0 overflow-hidden",
-          "rounded-t-3xl rounded-b-none border-0 border-t border-white/10 bg-black p-0 text-white",
+          "rounded-t-3xl rounded-b-none border-0 border-t border-white/10 !bg-black p-0 text-white",
           "data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom",
           "sm:max-w-none",
         )}
