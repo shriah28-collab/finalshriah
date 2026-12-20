@@ -547,7 +547,7 @@ export const aiTranscribe = createServerFn({ method: "POST" })
     const brands = [...new Set(names.map((n) => n.split(/[\s*(]+/)[0]).filter((w) => w && /[A-Za-z]{3,}/.test(w)))].slice(0, 80).join(", ");
     let heard = "";
     try {
-      const out: any = await ai.run(model, { audio: data.audio, language: "en", initial_prompt: `Supermarket product names: ${brands}.` });
+      const out: any = await ai.run(model, { audio: data.audio, initial_prompt: `Supermarket product names: ${brands}.` });
       heard = String(out?.text ?? out?.result?.text ?? "").replace(/[.!?。]+$/g, "").trim();
     } catch (e: any) {
       await logAiNote({ system: "", user: "", feature: "Voice search", userId } as any, model, `error: ${String(e?.message ?? e).slice(0, 160)}`);

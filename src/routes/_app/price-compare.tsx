@@ -38,7 +38,19 @@ import { MatchRulesDialog } from "@/components/price-compare/match-rules-dialog"
 import { useCompanyLabel } from "@/components/company/company-combo";
 import { companyLines, findCompany, useCompanyDirectory } from "@/lib/company-directory";
 import { useAuth } from "@/hooks/use-auth";
-import { LName, useLocalName } from "@/lib/local-names";
+import { LName, useLocalName, prefetchReadings, cachedLocalName } from "@/lib/local-names";
+import { useI18n } from "@/lib/i18n";
+
+/** Product title by language. Bangla: the Arabic-sound reading is the main name (owner's edit first, else AI), English small under it. English: unchanged. */
+function useTitle() {
+  const { lang } = useI18n();
+  const ln = useLocalName();
+  return (p: { name: string; ar_reading?: string | null }): { main: string; sub: string | null } => {
+    if (lang !== "bn") return { main: p.name, sub: null };
+    const main = p.ar_reading?.trim() || ln(p.name) || p.name;
+    return { main, sub: main !== p.name ? p.name : null };
+  };
+}
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
@@ -208,6 +220,7 @@ function PriceCompareInner() {
   const companyRows = useMemo(() => companyView(rows, compareMode), [rows, compareMode]);
   const listRows = useMemo(() => [...companyRows, ...offRows], [companyRows, offRows]);
   const localName = useLocalName();
+  const titleFor = useTitle();
   const suppliers = useMemo(() => bySupplier(rows), [rows]);
 
   // Helpers for the summary cards (company + date of latest/lowest/highest records).
@@ -410,10 +423,10 @@ function PriceCompareInner() {
                     : <Package className="h-7 w-7 text-muted-foreground" />}
                 </button>
                 <div className="flex-1 min-w-0">
-                  <div className="text-base font-bold leading-tight line-clamp-2"><LName text={product.name} />{unitView === "ctn" && packName(product.name, product.pcs_per_ctn, "ctn") !== product.name && <span className="ml-1 text-primary">×{product.pcs_per_ctn} pcs</span>}</div>
+                  <div className="text-base font-bold leading-tight line-clamp-2">{titleFor(product).main}{unitView === "ctn" && packName(product.name, product.pcs_per_ctn, "ctn") !== product.name && <span className="ml-1 text-primary">×{product.pcs_per_ctn} pcs</span>}</div>
                   {packMismatch(product.name, product.pcs_per_ctn) && <div className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">⚠ Name says another pack size than {product.pcs_per_ctn} pcs/ctn</div>}
-                  {localName(product.name) !== product.name && (
-                    <div className="mt-0.5 text-xs text-muted-foreground truncate">{product.name}</div>
+                  {titleFor(product).sub && (
+                    <div className="mt-0.5 text-xs text-muted-foreground truncate">{titleFor(product).sub}</div>
                   )}
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 text-primary px-2.5 py-1 text-xs font-semibold">
@@ -865,7 +878,7 @@ function LandingView({
       smartSearch("", { limit: 800 }).catch(() => []),
       loadVoiceMemory().catch(() => [] as VoiceMemory),
     ]);
-    return { names: prods.map((p) => p.name), mem, examples: mem.slice(0, 40).map((m) => ({ heard: m.heard, name: m.name })) };
+    return { names: prods.map((p) => { const rd = p.ar_reading?.trim() || cachedLocalName(p.name); return rd && rd !== p.name ? `${p.name} (${rd})` : p.name; }), mem, examples: mem.slice(0, 40).map((m) => ({ heard: m.heard, name: m.name })) };
   }
   /** Short list by sound + examples close to what was heard. */
   function forAi(heard: string[], ctx: Awaited<ReturnType<typeof voiceContext>>) {
@@ -953,6 +966,7 @@ function LandingView({
   });
 
   const products = useMemo(() => productsQuery.data?.slice(0, limit) ?? [], [productsQuery.data, limit]);
+  useEffect(() => { prefetchReadings(products.map((p) => p.name)); }, [products]);
   // 👍 / 👎 feedback: voice → what was heard; typing → what was typed (3+ letters, not a barcode)
   const typed = debouncedQuery.trim();
   const fbTerm = voiceInfo?.heard || (typed.length >= 3 && !/^\d{5,}$/.test(typed) ? typed : "");
@@ -1125,7 +1139,7 @@ function ProductListCard({
   const lowestCompany = summary?.lowestCompany || summary?.lowestMarket || null;
   const lowestDate = summary?.lowestCompanyLastDate ?? "";
   const hasRecords = lowest > 0;
-  const local = ln(product.name);
+  const titleFor = useTitle();
   const view = useUnitView();
   const shownUnit = summary?.unit ?? view;
   const other: PUnit = shownUnit === "ctn" ? "pc" : "ctn";
@@ -1142,8 +1156,8 @@ function ProductListCard({
       <button type="button" onClick={onSelect} className="flex items-center gap-2 flex-1 min-w-0 text-left">
       {!product.image_url && <span className="h-11 w-11 shrink-0 rounded-[11px] bg-muted grid place-items-center"><Package className="h-5 w-5 text-muted-foreground" /></span>}
       <div className="flex-1 min-w-0">
-        <div className="text-[13.5px] font-extrabold leading-tight break-words">{packName(product.name, product.pcs_per_ctn, view)}{packMismatch(product.name, product.pcs_per_ctn) && <span className="ml-1 text-amber-600" title="Name says another pack size">⚠</span>}</div>
-        {local && local !== product.name && <div className="text-[11px] text-muted-foreground truncate">{local}</div>}
+        <div className="text-[13.5px] font-extrabold leading-tight break-words">{packName(titleFor(product).main, product.pcs_per_ctn, view)}{packMismatch(product.name, product.pcs_per_ctn) && <span className="ml-1 text-amber-600" title="Name says another pack size">⚠</span>}</div>
+        {titleFor(product).sub && <div className="text-[11px] text-muted-foreground truncate">{titleFor(product).sub}</div>}
         <div className="mt-px flex items-center gap-1 whitespace-nowrap overflow-hidden text-[10.5px] text-muted-foreground">
           {lowestCompany && (
             <span className="inline-flex min-w-0 max-w-[55%] shrink-0 items-center gap-1 font-medium text-foreground/80">

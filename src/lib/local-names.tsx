@@ -57,6 +57,9 @@ export function useLocalName(): (name?: string | null) => string {
   };
 }
 
+/** Asks the Arabic-sound readings for names now, whatever the app language (so search finds them). */
+export function prefetchReadings(names: (string | null | undefined)[]) { names.forEach((n) => n && request(n)); }
+
 /** Pre-asks a list of names (e.g. a whole product list) so they come back in one batch. */
 export function usePrefetchLocalNames(names: (string | null | undefined)[]) {
   const { lang } = useI18n();

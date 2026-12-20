@@ -20,6 +20,8 @@ export type PCProduct = {
   pcs_per_ctn?: number | null;
   /** Unit of sale_price. */
   sale_price_unit?: PUnit;
+  /** Arabic-sound reading in Bangla letters (AI, editable). */
+  ar_reading?: string | null;
   user_id: string;
   created_by_name?: string | null;
   created_by_role?: string | null;
@@ -122,7 +124,7 @@ export async function searchProducts(opts: {
     const start = offset + result.length;
     let qb = supabase
       .from("price_compare_products")
-      .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
+      .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,ar_reading,user_id,created_by_name,created_by_role,created_at")
       .order("name", { ascending: true }).order("id")
       .range(start, start + size - 1);
     const term = opts.q.trim();
@@ -139,7 +141,7 @@ export async function searchProducts(opts: {
 export async function findProductByBarcode(code: string): Promise<PCProduct | null> {
   const { data, error } = await supabase
     .from("price_compare_products")
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,ar_reading,user_id,created_by_name,created_by_role,created_at")
     .eq("barcode", code)
     .limit(1)
     .maybeSingle();
@@ -150,7 +152,7 @@ export async function findProductByBarcode(code: string): Promise<PCProduct | nu
 export async function getProductById(id: string): Promise<PCProduct | null> {
   const { data, error } = await supabase
     .from("price_compare_products")
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,ar_reading,user_id,created_by_name,created_by_role,created_at")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
@@ -175,7 +177,7 @@ export async function createProduct(input: PCProductInput): Promise<PCProduct> {
   const { data, error } = await (supabase as any)
     .from("price_compare_products")
     .insert({ ...input, user_id })
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,ar_reading,user_id,created_by_name,created_by_role,created_at")
     .single();
   if (error) throw error;
   return mapProduct(data);
@@ -186,7 +188,7 @@ export async function updateProduct(id: string, input: Partial<PCProductInput>):
     .from("price_compare_products")
     .update(input)
     .eq("id", id)
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
+    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,ar_reading,user_id,created_by_name,created_by_role,created_at")
     .single();
   if (error) throw error;
   return mapProduct(data);

@@ -27,16 +27,14 @@ export const translateNames = createServerFn({ method: "POST" })
 
     const { aiFreeThenClaude, parseJsonLoose } = await import("@/lib/ai.server");
     const system =
-      "You write shop product and company names in Bengali (Bangla) letters for a shop owner in Saudi Arabia. " +
-      "TRANSLITERATE by sound only. Never translate the meaning. " +
-      "Examples: '7up Thoweel 245ml' -> '7up টওয়েল 245ml'. 'Harafain' -> 'হারাফাইন'. 'Dew Ulba 240ml*24' -> 'ডিউ উলবা 240ml*24'. " +
-      "'Almarai Banana Milk 125ml ×18 pcs' -> 'আলমারাই ব্যানানা মিল্ক 125ml ×18 pcs'. 'ADAS RED GUMASH MASOOR DAL 15 KG' -> 'আদাস রেড গুমাশ মাসুর ডাল 15 KG'. " +
-      "Rules: (1) Any word that contains a digit stays exactly as written in Latin (7up, 240ml, 1.5L, 15KG). " +
+      "You write the Arabic-sound reading of shop product and company names, in Bengali (Bangla) letters, for a shop owner in Saudi Arabia. " +
+      "The owner's staff read the English names the way Arabic speakers say them. Write that Arabic sound in Bangla letters. Do not translate the meaning. " +
+      "Examples: 'Almarai Banana Milk 125ml x18 pcs' -> 'আলমারাই হালিব মুজ 125ml x18 pcs' (Milk = হালিব, Banana = মুজ). " +
+      "'Harafain' -> 'হারাফাইন'. '7up Thoweel 245ml' -> '7up টওয়েল 245ml'. 'Water' -> 'মায়া'. 'Chocolate' -> 'শকোলাতা'. " +
+      "Rules: (1) Any word that contains a digit stays exactly as written (7up, 240ml, 1.5L, 15KG). " +
       "(2) Keep sizes, units and symbols exactly as written (ml, KG, L, pcs, x, ×, *, %). " +
-      "(3) Words written in Latin letters become Bangla letters that sound the same. " +
-      "(4) Arabic-script words: write how they sound in Bangla letters. " +
-      "(5) Keep the same order and the same count. " +
-      '(6) Return ONLY JSON {"items":["...", "..."]}.';
+      "(3) Keep the same order and the same count. " +
+      '(4) Return ONLY JSON {"items":["...", "..."]}.';
     const user = "Names:\n" + missing.map((n, i) => `${i + 1}. ${n}`).join("\n");
     const parse = (t: string): string[] => { try { const j = parseJsonLoose(t); return Array.isArray(j?.items) ? j.items.map((x: any) => String(x ?? "").trim()) : []; } catch { return []; } };
     const good = (t: string) => { const a = parse(t); return a.length === missing.length && a.every((x) => BN.test(x)); };

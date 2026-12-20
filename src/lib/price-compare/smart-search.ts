@@ -101,7 +101,7 @@ export async function smartSearch(q: string, opts: { category?: string | null; l
     if (digits.length >= 4 && r.codes.some((c) => c === digits)) s = 100;
     else if (digits.length >= 5 && r.codes.some((c) => c.includes(digits))) s = 50;
     if (!s && qt.length) {
-      const bn = cachedLocalName(r.p.name);
+      const bn = r.p.ar_reading?.trim() || cachedLocalName(r.p.name);
       const bnT = bn ? toks(bn, rules) : [];
       let sum = 0, missed = 0;
       for (const w of qt) {
