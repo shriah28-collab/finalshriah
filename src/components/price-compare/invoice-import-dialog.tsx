@@ -1,3 +1,4 @@
+import { uploadMemo, MemoLink, MemoThumbnail, useMemoUrl } from "@/lib/price-compare/memos";
 // Price Compare → "Import from Invoice": photo of a supplier invoice, AI lists every
 // product line (name, qty, unit price) + company + invoice date. The review table lets
 // you edit everything, attach the invoice photo as the memo and find product pictures.
@@ -33,11 +34,12 @@ import { nativeScan, nativeScannerAvailable } from "@/lib/native-doc-scan";
 import { useNavigate } from "@tanstack/react-router";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { aiScanInvoiceItems, type InvoiceItemsResult } from "@/lib/ai.functions";
-import { handleEntryRuleError } from "@/lib/entry-rules";
-import { uploadAttachmentFile, uploadProductImage, cleanProductImage } from "@/lib/image-upload";
+import { resetSearchIndex } from "@/lib/price-compare/smart-search";
+import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
+import { uploadProductImage, cleanProductImage } from "@/lib/image-upload";
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
-  createProduct, updateProduct, deleteProduct, createRecord, loadRecords, searchProducts, loadInvoiceRules,
+  saveProductPrices, changedFields, type PCProductInput, loadRecords, searchProducts, loadInvoiceRules,
   loadNameAliases, saveNameAlias, aliasKey, getProductById, findImport, listImports, logImport, type PCImport,
   codeKey, saveCorrections, correctionExamples, type PCCorrection,
   type PCProduct, type InvoiceImportRule,
@@ -53,6 +55,7 @@ type Props = {
 };
 
 type ImportRow = {
+  requestId: string;
   key: string;
   /** Name exactly as read from the invoice (used for the name memory). */
   invoiceName: string;
@@ -98,7 +101,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 /** Latest price this company charged for the matched product (0 = none from this company). */
 /** Product-name key that ignores spaces, dashes, brackets and symbols ("ARIEL 6X(1.5KG) AUTOMATIC" = "ARIEL 6X(1.5KG)AUTOMATIC"). */
-const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+const nameKey = (s: string) => s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
 /** Search word for the product lookup: the first real word of the name. */
 const firstWord = (s: string) => (s.match(/[A-Za-z\u0600-\u06ff]{2,}/)?.[0] ?? s.trim()).slice(0, 40);
 let coAlias: (s: string) => string = (s) => norm(s);
@@ -259,6 +262,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   const [salePct, setSalePct] = useState("15");
   const [done, setDone] = useState<{ saved: number; up: { name: string; old: number; now: number; sale: number | null }[] } | null>(null);
   const [viewMemo, setViewMemo] = useState<{ url: string; title: string } | null>(null);
+  const viewUrl = useMemoUrl(viewMemo?.url);
   const [photoBusy, setPhotoBusy] = useState<Record<string, boolean>>({});
   /** Camera photo for one line: same as Add Product — upload, remove background, straighten, white square. */
   async function rowPhoto(key: string, file: File | null) {
@@ -319,7 +323,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     pagesRef.current = [];
     setResult(st.result); setCompanyName(st.companyName ?? ""); setMasterDate(st.masterDate ?? "");
     setAttachment(st.attachment ?? null); setPickedCo(st.pickedCo ?? ""); setSalePct(st.salePct ?? "15");
-    setRows((st.rows as ImportRow[]).map((r) => ({ ...r, unit: r.unit ?? "ctn", pack: r.pack ?? packFromName(r.name ?? ""), recs: (r.recs ?? []).map((x: any) => ({ ...x, u: x.u ?? "ctn" })) })));
+    setRows((st.rows as ImportRow[]).map((r) => ({ ...r, requestId: r.requestId ?? crypto.randomUUID(), unit: r.unit ?? "ctn", pack: r.pack ?? packFromName(r.name ?? ""), recs: (r.recs ?? []).map((x: any) => ({ ...x, u: x.u ?? "ctn" })) })));
     setBcWarn({}); setView("save");
     const coId = st.pickedCo && st.pickedCo !== "auto" ? st.pickedCo : d.company_id;
     setRule(coId ? rulesQ.data?.get(coId) ?? null : null);
@@ -410,7 +414,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       const allPages = opts.append ? [...pagesRef.current, ...pages] : pages;
       pagesRef.current = allPages;
       // One memo attachment for the whole invoice: all pages stacked.
-      const memoUpload = uploadAttachmentFile(await stitchPages(allPages)).catch(() => null);
+      const memoUpload = uploadMemo(await stitchPages(allPages)).catch(() => null);
 
       const rules = rulesQ.data ?? ((await loadInvoiceRules().catch(() => new Map())) as Map<string, InvoiceImportRule>);
       let pc = pickedCo !== "auto" ? coList.find((c) => c.id === pickedCo) : null;
@@ -470,16 +474,17 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           }
         }
         return {
-          key: uid(), invoiceName: it.name, name: it.name,
+          requestId: crypto.randomUUID(), key: uid(), invoiceName: it.name, name: it.name,
           price: price != null ? String(price) : "", sale: "", date,
           include: true, img: null, imgState: "idle", match: null, recs: [], linked: false, note,
           aiName: it.name, aiPrice: price != null ? String(price) : "", code: it.code ?? null, qty: it.qty ?? null, barcode: "",
           unit: it.unit ?? "ctn", pack: it.packing ?? packFromName(it.name),
         };
       });
+      const att = await memoUpload;
+      if (!att) throw new Error("Invoice upload failed. Please retry the scan.");
       if (opts.batch) {
         // Several separate invoices: each one becomes a draft, checked later from "Unfinished".
-        const att = await memoUpload;
         await saveImportDraft(null, {
           company_id: coId, company_name: co || null, invoice_no: merged.invoice_no ?? null, line_count: fresh.length,
           state: { v: 1, result: merged, companyName: co, masterDate: date, attachment: att, pickedCo: coId ?? pickedCo, salePct, rows: fresh, needsCheck: true },
@@ -491,7 +496,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       if (!opts.append) { draftIdRef.current = null; setDraftId(null); draftSkip.current = false; }
       setRows((rs) => (opts.append ? [...rs, ...fresh] : fresh));
       setStage("review");
-      setAttachment(await memoUpload);
+      setAttachment(att);
       // Same invoice imported before?
       setDup(null);
       if (!opts.append && coId && merged.invoice_no) findImport(coId, merged.invoice_no).then(setDup).catch(() => {});
@@ -604,6 +609,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
   async function saveOne(r: ImportRow, co: string | null): Promise<void> {
     const coId = (companies as any[]).find((c) => norm(c.name) === norm(co ?? ""))?.id ?? null;
     const sale = r.sale.trim() !== "" ? Number(r.sale) : null;
+    if (sale != null && (!Number.isFinite(sale) || sale < 0)) throw new Error("Invalid sale price");
     const rec = {
       record_date: masterDate || r.date,
       market_name: null,
@@ -615,34 +621,21 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       notes: null,
       image_url: attachment,
     };
-    if (r.match) {
-      await updateProduct(r.match.id, {
-        sale_price: sale ?? r.match.sale_price,
-        ...(sale != null ? { sale_price_unit: r.unit } : {}),
-        ...(r.pack && !r.match.pcs_per_ctn ? { pcs_per_ctn: r.pack } : {}),
-        image_url: r.img ?? r.match.image_url,
-        ...(r.barcode.trim() && r.barcode.trim() !== (r.match.barcode ?? "") ? { barcode: r.barcode.trim() } : {}),
-      });
-      await createRecord({ ...rec, product_id: r.match.id });
-      if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(r.match.name))) await saveNameAlias(coId, r.invoiceName, r.match.id, r.code).catch(() => {});
-    } else {
-      const p = await createProduct({
-        name: r.name.trim(), barcode: r.barcode.trim() || null, category: null, brand: null, unit: null,
-        notes: null, image_url: r.img ?? null, sale_price: sale, sale_price_unit: r.unit, pcs_per_ctn: r.pack ?? null,
-      });
-      try {
-        await createRecord({ ...rec, product_id: p.id });
-      } catch (e) {
-        // Do not leave an empty new product behind: a retry would create a second copy.
-        await deleteProduct(p.id).catch(() => {});
-        throw e;
-      }
-      if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(p.name))) await saveNameAlias(coId, r.invoiceName, p.id, r.code).catch(() => {});
+    const update: Partial<PCProductInput> = {
+      ...(sale != null ? { sale_price: sale, sale_price_unit: r.unit } : {}),
+      ...(r.pack && !r.match?.pcs_per_ctn ? { pcs_per_ctn: r.pack } : {}),
+      ...(r.img ? { image_url: r.img } : {}),
+      ...(r.barcode.trim() ? { barcode: r.barcode.trim() } : {}),
+    };
+    const product = await saveProductPrices(r.requestId, r.match?.id ?? null,
+      r.match ? changedFields<Partial<PCProductInput>>(r.match, update) :
+        { ...update, name: r.name.trim(), sale_price_unit: r.unit }, [rec]);
+    if (coId && (r.code || nameKey(r.invoiceName) !== nameKey(product.name))) {
+      await saveNameAlias(coId, r.invoiceName, product.id, r.code).catch(() => {});
     }
   }
 
-  /** Save every checked row sequentially — an entry-rule approval pause mid-way
-   *  retried only for the row it stopped on. */
+  // Approval requests are not committed prices. Keep those rows in the draft.
   /** One save at a time — a double tap used to save the whole invoice twice. */
   async function saveAll(toPt = false) {
     if (savingRef.current) return;
@@ -662,28 +655,33 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     if (!companyName.trim()) { toast.error("Pick the company first."); return; }
     if (result?.invoice_date && masterDate && masterDate !== result.invoice_date
       && !window.confirm(`Invoice shows ${fmtDate(result.invoice_date)} but you picked ${fmtDate(masterDate)}. Save anyway?`)) return;
-    const bad = toSave.find((r) => !(Number(r.price) > 0) || !(masterDate || r.date));
+    const bad = toSave.find((r) => !Number.isFinite(Number(r.price)) || !(Number(r.price) > 0) || !(masterDate || r.date));
     if (bad) { toast.error(`“${bad.name}” still needs a buy price and an invoice date.`); return; }
     setSaving(true);
     const co = companyName.trim() || null;
-    const out = { ok: 0, failed: [] as string[] };
+    const out = { ok: 0, pending: 0, blocked: 0, failed: [] as string[] };
     for (const r of toSave) {
       try {
         await saveOne(r, co);
         out.ok++;
       } catch (e: any) {
-        if (handleEntryRuleError(e, () => saveOne(r, co))) out.ok++;
-        else out.failed.push(r.key);
+        const rule = parseEntryRuleError(e);
+        if (rule?.kind === "approval") out.pending++;
+        if (rule?.kind === "blocked") out.blocked++;
+        handleEntryRuleError(e);
+        out.failed.push(r.key);
       }
     }
     setSaving(false);
     const coLabel = co ? ` from ${co}` : "";
     if (out.ok) {
+      resetSearchIndex();
       onImported?.();
       // Learn: what the owner changed before saving (read errors, not product links).
       const corr: PCCorrection[] = [];
       let fixedLines = 0;
-      for (const r of rows) {
+      for (const r of toSave) {
+        if (out.failed.includes(r.key)) continue;
         let fixed = false;
         if (r.aiPrice && r.price.trim() && Math.abs(Number(r.price) - Number(r.aiPrice)) > 0.004) {
           corr.push({ field: "price", ai_value: r.aiPrice, final_value: r.price, line_text: r.invoiceName }); fixed = true;
@@ -695,13 +693,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
       void logImport({
         company_id: coIdNow, company_name: co, invoice_no: result?.invoice_no ?? null, invoice_date: masterDate || null,
         total: result?.total_after_tax ?? null, lines_saved: out.ok, lines_skipped: rows.length - toSave.length, attachment_url: attachment,
-        lines_total: rows.length, lines_corrected: fixedLines,
+        lines_total: rows.length - out.failed.length, lines_corrected: fixedLines,
       } as any).then(() => historyQ.refetch()).catch(() => {});
     }
     if (out.failed.length) {
       // Keep only the rows that did not save, so they can be fixed and saved again.
       setRows((rs) => rs.filter((x) => out.failed.includes(x.key)));
-      toast.error(`${out.ok} saved${coLabel}, ${out.failed.length} failed — they are still here, try again.`);
+      toast.error(`${out.ok} saved${coLabel}, ${out.pending} awaiting approval, ${out.blocked} blocked, ${out.failed.length - out.pending - out.blocked} failed. Retry remaining rows after review.`);
       return;
     }
     toast.success(`Imported ${out.ok} product price(s)${coLabel}.`);
@@ -812,7 +810,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
     <>
       <Dialog open={open} onOpenChange={(v) => {
         // a small popup on top (or one that just closed) must not close the whole import
-        if (!v && (linkRow || findImgRow || addCo || coSheet || Date.now() - childClosedAt.current < 700)) return;
+        if (!v && (savingRef.current || linkRow || findImgRow || addCo || coSheet || Date.now() - childClosedAt.current < 700)) return;
         onOpenChange(v);
       }}>
         <DialogContent className="max-w-2xl h-[92dvh] sm:max-h-[92dvh] p-0 flex flex-col gap-0 overflow-hidden bg-background" data-no-swipe
@@ -823,7 +821,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
           <DialogHeader className="px-4 pt-4 pb-3 space-y-3 text-left">
             <div className="flex items-center gap-3 pr-8">
               {stage === "review"
-                ? <button type="button" aria-label="Back" onClick={() => setStage("pick")} className="h-9 w-9 shrink-0 rounded-xl bg-muted grid place-items-center"><ChevronLeft className="h-5 w-5" /></button>
+                ? <button type="button" aria-label="Back" disabled={saving} onClick={() => setStage("pick")} className="h-9 w-9 shrink-0 rounded-xl bg-muted grid place-items-center"><ChevronLeft className="h-5 w-5" /></button>
                 : <div className="h-9 w-9 shrink-0 rounded-xl bg-primary/10 text-primary grid place-items-center"><Sparkles className="h-4.5 w-4.5" /></div>}
               <div className="min-w-0">
                 <DialogTitle className="text-lg font-bold tracking-tight leading-tight">{stage === "review" ? "Check prices" : "Import from Invoice"}</DialogTitle>
@@ -942,7 +940,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                             onClick={() => h.attachment_url && setViewMemo({ url: h.attachment_url, title: `${h.invoice_no ? `Inv ${h.invoice_no} · ` : ""}${companyShort(hc) || h.company_name || ""}` })}
                             className="w-full text-left flex items-center gap-3 rounded-2xl border bg-card px-3 py-2 active:bg-accent/60 disabled:opacity-100">
                             {h.attachment_url && !/\.pdf(\?|$)/i.test(h.attachment_url)
-                              ? <img src={h.attachment_url} alt="" loading="lazy" className="h-10 w-10 shrink-0 object-cover border" style={{ borderRadius: 10 }} />
+                              ? <MemoThumbnail value={h.attachment_url} className="h-10 w-10 shrink-0 object-cover border rounded-xl" />
                               : <div className="h-10 w-10 shrink-0 rounded-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 grid place-items-center text-[11px] font-bold">{(companyShort(hc) || h.company_name || "?").slice(0, 2).toUpperCase()}</div>}
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-[12.5px] font-semibold">{h.invoice_no ? `Inv ${h.invoice_no} · ` : ""}{companyShort(hc) || h.company_name || "—"}</div>
@@ -978,7 +976,7 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground px-0.5">
                     {result.invoice_no && <span>Inv <b className="text-foreground">{result.invoice_no}</b></span>}
                     {result.total_after_tax != null && <span>Total <b className="text-foreground">{result.total_after_tax.toFixed(2)}</b></span>}
-                    {attachment ? <a href={attachment} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">view scan</a> : <span className="text-amber-600">memo not attached</span>}
+                    {attachment ? <MemoLink value={attachment} label="view scan" className="text-primary underline underline-offset-2" /> : <span className="text-amber-600">memo not attached</span>}
                   </div>
                   <label className={cn("flex items-center gap-2.5 rounded-2xl px-3 py-2", dateOff ? "bg-amber-500/15 ring-1 ring-amber-500/50" : "bg-muted/60")}>
                     <CalendarDays className="h-4.5 w-4.5 text-primary shrink-0" />
@@ -1221,13 +1219,13 @@ export function InvoiceImportDialog({ open, onOpenChange, onImported }: Props) {
             <div className="absolute inset-0 z-50 flex flex-col bg-black/95" onClick={() => setViewMemo(null)}>
               <div className="flex items-center gap-2 px-3 py-2 text-white" onClick={(e) => e.stopPropagation()}>
                 <div className="min-w-0 flex-1 truncate text-sm font-semibold">{viewMemo.title}</div>
-                <a href={viewMemo.url} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold">Open</a>
+                <a href={viewUrl} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold">Open</a>
                 <button type="button" onClick={() => setViewMemo(null)} className="h-9 w-9 grid place-items-center rounded-full bg-white/15" aria-label="Close"><XIcon className="h-4 w-4" /></button>
               </div>
               <div className="flex-1 overflow-auto" style={{ touchAction: "pinch-zoom pan-x pan-y" }} onClick={(e) => e.stopPropagation()}>
                 {/\.pdf(\?|$)/i.test(viewMemo.url)
-                  ? <iframe src={viewMemo.url} title="Invoice" className="h-full w-full bg-white" />
-                  : <img src={viewMemo.url} alt="Invoice" className="mx-auto w-full max-w-none" />}
+                  ? <iframe src={viewUrl} title="Invoice" className="h-full w-full bg-white" />
+                  : <img src={viewUrl} alt="Invoice" className="mx-auto w-full max-w-none" />}
               </div>
             </div>
           )}

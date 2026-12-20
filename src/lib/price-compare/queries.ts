@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { requireDeleteReason } from "@/lib/entry-rules";
 // Price Compare — INDEPENDENT module.
 // Uses its own tables: price_compare_products + price_compare_records.
@@ -84,6 +85,27 @@ function mapProduct(r: any): PCProduct {
   };
 }
 
+export type PriceChange = Partial<Pick<PCRecord, "id" | "record_date" | "supplier_name" | "purchase_price" | "price_unit" | "image_url">> & { action?: "delete" };
+
+export function changedFields<T extends object>(before: Partial<Record<keyof T, unknown>>, after: T): Partial<T> {
+  const patch: Partial<T> = {};
+  for (const key of Object.keys(after) as (keyof T)[]) {
+    if (before[key] !== after[key]) patch[key] = after[key];
+  }
+  return patch;
+}
+
+export async function saveProductPrices(request: string, id: string | null, product: Partial<PCProductInput>, changes: PriceChange[]) {
+  for (const change of changes) {
+    if (change.action === "delete" && change.id) await requireDeleteReason("price_compare_records", change.id, "price_compare");
+  }
+  const { data, error } = await supabase.rpc("pc_save_product", {
+    _request: request, _id: id, _product: product, _changes: changes,
+  });
+  if (error) throw error;
+  return mapProduct(Array.isArray(data) ? data[0] : data);
+}
+
 export async function searchProducts(opts: {
   q: string;
   category?: string | null;
@@ -92,35 +114,44 @@ export async function searchProducts(opts: {
 }): Promise<PCProduct[]> {
   const limit = opts.limit ?? 40;
   const offset = opts.offset ?? 0;
-  let qb: any = supabase
-    .from("price_compare_products")
-    .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
-    .order("name", { ascending: true })
-    .range(offset, offset + limit - 1);
-  const term = opts.q.trim();
-  if (term) qb = qb.or(`name.ilike.%${term}%,barcode.ilike.%${term}%,brand.ilike.%${term}%`);
-  if (opts.category) qb = qb.eq("category", opts.category);
-  const { data, error } = await qb;
-  if (error) throw error;
-  return (data ?? []).map(mapProduct);
+  const result: PCProduct[] = [];
+  while (result.length < limit) {
+    const size = Math.min(1000, limit - result.length);
+    const start = offset + result.length;
+    let qb = supabase
+      .from("price_compare_products")
+      .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
+      .order("name", { ascending: true }).order("id")
+      .range(start, start + size - 1);
+    const term = opts.q.trim();
+    if (term) qb = qb.or(`name.ilike.%${term}%,barcode.ilike.%${term}%,brand.ilike.%${term}%`);
+    if (opts.category) qb = qb.eq("category", opts.category);
+    const { data, error } = await qb;
+    if (error) throw error;
+    result.push(...(data ?? []).map(mapProduct));
+    if (!data || data.length < size) break;
+  }
+  return result;
 }
 
 export async function findProductByBarcode(code: string): Promise<PCProduct | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("price_compare_products")
     .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .eq("barcode", code)
     .limit(1)
     .maybeSingle();
+  if (error) throw error;
   return data ? mapProduct(data) : null;
 }
 
 export async function getProductById(id: string): Promise<PCProduct | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("price_compare_products")
     .select("id,name,barcode,category,brand,unit,notes,image_url,sale_price,pcs_per_ctn,sale_price_unit,user_id,created_by_name,created_by_role,created_at")
     .eq("id", id)
     .maybeSingle();
+  if (error) throw error;
   return data ? mapProduct(data) : null;
 }
 
@@ -339,26 +370,22 @@ function mapRecord(r: any): PCRecord {
 }
 
 export async function loadRecords(productId: string, f: PCFilters): Promise<PCRecord[]> {
-  let qb: any = supabase
-    .from("price_compare_records")
-    .select("*")
-    .eq("product_id", productId)
-    .order("record_date", { ascending: false })
-    .limit(2000);
-  if (f.from) qb = qb.gte("record_date", f.from);
-  if (f.to) qb = qb.lte("record_date", f.to);
-  if (f.supplier) qb = qb.ilike("supplier_name", f.supplier);
-  const { data, error } = await qb;
+  const { data, error } = await fetchAllRows(() => {
+    let qb = supabase.from("price_compare_records").select("*").eq("product_id", productId)
+      .order("record_date", { ascending: false }).order("created_at", { ascending: false });
+    if (f.from) qb = qb.gte("record_date", f.from);
+    if (f.to) qb = qb.lte("record_date", f.to);
+    if (f.supplier) qb = qb.eq("supplier_name", f.supplier);
+    return qb;
+  });
   if (error) throw error;
-  return (data ?? []).map(mapRecord);
+  return (data ?? []).map(mapRecord).sort(newestFirst);
 }
 
 export async function listSuppliers(): Promise<string[]> {
-  const { data } = await supabase
-    .from("price_compare_records")
-    .select("supplier_name")
-    .not("supplier_name", "is", null)
-    .limit(2000);
+  const { data, error } = await fetchAllRows(() => supabase.from("price_compare_records")
+    .select("supplier_name").not("supplier_name", "is", null));
+  if (error) throw error;
   const set = new Set<string>();
   for (const r of (data ?? []) as any[]) if (r.supplier_name) set.add(r.supplier_name);
   // Companies from Purchase Tax Management → Companies are always in the list too.
@@ -414,64 +441,38 @@ export type PCProductSummary = {
 export async function loadProductSummaries(ids: string[], units?: { pcs: Map<string, number | null>; view: PUnit }): Promise<Map<string, PCProductSummary>> {
   const out = new Map<string, PCProductSummary>();
   if (!ids.length) return out;
-  const { data, error } = await supabase
-    .from("price_compare_records")
-    .select("product_id,purchase_price,price_unit,supplier_name,market_name,record_date,user_id")
-    .in("product_id", ids);
-  if (error) throw error;
-  const byProd = new Map<string, any[]>();
-  for (const r of (data ?? []) as any[]) {
-    if (!byProd.has(r.product_id)) byProd.set(r.product_id, []);
-    byProd.get(r.product_id)!.push(r);
+  // Keep the URL bounded even when the user requests several pages.
+  const data: PCRecord[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const page = await fetchAllRows(() => supabase.from("price_compare_records")
+      .select("id,created_at,product_id,purchase_price,price_unit,supplier_name,market_name,record_date,user_id")
+      .in("product_id", chunk));
+    if (page.error) throw page.error;
+    data.push(...(page.data ?? []).map(mapRecord));
+  }
+  const byProd = new Map<string, PCRecord[]>();
+  for (const r of data) {
+    const group = byProd.get(r.product_id) ?? [];
+    group.push(r);
+    byProd.set(r.product_id, group);
   }
   for (const [pid, raw] of byProd) {
-    // Show every price in the chosen unit (carton / piece); prices that can't be converted keep their own unit.
     const view = units?.view ?? "ctn";
-    const pcs = units?.pcs.get(pid) ?? null;
-    const conv = raw.map((r) => {
-      const v = convPrice(Number(r.purchase_price) || 0, r.price_unit === "pc" ? "pc" : "ctn", pcs, view);
-      return v == null ? { ...r, unit_off: true } : { ...r, purchase_price: v };
-    });
-    const ok = conv.filter((r) => !r.unit_off);
-    const rows = ok.length ? ok : conv;
-    const shownUnit: PUnit = ok.length ? view : (raw[0]?.price_unit === "pc" ? "pc" : "ctn");
-    const prices = rows.map((r) => Number(r.purchase_price) || 0).filter((p) => p > 0);
-    const suppliers = new Set<string>();
-    let lastDate = "";
-    let minPrice = Infinity;
-    const lowestRows: any[] = [];
-    let latestRow: any = null;
-    for (const r of rows) {
-      const key = r.supplier_name || r.market_name;
-      if (key) suppliers.add(key);
-      if (r.record_date && r.record_date > lastDate) {
-        lastDate = r.record_date;
-        latestRow = r;
-      }
-      const p = Number(r.purchase_price) || 0;
-      if (p > 0 && p < minPrice) {
-        minPrice = p;
-        lowestRows.length = 0;
-        lowestRows.push(r);
-      } else if (p > 0 && p === minPrice) {
-        lowestRows.push(r);
-      }
-    }
-    let lowestCompanyLastDate = "";
-    for (const r of lowestRows) {
-      if (r.record_date && r.record_date > lowestCompanyLastDate) lowestCompanyLastDate = r.record_date;
-    }
-    const lowestRow = lowestRows[0] ?? null;
+    const converted = viewRecords(raw, units?.pcs.get(pid), view);
+    const comparable = converted.filter(r => !r.unit_off);
+    const rows = (comparable.length ? comparable : raw).sort(newestFirst);
+    const best = rows.filter(r => r.purchase_price > 0).sort(cheapestFirst)[0];
     out.set(pid, {
-      lowest: prices.length ? Math.min(...prices) : 0,
-      companies: suppliers.size,
-      lastDate,
+      lowest: best?.purchase_price ?? 0,
+      companies: new Set(rows.map(r => r.supplier_name || r.market_name).filter(Boolean)).size,
+      lastDate: rows[0].record_date,
       records: rows.length,
-      lowestCompany: lowestRow?.supplier_name ?? null,
-      lowestMarket: lowestRow?.market_name ?? null,
-      lowestCompanyLastDate: lowestCompanyLastDate || null,
-      latestUserId: latestRow?.user_id ?? null,
-      unit: shownUnit,
+      lowestCompany: best?.supplier_name ?? null,
+      lowestMarket: best?.market_name ?? null,
+      lowestCompanyLastDate: best?.record_date ?? null,
+      latestUserId: rows[0].user_id ?? null,
+      unit: comparable.length ? view : rows[0].price_unit,
     });
   }
   return out;
@@ -491,11 +492,19 @@ export type PCSummary = {
   currentOffer: number;
 };
 
-export function computeSummary(rows: PCRecord[]): PCSummary {
+export function newestFirst(a: PCRecord, b: PCRecord) {
+  return b.record_date.localeCompare(a.record_date) || (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.id.localeCompare(a.id);
+}
+
+export function cheapestFirst(a: PCRecord, b: PCRecord) {
+  return a.purchase_price - b.purchase_price || newestFirst(a, b);
+}
+
+export function computeSummary(rows: PCRecord[], sale = 0): PCSummary {
   if (!rows.length) {
-    return { currentPurchase: 0, lastPurchase: 0, lowest: 0, highest: 0, average: 0, totalRecords: 0, currentSell: 0, currentOffer: 0 };
+    return { currentPurchase: 0, lastPurchase: 0, lowest: 0, highest: 0, average: 0, totalRecords: 0, currentSell: sale, currentOffer: 0 };
   }
-  const sorted = [...rows].sort((a, b) => (a.record_date < b.record_date ? 1 : -1));
+  const sorted = [...rows].sort(newestFirst);
   const prices = sorted.map((l) => l.purchase_price).filter((p) => p > 0);
   const avg = prices.length ? prices.reduce((s, p) => s + p, 0) / prices.length : 0;
   return {
@@ -505,7 +514,7 @@ export function computeSummary(rows: PCRecord[]): PCSummary {
     highest: prices.length ? Math.max(...prices) : 0,
     average: avg,
     totalRecords: rows.length,
-    currentSell: sorted[0]?.selling_price ?? 0,
+    currentSell: sorted[0]?.selling_price ?? sale,
     currentOffer: sorted[0]?.offer_price ?? 0,
   };
 }
@@ -529,7 +538,7 @@ export function bySupplier(rows: PCRecord[]): PCSupplierRow[] {
   }
   const out: PCSupplierRow[] = [];
   for (const [supplier, ls] of map) {
-    const sorted = [...ls].sort((a, b) => (a.record_date < b.record_date ? 1 : -1));
+    const sorted = [...ls].sort(newestFirst);
     const prices = ls.map((l) => l.purchase_price).filter((p) => p > 0);
     const avg = prices.length ? prices.reduce((s, p) => s + p, 0) / prices.length : 0;
     out.push({
@@ -547,7 +556,7 @@ export function bySupplier(rows: PCRecord[]): PCSupplierRow[] {
 
 export type PCHistoryRow = PCRecord & { prev: number; delta: number; deltaPct: number };
 export function withDeltas(rows: PCRecord[]): PCHistoryRow[] {
-  const chrono = [...rows].sort((a, b) => (a.record_date < b.record_date ? -1 : 1));
+  const chrono = [...rows].sort(newestFirst).reverse();
   let prev = 0;
   const out: PCHistoryRow[] = chrono.map((l) => {
     const p = prev;

@@ -1,5 +1,6 @@
-import { useUserAccess } from "@/hooks/use-user-access";
-import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
+import { MemoThumbnail, useMemoUrl } from "@/lib/price-compare/memos";
+import { usePricePermissions } from "@/lib/price-compare/permissions";
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useBackClose } from "@/hooks/use-back-close";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
@@ -41,7 +42,7 @@ import { LName, useLocalName } from "@/lib/local-names";
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
-  loadRecords, computeSummary, bySupplier, withDeltas,
+  cheapestFirst, getProductById, loadRecords, computeSummary, bySupplier, withDeltas,
   listSuppliers, findProductByBarcode, deleteRecord, deleteProduct,
   searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, packName, packMismatch, type PUnit,
   type PCFilters, type PCProduct, type PCRecord,
@@ -83,15 +84,6 @@ function useKeyboardOpen() {
   return open;
 }
 
-function lastSummaries(qc: ReturnType<typeof useQueryClient>) {
-  let best: { t: number; d: unknown } | null = null;
-  for (const q of qc.getQueryCache().findAll({ queryKey: ["pc-landing-summaries"] })) {
-    const t = q.state.dataUpdatedAt;
-    if (q.state.data && (!best || t > best.t)) best = { t, d: q.state.data };
-  }
-  return best?.d;
-}
-
 export const Route = createFileRoute("/_app/price-compare")({
   head: () => ({
     meta: [
@@ -115,6 +107,7 @@ function presetBounds(p: DatePreset): { from: string | null; to: string | null }
 
 
 export function PriceComparePage() {
+  const { user } = useAuth();
   const sd = useSalesDeliveryPermissions();
   if (!sd.can("view_purchase_rate")) {
     return (
@@ -124,15 +117,11 @@ export function PriceComparePage() {
       </div>
     );
   }
-  return <PriceCompareInner />;
+  return <PriceCompareInner key={user?.id} />;
 }
 
 function PriceCompareInner() {
-  const access = useUserAccess();
-  const { rules: erPc, isAdminUser: erPcAdmin } = useEntryRules();
-  const pcr = erPc.modules.price_compare;
-  const ruleOk = (v: boolean | undefined) => erPcAdmin || v !== false;
-  const canDel = access.can("price_compare.delete") && ruleOk(pcr.can_delete), canEdit = access.can("price_compare.edit") && ruleOk(pcr.can_edit), canCreate = access.can("price_compare.create") && ruleOk(pcr.can_add);
+  const { canCreate, canEdit, canDel, isAdmin } = usePricePermissions();
   const qc = useQueryClient();
   const cleaningRef = useRef(false);
   async function cleanOldPhotos() {
@@ -181,9 +170,11 @@ function PriceCompareInner() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [draftSupplier, setDraftSupplier] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const lightboxUrl = useMemoUrl(lightbox);
   const [quick, setQuick] = useState<PCProduct | null>(null);
 
   // Landing (list) state
@@ -200,22 +191,23 @@ function PriceCompareInner() {
     return { from: b.from, to: b.to, supplier: supplier || null };
   }, [preset, customFrom, customTo, supplier]);
 
+  const invalidRange = !!(filters.from && filters.to && filters.from > filters.to);
   const historyQuery = useQuery({
-    queryKey: ["price-compare", product?.id, filters],
+    queryKey: ["price-compare", product?.id, user?.id, filters],
     queryFn: () => loadRecords(product!.id, filters),
-    enabled: !!product,
+    enabled: !!product && !invalidRange,
     staleTime: 60_000,
   });
 
   const supplierListQuery = useQuery({
-    queryKey: ["price-compare-suppliers"],
+    queryKey: ["price-compare-suppliers", user?.id],
     queryFn: listSuppliers,
     staleTime: 5 * 60_000,
   });
 
   const kbOpen = useKeyboardOpen();
   const unitView = useUnitView();
-  const rawRows = historyQuery.data ?? [];
+  const rawRows = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
   // Every price shown in the chosen unit (carton / piece). Prices that can't be converted (pieces per
   // carton unknown) stay as entered and are left out of lowest / latest / highest.
   const viewed = useMemo(() => viewRecords(rawRows, product?.pcs_per_ctn, unitView), [rawRows, product?.pcs_per_ctn, unitView]);
@@ -225,49 +217,58 @@ function PriceCompareInner() {
     if (!product?.sale_price) return 0;
     return convPrice(product.sale_price, product.sale_price_unit ?? "ctn", product.pcs_per_ctn, unitView) ?? 0;
   }, [product, unitView]);
-  const summary = useMemo(() => computeSummary(rows), [rows]);
+  const summary = useMemo(() => computeSummary(rows, saleShown), [rows, saleShown]);
   const history = useMemo(() => withDeltas(rows), [rows]);
-  const sortedRows = useMemo(() => [...rows].sort((a, b) => a.purchase_price - b.purchase_price), [rows]);
+  const sortedRows = useMemo(() => [...rows].sort(cheapestFirst), [rows]);
   const listRows = useMemo(() => [...sortedRows, ...offRows], [sortedRows, offRows]);
   const localName = useLocalName();
   const suppliers = useMemo(() => bySupplier(rows), [rows]);
 
   // Helpers for the summary cards (company + date of latest/lowest/highest records).
-  const { latestRow, lowestRow, highestRow } = useMemo(() => {
-    if (!rows.length) return { latestRow: null, lowestRow: null, highestRow: null };
-    const byDate = [...rows].sort((a, b) => b.record_date.localeCompare(a.record_date));
-    const byPriceAsc = [...rows].sort((a, b) => a.purchase_price - b.purchase_price);
-    return {
-      latestRow: byDate[0],
-      lowestRow: byPriceAsc[0],
-      highestRow: byPriceAsc[byPriceAsc.length - 1],
-    };
-  }, [rows]);
-
-  const lastUpdated = useMemo(() => {
-    return rows.reduce<string>((acc, r) => (r.record_date > acc ? r.record_date : acc), "");
-  }, [rows]);
+  const latestRow = rows[0];
+  const lowestRow = sortedRows[0];
+  const highestRow = sortedRows.find(r => r.purchase_price === summary.highest);
+  const lastUpdated = rawRows[0]?.record_date;
+  const offSale = product?.sale_price && product.sale_price_unit === "pc" && !product.pcs_per_ctn;
+  const shareTitle = product ? packName(product.name, product.pcs_per_ctn, unitView) +
+    " · SAR/ctn · " + (filters.from || filters.to ? (filters.from || "…") + " – " + (filters.to || "…") : "All dates") +
+    (supplier ? " · " + supplier : "") : "";
 
   const activeFilterCount =
     (preset !== "all" ? 1 : 0) + (supplier ? 1 : 0);
 
   const handleSelect = useCallback((p: PCProduct) => {
+    setSupplier(""); setPreset("all"); setCustomFrom(""); setCustomTo("");
     setProduct(p);
     setPickerOpen(false);
   }, []);
 
   async function onScanned(code: string) {
-    const p = await findProductByBarcode(code);
+    let p;
+    try { p = await findProductByBarcode(code); } catch { toast.error("Barcode lookup failed. Please retry."); return; }
     if (p) { setScanOpen(false); handleSelect(p); return; }
     toast.error("No product matches this barcode");
+  }
+
+  function refreshPrices() {
+    resetSearchIndex();
+    void qc.invalidateQueries({ predicate: q => /^(pc-landing-|pc-quick$|price-compare)/.test(String(q.queryKey[0])) });
+  }
+
+  async function refresh() {
+    refreshPrices();
+    if (!product) return;
+    try {
+      const fresh = await getProductById(product.id);
+      setProduct(current => current?.id === product.id ? fresh : current);
+    } catch { toast.error("Could not refresh product"); }
   }
 
   async function doDeleteRecord(r: PCRecord) {
     try {
       await deleteRecord(r.id);
       toast.success("Record deleted");
-      qc.invalidateQueries({ queryKey: ["price-compare", product?.id] });
-      qc.invalidateQueries({ queryKey: ["price-compare-suppliers"] });
+      refreshPrices();
     } catch (e: any) {
       { if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Delete failed"); }
     } finally { setConfirmDelRecord(null); }
@@ -286,15 +287,14 @@ function PriceCompareInner() {
     } catch (e: any) {
       { if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Delete failed"); }
     } finally {
-      qc.invalidateQueries({ queryKey: ["price-compare"] });
-      qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
+      refreshPrices();
     }
   }
 
   const moreMenu = (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="rounded-full"><MoreVertical className="h-5 w-5" /></Button>
+              <Button variant="ghost" size="icon" className="rounded-full" aria-label="Product actions"><MoreVertical className="h-5 w-5" /></Button>
             </DropdownMenuTrigger>
             <FeatureHint id="g:/price-compare|Export & share" />
             <DropdownMenuContent align="end">
@@ -313,9 +313,9 @@ function PriceCompareInner() {
               <DropdownMenuItem
                 disabled={!product || !history.length}
                 onClick={() => {
-                  const lbl = (r: PCRecord | null) => (r ? coLabel(r.supplier_name || r.market_name) : "");
+                  const lbl = (r: PCRecord | null | undefined) => (r ? coLabel(r.supplier_name || r.market_name) : "");
                   void import("@/lib/price-compare/share-image").then((m) => m.sharePriceCompareImage({
-                    productName: packName(product!.name, product!.pcs_per_ctn, unitView) + (unitView === "pc" ? " · per piece" : ""),
+                    productName: shareTitle,
                     imageUrl: product!.image_url,
                     salePrice: summary.currentSell || saleShown || 0,
                     lowest: { price: summary.lowest, sub: lbl(lowestRow) },
@@ -349,7 +349,7 @@ function PriceCompareInner() {
                   <DropdownMenuItem onClick={() => setImportOpen(true)}>
                     <Upload className="h-4 w-4 mr-2" />Import from Invoice
                   </DropdownMenuItem>
-                  {access.isAdmin && (<>
+                  {isAdmin && (<>
                     <DropdownMenuItem onClick={() => setRulesOpen(true)}>
                       <BookOpenText className="h-4 w-4 mr-2" />Invoice Rules (teach a company)
                     </DropdownMenuItem>
@@ -365,7 +365,7 @@ function PriceCompareInner() {
               <DropdownMenuItem onClick={() => setAddCompanyOpen(true)}>
                 <Building2 className="h-4 w-4 mr-2" />Add Company
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => historyQuery.refetch()}>
+              <DropdownMenuItem onClick={() => void refresh()}>
                 <RefreshCcw className="h-4 w-4 mr-2" />Refresh
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -410,7 +410,7 @@ function PriceCompareInner() {
             <div className="pt-3 rounded-[22px]">
               <div className="rounded-[22px] border bg-card p-3.5 flex gap-3.5">
                 <button
-                  onClick={() => product.image_url && setLightbox(product.image_url)}
+                  disabled={!product.image_url} aria-label="View product photo" onClick={() => product.image_url && setLightbox(product.image_url)}
                   className="h-[76px] w-[76px] shrink-0 rounded-2xl bg-muted overflow-hidden grid place-items-center"
                 >
                   {product.image_url
@@ -425,14 +425,14 @@ function PriceCompareInner() {
                   )}
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 text-primary px-2.5 py-1 text-xs font-semibold">
-                      Sale <b className="tabular-nums">{SAR(summary.currentSell || saleShown || 0)}</b>{(summary.currentSell || saleShown) ? <span className="text-[10px] font-bold">/{unitLabel(unitView)}</span> : null}
+                      Sale <b className="tabular-nums">{summary.currentSell ? SAR(summary.currentSell) : offSale ? SAR(product.sale_price) + "/pc" : "—"}</b>{(summary.currentSell || saleShown) ? <span className="text-[10px] font-bold">/{unitLabel(unitView)}</span> : null}
                       {(summary.currentSell || saleShown) && product.pcs_per_ctn ? <span className="ml-1 text-[11px] font-extrabold text-orange-700 dark:text-orange-400 tabular-nums">PC {((summary.currentSell || saleShown) / product.pcs_per_ctn).toFixed(2)}</span> : null}
                     </span>
                     <UserTag id={product.user_id} name={product.created_by_name} />
                   </div>
-                  <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="truncate">{lastUpdated ? `Updated ${shortDate(lastUpdated)}` : "No price records yet."}</span>
-                    {product.barcode && <span className="inline-flex items-center gap-1 truncate"><Tag className="h-3 w-3" />{product.barcode}</span>}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="truncate">{lastUpdated ? `Updated ${shortDate(lastUpdated)}` : historyQuery.isError ? "Price data unavailable" : invalidRange ? "Invalid dates" : activeFilterCount ? "No matching prices" : "No price records yet."}</span>
+                    {product.barcode && <span className="inline-flex items-center gap-1 max-w-full break-all"><Tag className="h-3 w-3" />{product.barcode}</span>}
                     {canEdit && (
                       <button onClick={() => setProductFormOpen(true)} className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary active:scale-95">
                         <Pencil className="h-3.5 w-3.5" />Edit Full Product
@@ -450,6 +450,7 @@ function PriceCompareInner() {
                 : <button type="button" disabled={!canEdit} onClick={() => setProductFormOpen(true)} className="shrink-0 rounded-xl bg-amber-500/15 px-2.5 py-2 text-xs font-bold text-amber-700 dark:text-amber-400">Set pcs / ctn</button>}
             </div>
 
+            {!!offRows.length && <p className="mt-3 text-sm text-amber-700" role="status">Set pieces per carton to include per-piece prices in comparisons, exports and shares.</p>}
             {/* Lowest / latest / highest in one strip */}
             <div className="mt-3 grid grid-cols-3 rounded-[20px] border bg-card divide-x">
               <PriceStat pcs={product.pcs_per_ctn} label={`Lowest /${unitLabel(unitView)}`} icon={<ArrowDown className="h-3 w-3" />} value={summary.lowest} tone="green"
@@ -477,7 +478,7 @@ function PriceCompareInner() {
                 ))}
               </div>
               <button
-                onClick={() => setFilterOpen(true)}
+                onClick={() => { setDraftSupplier(supplier); setFilterOpen(true); }}
                 aria-label="Filters"
                 className={cn(
                   "relative h-11 w-11 shrink-0 rounded-2xl border grid place-items-center",
@@ -495,8 +496,8 @@ function PriceCompareInner() {
             </div>
             {preset === "custom" && (
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <Input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="h-11 rounded-xl" />
-                <Input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="h-11 rounded-xl" />
+                <Input type="date" aria-label="From date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="h-11 rounded-xl" />
+                <Input type="date" aria-label="To date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="h-11 rounded-xl" />
               </div>
             )}
 
@@ -504,9 +505,11 @@ function PriceCompareInner() {
             <div className="mt-4">
               <div className="flex items-baseline justify-between mb-2 px-1">
                 <h2 className="text-sm font-bold">Companies</h2>
-                <span className="text-[11px] text-muted-foreground">Cheapest first</span>
+                <span className="text-[11px] text-muted-foreground">Historical low first</span>
               </div>
-              {listRows.length ? (
+              {invalidRange ? <p role="alert" className="p-4 text-destructive">Start date must be on or before end date.</p>
+              : historyQuery.isError ? <Button variant="outline" onClick={() => void historyQuery.refetch()}>Could not load prices · Retry</Button>
+              : listRows.length ? (
                 <div className="rounded-[20px] border bg-card overflow-hidden divide-y">
                   {listRows.map((r, i) => (
                     <CompanyRow
@@ -529,7 +532,7 @@ function PriceCompareInner() {
                   {historyQuery.isLoading ? "Loading…" : (
                     <div className="space-y-3">
                       <ImageIcon className="h-8 w-8 mx-auto opacity-40" />
-                      <div>No price records yet.</div>
+                      <div>{activeFilterCount ? "No prices match these filters." : "No price records yet."}</div>
                     </div>
                   )}
                 </div>
@@ -571,13 +574,13 @@ function PriceCompareInner() {
           <div className="mt-4 space-y-4">
             <div>
               <div className="text-xs font-medium text-muted-foreground mb-1.5">Company</div>
-              <CompanyCombo value={supplier} onChange={setSupplier} placeholder="All companies" allowClear extra={supplierListQuery.data ?? []} />
+              <CompanyCombo value={draftSupplier} onChange={setDraftSupplier} placeholder="All companies" allowClear extra={supplierListQuery.data ?? []} />
             </div>
             <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => { setSupplier(""); setPreset("all"); }}>
+              <Button variant="outline" className="flex-1" onClick={() => { setDraftSupplier(""); setSupplier(""); setPreset("all"); setCustomFrom(""); setCustomTo(""); }}>
                 Reset
               </Button>
-              <Button className="flex-1" onClick={() => setFilterOpen(false)}>Apply</Button>
+              <Button className="flex-1" onClick={() => { setSupplier(draftSupplier.trim()); setFilterOpen(false); }}>Apply</Button>
             </div>
           </div>
         </SheetContent>
@@ -599,8 +602,8 @@ function PriceCompareInner() {
             <X className="h-5 w-5" />
           </button>
           {/\.pdf($|\?)/i.test(lightbox)
-            ? <iframe src={lightbox} className="w-full h-full max-w-3xl bg-white rounded-lg" />
-            : <img src={lightbox} alt="" className="max-h-full max-w-full rounded-lg" />}
+            ? <iframe src={lightboxUrl} className="w-full h-full max-w-3xl bg-white rounded-lg" />
+            : <img src={lightboxUrl} alt="" className="max-h-full max-w-full rounded-lg" />}
         </SwipeClosePanel>
       )}
 
@@ -618,18 +621,13 @@ function PriceCompareInner() {
       <InvoiceImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        onImported={() => {
-          qc.invalidateQueries({ queryKey: ["price-compare"] });
-          qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
-          qc.invalidateQueries({ queryKey: ["pc-landing-categories"] });
-          qc.invalidateQueries({ queryKey: ["price-compare-suppliers"] });
-        }}
+        onImported={refreshPrices}
       />
       <ProductFormDialog
         open={productFormOpen}
         onOpenChange={setProductFormOpen}
         product={product}
-        onSaved={(p) => setProduct(p)}
+        onSaved={(p) => { setProduct(p); refreshPrices(); }}
         onDelete={canDel ? () => { setProductFormOpen(false); setConfirmDelProduct(true); } : undefined}
       />
       <ProductFormDialog
@@ -638,10 +636,8 @@ function PriceCompareInner() {
         product={null}
         initialName={newProductName}
         onSaved={(p) => {
-          setNewProductOpen(false); resetSearchIndex();
-          qc.invalidateQueries({ queryKey: ["pc-landing-products"] });
-          qc.invalidateQueries({ queryKey: ["pc-landing-categories"] });
-          setProduct(p);
+          setNewProductOpen(false); refreshPrices();
+          handleSelect(p);
         }}
       />
       {product && (
@@ -652,10 +648,7 @@ function PriceCompareInner() {
           onOpenChange={setRecordFormOpen}
           productId={product.id}
           record={editingRecord}
-          onSaved={() => {
-            qc.invalidateQueries({ queryKey: ["price-compare", product.id] });
-            qc.invalidateQueries({ queryKey: ["price-compare-suppliers"] });
-          }}
+          onSaved={refreshPrices}
         />
       )}
       <BarcodeScanner
@@ -699,8 +692,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** "2026-12-12" → "12 Dec". */
 function shortDate(ymd?: string | null): string {
   if (!ymd) return "—";
-  const [, m, d] = ymd.slice(0, 10).split("-");
-  return m && d ? `${d} ${MONTHS[Number(m) - 1] ?? m}` : ymd;
+  const [year, m, d] = ymd.slice(0, 10).split("-");
+  return m && d ? `${d} ${MONTHS[Number(m) - 1] ?? m} ${year}` : ymd;
 }
 /** ISO time → "11 Dec 4:20 PM" in Saudi time. */
 function riyadhClock(iso?: string | null): string {
@@ -785,7 +778,7 @@ function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelet
           >
             {/\.pdf($|\?)/i.test(r.image_url)
               ? <FileIcon className="h-4 w-4 text-muted-foreground" />
-              : <img src={r.image_url} alt="" className="h-full w-full object-cover" />}
+              : <MemoThumbnail value={r.image_url} className="h-full w-full object-cover" />}
           </button>
         )}
       </div>
@@ -936,16 +929,19 @@ function LandingView({
     } catch (e: any) { toast.error(e?.message ?? "Photo search failed"); }
     finally { setPhotoBusy(false); }
   }
+  const [limit, setLimit] = useState(200);
+  useEffect(() => { setLimit(200); }, [debouncedQuery, category]);
+  const { user } = useAuth();
   const productsQuery = useQuery({
-    queryKey: ["pc-landing-products", debouncedQuery, category],
+    queryKey: ["pc-landing-products", user?.id, debouncedQuery, category, limit],
     queryFn: () => debouncedQuery.trim()
-      ? smartSearch(debouncedQuery, { category, limit: 200 })
-      : searchProducts({ q: debouncedQuery, category, limit: 200 }),
+      ? smartSearch(debouncedQuery, { category, limit: limit + 1 })
+      : searchProducts({ q: debouncedQuery, category, limit: limit + 1 }),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
 
-  const products = productsQuery.data ?? [];
+  const products = useMemo(() => productsQuery.data?.slice(0, limit) ?? [], [productsQuery.data, limit]);
   // 👍 / 👎 feedback: voice → what was heard; typing → what was typed (3+ letters, not a barcode)
   const typed = debouncedQuery.trim();
   const fbTerm = voiceInfo?.heard || (typed.length >= 3 && !/^\d{5,}$/.test(typed) ? typed : "");
@@ -955,12 +951,11 @@ function LandingView({
   const unitView = useUnitView();
   const pcsKey = useMemo(() => products.map((p) => p.pcs_per_ctn ?? 0).join(","), [products]);
   const summariesQuery = useQuery({
-    queryKey: ["pc-landing-summaries", productIds, unitView, pcsKey],
+    queryKey: ["pc-landing-summaries", user?.id, productIds, unitView, pcsKey],
     enabled: productIds.length > 0,
     queryFn: () => loadProductSummaries(productIds, { pcs: new Map(products.map((p) => [p.id, p.pcs_per_ctn ?? null])), view: unitView }),
     staleTime: 30_000,
-    // Keep the old prices on screen while the list changes or the page comes back (e.g. after a delete) — no flash.
-    placeholderData: (prev) => prev ?? (lastSummaries(qc) as any),
+    placeholderData: keepPreviousData,
   });
 
   const summaries = summariesQuery.data;
@@ -1044,7 +1039,8 @@ function LandingView({
 
       {/* Product list */}
       <div className="space-y-2.5">
-        {productsQuery.isLoading ? (
+        {productsQuery.isError ? <Button variant="outline" onClick={() => void productsQuery.refetch()}>Could not load products · Retry</Button>
+        : productsQuery.isLoading ? (
           <div className="space-y-2.5">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-20 rounded-2xl bg-muted/50 animate-pulse" />
@@ -1052,7 +1048,7 @@ function LandingView({
           </div>
         ) : products.length === 0 ? (
           <>
-            {canAdd && debouncedQuery.trim() && (
+            {canAdd && !productsQuery.isFetching && debouncedQuery === query && debouncedQuery.trim() && (
               <button type="button" onClick={() => onAdd(query.trim())}
                 className="w-full flex items-center gap-3 rounded-[18px] border-2 border-dashed border-primary/40 bg-primary/5 p-3 text-left active:bg-primary/10">
                 <span className="h-10 w-10 shrink-0 rounded-xl bg-primary text-primary-foreground grid place-items-center"><Plus className="h-5 w-5" /></span>
@@ -1066,12 +1062,13 @@ function LandingView({
           </>
         ) : (
           <div className="space-y-1.5">
+            {summariesQuery.isError && <Button variant="outline" onClick={() => void summariesQuery.refetch()}>Could not load prices · Retry</Button>}
             {products.map((p) => (
               <ProductListCard
                 key={p.id}
                 product={p}
                 summary={summaries?.get(p.id)}
-                pending={summariesQuery.isFetching && !summaries?.has(p.id)}
+                pending={(summariesQuery.isFetching || summariesQuery.isError) && !summaries?.has(p.id)}
                 onSelect={() => {
                   const lv = lastVoiceRef.current;
                   // learn: the product opened within 90 s after a voice search is what was meant
@@ -1083,6 +1080,8 @@ function LandingView({
                 onQuick={onQuick}
               />
             ))}
+            {(productsQuery.data?.length ?? 0) > limit &&
+              <Button className="w-full" variant="outline" disabled={productsQuery.isFetching} onClick={() => setLimit(n => n + 200)}>Load more products</Button>}
           </div>
         )}
       </div>
@@ -1106,19 +1105,15 @@ function ProductListCard({
   const otherVal = hasRecords ? convPrice(lowest, shownUnit, product.pcs_per_ctn, other) : null;
 
   return (
-    <button
-      onClick={onSelect}
-      className="w-full text-left flex items-start gap-2 px-2.5 py-2 rounded-[18px] border bg-card shadow-sm transition-colors hover:bg-accent/40 active:bg-accent/60"
-    >
-      <div className="h-11 w-11 shrink-0 rounded-[11px] bg-muted overflow-hidden grid place-items-center">
-        {product.image_url ? (
-          <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy"
-            onClick={(e) => { if (onQuick) { e.stopPropagation(); onQuick(product); } else if (onViewImage) { e.stopPropagation(); onViewImage(product.image_url!); } }} />
-        ) : (
-          <Package className="h-5 w-5 text-muted-foreground" />
-        )}
-      </div>
-
+    <div className="flex items-center gap-2 px-2.5 py-2 rounded-[18px] border bg-card shadow-sm hover:bg-accent/40">
+      {product.image_url ? (
+        <button type="button" aria-label={`Quick view ${product.name}`} className="h-11 w-11 shrink-0 rounded-[11px] overflow-hidden"
+          onClick={() => onQuick ? onQuick(product) : onViewImage?.(product.image_url!)}>
+          <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy" />
+        </button>
+      ) : null}
+      <button type="button" onClick={onSelect} className="flex items-center gap-2 flex-1 min-w-0 text-left">
+      {!product.image_url && <span className="h-11 w-11 shrink-0 rounded-[11px] bg-muted grid place-items-center"><Package className="h-5 w-5 text-muted-foreground" /></span>}
       <div className="flex-1 min-w-0">
         <div className="text-[13.5px] font-extrabold leading-tight break-words">{packName(product.name, product.pcs_per_ctn, view)}{packMismatch(product.name, product.pcs_per_ctn) && <span className="ml-1 text-amber-600" title="Name says another pack size">⚠</span>}</div>
         {local && local !== product.name && <div className="text-[11px] text-muted-foreground truncate">{local}</div>}
@@ -1155,6 +1150,7 @@ function ProductListCard({
         </div>
       </div>
     </button>
+    </div>
   );
 }
 
@@ -1189,38 +1185,42 @@ function EmptyState({ hasQuery }: { hasQuery: boolean }) {
 /** Tap a product photo in the list: photo + name + sale + companies (cheapest first, top 3). */
 function ProductQuickView({ product, onClose, onOpen, sharedBy }: { product: PCProduct; onClose: () => void; onOpen: () => void; sharedBy: string }) {
   const coLabel = useCompanyLabel();
+  const { user } = useAuth();
   const [big, setBig] = useState(false);
   useBackClose(true, (o) => { if (!o) onClose(); });
   const q = useQuery({
-    queryKey: ["pc-quick", product.id],
+    queryKey: ["pc-quick", product.id, user?.id],
     queryFn: () => loadRecords(product.id, { from: null, to: null, supplier: null }),
     staleTime: 60_000,
   });
   const pcs = product.pcs_per_ctn;
   const rows = viewRecords(q.data ?? [], pcs, "ctn");
-  // latest price of each company, cheapest first
-  const latest = new Map<string, PCRecord>();
-  for (const r of [...rows].sort((a, b) => (a.record_date < b.record_date ? 1 : a.record_date > b.record_date ? -1 : a.created_at < b.created_at ? 1 : -1))) {
-    const k = r.supplier_name || r.market_name || "—";
-    if (!latest.has(k)) latest.set(k, r);
+  // Same historical basis as the list and detail. Show one low per company.
+  const comparable = rows.filter(r => !r.unit_off);
+  const ordered = [...comparable].sort(cheapestFirst);
+  const lows = new Map<string, PCRecord>();
+  for (const r of [...ordered, ...rows.filter(r => r.unit_off)]) {
+    const key = r.supplier_name || r.market_name || "—";
+    if (!lows.has(key)) lows.set(key, r);
   }
-  const cos = [...latest.values()].sort((a, b) => (a.unit_off ? 1 : 0) - (b.unit_off ? 1 : 0) || a.purchase_price - b.purchase_price);
-  const sale = convPrice(Number(product.sale_price) || 0, (product.sale_price_unit ?? "ctn") as PUnit, pcs, "ctn") ?? (Number(product.sale_price) || 0);
+  const cos = [...lows.values()];
+  const sale = computeSummary(comparable, convPrice(product.sale_price ?? 0, product.sale_price_unit ?? "ctn", pcs, "ctn") ?? 0).currentSell;
+  const pieceSale = !sale && !pcs && product.sale_price_unit === "pc" ? product.sale_price : null;
   const pc = (v: number) => (pcs ? (v / pcs).toFixed(2) : null);
 
   function share() {
-    const prices = cos.filter((r) => !r.unit_off).map((r) => r.purchase_price);
-    const lo = cos.find((r) => !r.unit_off) ?? null;
-    const hi = [...cos].filter((r) => !r.unit_off).sort((a, b) => b.purchase_price - a.purchase_price)[0] ?? null;
-    const newest = [...rows].sort((a, b) => (a.record_date < b.record_date ? 1 : -1))[0] ?? null;
+    const prices = comparable.map(r => r.purchase_price);
+    const lo = ordered[0];
+    const hi = ordered.find(r => r.purchase_price === ordered.at(-1)?.purchase_price);
+    const newest = comparable[0];
     void import("@/lib/price-compare/share-image").then((m) => m.sharePriceCompareImage({
-      productName: packName(product.name, pcs, "ctn"),
+      productName: packName(product.name, pcs, "ctn") + " · SAR/ctn · All dates",
       imageUrl: product.image_url,
       salePrice: sale,
       lowest: { price: prices.length ? Math.min(...prices) : 0, sub: lo ? coLabel(lo.supplier_name || lo.market_name) : "" },
       latest: { price: newest?.purchase_price ?? 0, sub: newest?.record_date ? shortDate(newest.record_date) : "" },
       highest: { price: prices.length ? Math.max(...prices) : 0, sub: hi ? coLabel(hi.supplier_name || hi.market_name) : "" },
-      companies: cos.map((r) => ({ name: coLabel(r.supplier_name || r.market_name) || "—", full: null, price: r.purchase_price, date: r.record_date })),
+      companies: ordered.map((r) => ({ name: coLabel(r.supplier_name || r.market_name) || "—", full: null, price: r.purchase_price, date: r.record_date })),
       sharedBy,
       pcs,
     }));
@@ -1240,10 +1240,12 @@ function ProductQuickView({ product, onClose, onOpen, sharedBy }: { product: PCP
           <div className="flex flex-wrap gap-1.5 text-[12px] font-bold">
             {pcs ? <span className="rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">📦 {pcs} pcs/ctn</span>
               : <span className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-amber-700 dark:text-amber-400">set pcs/ctn</span>}
+            {!!pieceSale && <span>Sale {pieceSale.toFixed(2)}/pc</span>}
             {sale > 0 && <span className="rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">Sale {sale.toFixed(2)}{pc(sale) && <span className="text-orange-700 dark:text-orange-400"> · PC {pc(sale)}</span>}</span>}
             {product.barcode && <span className="rounded-lg bg-muted px-2 py-0.5 text-muted-foreground">▥ {product.barcode}</span>}
           </div>
-          {q.isLoading ? (
+          <p className="text-xs text-muted-foreground">Lowest recorded price per company · All dates</p>
+          {q.isError ? <Button onClick={() => void q.refetch()}>Retry loading prices</Button> : q.isLoading ? (
             <div className="h-24 animate-pulse rounded-2xl bg-muted" />
           ) : cos.length ? (
             <div className="overflow-hidden rounded-2xl border">
@@ -1268,7 +1270,7 @@ function ProductQuickView({ product, onClose, onOpen, sharedBy }: { product: PCP
             <div className="rounded-2xl bg-muted/50 p-3 text-center text-sm text-muted-foreground">No price records yet.</div>
           )}
           <div className="flex gap-2 pt-1">
-            <Button type="button" variant="secondary" className="h-11 flex-1 rounded-2xl gap-1.5 font-bold" disabled={!cos.length} onClick={share}><Share2 className="h-4 w-4" />Share</Button>
+            <Button type="button" variant="secondary" className="h-11 flex-1 rounded-2xl gap-1.5 font-bold" disabled={!ordered.length} onClick={share}><Share2 className="h-4 w-4" />Share</Button>
             <Button type="button" className="h-11 flex-[1.4] rounded-2xl font-bold" onClick={onOpen}>Open details <ChevronRight className="h-4 w-4" /></Button>
           </div>
         </div>

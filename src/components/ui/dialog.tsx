@@ -41,8 +41,8 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }
+>(({ className, children, hideClose, ...props }, ref) => {
   const swipeRef = useSwipeDismiss();
   const merged = React.useMemo(() => mergeRefs(ref, swipeRef), [ref, swipeRef]);
   return (
@@ -57,10 +57,10 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-5 z-10 grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-muted/70 text-foreground/70 shadow-sm ring-offset-background cursor-pointer transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
+      {!hideClose && <DialogPrimitive.Close className="absolute right-4 top-5 z-10 grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-muted/70 text-foreground/70 shadow-sm ring-offset-background cursor-pointer transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
+      </DialogPrimitive.Close>}
     </DialogPrimitive.Content>
   </DialogPortal>
   );

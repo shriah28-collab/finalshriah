@@ -64,9 +64,9 @@ const WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 // Free model that can also read photos (used for memo scan when no Claude key is set).
 const WORKERS_AI_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
-export async function workersAiBinding(): Promise<any | null> {
+export async function workersAiBinding() {
   try {
-    const mod: any = await import(/* @vite-ignore */ "cloudflare:workers");
+    const mod = await import(/* @vite-ignore */ "cloudflare:workers");
     return mod?.env?.AI ?? null;
   } catch { return null; }
 }
@@ -100,7 +100,7 @@ async function viaAnthropic(key: string, r: AiRequest): Promise<string> {
   return (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").trim();
 }
 
-async function viaWorkersAi(ai: any, r: AiRequest): Promise<string> {
+async function viaWorkersAi(ai: import("cloudflare:workers").WorkersAI, r: AiRequest): Promise<string> {
   const model = r.imageDataUrl ? WORKERS_AI_VISION_MODEL : WORKERS_AI_MODEL;
   const userContent = r.imageDataUrl
     ? [{ type: "text", text: r.user }, { type: "image_url", image_url: { url: r.imageDataUrl } }]
@@ -111,7 +111,10 @@ async function viaWorkersAi(ai: any, r: AiRequest): Promise<string> {
       max_tokens: r.maxTokens ?? 400,
       temperature: 0.1,
     });
-    if (r.imageDataUrl) await logUsage(r, model, Number(out?.usage?.prompt_tokens ?? 0), Number(out?.usage?.completion_tokens ?? 0), true);
+    if (r.imageDataUrl) {
+      const usage = typeof out === "string" ? undefined : out?.usage;
+      await logUsage(r, model, Number(usage?.prompt_tokens ?? 0), Number(usage?.completion_tokens ?? 0), true);
+    }
     const raw = typeof out === "string" ? out : out?.response ?? out?.result?.response ?? "";
     // Workers AI hands back an already-parsed object when the answer looks like JSON.
     return (typeof raw === "string" ? raw : JSON.stringify(raw ?? "")).trim();

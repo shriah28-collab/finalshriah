@@ -18,6 +18,9 @@ import {
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ProductFormDialog } from "@/components/price-compare/product-form-dialog";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { usePricePermissions } from "@/lib/price-compare/permissions";
+import { resetSearchIndex } from "@/lib/price-compare/smart-search";
 import { LName } from "@/lib/local-names";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 import { packName } from "@/lib/price-compare/queries";
@@ -33,6 +36,9 @@ const FAV_KEY = "pc:favorites";
 const PAGE = 40;
 
 export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Props) {
+  const { user } = useAuth();
+  const { canCreate, canEdit, canDel } = usePricePermissions();
+  const favoriteKey = FAV_KEY + ":" + user?.id;
   const [q, setQ] = useState("");
   const debouncedQ = useDebouncedValue(q, 250);
   const [category, setCategory] = useState<string | null>(null);
@@ -46,13 +52,17 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
   const [editing, setEditing] = useState<PCProduct | null>(null);
   const [confirmDel, setConfirmDel] = useState<PCProduct | null>(null);
   const [favIds, setFavIds] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(FAV_KEY) || "[]"); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(favoriteKey) || "[]"); } catch { return []; }
   });
+  useEffect(() => {
+    try { setFavIds(JSON.parse(localStorage.getItem(favoriteKey) || "[]")); } catch { setFavIds([]); }
+  }, [favoriteKey]);
+  const version = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    void listCategories().then(setCats);
+    void listCategories().then(setCats).catch(() => setCats([]));
   }, [open, items.length]);
 
   useEffect(() => {
@@ -63,31 +73,36 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
   }, [open, debouncedQ, category]);
 
   async function loadPage(off: number, reset = false) {
+    const token = ++version.current;
     setLoading(true);
     try {
       const rows = await searchProducts({ q: debouncedQ, category, limit: PAGE, offset: off });
+      if (token !== version.current) return;
       setItems((prev) => (reset ? rows : [...prev, ...rows]));
       setOffset(off + rows.length);
       if (rows.length < PAGE) setEnd(true);
-    } finally { setLoading(false); }
+    } catch { toast.error("Could not load products"); } finally { if (token === version.current) setLoading(false); }
   }
 
   const favSet = useMemo(() => new Set(favIds), [favIds]);
   function toggleFav(id: string) {
     const next = favSet.has(id) ? favIds.filter((x) => x !== id) : [id, ...favIds].slice(0, 50);
     setFavIds(next);
-    localStorage.setItem(FAV_KEY, JSON.stringify(next));
+    try { localStorage.setItem(favoriteKey, JSON.stringify(next)); } catch { toast.error("Could not save favorites"); }
   }
 
   async function onScanned(code: string) {
-    const p = await findProductByBarcode(code);
+    let p;
+    try { p = await findProductByBarcode(code); } catch { toast.error("Could not look up barcode"); return; }
     if (p) { setScanOpen(false); onSelect(p); return; }
     toast.error("No product matches this barcode");
   }
 
   async function doDelete(p: PCProduct) {
     try {
+      if (!canDel) return;
       await deleteProduct(p.id);
+      resetSearchIndex();
       setItems((prev) => prev.filter((x) => x.id !== p.id));
       toast.success("Product deleted");
     } catch (e: any) {
@@ -101,14 +116,14 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-full sm:max-w-3xl h-[100dvh] sm:h-[90dvh] p-0 flex flex-col gap-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent hideClose className="max-w-full sm:max-w-3xl h-[100dvh] sm:h-[90dvh] p-0 flex flex-col gap-0" onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogHeader className="p-4 pb-2 border-b">
             <div className="flex items-center gap-2">
               <DialogTitle className="text-base">Select Product</DialogTitle>
-              <Button size="sm" variant="default" className="ml-auto h-8" onClick={() => { setEditing(null); setFormOpen(true); }}>
+              {canCreate && <Button size="sm" variant="default" className="ml-auto h-8" onClick={() => { setEditing(null); setFormOpen(true); }}>
                 <Plus className="h-4 w-4 mr-1" /> Add
-              </Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => onOpenChange(false)}>
+              </Button>}
+              <Button aria-label="Close" size="icon" variant="ghost" className="h-8 w-8" onClick={() => onOpenChange(false)}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -153,8 +168,8 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
                 {recent.map((p) => (
                   <ProductRow key={"r-" + p.id} p={p} onSelect={onSelect}
                     isFav={favSet.has(p.id)} onFav={toggleFav}
-                    onEdit={(pp) => { setEditing(pp); setFormOpen(true); }}
-                    onDelete={setConfirmDel} />
+                    onEdit={canEdit ? (pp) => { setEditing(pp); setFormOpen(true); } : undefined}
+                    onDelete={canDel ? setConfirmDel : undefined} />
                 ))}
               </Section>
             )}
@@ -163,8 +178,8 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
                 {favProducts.map((p) => (
                   <ProductRow key={"f-" + p.id} p={p} onSelect={onSelect}
                     isFav onFav={toggleFav}
-                    onEdit={(pp) => { setEditing(pp); setFormOpen(true); }}
-                    onDelete={setConfirmDel} />
+                    onEdit={canEdit ? (pp) => { setEditing(pp); setFormOpen(true); } : undefined}
+                    onDelete={canDel ? setConfirmDel : undefined} />
                 ))}
               </Section>
             )}
@@ -172,14 +187,14 @@ export function ProductPickerDialog({ open, onOpenChange, onSelect, recent }: Pr
               {items.map((p) => (
                 <ProductRow key={p.id} p={p} onSelect={onSelect}
                   isFav={favSet.has(p.id)} onFav={toggleFav}
-                  onEdit={(pp) => { setEditing(pp); setFormOpen(true); }}
-                  onDelete={setConfirmDel} />
+                  onEdit={canEdit ? (pp) => { setEditing(pp); setFormOpen(true); } : undefined}
+                  onDelete={canDel ? setConfirmDel : undefined} />
               ))}
               {loading && Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
               {!loading && !items.length && (
                 <div className="text-center text-sm text-muted-foreground py-8">
                   <Package className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  No products yet. Tap <b>Add</b> to create one.
+                  No products found.
                 </div>
               )}
               {end && items.length > 0 && (
@@ -257,7 +272,7 @@ function ProductRow({
 }: {
   p: PCProduct; onSelect: (p: PCProduct) => void;
   isFav: boolean; onFav: (id: string) => void;
-  onEdit: (p: PCProduct) => void; onDelete: (p: PCProduct) => void;
+  onEdit?: (p: PCProduct) => void; onDelete?: (p: PCProduct) => void;
 }) {
   const unitView = useUnitView();
   return (
@@ -280,13 +295,13 @@ function ProductRow({
         </div>
         {p.category ? <Badge variant="secondary" className="shrink-0">{p.category}</Badge> : null}
       </button>
-      <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => onFav(p.id)}>
+      <Button aria-label={isFav ? "Remove favorite" : "Add favorite"} size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => onFav(p.id)}>
         {isFav ? <Star className="h-4 w-4 fill-yellow-400 text-yellow-500" /> : <StarOff className="h-4 w-4" />}
       </Button>
-      <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => onEdit(p)}>
+      {onEdit && <Button aria-label="Edit product" size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => onEdit(p)}>
         <Pencil className="h-3.5 w-3.5" />
-      </Button>
-      {true && <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive" onClick={() => onDelete(p)}>
+      </Button>}
+      {onDelete && <Button aria-label="Delete product" size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive" onClick={() => onDelete(p)}>
         <Trash2 className="h-3.5 w-3.5" />
       </Button>}
     </div>

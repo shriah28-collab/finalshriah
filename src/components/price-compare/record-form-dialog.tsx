@@ -1,6 +1,7 @@
+import { uploadMemo, useMemoUrl } from "@/lib/price-compare/memos";
 // Price Compare — Add Another Company Price / Edit Company Price for an open product.
 // Same fields as the "Add Another Company" card in the product form: Company, Purchase Price, Memo Date, Memo.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CompanyCombo } from "@/components/company/company-combo";
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
@@ -9,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import { Camera, FileText, Loader2, X } from "lucide-react";
-import { uploadAttachmentFile } from "@/lib/image-upload";
+
 import {
-  createRecord, updateRecord, listSuppliers, type PCRecord, type PCRecordInput,
+  changedFields, saveProductPrices, listSuppliers, type PCRecord,
 } from "@/lib/price-compare/queries";
+import { useAuth } from "@/hooks/use-auth";
 import { riyadhToday } from "@/lib/riyadh-time";
 import { ConvHint } from "./unit-chips";
 import type { PUnit } from "@/lib/price-compare/queries";
@@ -24,7 +26,7 @@ type Props = {
   onOpenChange: (o: boolean) => void;
   productId: string;
   record?: PCRecord | null;
-  onSaved: (r: PCRecord) => void;
+  onSaved: () => void;
   /** Pieces in one carton of this product (for the "= x per piece" hint). */
   pcs?: number | null;
   /** The product's price unit (set once in the product form) — used for new prices. */
@@ -40,10 +42,13 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
   const [addCo, setAddCo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers"], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
+  const { user } = useAuth();
+  const request = useRef("");
+  const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers", user?.id], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
 
   useEffect(() => {
     if (!open) return;
+    request.current = crypto.randomUUID();
     setForm(record
       ? { company: record.supplier_name ?? "", price: record.purchase_price ? String(record.purchase_price) : "", unit: record.price_unit ?? "ctn", date: record.record_date, memo: record.image_url, mime: null }
       : { company: "", price: "", unit, date: riyadhToday(), memo: null, mime: null });
@@ -55,7 +60,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
     if (!f) return;
     setUploading(true);
     try {
-      const url = await uploadAttachmentFile(f);
+      const url = await uploadMemo(f);
       set({ memo: url, mime: f.type || null });
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
@@ -64,36 +69,32 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
 
   async function submit() {
     if (!form.company.trim()) { toast.error("Company name is required"); return; }
-    if (!(Number(form.price) > 0)) { toast.error("Purchase price is required"); return; }
+    if (saving || uploading) return;
+    if (!Number.isFinite(Number(form.price)) || !(Number(form.price) > 0)) { toast.error("Purchase price is required"); return; }
     if (!form.date) { toast.error("Invoice date is required"); return; }
     setSaving(true);
     try {
-      // Fields not shown here (market, selling, offer, notes) are kept as they were on old records.
-      const payload: PCRecordInput = {
-        product_id: productId,
-        record_date: form.date,
-        market_name: record?.market_name ?? null,
-        supplier_name: form.company.trim(),
-        purchase_price: Number(form.price),
-        price_unit: form.unit,
-        selling_price: record?.selling_price ?? null,
-        offer_price: record?.offer_price ?? null,
-        notes: record?.notes ?? null,
-        image_url: form.memo || null,
+      const values = {
+        record_date: form.date, supplier_name: form.company.trim(),
+        purchase_price: Number(form.price), image_url: form.memo || null,
       };
-      const saved = record ? await updateRecord(record.id, payload) : await createRecord(payload);
-      onSaved(saved);
+      const change = record
+        ? { id: record.id, ...changedFields(record, values) }
+        : { ...values, price_unit: form.unit };
+      await saveProductPrices(request.current, productId, {}, [change]);
+      onSaved();
       onOpenChange(false);
       toast.success(record ? "Company price updated" : "Company price added");
     } catch (e: any) {
-      if (handleEntryRuleError(e, submit)) { if (parseEntryRuleError(e)?.kind === "approval") onOpenChange(false); } else toast.error(e?.message ?? "Failed to save");
+      if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Failed to save");
     } finally { setSaving(false); }
   }
 
+  const memoUrl = useMemoUrl(form.memo);
   const pdf = isPdfUrl(form.memo, form.mime);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={v => { if (!saving && !uploading) onOpenChange(v); }}>
       <DialogContent className="max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{record ? "Edit Company Price" : "Add Another Company Price"}</DialogTitle>
@@ -126,12 +127,12 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
                     <div className="h-12 w-12 rounded-lg bg-muted grid place-items-center shrink-0">
                       <FileText className="h-5 w-5 text-muted-foreground" />
                     </div>
-                    <a href={form.memo} target="_blank" rel="noreferrer" className="text-xs text-primary truncate hover:underline">View PDF</a>
+                    <a href={memoUrl} target="_blank" rel="noreferrer" className="text-xs text-primary truncate hover:underline">View PDF</a>
                   </div>
                 ) : (
                   <>
-                    <a href={form.memo} target="_blank" rel="noreferrer" className="shrink-0">
-                      <img src={form.memo} alt="" className="h-14 w-14 rounded-lg object-cover border" />
+                    <a href={memoUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                      <img src={memoUrl} alt="" className="h-14 w-14 rounded-lg object-cover border" />
                     </a>
                     <div className="text-xs text-muted-foreground flex-1">Attached</div>
                   </>
@@ -152,7 +153,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving || uploading}>Cancel</Button>
           <Button onClick={submit} disabled={saving || uploading}>
             {saving ? "Saving…" : record ? "Update" : "Save"}
           </Button>

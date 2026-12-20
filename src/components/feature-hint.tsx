@@ -1,17 +1,10 @@
 import { useRef, useSyncExternalStore } from "react";
-import { HelpCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FEATURE_HINTS, type FeatureHintContent } from "@/lib/feature-hints";
 import { findGuideEntry } from "@/lib/page-guides";
-import { cn } from "@/lib/utils";
 
-/**
- * Feature Hint system — documentation layer only.
- * <FeatureHint id="..." /> renders a tiny "?" icon. Tapping it opens one shared
- * sheet (mounted once via <FeatureHintHost />) so hints work even inside
- * dropdown menus and dialogs that unmount on close. Never changes behavior.
- */
+// Menus and page guides open the shared sheet through openFeatureHint.
 let current: FeatureHintContent | null = null;
 const listeners = new Set<() => void>();
 function setHint(h: FeatureHintContent | null) { current = h; listeners.forEach(l => l()); }
@@ -32,30 +25,9 @@ export function openFeatureHint(id: string) { const h = resolveHint(id); if (h) 
 
 type Props = { id: string; className?: string };
 
-export function FeatureHint({ id, className }: Props) {
-  // Hint "?" buttons are switched off app-wide (removed from the UI by request).
+// Inline help buttons are disabled app-wide. Keep the existing props for callers.
+export function FeatureHint(_props: Props) {
   return null;
-  // eslint-disable-next-line no-unreachable
-  const data = resolveHint(id);
-  if (!data) return null;
-  const stop = (e: React.SyntheticEvent) => { e.stopPropagation(); };
-  return (
-    <span
-      role="button"
-      tabIndex={0}
-      aria-label={`Hint: ${data.title}`}
-      onPointerDown={stop}
-      onPointerUp={stop}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setHint(data); } }}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setHint(data); }}
-      className={cn(
-        "relative inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full align-middle text-muted-foreground/50 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary after:absolute after:-inset-1 after:content-['']",
-        className,
-      )}
-    >
-      <HelpCircle className="h-3 w-3" />
-    </span>
-  );
 }
 
 export function FeatureHintHost() {

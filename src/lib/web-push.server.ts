@@ -1,19 +1,22 @@
 // Minimal Web Push (RFC 8030 + RFC 8291 aes128gcm + RFC 8292 VAPID) using only WebCrypto, so it runs on Cloudflare Workers.
 const enc = new TextEncoder();
 
+// Web Crypto and fetch require non-shared buffers. These helpers allocate their own output.
+type Bytes = Uint8Array<ArrayBuffer>;
+
 export const b64uEncode = (bytes: Uint8Array): string => {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
-export const b64uDecode = (text: string): Uint8Array => {
+export const b64uDecode = (text: string): Bytes => {
   const p = text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4);
   const raw = atob(p);
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   return out;
 };
-const concat = (...parts: Uint8Array[]): Uint8Array => {
+const concat = (...parts: Uint8Array[]): Bytes => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
   for (const p of parts) { out.set(p, o); o += p.length; }
@@ -29,14 +32,14 @@ export async function generateVapidKeys(): Promise<VapidKeys> {
   return { publicKey: b64uEncode(pub), privateKey: jwk.d! };
 }
 
-async function importEcdh(publicRaw: Uint8Array, privateD?: string): Promise<CryptoKey> {
+async function importEcdh(publicRaw: Bytes, privateD?: string): Promise<CryptoKey> {
   if (privateD) {
     return crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b64uEncode(publicRaw.slice(1, 33)), y: b64uEncode(publicRaw.slice(33, 65)), d: privateD, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
   }
   return crypto.subtle.importKey('raw', publicRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
 }
 
-const hkdf = async (salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, bits: number): Promise<Uint8Array> => {
+const hkdf = async (salt: Bytes, ikm: Bytes, info: Bytes, bits: number): Promise<Bytes> => {
   const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, bits));
 };
@@ -47,11 +50,11 @@ export async function encryptPayload(
   uaPublicB64u: string,
   authSecretB64u: string,
   fixed?: { asPublic: string; asPrivate: string; salt: string },
-): Promise<Uint8Array> {
+): Promise<Bytes> {
   const uaPublic = b64uDecode(uaPublicB64u);
   const authSecret = b64uDecode(authSecretB64u);
   if (uaPublic.length !== 65 || uaPublic[0] !== 4 || authSecret.length < 16) throw new Error('Invalid push subscription keys');
-  let asPublic: Uint8Array; let asPrivateKey: CryptoKey;
+  let asPublic: Bytes; let asPrivateKey: CryptoKey;
   if (fixed) {
     asPublic = b64uDecode(fixed.asPublic);
     asPrivateKey = await importEcdh(asPublic, fixed.asPrivate);

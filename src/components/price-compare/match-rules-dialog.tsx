@@ -32,13 +32,14 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
     try {
       if (kind === "same") await addMatchRule(kind, raw.split(/[,=\n]+/));
       else for (const w of raw.split(/[,\n]+/)) if (w.trim()) await addMatchRule(kind, [w]);
+      resetSearchIndex();
       setText((t) => ({ ...t, [kind]: "" }));
       await qc.invalidateQueries({ queryKey: ["pc-match-rules"] });
     } catch (e: any) { toast.error(e?.message ?? "Could not save"); }
     finally { setBusy(null); }
   }
   async function remove(id: string) {
-    try { await deleteMatchRule(id); await qc.invalidateQueries({ queryKey: ["pc-match-rules"] }); }
+    try { await deleteMatchRule(id); resetSearchIndex(); await qc.invalidateQueries({ queryKey: ["pc-match-rules"] }); }
     catch (e: any) { toast.error(e?.message ?? "Could not remove"); }
   }
 
