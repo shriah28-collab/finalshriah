@@ -37,6 +37,8 @@ export type PCRecord = {
   market_name: string | null;
   supplier_name: string | null;
   purchase_price: number;
+  /** Invoice number of this price (one company can have several invoices). Null for older records. */
+  invoice_no?: string | null;
   /** Unit the price was entered in (old prices: carton). */
   price_unit: PUnit;
   /** Set by viewRecords: the price as entered, before converting to the view unit. */
@@ -85,7 +87,7 @@ function mapProduct(r: any): PCProduct {
   };
 }
 
-export type PriceChange = Partial<Pick<PCRecord, "id" | "record_date" | "supplier_name" | "purchase_price" | "price_unit" | "image_url">> & { action?: "delete" };
+export type PriceChange = Partial<Pick<PCRecord, "id" | "record_date" | "supplier_name" | "purchase_price" | "price_unit" | "image_url" | "invoice_no">> & { action?: "delete" };
 
 export function changedFields<T extends object>(before: Partial<Record<keyof T, unknown>>, after: T): Partial<T> {
   const patch: Partial<T> = {};

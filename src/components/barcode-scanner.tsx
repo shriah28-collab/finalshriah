@@ -33,6 +33,8 @@ export type BarcodeScannerProps = {
   onNotFound?: (code: string) => void;
   /** continuous = stay open after each scan. single = close after first scan. */
   mode?: "single" | "continuous";
+  /** Shows a Multi Scan button next to Close while in single mode; switches the open camera to multi. */
+  onMultiScan?: () => void;
   title?: string;
   /** Optional status badge (e.g. last-scanned product name + qty). */
   statusBadge?: { label: string; sub?: string } | null;
@@ -81,7 +83,7 @@ function beep() {
 }
 
 export function BarcodeScanner({
-  open, onOpenChange, onDetected, lookupProduct, onProductScanned, onNotFound, mode = "continuous", title = "Scan barcode", statusBadge, cartPreview,
+  open, onOpenChange, onDetected, lookupProduct, onProductScanned, onNotFound, mode = "continuous", title = "Scan barcode", statusBadge, cartPreview, onMultiScan,
 }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
@@ -101,6 +103,7 @@ export function BarcodeScanner({
   const streamRef = useRef<MediaStream | null>(null);
 
 
+  const handleHitRef = useRef<(code: string) => Promise<void>>(async () => {});
   const handleHit = async (code: string) => {
     const clean = normalizeBarcode(code);
     if (!clean) return;
@@ -137,6 +140,8 @@ export function BarcodeScanner({
     }
     if (mode === "single" && matched) onOpenChange(false);
   };
+  // Camera callbacks read the latest handler, so props like mode / onDetected change correctly while the camera is open.
+  handleHitRef.current = handleHit;
 
   useEffect(() => {
     if (!open) return;
@@ -180,14 +185,14 @@ export function BarcodeScanner({
         // EAN/UPC carry a check digit (already verified by the decoder), so one read is enough.
         // Other formats must be read twice within 1.5 s.
         const accept = (text: string, checked: boolean) => {
-          if (checked) { candidateRef.current = { code: "", count: 0, firstAt: 0 }; handleHit(text); return; }
+          if (checked) { candidateRef.current = { code: "", count: 0, firstAt: 0 }; void handleHitRef.current(text); return; }
           const now = Date.now();
           const cand = candidateRef.current;
           if (cand.code === text && now - cand.firstAt < 1500) cand.count += 1;
           else { candidateRef.current = { code: text, count: 1, firstAt: now }; return; }
           if (cand.count < 2) return;
           candidateRef.current = { code: "", count: 0, firstAt: 0 };
-          handleHit(text);
+          void handleHitRef.current(text);
         };
 
         // Phone's own barcode reader (Android Chrome / app) — much faster and more reliable than the JS decoder.
@@ -366,6 +371,11 @@ export function BarcodeScanner({
             <Button size="icon" variant="ghost" className="h-8 w-8 text-white hover:bg-white/10" onClick={() => setShowManual((v) => !v)} title="Manual entry">
               <Keyboard className="h-4 w-4" />
             </Button>
+            {onMultiScan && mode === "single" && (
+              <Button size="sm" variant="ghost" className="h-8 px-2 text-white hover:bg-white/10" onClick={onMultiScan}>
+                Multi Scan
+              </Button>
+            )}
             <Button size="icon" variant="ghost" className="h-8 w-8 text-white hover:bg-white/10" onClick={() => onOpenChange(false)} title="Close scanner">
               <X className="h-4 w-4" />
             </Button>

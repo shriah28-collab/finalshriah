@@ -164,7 +164,6 @@ function PriceCompareInner() {
   const [matchOpen, setMatchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   // Scan: choose Single or Multi, then Multi keeps a session (list) until it is cleared
-  const [scanChooser, setScanChooser] = useState(false);
   const [scanMode, setScanMode] = useState<"single" | "multi">("single");
   const [session, setSession] = useState<ScanState>(EMPTY_SCAN);
   const sessionRef = useRef(session);
@@ -390,7 +389,7 @@ function PriceCompareInner() {
             category={listCategory}
             onCategoryChange={setListCategory}
             onSelect={handleSelect}
-            onScan={() => setScanChooser(true)}
+            onScan={() => { setScanMode("single"); setScanOpen(true); }}
             onAdd={(name?: string) => { setNewProductName(name ?? ""); setNewProductOpen(true); }}
             canAdd={canCreate}
             menu={moreMenu}
@@ -597,26 +596,6 @@ function PriceCompareInner() {
           onSaved={refreshPrices}
         />
       )}
-      {/* Scan: which mode */}
-      <ScanSheet open={scanChooser} onOpenChange={setScanChooser}>
-        <ScanSheetContent side="bottom" className="rounded-t-2xl">
-          <ScanSheetHeader><ScanSheetTitle>Scan barcode</ScanSheetTitle></ScanSheetHeader>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-20 rounded-2xl flex-col gap-1" onClick={() => { setScanMode("single"); setScanChooser(false); setScanOpen(true); }}>
-              <span className="font-bold">Single Scan</span><span className="text-[11px] text-muted-foreground">one product, then closes</span>
-            </Button>
-            <Button className="h-20 rounded-2xl flex-col gap-1" onClick={() => { setScanMode("multi"); setScanChooser(false); setScanOpen(true); }}>
-              <span className="font-bold">Multi Scan</span><span className="text-[11px] opacity-80">many products in a row</span>
-            </Button>
-          </div>
-          {scanCounts(session).scanned > 0 && (
-            <Button variant="outline" className="mt-3 w-full h-12 rounded-xl" onClick={() => { setScanChooser(false); setSessionOpen(true); }}>
-              Open scanned list ({scanCounts(session).scanned})
-            </Button>
-          )}
-        </ScanSheetContent>
-      </ScanSheet>
-
       <BarcodeScanner
         open={scanOpen}
         onOpenChange={(v) => {
@@ -626,6 +605,7 @@ function PriceCompareInner() {
         }}
         onDetected={(c) => { if (scanMode === "multi") void multiScan(c); else void onScanned(c); }}
         mode={scanMode === "multi" ? "continuous" : "single"}
+        onMultiScan={() => setScanMode("multi")}
         title={scanMode === "multi" ? "Multi Scan" : "Scan product"}
         statusBadge={scanMode === "multi" ? { label: `Scanned ${scanCounts(session).scanned} · Matched ${scanCounts(session).matched} · Not found ${scanCounts(session).notFound}` } : null}
         cartPreview={scanMode === "multi" ? {
@@ -754,6 +734,12 @@ function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelet
         <CompanyLine name={r.supplier_name || r.market_name} userId={r.user_id} />
         <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap overflow-hidden text-[11.5px] text-muted-foreground">
           <span>{shortDate(r.record_date)}</span>
+          {r.invoice_no && (
+            <>
+              <span className="h-[3px] w-[3px] rounded-full bg-muted-foreground/50 shrink-0" />
+              <span className="shrink-0 font-semibold text-foreground/80">Inv {r.invoice_no}</span>
+            </>
+          )}
           {editor && (
             <>
               <span className="h-[3px] w-[3px] rounded-full bg-muted-foreground/50 shrink-0" />

@@ -70,7 +70,7 @@ export function TutorialButton({ id, className }: { id: string; className?: stri
             {!t.src ? (
               <p className="p-6 text-center text-sm text-muted-foreground">The video for this page is coming soon.</p>
             ) : yt ? (
-              <div className={cn("w-full bg-black", full ? "aspect-[9/16] max-h-[75dvh]" : "aspect-[9/16]")}><iframe className="h-full w-full" src={`https://www.youtube.com/embed/${yt}?rel=0&playsinline=1`} title={t.title} allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen /></div>
+              <div className={cn("w-full bg-black", full ? "aspect-video max-h-[75dvh]" : "aspect-video")}><iframe className="h-full w-full" src={`https://www.youtube.com/embed/${yt}?rel=0&playsinline=1`} title={t.title} allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowFullScreen /></div>
             ) : (
               <>
                 <video ref={ref} src={t.src} controls autoPlay playsInline controlsList="nodownload" className={cn("w-full bg-black", full ? "max-h-[75dvh]" : "max-h-56")} />
