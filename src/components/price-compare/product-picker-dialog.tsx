@@ -1,4 +1,5 @@
 // Full-screen product picker for Price Compare — independent module with Add/Edit/Delete.
+import { thumbUrl, thumbFallback } from "@/lib/thumb";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -280,7 +281,7 @@ function ProductRow({
       <button className="flex items-center gap-3 flex-1 min-w-0 text-left" onClick={() => onSelect(p)}>
         <div className="h-12 w-12 rounded-md bg-muted overflow-hidden shrink-0 flex items-center justify-center">
           {p.image_url ? (
-            <img src={p.image_url} alt="" className="h-full w-full object-cover" />
+            <img src={thumbUrl(p.image_url, 128)} onError={thumbFallback(p.image_url)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           ) : (
             <Package className="h-5 w-5 text-muted-foreground" />
           )}

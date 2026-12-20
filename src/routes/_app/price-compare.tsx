@@ -1,4 +1,5 @@
 import { MemoThumbnail, useMemoUrl } from "@/lib/price-compare/memos";
+import { thumbUrl, thumbFallback } from "@/lib/thumb";
 import { usePricePermissions } from "@/lib/price-compare/permissions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
@@ -414,7 +415,7 @@ function PriceCompareInner() {
                   className="h-[76px] w-[76px] shrink-0 rounded-2xl bg-muted overflow-hidden grid place-items-center"
                 >
                   {product.image_url
-                    ? <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
+                    ? <img src={thumbUrl(product.image_url, 240)} onError={thumbFallback(product.image_url)} alt={product.name} className="h-full w-full object-cover" />
                     : <Package className="h-7 w-7 text-muted-foreground" />}
                 </button>
                 <div className="flex-1 min-w-0">
@@ -1109,7 +1110,7 @@ function ProductListCard({
       {product.image_url ? (
         <button type="button" aria-label={`Quick view ${product.name}`} className="h-11 w-11 shrink-0 rounded-[11px] overflow-hidden"
           onClick={() => onQuick ? onQuick(product) : onViewImage?.(product.image_url!)}>
-          <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" loading="lazy" />
+          <img src={thumbUrl(product.image_url, 128)} onError={thumbFallback(product.image_url)} alt={product.name} className="h-full w-full object-cover" loading="lazy" decoding="async" />
         </button>
       ) : null}
       <button type="button" onClick={onSelect} className="flex items-center gap-2 flex-1 min-w-0 text-left">
@@ -1232,7 +1233,7 @@ function ProductQuickView({ product, onClose, onOpen, sharedBy }: { product: PCP
       <div className="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <button type="button" onClick={() => setBig((b) => !b)} className="block w-full bg-white" aria-label="Zoom photo">
           {product.image_url
-            ? <img src={product.image_url} alt={product.name} className={cn("mx-auto w-full object-contain transition-all", big ? "max-h-[70dvh]" : "h-52")} />
+            ? <img src={big ? product.image_url! : thumbUrl(product.image_url, 480)} onError={thumbFallback(product.image_url)} alt={product.name} className={cn("mx-auto w-full object-contain transition-all", big ? "max-h-[70dvh]" : "h-52")} />
             : <div className="h-40 grid place-items-center"><Package className="h-10 w-10 text-muted-foreground" /></div>}
         </button>
         <div className="border-t p-4 space-y-2.5">

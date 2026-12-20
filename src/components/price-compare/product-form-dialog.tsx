@@ -1,6 +1,7 @@
 import { uploadMemo, useMemoUrl } from "@/lib/price-compare/memos";
 // Price Compare — Premium Add/Edit Product with repeatable Purchase blocks.
 // UI-only redesign. No changes to DB structure or business logic.
+import { thumbUrl, thumbFallback } from "@/lib/thumb";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -351,7 +352,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 <div className="relative h-[78px] w-[78px] shrink-0">
                   {form.image_url ? (
                     <>
-                      <img src={form.image_url} alt="" onClick={() => setZoomImg(form.image_url)} className="h-full w-full object-cover border bg-white cursor-zoom-in" style={{ borderRadius: 18 }} />
+                      <img src={thumbUrl(form.image_url, 240)} onError={thumbFallback(form.image_url)} alt="" onClick={() => setZoomImg(form.image_url)} className="h-full w-full object-cover border bg-white cursor-zoom-in" style={{ borderRadius: 18 }} />
                       {cleaning && (
                         <div className="absolute inset-0 grid place-items-center bg-background/70 text-center text-[10px] font-bold text-primary" style={{ borderRadius: 18 }}>
                           <span className="flex flex-col items-center gap-1"><Sparkles className="h-4 w-4 animate-pulse" />Working…</span>
@@ -404,7 +405,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                           className="w-full flex items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-accent"
                         >
                           {p.image_url ? (
-                            <img src={p.image_url} alt="" className="h-8 w-8 rounded object-cover border" />
+                            <img src={thumbUrl(p.image_url, 96)} onError={thumbFallback(p.image_url)} alt="" className="h-8 w-8 rounded object-cover border" />
                           ) : (
                             <div className="h-8 w-8 rounded bg-muted grid place-items-center">
                               <Package className="h-3.5 w-3.5 text-muted-foreground" />
