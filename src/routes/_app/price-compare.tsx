@@ -45,7 +45,7 @@ import {
   cheapestFirst, getProductById, loadRecords, computeSummary, bySupplier, withDeltas,
   findProductByBarcode, deleteRecord, deleteProduct,
   searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, packName, packMismatch, type PUnit,
-  type PCFilters, type PCProduct, type PCRecord, companyView, type CompareMode,
+  type PCFilters, type PCProduct, type PCRecord, companyView, newestFirst, type CompareMode,
 } from "@/lib/price-compare/queries";
 import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
@@ -485,6 +485,7 @@ function PriceCompareInner() {
                       canDel={canDel}
                       onEdit={() => { setEditingRecord(rawRows.find((x) => x.id === r.id) ?? r); setRecordFormOpen(true); }}
                       onDelete={() => setConfirmDelRecord(r)}
+                      past={(rawRows ?? []).filter((x) => x.id !== r.id && (x.supplier_name || x.market_name || "—") === (r.supplier_name || r.market_name || "—")).sort(newestFirst)}
                       onOpenFile={(u) => setLightbox(u)}
                     />
                   ))}
@@ -712,11 +713,12 @@ function PriceStat({ label, value, sub, icon, tone, pcs }: { label: string; valu
   );
 }
 
-function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelete, onOpenFile }: {
+function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, past, onEdit, onDelete, onOpenFile }: {
   r: PCRecord; rank: number; best: number; view: PUnit; pcs: number | null; canEdit: boolean; canDel: boolean;
-  onEdit: () => void; onDelete: () => void; onOpenFile: (url: string) => void;
+  past: PCRecord[]; onEdit: () => void; onDelete: () => void; onOpenFile: (url: string) => void;
 }) {
   const profiles = useProfileMap();
+  const [showPast, setShowPast] = useState(false);
   const off = !!r.unit_off;
   const isBest = !off && (rank === 1 || r.purchase_price === best);
   const diff = r.purchase_price - best;
@@ -725,7 +727,8 @@ function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelet
   const otherVal = off ? null : convPrice(entered, r.price_unit, pcs, other);
   const editor = r.updated_by ? displayProfile(profiles[r.updated_by]) : "";
   return (
-    <div className="flex items-start gap-3 p-3">
+    <div className="p-3">
+    <div className="flex items-start gap-3">
       <div className={cn("mt-0.5 h-8 w-8 shrink-0 rounded-[10px] grid place-items-center text-[13px] font-bold",
         isBest ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
         {rank}
@@ -787,6 +790,28 @@ function CompanyRow({ r, rank, best, view, pcs, canEdit, canDel, onEdit, onDelet
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+    </div>
+    {past.length > 0 && (
+      <div className="mt-2 ml-11">
+        <button onClick={() => setShowPast((v) => !v)} className="text-[11.5px] font-semibold text-primary">
+          {showPast ? "▴ Hide" : "▾ Show"} earlier purchases ({past.length})
+        </button>
+        {showPast && (
+          <div className="mt-1.5 divide-y rounded-xl border bg-muted/30">
+            {past.map((h) => (
+              <div key={h.id} className="flex items-center justify-between gap-2 px-3 py-2 text-[11.5px]">
+                <div className="min-w-0 text-muted-foreground">
+                  <span className="font-semibold text-foreground">{shortDate(h.record_date)}</span>
+                  {h.invoice_no && <span> · Inv {h.invoice_no}</span>}
+                  {h.updated_by && <span> · {displayProfile(profiles[h.updated_by])}</span>}
+                </div>
+                <div className="shrink-0 font-bold tabular-nums">SAR {h.purchase_price.toFixed(2)}<span className="text-[10px] text-muted-foreground">/{unitLabel(h.price_unit)}</span></div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
     </div>
   );
 }
