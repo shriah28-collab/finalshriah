@@ -15,7 +15,7 @@ import {
   MoreVertical, Package, RefreshCcw, FileText, FileSpreadsheet, Printer, Share2,
   Search, Plus, Pencil, Trash2,
   Tag, ArrowDown, ArrowUp, Building2, ArrowLeft,
-  SlidersHorizontal, Image as ImageIcon, FileIcon, Upload, BookOpenText, X, User, Database, Store, ScanBarcode,
+  Languages, SlidersHorizontal, Image as ImageIcon, FileIcon, Upload, BookOpenText, X, User, Database, Store, ScanBarcode,
   Wand2, Mic, Camera, Loader2, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ import {
   cheapestFirst, getProductById, loadRecords, computeSummary, bySupplier, withDeltas,
   findProductByBarcode, deleteRecord, deleteProduct,
   searchProducts, loadProductSummaries, viewRecords, convPrice, unitLabel, packName, packMismatch, type PUnit,
-  type PCFilters, type PCProduct, type PCRecord, companyView, newestFirst, type CompareMode,
+  saveProductPrices, type PCFilters, type PCProduct, type PCProductInput, type PCRecord, companyView, newestFirst, type CompareMode,
 } from "@/lib/price-compare/queries";
 import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
@@ -162,6 +162,7 @@ function PriceCompareInner() {
   // Phone Back / swipe while a product is open: go back to the product list, not to the previous page.
   useBackClose(!!product, (o) => { if (!o) setProduct(null); });
   const [productFormOpen, setProductFormOpen] = useState(false);
+  const [readingOpen, setReadingOpen] = useState(false);
   const [recordFormOpen, setRecordFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<PCRecord | null>(null);
   const [confirmDelRecord, setConfirmDelRecord] = useState<PCRecord | null>(null);
@@ -341,6 +342,11 @@ function PriceCompareInner() {
               {product && canEdit && (
                 <DropdownMenuItem onClick={() => setProductFormOpen(true)}>
                   <Pencil className="h-4 w-4 mr-2" />Edit Full Product
+                </DropdownMenuItem>
+              )}
+              {product && canEdit && (
+                <DropdownMenuItem onClick={() => setReadingOpen(true)}>
+                  <Languages className="h-4 w-4 mr-2" />Arabic reading (Bangla)
                 </DropdownMenuItem>
               )}
               {product && canDel && (
@@ -610,6 +616,15 @@ function PriceCompareInner() {
           onSaved={refreshPrices}
         />
       )}
+      {product && (
+        <ReadingSheet
+          open={readingOpen}
+          onOpenChange={setReadingOpen}
+          product={product}
+          onSaved={() => { resetSearchIndex(); refreshPrices(); }}
+        />
+      )}
+
       <BarcodeScanner
         open={scanOpen}
         onOpenChange={(v) => {
@@ -1380,5 +1395,55 @@ function ScanSummary({ session, onRemove, onAddProduct, onOpen }: {
         })}
       </div>
     </>
+  );
+}
+
+/** Arabic-sound reading in Bangla letters: AI suggestion shown, owner can edit or reset. */
+function ReadingSheet({ open, onOpenChange, product, onSaved }: {
+  open: boolean; onOpenChange: (o: boolean) => void; product: PCProduct; onSaved: () => void;
+}) {
+  const suggestion = cachedLocalName(product.name);
+  const [val, setVal] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setVal(product.ar_reading ?? suggestion ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, product.id]);
+
+  async function save(v: string | null) {
+    setBusy(true);
+    try {
+      await saveProductPrices(crypto.randomUUID(), product.id, { ar_reading: v } as Partial<PCProductInput>, []);
+      toast.success("Saved");
+      onSaved();
+      onOpenChange(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <ScanSheet open={open} onOpenChange={onOpenChange}>
+      <ScanSheetContent side="bottom" className="rounded-t-2xl">
+        <ScanSheetHeader><ScanSheetTitle>Arabic reading (Bangla)</ScanSheetTitle></ScanSheetHeader>
+        <div className="mt-3 space-y-3">
+          <div className="text-xs text-muted-foreground">Product</div>
+          <div className="text-sm font-semibold">{product.name}</div>
+          <div className="text-xs text-muted-foreground">AI suggestion</div>
+          <div className="text-sm">{suggestion || "—"}</div>
+          <div className="text-xs font-medium text-muted-foreground">Reading shown in Bangla mode</div>
+          <textarea
+            value={val}
+            onChange={(e) => setVal(e.target.value)}
+            rows={2}
+            className="w-full rounded-xl border border-input bg-transparent px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-11 rounded-xl" disabled={busy || !suggestion} onClick={() => void save(null)}>Use AI suggestion</Button>
+            <Button className="h-11 rounded-xl" disabled={busy || !val.trim()} onClick={() => void save(val.trim())}>{busy ? "Saving…" : "Save"}</Button>
+          </div>
+        </div>
+      </ScanSheetContent>
+    </ScanSheet>
   );
 }

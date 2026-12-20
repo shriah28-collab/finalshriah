@@ -65,7 +65,7 @@ function uid() { return Math.random().toString(36).slice(2, 10); }
 
 const EMPTY_PRODUCT: PCProductInput = {
   name: "", barcode: null, category: null, brand: null, unit: null,
-  notes: null, image_url: null, sale_price: null, pcs_per_ctn: null, sale_price_unit: "ctn", ar_reading: null,
+  notes: null, image_url: null, sale_price: null, pcs_per_ctn: null, sale_price_unit: "ctn",
 };
 
 /** Draft copies never keep big data: a picture still being uploaded or a pasted data-URL is dropped. */
@@ -332,7 +332,6 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
           ? Number(form.sale_price) : null,
         sale_price_unit: form.sale_price_unit ?? "ctn",
         pcs_per_ctn: Number(form.pcs_per_ctn) > 0 ? Math.round(Number(form.pcs_per_ctn)) : null,
-        ar_reading: form.ar_reading?.trim() || null,
       };
       const patch = original.current ? changedFields<PCProductInput>(original.current, payload) : payload;
       const saved = await saveProductPrices(request.current, editingId, patch, changes);
@@ -472,15 +471,6 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                       )}
                     </PopoverContent>
                   </Popover>
-                  <div className="mt-3 space-y-1.5">
-                    <Label className="text-xs font-medium text-muted-foreground">Arabic reading (Bangla letters)</Label>
-                    <Input
-                      value={form.ar_reading ?? ""}
-                      onChange={(e) => setField("ar_reading", e.target.value)}
-                      placeholder="AI fills this · you can edit"
-                      className="h-11 rounded-xl"
-                    />
-                  </div>
                 </div>
               </div>
 
