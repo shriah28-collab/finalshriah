@@ -19,7 +19,7 @@ function save() { try { localStorage.setItem(LS, JSON.stringify(Object.fromEntri
 
 function flush() {
   timer = null;
-  const batch = [...pending].slice(0, 40);
+  const batch = [...pending].slice(0, 15);
   batch.forEach((n) => pending.delete(n));
   if (!batch.length) return;
   translateNames({ data: { names: batch, lang: "bn" } })

@@ -22,23 +22,27 @@ export const translateNames = createServerFn({ method: "POST" })
     for (const r of cached ?? []) out[r.src] = r.out;
     // Nothing to spell: names already in Bangla or without letters.
     for (const n of names) if (!out[n] && (!/[A-Za-z؀-ۿ]/.test(n) || BN.test(n))) out[n] = n;
-    const missing = names.filter((n) => !out[n]).slice(0, 40);
+    const missing = names.filter((n) => !out[n]).slice(0, 15);
     if (!missing.length) return { map: out };
 
     const { aiFreeThenClaude, parseJsonLoose } = await import("@/lib/ai.server");
     const system =
-      "You write shop product names and company names in Bengali (Bangla) script for a shop owner in Saudi Arabia. " +
-      "Rules: (1) Spell brand, product and company names by SOUND in Bangla letters (transliterate), do not translate their meaning: 'Harafain' -> 'হারাফাইন', 'Dew Ulba' -> 'ডিউ উলবা', 'Almarai' -> 'আলমারাই', 'FiFi Chocolate' -> 'ফিফি চকলেট', 'Al Taj Automatic Bakery' -> 'আল তাজ অটোমেটিক বেকারি'. " +
-      "(2) Common words use the usual Bangla spelling of the English word: Chocolate=চকলেট, Bakery=বেকারি, Trading=ট্রেডিং, Company=কোম্পানি, Water=ওয়াটার, Juice=জুস, Milk=মিল্ক. " +
-      "(3) Keep numbers, sizes, units and symbols exactly as written in Latin (240ml, 1.5L, *24, x12, 500g, %). " +
-      "(4) Arabic-script names: write how they sound in Bangla. " +
-      '(5) Return ONLY JSON {"items":["...", "..."]} with one answer per input, same order and same count.';
+      "You write shop product and company names in Bengali (Bangla) letters for a shop owner in Saudi Arabia. " +
+      "TRANSLITERATE by sound only. Never translate the meaning. " +
+      "Examples: '7up Thoweel 245ml' -> '7up টওয়েল 245ml'. 'Harafain' -> 'হারাফাইন'. 'Dew Ulba 240ml*24' -> 'ডিউ উলবা 240ml*24'. " +
+      "'Almarai Banana Milk 125ml ×18 pcs' -> 'আলমারাই ব্যানানা মিল্ক 125ml ×18 pcs'. 'ADAS RED GUMASH MASOOR DAL 15 KG' -> 'আদাস রেড গুমাশ মাসুর ডাল 15 KG'. " +
+      "Rules: (1) Any word that contains a digit stays exactly as written in Latin (7up, 240ml, 1.5L, 15KG). " +
+      "(2) Keep sizes, units and symbols exactly as written (ml, KG, L, pcs, x, ×, *, %). " +
+      "(3) Words written in Latin letters become Bangla letters that sound the same. " +
+      "(4) Arabic-script words: write how they sound in Bangla letters. " +
+      "(5) Keep the same order and the same count. " +
+      '(6) Return ONLY JSON {"items":["...", "..."]}.';
     const user = "Names:\n" + missing.map((n, i) => `${i + 1}. ${n}`).join("\n");
     const parse = (t: string): string[] => { try { const j = parseJsonLoose(t); return Array.isArray(j?.items) ? j.items.map((x: any) => String(x ?? "").trim()) : []; } catch { return []; } };
     const good = (t: string) => { const a = parse(t); return a.length === missing.length && a.every((x) => BN.test(x)); };
     let items: string[] = [];
     try {
-      const r = await aiFreeThenClaude({ system, user, maxTokens: 60 + missing.length * 40, tier: "fast", feature: "Bangla names", userId: (context as any).userId }, good);
+      const r = await aiFreeThenClaude({ system, user, maxTokens: 300 + missing.length * 120, tier: "fast", feature: "Bangla names", userId: (context as any).userId }, good);
       items = parse(r.text);
       const rows = missing.map((src, i) => ({ src, lang: data.lang, out: items[i], by: r.by })).filter((x) => x.out && BN.test(x.out));
       if (rows.length) await db.from("name_translations").upsert(rows, { onConflict: "src,lang" });
