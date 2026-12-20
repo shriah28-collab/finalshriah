@@ -247,12 +247,12 @@ function AppLayout() {
       .filter((g) => g.items.length > 0);
     // Phones have Home / Shop / Wholesale / Reports in the bottom bar; desktop has no bottom bar,
     // so the desktop sidebar gets them as its first group.
-    const mainItems: NavItem[] = [
+    const mainItems = ([
       { to: "/summary",     label: "Home",      icon: Home,         pageKey: pageKeyFromPath("/summary") ?? undefined },
       { to: "/shop",        label: "Shop",      icon: Store,        pageKey: pageKeyFromPath("/shop") ?? undefined },
       { to: "/store-admin", label: "Wholesale", icon: Globe,        pageKey: pageKeyFromPath("/store-admin") ?? undefined },
       { to: "/reports",     label: "Reports",   icon: FileBarChart, pageKey: "reports" },
-    ].filter((it) => hasAccess(it.pageKey));
+    ] satisfies NavItem[]).filter((it) => hasAccess(it.pageKey));
     const D = mainItems.length ? [{ title: "Main", items: mainItems } as NavGroup, ...G] : G;
     return { BOTTOM: B, GROUPS: G, DESKTOP_GROUPS: D };
   }, [access.hasPage, access.isAdmin]);

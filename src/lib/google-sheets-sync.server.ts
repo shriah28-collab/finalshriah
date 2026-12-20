@@ -106,7 +106,7 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       if (snapshot.error) throw snapshot.error;
       const { writeExtraReport } = await import('./google-sheets-extra-reports.server');
       let snapRows = snapshot.data as unknown as import('./google-sheets-extra-reports').ExtraRow[];
-      const monthFilter = (target as { month_filter?: string | null }).month_filter;
+      const monthFilter = target.month_filter;
       if (monthFilter && Array.isArray(snapRows)) snapRows = snapRows.filter(r => String(r[1] ?? '').startsWith(monthFilter));
       const ptMeta = extraSpec.key === 'purchase_tax' ? await db.rpc('gs_purchase_tax_meta') : null;
       const result = await writeExtraReport(target.user_id, target.spreadsheet_id, extraSpec, snapRows, (ptMeta?.data ?? null) as never);
@@ -150,7 +150,7 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
       if (snapshot.error) throw snapshot.error;
       const { writeShopDailyReport } = await import('./google-sheets-shop-report.server');
       const shopSnap = snapshot.data as unknown as import('./google-sheets-shop-report').ShopReportSnapshot;
-      const shopMonth = (target as { month_filter?: string | null }).month_filter;
+      const shopMonth = target.month_filter;
       if (shopMonth) { shopSnap.entries = shopSnap.entries.filter(e => String(e.txn_date ?? '').startsWith(shopMonth)); shopSnap.deliveries = (shopSnap.deliveries ?? []).filter(d => String(d.entry_date ?? '').startsWith(shopMonth)); }
       const result = await writeShopDailyReport(target.user_id, target.spreadsheet_id, shopSnap);
       const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, _worksheet: 'Shop Daily Report' });

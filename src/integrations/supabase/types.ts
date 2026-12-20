@@ -7192,6 +7192,7 @@ export type Database = {
           name_ar: string | null
           name_en: string | null
           opening_cash: number
+          opening_credit: number
           postal_code: string | null
           reg_expiry: string | null
           reg_identifier: string | null
@@ -7244,6 +7245,7 @@ export type Database = {
           name_ar?: string | null
           name_en?: string | null
           opening_cash?: number
+          opening_credit?: number
           postal_code?: string | null
           reg_expiry?: string | null
           reg_identifier?: string | null
@@ -7296,6 +7298,7 @@ export type Database = {
           name_ar?: string | null
           name_en?: string | null
           opening_cash?: number
+          opening_credit?: number
           postal_code?: string | null
           reg_expiry?: string | null
           reg_identifier?: string | null
@@ -9846,6 +9849,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      gs_purchase_tax_meta: { Args: never; Returns: Json }
       gs_queue_shop_report: { Args: { _user: string }; Returns: undefined }
       gs_extra_snapshot: { Args: { _key: string }; Returns: Json }
       gs_queue_extra_report: { Args: { _key: string; _user: string }; Returns: undefined }

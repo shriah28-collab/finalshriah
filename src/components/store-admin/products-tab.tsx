@@ -11,7 +11,6 @@ import { WebsiteBannersManager } from "@/components/website-banners-manager";
 import { PopupAdsManager } from "@/components/popup-ads-manager";
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import { Globe } from "lucide-react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, memo, lazy, Suspense } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -88,7 +87,7 @@ const ProductExportDialog = lazy(() => import("@/components/product-export-dialo
 
 export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?: () => void }) {
   const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
+  const navigate = Route.useNavigate();
   const activeCategoryId = search.category ?? null;
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
