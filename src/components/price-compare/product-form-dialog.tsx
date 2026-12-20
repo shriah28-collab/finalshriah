@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useAuth } from "@/hooks/use-auth";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { clearDraft, draftKey, hasContent, readDraft, snapshot, writeDraft, type ProductDraft } from "@/lib/price-compare/product-draft";
 import { uploadProductImage, cleanProductImage, rotateImageUrl } from "@/lib/image-upload";
 import {
   saveProductPrices, changedFields, type PriceChange, loadRecords,
@@ -65,6 +68,14 @@ const EMPTY_PRODUCT: PCProductInput = {
   notes: null, image_url: null, sale_price: null, pcs_per_ctn: null, sale_price_unit: "ctn",
 };
 
+/** Draft copies never keep big data: a picture still being uploaded or a pasted data-URL is dropped. */
+function stripForDraft(f: PCProductInput): unknown {
+  return { ...f, image_url: f.image_url && !String(f.image_url).startsWith("data:") ? f.image_url : null };
+}
+function stripBlocksForDraft(bs: PurchaseBlock[]): unknown[] {
+  return bs.map((b) => ({ ...b, memo_url: b.memo_url && (b.memo_url === "__uploading__" || b.memo_url.startsWith("data:")) ? null : b.memo_url }));
+}
+
 function newBlock(): PurchaseBlock {
   return {
     key: uid(), id: null,
@@ -89,6 +100,13 @@ function recordToBlock(r: PCRecord): PurchaseBlock {
 
 export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDelete, initialName }: Props) {
   const { canCreate, canEdit, canDel } = usePricePermissions();
+  const { user } = useAuth();
+  const uid = user?.id ?? "anon";
+  // Unsaved-draft protection: the form is saved to this phone as you type; closing with changes asks first.
+  const baseline = useRef("");
+  const promptRef = useRef(false);
+  const [draftPrompt, setDraftPrompt] = useState<ProductDraft | null>(null);
+  const [unsavedOpen, setUnsavedOpen] = useState(false);
   const original = useRef<PCProduct | null>(null);
   const existing = useRef(new Map<string, PCRecord>());
   const generation = useRef(0);
@@ -127,7 +145,11 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
       existing.current = new Map(rows.map(r => [r.id, r]));
       setEditingId(full.id);
       setForm(full);
-      setBlocks(rows.length ? rows.map(recordToBlock) : [newBlock()]);
+      const nextBlocks = rows.length ? rows.map(recordToBlock) : [newBlock()];
+      setBlocks(nextBlocks);
+      baseline.current = snapshot(full, nextBlocks as unknown as Record<string, unknown>[]);
+      const d = readDraft(draftKey(uid, full.id));
+      if (d && hasContent(d)) { promptRef.current = true; setDraftPrompt(d); }
       if (refresh) toast.success("Loaded existing product");
     } catch {
       if (token !== generation.current) return;
@@ -151,8 +173,12 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
     } else {
       const t = (initialName ?? "").trim();
       const isCode = /^\d{6,}$/.test(t);
-      setForm({ ...EMPTY_PRODUCT, name: isCode ? "" : t, barcode: isCode ? t : EMPTY_PRODUCT.barcode });
+      const init = { ...EMPTY_PRODUCT, name: isCode ? "" : t, barcode: isCode ? t : EMPTY_PRODUCT.barcode };
+      setForm(init);
       setBlocks([newBlock()]);
+      baseline.current = snapshot(init, [newBlock()] as unknown as Record<string, unknown>[]);
+      const d = readDraft(draftKey(uid, null));
+      if (d && hasContent(d)) { promptRef.current = true; setDraftPrompt(d); }
     }
     void listSuppliers().then(setSuppliers).catch(() => setSuppliers([]));
     return () => { generation.current++; };
@@ -310,6 +336,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
       const patch = original.current ? changedFields<PCProductInput>(original.current, payload) : payload;
       const saved = await saveProductPrices(request.current, editingId, patch, changes);
       resetSearchIndex();
+      clearDraft(draftKey(uid, editingId));
       onSaved(saved);
       onOpenChange(false);
       toast.success(editingId ? "Product updated" : "Product added");
@@ -323,6 +350,25 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
 
   const visibleBlocks = blocks.filter((b) => !b._deleted);
 
+  // Autosave the draft after the user stops typing (no database request). Never clears a draft by itself.
+  useEffect(() => {
+    if (!open || loading || promptRef.current || !baseline.current) return;
+    const t = setTimeout(() => {
+      if (promptRef.current) return;
+      const key = draftKey(uid, editingId);
+      if (snapshot(form, blocks as unknown as Record<string, unknown>[]) === baseline.current) { clearDraft(key); return; }
+      writeDraft(key, { form: stripForDraft(form), blocks: stripBlocksForDraft(blocks) });
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, blocks, open, loading, editingId, uid]);
+
+  function requestClose() {
+    if (saving || memoPending || uploadingImage || cleaning || childOpen) return;
+    if (snapshot(form, blocks as unknown as Record<string, unknown>[]) !== baseline.current) { setUnsavedOpen(true); return; }
+    onOpenChange(false);
+  }
+
   const memoPending = visibleBlocks.some(b => b.memo_url === "__uploading__");
   const childOpen = findOpen || scanOpen || !!addCoFor || !!zoomImg;
   const wasChild = useRef(false);
@@ -334,6 +380,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
         // A popup on top (Find image, scanner, add company) or one that just closed must not close this form too
         // (phone taps / Back / swipe on the small popup used to fall through to the form).
         if (!v && (saving || memoPending || uploadingImage || cleaning || childOpen || Date.now() - childClosedAt.current < 700)) return;
+        if (!v) { requestClose(); return; }
         onOpenChange(v);
       }}>
         <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}
@@ -583,7 +630,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
           </div>
 
           <DialogFooter className="p-3 border-t bg-background sm:justify-end gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving || uploadingImage || cleaning || memoPending} className="rounded-xl">
+            <Button variant="outline" onClick={requestClose} disabled={saving || uploadingImage || cleaning || memoPending} className="rounded-xl">
               Cancel
             </Button>
             <Button onClick={submit} disabled={loading || saving || memoPending || uploadingImage || cleaning} className="rounded-xl min-w-32">
@@ -598,6 +645,51 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
           )}
         </DialogContent>
       </Dialog>
+      {/* Resume an unfinished draft */}
+      <Sheet open={!!draftPrompt} onOpenChange={(o) => { if (!o) { promptRef.current = false; setDraftPrompt(null); } }}>
+        <SheetContent side="bottom" className="rounded-t-2xl">
+          <SheetHeader><SheetTitle>Unfinished product</SheetTitle></SheetHeader>
+          <p className="mt-1 text-sm text-muted-foreground">You did not finish the last form. Pick one:</p>
+          <div className="mt-4 grid gap-2">
+            <Button className="h-12 rounded-xl" onClick={() => {
+              if (!draftPrompt) return;
+              setForm(draftPrompt.form as PCProductInput);
+              setBlocks(draftPrompt.blocks as PurchaseBlock[]);
+              promptRef.current = false; setDraftPrompt(null);
+            }}>Resume Previous Draft</Button>
+            <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
+              clearDraft(draftKey(uid, editingId));
+              promptRef.current = false; setDraftPrompt(null);
+              if (product) void loadExisting(product);
+              else { setForm(EMPTY_PRODUCT); setBlocks([newBlock()]); baseline.current = snapshot(EMPTY_PRODUCT, [newBlock()] as unknown as Record<string, unknown>[]); }
+            }}>Start New</Button>
+            <Button variant="outline" className="h-12 rounded-xl text-destructive" onClick={() => {
+              clearDraft(draftKey(uid, editingId));
+              promptRef.current = false; setDraftPrompt(null);
+              onOpenChange(false);
+            }}>Discard Draft</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Closing with unsaved changes */}
+      <Sheet open={unsavedOpen} onOpenChange={setUnsavedOpen}>
+        <SheetContent side="bottom" className="rounded-t-2xl">
+          <SheetHeader><SheetTitle>Unsaved Changes</SheetTitle></SheetHeader>
+          <div className="mt-4 grid gap-2">
+            <Button className="h-12 rounded-xl" onClick={() => setUnsavedOpen(false)}>Continue Editing</Button>
+            <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
+              writeDraft(draftKey(uid, editingId), { form: stripForDraft(form), blocks: stripBlocksForDraft(blocks) });
+              setUnsavedOpen(false); onOpenChange(false); toast.success("Draft saved");
+            }}>Save Draft & Close</Button>
+            <Button variant="outline" className="h-12 rounded-xl text-destructive" onClick={() => {
+              clearDraft(draftKey(uid, editingId));
+              setUnsavedOpen(false); onOpenChange(false);
+            }}>Discard Changes</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
       {addCoFor && <SupplierFormDialog value="new" onClose={() => setAddCoFor(null)} onSaved={(n) => { updateBlock(addCoFor, { company_name: n }); }} />}
 
       <BarcodeScanner

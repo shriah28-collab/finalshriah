@@ -19,6 +19,8 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { riyadhToday } from "@/lib/riyadh-time";
 import { ConvHint } from "./unit-chips";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { clearDraft, draftKey, readDraft, snapshot, writeDraft, type ProductDraft } from "@/lib/price-compare/product-draft";
 import type { PUnit } from "@/lib/price-compare/queries";
 
 type Props = {
@@ -44,15 +46,44 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
   const [uploading, setUploading] = useState(false);
   const { user } = useAuth();
   const request = useRef("");
+  // Unsaved-draft protection (same rules as Add Product): autosave to this phone, ask before closing with changes.
+  const baseline = useRef("");
+  const promptRef = useRef(false);
+  const [draft, setDraft] = useState<ProductDraft | null>(null);
+  const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const key = draftKey(user?.id ?? "anon", `${productId}:rec:${record?.id ?? "new"}`);
   const suppliersQ = useQuery({ queryKey: ["price-compare-suppliers", user?.id], queryFn: listSuppliers, enabled: open, staleTime: 60_000 });
 
   useEffect(() => {
     if (!open) return;
     request.current = crypto.randomUUID();
-    setForm(record
+    const init: Form = record
       ? { company: record.supplier_name ?? "", price: record.purchase_price ? String(record.purchase_price) : "", unit: record.price_unit ?? "ctn", date: record.record_date, memo: record.image_url, mime: null }
-      : { company: "", price: "", unit, date: riyadhToday(), memo: null, mime: null });
+      : { company: "", price: "", unit, date: riyadhToday(), memo: null, mime: null };
+    setForm(init);
+    baseline.current = snapshot(init, []);
+    const d = readDraft(key);
+    if (d && ((d.form as Form)?.company || (d.form as Form)?.price)) { promptRef.current = true; setDraft(d); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, record, unit]);
+
+  useEffect(() => {
+    if (!open || promptRef.current) return;
+    const t = setTimeout(() => {
+      if (promptRef.current) return;
+      if (snapshot(form, []) === baseline.current) { clearDraft(key); return; }
+      writeDraft(key, { form: { ...form, memo: form.memo && form.memo.startsWith("data:") ? null : form.memo }, blocks: [] });
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, open, key]);
+
+  const isDirty = () => snapshot(form, []) !== baseline.current;
+  function requestClose() {
+    if (saving || uploading) return;
+    if (isDirty()) { setUnsavedOpen(true); return; }
+    onOpenChange(false);
+  }
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -82,6 +113,7 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
         ? { id: record.id, ...changedFields(record, values) }
         : { ...values, price_unit: form.unit };
       await saveProductPrices(request.current, productId, {}, [change]);
+      clearDraft(key);
       onSaved();
       onOpenChange(false);
       toast.success(record ? "Company price updated" : "Company price added");
@@ -94,7 +126,8 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
   const pdf = isPdfUrl(form.memo, form.mime);
 
   return (
-    <Dialog open={open} onOpenChange={v => { if (!saving && !uploading) onOpenChange(v); }}>
+    <>
+    <Dialog open={open} onOpenChange={v => { if (!v) requestClose(); else onOpenChange(v); }}>
       <DialogContent className="max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{record ? "Edit Company Price" : "Add Another Company Price"}</DialogTitle>
@@ -153,12 +186,48 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving || uploading}>Cancel</Button>
+          <Button variant="outline" onClick={requestClose} disabled={saving || uploading}>Cancel</Button>
           <Button onClick={submit} disabled={saving || uploading}>
             {saving ? "Saving…" : record ? "Update" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+
+      <Sheet open={!!draft} onOpenChange={(o) => { if (!o) { promptRef.current = false; setDraft(null); } }}>
+        <SheetContent side="bottom" className="rounded-t-2xl">
+          <SheetHeader><SheetTitle>Unfinished price</SheetTitle></SheetHeader>
+          <div className="mt-4 grid gap-2">
+            <Button className="h-12 rounded-xl" onClick={() => {
+              if (draft) setForm(draft.form as Form);
+              promptRef.current = false; setDraft(null);
+            }}>Resume Previous Draft</Button>
+            <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
+              clearDraft(key); promptRef.current = false; setDraft(null);
+              const init: Form = { company: "", price: "", unit, date: riyadhToday(), memo: null, mime: null };
+              setForm(init); baseline.current = snapshot(init, []);
+            }}>Start New</Button>
+            <Button variant="outline" className="h-12 rounded-xl text-destructive" onClick={() => {
+              clearDraft(key); promptRef.current = false; setDraft(null); onOpenChange(false);
+            }}>Discard Draft</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={unsavedOpen} onOpenChange={setUnsavedOpen}>
+        <SheetContent side="bottom" className="rounded-t-2xl">
+          <SheetHeader><SheetTitle>Unsaved Changes</SheetTitle></SheetHeader>
+          <div className="mt-4 grid gap-2">
+            <Button className="h-12 rounded-xl" onClick={() => setUnsavedOpen(false)}>Continue Editing</Button>
+            <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
+              writeDraft(key, { form, blocks: [] }); setUnsavedOpen(false); onOpenChange(false); toast.success("Draft saved");
+            }}>Save Draft & Close</Button>
+            <Button variant="outline" className="h-12 rounded-xl text-destructive" onClick={() => {
+              clearDraft(key); setUnsavedOpen(false); onOpenChange(false);
+            }}>Discard Changes</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

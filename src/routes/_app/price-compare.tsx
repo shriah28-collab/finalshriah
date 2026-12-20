@@ -51,6 +51,9 @@ import { supabase as sbClean } from "@/integrations/supabase/client";
 import { cleanProductImage, isUncleanedUpload } from "@/lib/image-upload";
 import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
 import { aiTranscribe, aiIdentifyProduct, aiMatchVoice } from "@/lib/ai.functions";
+import { kickTagQueue } from "@/lib/price-compare/tag-queue";
+import { EMPTY_SCAN, SCAN_COOLDOWN_MS, changeQty, removeCode, scanCode, scanCounts, undoLast, type ScanState } from "@/lib/price-compare/scan-session";
+import { Sheet as ScanSheet, SheetContent as ScanSheetContent, SheetHeader as ScanSheetHeader, SheetTitle as ScanSheetTitle } from "@/components/ui/sheet";
 import { nativeSpeechAvailable, nativeListen, nativeStop, loadVoiceMemory, learnedMatch, learnVoice, startCleanRecording, voiceCandidates, alike, voiceKey, type VoiceMemory } from "@/lib/price-compare/voice";
 import { useUnitView } from "@/lib/price-compare/unit-view";
 const pcExport = () => import("@/lib/price-compare/export");
@@ -114,6 +117,8 @@ export function PriceComparePage() {
 
 function PriceCompareInner() {
   const { canCreate, canEdit, canDel, isAdmin } = usePricePermissions();
+  // Resume the AI tag job for products still waiting (a closed tab simply pauses it).
+  useEffect(() => { void kickTagQueue(); }, []);
   const qc = useQueryClient();
   const cleaningRef = useRef(false);
   async function cleanOldPhotos() {
@@ -158,6 +163,14 @@ function PriceCompareInner() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [matchOpen, setMatchOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  // Scan: choose Single or Multi, then Multi keeps a session (list) until it is cleared
+  const [scanChooser, setScanChooser] = useState(false);
+  const [scanMode, setScanMode] = useState<"single" | "multi">("single");
+  const [session, setSession] = useState<ScanState>(EMPTY_SCAN);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [sessionOpen, setSessionOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const [lightbox, setLightbox] = useState<string | null>(null);
   const lightboxUrl = useMemoUrl(lightbox);
@@ -211,6 +224,16 @@ function PriceCompareInner() {
     setPickerOpen(false);
   }, []);
 
+  /** One barcode in Multi Scan: look it up once, add it to the session (repeats within the cooldown are ignored). */
+  async function multiScan(code: string) {
+    const last = sessionRef.current.lastSeen[code];
+    if (last !== undefined && Date.now() - last < SCAN_COOLDOWN_MS) return;
+    let found: PCProduct | null = null;
+    try { found = await findProductByBarcode(code); }
+    catch { toast.error("Barcode lookup failed. Scan it again."); return; }
+    setSession((st) => scanCode(st, code, found, Date.now()).state);
+  }
+
   async function onScanned(code: string) {
     let p;
     try { p = await findProductByBarcode(code); } catch { toast.error("Barcode lookup failed. Please retry."); return; }
@@ -220,6 +243,8 @@ function PriceCompareInner() {
 
   function refreshPrices() {
     resetSearchIndex();
+    // New or renamed products get their AI search tags in the background (no waiting here).
+    void kickTagQueue();
     void qc.invalidateQueries({ predicate: q => /^(pc-landing-|pc-quick$|price-compare)/.test(String(q.queryKey[0])) });
   }
 
@@ -365,7 +390,7 @@ function PriceCompareInner() {
             category={listCategory}
             onCategoryChange={setListCategory}
             onSelect={handleSelect}
-            onScan={() => setScanOpen(true)}
+            onScan={() => setScanChooser(true)}
             onAdd={(name?: string) => { setNewProductName(name ?? ""); setNewProductOpen(true); }}
             canAdd={canCreate}
             menu={moreMenu}
@@ -446,7 +471,7 @@ function PriceCompareInner() {
                 <h2 className="text-sm font-bold">Companies</h2>
                 <span className="text-[11px] text-muted-foreground">{compareMode === "latest" ? "Best current price first" : "All-time low first"}</span>
               </div>
-              {historyQuery.isError ? <Button variant="outline" onClick={() => void historyQuery.refetch()}>Could not load prices · Retry</Button>
+              {historyQuery.isError ? <LoadFailed onRetry={() => void historyQuery.refetch()} />
               : listRows.length ? (
                 <div className="rounded-[20px] border bg-card overflow-hidden divide-y">
                   {listRows.map((r, i) => (
@@ -572,13 +597,66 @@ function PriceCompareInner() {
           onSaved={refreshPrices}
         />
       )}
+      {/* Scan: which mode */}
+      <ScanSheet open={scanChooser} onOpenChange={setScanChooser}>
+        <ScanSheetContent side="bottom" className="rounded-t-2xl">
+          <ScanSheetHeader><ScanSheetTitle>Scan barcode</ScanSheetTitle></ScanSheetHeader>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-20 rounded-2xl flex-col gap-1" onClick={() => { setScanMode("single"); setScanChooser(false); setScanOpen(true); }}>
+              <span className="font-bold">Single Scan</span><span className="text-[11px] text-muted-foreground">one product, then closes</span>
+            </Button>
+            <Button className="h-20 rounded-2xl flex-col gap-1" onClick={() => { setScanMode("multi"); setScanChooser(false); setScanOpen(true); }}>
+              <span className="font-bold">Multi Scan</span><span className="text-[11px] opacity-80">many products in a row</span>
+            </Button>
+          </div>
+          {scanCounts(session).scanned > 0 && (
+            <Button variant="outline" className="mt-3 w-full h-12 rounded-xl" onClick={() => { setScanChooser(false); setSessionOpen(true); }}>
+              Open scanned list ({scanCounts(session).scanned})
+            </Button>
+          )}
+        </ScanSheetContent>
+      </ScanSheet>
+
       <BarcodeScanner
         open={scanOpen}
-        onOpenChange={setScanOpen}
-        onDetected={(c) => { void onScanned(c); }}
-        mode="single"
-        title="Scan product"
+        onOpenChange={(v) => {
+          setScanOpen(v);
+          // Finish Scanning (closing the camera) shows the summary when something was scanned
+          if (!v && scanMode === "multi" && scanCounts(sessionRef.current).scanned > 0) setSessionOpen(true);
+        }}
+        onDetected={(c) => { if (scanMode === "multi") void multiScan(c); else void onScanned(c); }}
+        mode={scanMode === "multi" ? "continuous" : "single"}
+        title={scanMode === "multi" ? "Multi Scan" : "Scan product"}
+        statusBadge={scanMode === "multi" ? { label: `Scanned ${scanCounts(session).scanned} · Matched ${scanCounts(session).matched} · Not found ${scanCounts(session).notFound}` } : null}
+        cartPreview={scanMode === "multi" ? {
+          items: session.items.map((i) => ({ id: i.code, name: i.product ? packName(i.product.name, i.product.pcs_per_ctn, unitView) : `Not found · ${i.code}`, qty: i.qty, image_url: i.product?.image_url ?? null })),
+          onInc: (id) => setSession((st) => changeQty(st, id, 1)),
+          onDec: (id) => setSession((st) => changeQty(st, id, -1)),
+          onRemove: (id) => setSession((st) => removeCode(st, id)),
+        } : null}
       />
+
+      {/* Multi Scan list: review, undo, clear, and prices side by side */}
+      <ScanSheet open={sessionOpen} onOpenChange={(o) => { setSessionOpen(o); if (!o) setConfirmClear(false); }}>
+        <ScanSheetContent side="bottom" className="rounded-t-2xl max-h-[88dvh] overflow-y-auto">
+          <ScanSheetHeader><ScanSheetTitle>Scanned products</ScanSheetTitle></ScanSheetHeader>
+          <ScanSummary session={session} onRemove={(c) => setSession((st) => removeCode(st, c))} onAddProduct={(c) => { setSessionOpen(false); setNewProductName(c); setNewProductOpen(true); }} onOpen={(p) => { setSessionOpen(false); handleSelect(p); }} />
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-11 rounded-xl" disabled={!session.items.length} onClick={() => setSession((st) => undoLast(st))}>Undo last scan</Button>
+            <Button variant="outline" className="h-11 rounded-xl text-destructive" disabled={!session.items.length} onClick={() => setConfirmClear(true)}>Clear all</Button>
+            <Button className="h-11 rounded-xl col-span-2" onClick={() => setSessionOpen(false)}>Done</Button>
+          </div>
+          {confirmClear && (
+            <div className="mt-3 rounded-xl border border-destructive/40 p-3 space-y-2">
+              <p className="text-sm">Clear all {session.items.length} scanned products? This cannot be undone.</p>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setConfirmClear(false)}>Keep</Button>
+                <Button variant="destructive" className="flex-1 rounded-xl" onClick={() => { setSession(EMPTY_SCAN); setConfirmClear(false); }}>Clear all</Button>
+              </div>
+            </div>
+          )}
+        </ScanSheetContent>
+      </ScanSheet>
       <AlertDialog open={!!confirmDelRecord} onOpenChange={(o) => !o && setConfirmDelRecord(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1000,7 +1078,7 @@ function LandingView({
           </>
         ) : (
           <div className="space-y-1.5">
-            {summariesQuery.isError && <Button variant="outline" onClick={() => void summariesQuery.refetch()}>Could not load prices · Retry</Button>}
+            {summariesQuery.isError && <LoadFailed onRetry={() => void summariesQuery.refetch()} />}
             {products.map((p) => (
               <ProductListCard
                 key={p.id}
@@ -1214,5 +1292,68 @@ function ProductQuickView({ product, onClose, onOpen, sharedBy }: { product: PCP
         </div>
       </div>
     </div>
+  );
+}
+
+/** Shown when prices cannot load: the right message for offline vs. server errors, with a Retry button. */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  return (
+    <div className="rounded-[20px] border bg-card p-5 text-center space-y-3" role="alert">
+      <p className="text-sm text-muted-foreground">
+        {offline ? "You are offline. Connect to the internet and try again." : "Unable to load prices. Please try again."}
+      </p>
+      <Button variant="outline" className="rounded-xl" onClick={onRetry}>Retry</Button>
+    </div>
+  );
+}
+
+/** Multi Scan review: every scanned product with its best current price, plus not-found barcodes. */
+function ScanSummary({ session, onRemove, onAddProduct, onOpen }: {
+  session: ScanState; onRemove: (code: string) => void; onAddProduct: (code: string) => void; onOpen: (p: PCProduct) => void;
+}) {
+  const unitView = useUnitView();
+  const counts = scanCounts(session);
+  const ids = session.items.filter((i) => i.product).map((i) => i.product!.id);
+  const pcs = new Map(session.items.filter((i) => i.product).map((i) => [i.product!.id, i.product!.pcs_per_ctn ?? null]));
+  const sums = useQuery({
+    queryKey: ["pc-scan-summaries", ids.join(","), unitView],
+    enabled: ids.length > 0,
+    queryFn: () => loadProductSummaries(ids, { pcs, view: unitView }),
+    staleTime: 30_000,
+  });
+  if (!session.items.length) return <p className="mt-4 text-sm text-muted-foreground">Nothing scanned yet.</p>;
+  return (
+    <>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl bg-muted/60 py-2"><div className="text-[11px] text-muted-foreground">Scanned</div><div className="font-bold tabular-nums">{counts.scanned}</div></div>
+        <div className="rounded-xl bg-emerald-500/10 py-2"><div className="text-[11px] text-muted-foreground">Matched</div><div className="font-bold tabular-nums">{counts.matched}</div></div>
+        <div className="rounded-xl bg-red-500/10 py-2"><div className="text-[11px] text-muted-foreground">Not found</div><div className="font-bold tabular-nums">{counts.notFound}</div></div>
+      </div>
+      <div className="mt-3 divide-y rounded-xl border overflow-hidden">
+        {session.items.map((i) => {
+          const sum = i.product ? sums.data?.get(i.product.id) : undefined;
+          return (
+            <div key={i.code} className="flex items-center gap-2 p-3">
+              {i.product ? (
+                <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(i.product!)}>
+                  <span className="block truncate text-[13.5px] font-semibold">{packName(i.product.name, i.product.pcs_per_ctn, unitView)} <span className="text-muted-foreground">× {i.qty}</span></span>
+                  <span className="block truncate text-[11.5px] text-muted-foreground">
+                    {sum?.lowest ? <>Best {SAR(sum.lowest)}{sum.lowestCompany ? ` · ${sum.lowestCompany}` : ""}</> : "No price yet"} · {i.code}
+                  </span>
+                </button>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <span className="block text-[13.5px] font-semibold text-red-600">Not found</span>
+                  <span className="block text-[11.5px] text-muted-foreground">{i.code} × {i.qty}</span>
+                </div>
+              )}
+              {!i.product && <Button variant="outline" size="sm" className="rounded-lg h-9" onClick={() => onAddProduct(i.code)}>Add Product</Button>}
+              <button type="button" aria-label="Remove" onClick={() => onRemove(i.code)} className="h-9 w-9 grid place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }

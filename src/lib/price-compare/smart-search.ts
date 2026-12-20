@@ -6,8 +6,9 @@ import { cachedLocalName } from "@/lib/local-names";
 import { loadMatchRules, searchProducts, type PCProduct } from "./queries";
 import { close, prepareRules, type MatchRules } from "./fuzzy-match";
 import { alike, voiceKey } from "./voice";
+import { tagKey } from "./tags";
 
-type Row = { p: PCProduct; name: string[]; extra: string[]; company: string[]; codes: string[]; said: string[] };
+type Row = { p: PCProduct; name: string[]; extra: string[]; company: string[]; codes: string[]; said: string[]; phrases: Set<string> };
 type Index = { rows: Row[]; rules: MatchRules; at: number };
 
 let cache: Promise<Index> | null = null;
@@ -31,6 +32,8 @@ async function build(): Promise<Index> {
     loadMatchRules().catch(() => []),
     fetchAllRows(() => (supabase as any).from("price_compare_voice_aliases").select("product_id,heard")),
   ]);
+  // AI tags (enabled only) + the user's own tags: searchable like names, and an exact phrase match ranks first.
+  const tagRows = await fetchAllRows(() => (supabase as any).from("price_compare_ai_tags").select("product_id,tag_key").eq("enabled", true));
   if (recs.error) throw recs.error;
   const rules = prepareRules(ruleList);
   const extra = new Map<string, string[]>(), codes = new Map<string, string[]>(), cos = new Map<string, Set<string>>();
@@ -42,10 +45,14 @@ async function build(): Promise<Index> {
   const said = new Map<string, string[]>();
   for (const v of voice?.data ?? []) if (v.heard) (said.get(v.product_id) ?? said.set(v.product_id, []).get(v.product_id)!).push(v.heard);
   for (const r of recs.data ?? []) if (r.supplier_name) (cos.get(r.product_id) ?? cos.set(r.product_id, new Set()).get(r.product_id)!).add(r.supplier_name);
+  const tags = new Map<string, string[]>();
+  for (const t of tagRows.data ?? []) if (t.tag_key) (tags.get(t.product_id) ?? tags.set(t.product_id, []).get(t.product_id)!).push(String(t.tag_key));
   const rows: Row[] = prods.map((p) => ({
     p,
     name: toks(p.name, rules),
-    extra: [...(extra.get(p.id) ?? []), ...(said.get(p.id) ?? []), p.brand, p.category, p.notes].flatMap((x) => toks(x, rules)),
+    extra: [...(extra.get(p.id) ?? []), ...(said.get(p.id) ?? []), p.brand, p.category, p.notes].flatMap((x) => toks(x, rules))
+      .concat((tags.get(p.id) ?? []).flatMap((x) => toks(x, rules))),
+    phrases: new Set(tags.get(p.id) ?? []),
     company: [...(cos.get(p.id) ?? [])].flatMap((x) => toks(x, rules)),
     codes: [p.barcode, ...(codes.get(p.id) ?? [])].filter(Boolean).map((c) => String(c).toUpperCase()),
     said: (said.get(p.id) ?? []).map((x) => voiceKey(x)),
@@ -85,6 +92,7 @@ export async function smartSearch(q: string, opts: { category?: string | null; l
   if (!raw) return rows.map((r) => r.p).slice(0, opts.limit ?? 200);
   const qt = toks(raw, rules).filter((w) => !rules.ignore.has(w));
   const digits = raw.replace(/\s/g, "").toUpperCase();
+  const phraseKey = tagKey(raw);
   const out: { p: PCProduct; s: number }[] = [];
   for (const r of rows) {
     if (opts.category && r.p.category !== opts.category) continue;
@@ -107,6 +115,8 @@ export async function smartSearch(q: string, opts: { category?: string | null; l
     // taught / 👍 for (nearly) this phrase → always on top
     const qk = voiceKey(raw);
     if (qk && r.said.some((k) => k === qk || alike(k, qk) >= 0.85)) s = Math.max(s, 10);
+    // exact AI tag phrase (e.g. "almarai banana milk" typed in full) → near the top
+    if (phraseKey && r.phrases.has(phraseKey)) s = Math.max(s, 0.98);
     if (s >= 0.5) out.push({ p: r.p, s });
   }
   out.sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name));

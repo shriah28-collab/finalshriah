@@ -9,6 +9,7 @@ import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search"
 import { deleteVoiceAlias, loadVoiceMemory, teachVoice, nativeSpeechAvailable, nativeListen, nativeStop, startCleanRecording } from "@/lib/price-compare/voice";
 import { aiTranscribe } from "@/lib/ai.functions";
 import type { PCProduct } from "@/lib/price-compare/queries";
+import { AiTagsPanel } from "@/components/price-compare/ai-tags-panel";
 import { addMatchRule, deleteMatchRule, loadMatchRules, type PCMatchRule } from "@/lib/price-compare/queries";
 
 const KINDS: { kind: PCMatchRule["kind"]; title: string; help: string; ph: string }[] = [
@@ -23,7 +24,7 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
   const q = useQuery({ queryKey: ["pc-match-rules"], enabled: open, queryFn: () => loadMatchRules() });
   const [text, setText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<"voice" | "names">("voice");
+  const [tab, setTab] = useState<"voice" | "names" | "tags">("voice");
 
   async function add(kind: PCMatchRule["kind"]) {
     const raw = (text[kind] ?? "").trim();
@@ -51,12 +52,13 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
           <p className="text-xs text-muted-foreground">Voice names: what people SAY → which product. Invoice name rules: used by Import from Invoice (“Looks like: …”).</p>
         </div>
         <div className="flex rounded-xl bg-muted p-1">
-          {([["voice", "🎤 Voice names"], ["names", "Invoice name rules"]] as const).map(([k, l]) => (
+          {([["voice", "🎤 Voice names"], ["names", "Invoice name rules"], ["tags", "AI tags"]] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => setTab(k)}
               className={"flex-1 rounded-[9px] py-2 text-[13px] font-bold " + (tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
           ))}
         </div>
         {tab === "voice" && <VoiceNames open={open} />}
+        {tab === "tags" && <AiTagsPanel />}
         {tab === "names" && q.isLoading && <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
         {tab === "names" && KINDS.map(({ kind, title, help, ph }) => {
           const list = (q.data ?? []).filter((r) => r.kind === kind);
