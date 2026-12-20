@@ -1,5 +1,6 @@
 // Price Compare search that forgives spelling mistakes and also looks at
 // barcode, item codes / invoice names, company names, brand, category and Bangla names.
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { supabase } from "@/integrations/supabase/client";
 import { cachedLocalName } from "@/lib/local-names";
 import { loadMatchRules, searchProducts, type PCProduct } from "./queries";
@@ -11,6 +12,7 @@ type Index = { rows: Row[]; rules: MatchRules; at: number };
 
 let cache: Promise<Index> | null = null;
 let cacheAt = 0;
+let owner: string | undefined;
 
 /** Call after a product is added / renamed so the next search sees it. */
 export function resetSearchIndex() { cache = null; }
@@ -23,12 +25,13 @@ function toks(s: string | null | undefined, r: MatchRules): string[] {
 
 async function build(): Promise<Index> {
   const [prods, aliases, recs, ruleList, voice] = await Promise.all([
-    searchProducts({ q: "", limit: 5000 }),
-    (supabase as any).from("price_compare_name_aliases").select("product_id,invoice_name,item_code").limit(10000),
-    (supabase as any).from("price_compare_records").select("product_id,supplier_name").limit(20000),
+    searchProducts({ q: "", limit: Infinity }),
+    fetchAllRows(() => (supabase as any).from("price_compare_name_aliases").select("product_id,invoice_name,item_code")),
+    fetchAllRows(() => (supabase as any).from("price_compare_records").select("product_id,supplier_name")),
     loadMatchRules().catch(() => []),
-    (supabase as any).from("price_compare_voice_aliases").select("product_id,heard").limit(5000),
+    fetchAllRows(() => (supabase as any).from("price_compare_voice_aliases").select("product_id,heard")),
   ]);
+  if (recs.error) throw recs.error;
   const rules = prepareRules(ruleList);
   const extra = new Map<string, string[]>(), codes = new Map<string, string[]>(), cos = new Map<string, Set<string>>();
   for (const a of aliases.data ?? []) {
@@ -50,8 +53,17 @@ async function build(): Promise<Index> {
   return { rows, rules, at: Date.now() };
 }
 
-function index(): Promise<Index> {
-  if (!cache || Date.now() - cacheAt > 60_000) { cacheAt = Date.now(); cache = build().catch((e) => { cache = null; throw e; }); }
+async function index(): Promise<Index> {
+  const { data, error } = await supabase.auth.getSession();
+  const user = data.session?.user.id;
+  if (error || !user) throw error ?? new Error("Not signed in");
+  if (owner !== user || !cache || Date.now() - cacheAt > 60_000) {
+    owner = user;
+    cacheAt = Date.now();
+    const task = build();
+    cache = task;
+    task.catch(() => { if (cache === task) cache = null; });
+  }
   return cache;
 }
 

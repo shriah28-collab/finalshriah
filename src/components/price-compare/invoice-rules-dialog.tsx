@@ -1,3 +1,4 @@
+import { uploadMemo, MemoLink, resolveMemo } from "@/lib/price-compare/memos";
 // Price Compare → "Invoice Rules": teach the app each supplier's invoice layout once.
 // Flow: pick a company → photo of one of its invoices → AI drafts a plain-English
 // instruction sheet (columns, discount/VAT behaviour, final-price formula) → you
@@ -19,7 +20,7 @@ import { companyMatches } from "@/lib/company-directory";
 import { nativeScan, nativeScannerAvailable } from "@/lib/native-doc-scan";
 import { useCompanies } from "@/lib/purchase-tax/suppliers";
 import { aiDraftInvoiceRules, aiScanInvoiceItems, type InvoiceItemsResult, type InvoiceRuleDraft } from "@/lib/ai.functions";
-import { uploadAttachmentFile } from "@/lib/image-upload";
+
 import { fileToCanvas, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import {
   loadInvoiceRules, saveInvoiceRule, deleteInvoiceRule, type InvoiceImportRule, type InvoiceFingerprint,
@@ -101,7 +102,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
     const url = rules?.get(teachCompany)?.sample_url;
     if (!url) return null;
     try {
-      const b = await (await fetch(url)).blob();
+      const b = await (await fetch(await resolveMemo(url))).blob();
       return new File([b], "sample.jpg", { type: b.type || "image/jpeg" });
     } catch { return null; }
   }
@@ -162,7 +163,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
       // Keep the sample picture with the rule (attachment bucket, same as import memos).
       let sampleUrl: string | null = rules?.get(teachCompany)?.sample_url ?? null;
       if (teachPhoto) {
-        try { sampleUrl = await uploadAttachmentFile(await toJpegIfHeic(teachPhoto)); } catch { /* sample is optional */ }
+        sampleUrl = await uploadMemo(await toJpegIfHeic(teachPhoto));
       }
       // Fingerprint: from the AI draft; columns/VAT from the test read fill any gaps.
       const fp: InvoiceFingerprint = {
@@ -263,7 +264,7 @@ export function InvoiceRulesDialog({ open, onOpenChange }: Props) {
                         <Button type="button" size="sm" variant="ghost" className="h-9 w-9 text-destructive" aria-label="Remove rule" onClick={() => void removeRule(r)}><Trash2 className="h-4 w-4" /></Button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {r.sample_url && <a href={r.sample_url} target="_blank" rel="noreferrer" className="rounded-full bg-muted px-2.5 py-1 text-[10.5px] font-semibold">📄 Sample</a>}
+                        {r.sample_url && <MemoLink value={r.sample_url} label="📄 Sample" className="rounded-full bg-muted px-2.5 py-1 text-[10.5px] font-semibold" />}
                         {weak && <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-[10.5px] font-bold text-destructive">Rule needs fixing</span>}
                         <span className="rounded-full bg-muted px-2.5 py-1 text-[10.5px] font-semibold">{a && a.total ? `${a.total} lines · ${a.fixed} fixed (30 d)` : "No imports yet"}</span>
                       </div>

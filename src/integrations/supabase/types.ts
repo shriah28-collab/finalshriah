@@ -9679,6 +9679,10 @@ export type Database = {
       }
     }
     Functions: {
+      pc_save_product: {
+        Args: { _request: string; _id: string | null; _product: Json; _changes: Json }
+        Returns: Database["public"]["Tables"]["price_compare_products"]["Row"]
+      }
       accept_stock_transfer: { Args: { _transfer_id: string }; Returns: Json }
       adjust_warehouse_stock: {
         Args: { _new_qty: number; _note?: string; _product_id: string }

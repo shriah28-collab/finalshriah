@@ -1,3 +1,4 @@
+import { uploadMemo, useMemoUrl } from "@/lib/price-compare/memos";
 // Price Compare — Premium Add/Edit Product with repeatable Purchase blocks.
 // UI-only redesign. No changes to DB structure or business logic.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,16 +10,16 @@ import { Popover, PopoverContent, PopoverAnchor } from "@/components/ui/popover"
 import { CompanyCombo } from "@/components/company/company-combo";
 import { SupplierFormDialog } from "@/components/purchase-tax/supplier-form";
 import { toast } from "sonner";
-import { handleEntryRuleError, parseEntryRuleError } from "@/lib/entry-rules";
+import { handleEntryRuleError } from "@/lib/entry-rules";
 import {
   Camera, X, ScanLine, Plus, Trash2, FileText, Package, Building2,
   ChevronDown, ChevronUp, ImagePlus, Search, Loader2, Sparkles, Upload, Paperclip,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { uploadProductImage, cleanProductImage, rotateImageUrl, uploadAttachmentFile } from "@/lib/image-upload";
+import { uploadProductImage, cleanProductImage, rotateImageUrl } from "@/lib/image-upload";
 import {
-  createProduct, updateProduct, loadRecords, createRecord, updateRecord, deleteRecord,
+  saveProductPrices, changedFields, type PriceChange, loadRecords,
   searchProducts, listSuppliers, getProductById,
   type PCProduct, type PCProductInput, type PCRecord,
 } from "@/lib/price-compare/queries";
@@ -27,6 +28,8 @@ import { FindProductImageDialog, autoFindProductImage, imageCacheKey } from "@/c
 import { useServerFn } from "@tanstack/react-start";
 import { searchProductImages, saveRemoteProductImage } from "@/lib/find-product-image.functions";
 import { UnitChips, ConvHint } from "./unit-chips";
+import { usePricePermissions } from "@/lib/price-compare/permissions";
+import { resetSearchIndex } from "@/lib/price-compare/smart-search";
 import { riyadhToday } from "@/lib/riyadh-time";
 
 type Props = {
@@ -84,6 +87,13 @@ function recordToBlock(r: PCRecord): PurchaseBlock {
 }
 
 export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDelete, initialName }: Props) {
+  const { canCreate, canEdit, canDel } = usePricePermissions();
+  const original = useRef<PCProduct | null>(null);
+  const existing = useRef(new Map<string, PCRecord>());
+  const generation = useRef(0);
+  const request = useRef("");
+  const [loading, setLoading] = useState(false);
+  const busy = useRef(false);
   const [form, setForm] = useState<PCProductInput>(EMPTY_PRODUCT);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<PurchaseBlock[]>([newBlock()]);
@@ -104,23 +114,47 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const [addCoFor, setAddCoFor] = useState<string | null>(null);
 
+  async function loadExisting(p: PCProduct, refresh = false) {
+    const token = ++generation.current;
+    setLoading(true);
+    try {
+      const full = await getProductById(p.id);
+      if (!full) throw new Error("Product no longer available");
+      const rows = await loadRecords(full.id, { from: null, to: null, supplier: null });
+      if (token !== generation.current) return;
+      original.current = full;
+      existing.current = new Map(rows.map(r => [r.id, r]));
+      setEditingId(full.id);
+      setForm(full);
+      setBlocks(rows.length ? rows.map(recordToBlock) : [newBlock()]);
+      if (refresh) toast.success("Loaded existing product");
+    } catch {
+      if (token !== generation.current) return;
+      toast.error("Could not load the product and its prices. Please retry.");
+      onOpenChange(false);
+    } finally {
+      if (token === generation.current) setLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
+    request.current = crypto.randomUUID();
+    original.current = null;
+    existing.current.clear();
+    setLoading(false);
+    setEditingId(null);
+    setBlocks([]);
     if (product) {
-      const { id, ...rest } = product;
-      setEditingId(id);
-      setForm(rest);
-      void loadRecords(product.id, { from: null, to: null, supplier: null }).then((rows) => {
-        setBlocks(rows.length ? rows.map(recordToBlock) : [newBlock()]);
-      });
+      void loadExisting(product);
     } else {
-      setEditingId(null);
       const t = (initialName ?? "").trim();
       const isCode = /^\d{6,}$/.test(t);
       setForm({ ...EMPTY_PRODUCT, name: isCode ? "" : t, barcode: isCode ? t : EMPTY_PRODUCT.barcode });
       setBlocks([newBlock()]);
     }
     void listSuppliers().then(setSuppliers).catch(() => setSuppliers([]));
+    return () => { generation.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, product]);
 
@@ -128,7 +162,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
   useEffect(() => {
     if (!open) return;
     const q = (debouncedName ?? "").trim();
-    if (!nameFocused || q.length < 1) { setNameOptions([]); return; }
+    if (!canEdit || editingId || !nameFocused || q.length < 1) { setNameLoading(false); setNameOptions([]); return; }
     let cancelled = false;
     setNameLoading(true);
     searchProducts({ q, limit: 8 })
@@ -136,7 +170,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
       .catch(() => { if (!cancelled) setNameOptions([]); })
       .finally(() => { if (!cancelled) setNameLoading(false); });
     return () => { cancelled = true; };
-  }, [debouncedName, nameFocused, open]);
+  }, [debouncedName, nameFocused, open, canEdit, editingId]);
 
   function setField<K extends keyof PCProductInput>(k: K, v: PCProductInput[K]) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -162,17 +196,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
   async function pickExistingProduct(p: PCProduct) {
     setNameFocused(false);
     setNameOptions([]);
-    try {
-      const full = (await getProductById(p.id)) ?? p;
-      const { id, ...rest } = full;
-      setEditingId(id);
-      setForm(rest);
-      const rows = await loadRecords(id, { from: null, to: null, supplier: null });
-      setBlocks(rows.length ? rows.map(recordToBlock) : [newBlock()]);
-      toast.success("Loaded existing product");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed to load product");
-    }
+    if (canEdit) await loadExisting(p, true);
   }
 
   const [cleaning, setCleaning] = useState(false);
@@ -221,13 +245,14 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
 
   async function onMemoFile(key: string, file: File | null) {
     if (!file) return;
+    const previous = blocks.find(b => b.key === key);
     updateBlock(key, { memo_url: "__uploading__" });
     try {
-      const url = await uploadAttachmentFile(file);
+      const url = await uploadMemo(file);
       updateBlock(key, { memo_url: url, memo_mime: file.type || null });
     } catch (e: any) {
       toast.error(e?.message ?? "Upload failed");
-      updateBlock(key, { memo_url: null, memo_mime: null });
+      updateBlock(key, { memo_url: previous?.memo_url ?? null, memo_mime: previous?.memo_mime ?? null });
     }
   }
 
@@ -235,69 +260,69 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
     const name = form.name.trim();
     if (!name) { toast.error("Product name is required"); return; }
 
-    const active = blocks.filter((b) => !b._deleted);
-    for (const b of active) {
-      if (b.company_name.trim() || b.purchase_price || b.memo_url) {
-        if (!b.company_name.trim()) { toast.error("Company name is required for each purchase"); return; }
-        if (!(Number(b.purchase_price) > 0)) { toast.error("Purchase price is required for each purchase"); return; }
-        if (!b.memo_date) { toast.error("Invoice date is required for each purchase"); return; }
-      }
+    if (busy.current || loading || uploadingImage || cleaning || memoPending) return;
+    if (editingId ? !canEdit : !canCreate) return;
+    if (form.pcs_per_ctn != null && String(form.pcs_per_ctn) && (!Number.isInteger(Number(form.pcs_per_ctn)) || Number(form.pcs_per_ctn) < 1)) {
+      toast.error("Pieces per carton must be a positive whole number"); return;
     }
-
+    if (!Number.isFinite(Number(form.sale_price ?? 0)) || Number(form.sale_price) < 0) {
+      toast.error("Invalid sale price"); return;
+    }
+    const changes: PriceChange[] = [];
+    for (const b of blocks) {
+      if (b._deleted) {
+        if (!canDel) return;
+        if (b.id) changes.push({ id: b.id, action: "delete" });
+        continue;
+      }
+      if (!b.id && !b.company_name.trim() && !b.purchase_price && !b.memo_url) continue;
+      const old = b.id ? existing.current.get(b.id) : undefined;
+      const values = {
+        record_date: b.memo_date, supplier_name: b.company_name.trim() || null,
+        purchase_price: Number(b.purchase_price), image_url: b.memo_url,
+      };
+      const patch = changedFields(old ?? {}, values);
+      if (old && !Object.keys(patch).length) continue;
+      if (!values.supplier_name && !old?.market_name) { toast.error("Company name is required for each purchase"); return; }
+      if (!Number.isFinite(values.purchase_price) || values.purchase_price <= 0) { toast.error("Purchase price is required for each purchase"); return; }
+      if (!b.memo_date) { toast.error("Invoice date is required for each purchase"); return; }
+      if (old) changes.push({ id: old.id, ...patch });
+      else if (canCreate) changes.push({ ...values, price_unit: form.sale_price_unit ?? "ctn" });
+      else { toast.error("Adding prices is not allowed"); return; }
+    }
+    busy.current = true;
     setSaving(true);
     try {
       const payload: PCProductInput = {
         name,
         barcode: form.barcode?.toString().trim() || null,
-        category: form.category?.toString().trim() || null,
-        brand: form.brand?.toString().trim() || null,
-        unit: form.unit?.toString().trim() || null,
-        notes: form.notes?.toString().trim() || null,
+        category: form.category,
+        brand: form.brand,
+        unit: form.unit,
+        notes: form.notes,
         image_url: form.image_url || null,
         sale_price: form.sale_price != null && String(form.sale_price) !== ""
           ? Number(form.sale_price) : null,
         sale_price_unit: form.sale_price_unit ?? "ctn",
         pcs_per_ctn: Number(form.pcs_per_ctn) > 0 ? Math.round(Number(form.pcs_per_ctn)) : null,
       };
-      const saved = editingId
-        ? await updateProduct(editingId, payload)
-        : await createProduct(payload);
-
-      for (const b of blocks) {
-        if (b._deleted) {
-          if (b.id) await deleteRecord(b.id);
-          continue;
-        }
-        const hasData = b.company_name.trim() || Number(b.purchase_price) > 0 || b.memo_url;
-        if (!hasData) continue;
-        const rec = {
-          product_id: saved.id,
-          record_date: b.memo_date,
-          market_name: null,
-          supplier_name: b.company_name.trim() || null,
-          purchase_price: Number(b.purchase_price) || 0,
-          price_unit: b.id ? b.price_unit : (form.sale_price_unit ?? "ctn"),
-          selling_price: null,
-          offer_price: null,
-          notes: null,
-          image_url: b.memo_url && b.memo_url !== "__uploading__" ? b.memo_url : null,
-        };
-        if (b.id) await updateRecord(b.id, rec);
-        else await createRecord(rec);
-      }
-
+      const patch = original.current ? changedFields<PCProductInput>(original.current, payload) : payload;
+      const saved = await saveProductPrices(request.current, editingId, patch, changes);
+      resetSearchIndex();
       onSaved(saved);
       onOpenChange(false);
       toast.success(editingId ? "Product updated" : "Product added");
     } catch (e: any) {
-      if (handleEntryRuleError(e, submit)) { if (parseEntryRuleError(e)?.kind === "approval") onOpenChange(false); } else toast.error(e?.message ?? "Failed to save");
+      if (!handleEntryRuleError(e)) toast.error(e?.message ?? "Failed to save");
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
 
   const visibleBlocks = blocks.filter((b) => !b._deleted);
 
+  const memoPending = visibleBlocks.some(b => b.memo_url === "__uploading__");
   const childOpen = findOpen || scanOpen || !!addCoFor || !!zoomImg;
   const wasChild = useRef(false);
   useEffect(() => { if (wasChild.current && !childOpen) childClosedAt.current = Date.now(); wasChild.current = childOpen; }, [childOpen]);
@@ -307,7 +332,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
       <Dialog open={open} onOpenChange={(v) => {
         // A popup on top (Find image, scanner, add company) or one that just closed must not close this form too
         // (phone taps / Back / swipe on the small popup used to fall through to the form).
-        if (!v && (childOpen || Date.now() - childClosedAt.current < 700)) return;
+        if (!v && (saving || memoPending || uploadingImage || cleaning || childOpen || Date.now() - childClosedAt.current < 700)) return;
         onOpenChange(v);
       }}>
         <DialogContent className="max-w-lg h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}
@@ -315,11 +340,11 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
           onEscapeKeyDown={(e) => { if (childOpen || Date.now() - childClosedAt.current < 700) e.preventDefault(); }}>
           <DialogHeader className="px-5 pt-4 pb-3">
             <DialogTitle className="text-lg font-semibold tracking-tight">
-              {editingId ? "Edit Product" : "Add Product"}
+              {loading ? "Loading product…" : editingId ? "Edit Product" : "Add Product"}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-4 pb-4 pt-1 space-y-4">
+          <div inert={loading || saving} aria-busy={loading || saving} className="flex-1 overflow-y-auto px-4 pb-4 pt-1 space-y-4" hidden={loading}>
             {/* Product */}
             <section className="space-y-3">
               <div className="flex items-start gap-3">
@@ -353,7 +378,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                           rows={1}
                           value={form.name}
                           ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.max(44, el.scrollHeight + 2)}px`; } }}
-                          onChange={(e) => { setField("name", e.target.value.replace(/\n/g, " ")); setEditingId((id) => id); }}
+                          onChange={(e) => { setField("name", e.target.value.replace(/\n/g, " "));  }}
                           onFocus={() => setNameFocused(true)}
                           onBlur={() => setTimeout(() => setNameFocused(false), 150)}
                           placeholder="Search or type new name"
@@ -526,7 +551,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                   key={b.key}
                   block={b}
                   index={idx}
-                  canRemove={!(visibleBlocks.length === 1 && !b.id)}
+                  canRemove={b.id ? canDel : visibleBlocks.length > 1}
                   suppliers={suppliers}
                   pcs={form.pcs_per_ctn ?? null}
                   unit={b.id ? b.price_unit : (form.sale_price_unit ?? "ctn")}
@@ -538,7 +563,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
                 />
               ))}
 
-              <button type="button" onClick={addBlock}
+              <button hidden={!canCreate} disabled={!canCreate} type="button" onClick={addBlock}
                 className="w-full h-12 rounded-xl border-2 border-dashed border-primary/30 text-primary font-bold text-sm hover:bg-primary/5 flex items-center justify-center gap-1.5">
                 <Plus className="h-4 w-4" /> Add another company
               </button>
@@ -557,10 +582,10 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved, onDele
           </div>
 
           <DialogFooter className="p-3 border-t bg-background sm:justify-end gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving} className="rounded-xl">
+            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving || uploadingImage || cleaning || memoPending} className="rounded-xl">
               Cancel
             </Button>
-            <Button onClick={submit} disabled={saving || uploadingImage || cleaning} className="rounded-xl min-w-32">
+            <Button onClick={submit} disabled={loading || saving || memoPending || uploadingImage || cleaning} className="rounded-xl min-w-32">
               {saving ? (<><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Saving…</>) : (editingId ? "Update Product" : "Save Product")}
             </Button>
           </DialogFooter>
@@ -615,6 +640,7 @@ function PurchaseCard({
 
 
 
+  const memoUrl = useMemoUrl(block.memo_url);
   const isPdf = !!(block.memo_url && (block.memo_mime === "application/pdf" || /\.pdf(\?|$)/i.test(block.memo_url)));
 
   return (
@@ -649,8 +675,8 @@ function PurchaseCard({
           <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading…</span>
         ) : block.memo_url ? (
           <span className="ml-auto flex items-center gap-1.5">
-            <a href={block.memo_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-primary">
-              {isPdf ? <FileText className="h-4 w-4" /> : <img src={block.memo_url} alt="" className="h-7 w-7 rounded-md object-cover border" />}
+            <a href={memoUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-primary">
+              {isPdf ? <FileText className="h-4 w-4" /> : <img src={memoUrl} alt="" className="h-7 w-7 rounded-md object-cover border" />}
               Invoice
             </a>
             <button type="button" onClick={() => onChange({ memo_url: null, memo_mime: null })} className="h-6 w-6 grid place-items-center rounded-md text-muted-foreground hover:bg-muted" aria-label="Remove invoice">

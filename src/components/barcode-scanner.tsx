@@ -333,7 +333,7 @@ export function BarcodeScanner({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
+      <DialogContent hideClose
         className={cn(
           // Bottom-sheet override: anchor to bottom, ~45dvh tall, rounded top.
           "left-0 right-0 top-auto bottom-0 translate-x-0 translate-y-0",
