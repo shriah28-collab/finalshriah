@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { loadProductTags, setProductTagEnabled, deleteProductTag, addManualTag, regenerateProductTags } from "@/lib/price-compare/tag-queue";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,7 +27,28 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
   const q = useQuery({ queryKey: ["pc-match-rules"], enabled: open, queryFn: () => loadMatchRules() });
   const [text, setText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<"voice" | "names" | "tags" | "readings">("voice");
+  const [find, setFind] = useState("");
+  const found = useQuery({ queryKey: ["pc-voice-find", find], enabled: open && find.trim().length > 0, queryFn: () => smartSearch(find, { limit: 8 }) });
+  const [prod, setProd] = useState<PCProduct | null>(null);
+  const suggestion = prod ? cachedLocalName(prod.name) : "";
+  const [val, setVal] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (prod) setVal(prod.ar_reading ?? suggestion ?? ""); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prod?.id]);
+
+  async function saveAll() {
+    if (!prod) return;
+    const next = val.trim() || null;
+    if ((next ?? "") === (prod.ar_reading ?? "")) { toast.success("Nothing to change"); return; }
+    setSaving(true);
+    try {
+      const saved = await saveProductPrices(crypto.randomUUID(), prod.id, { ar_reading: next } as Partial<PCProduct>, []);
+      setProd(saved);
+      resetSearchIndex();
+      void qc.invalidateQueries({ predicate: (x) => /^(pc-landing-|pc-quick$|price-compare|pc-reading-)/.test(String(x.queryKey[0])) });
+      toast.success("Saved");
+    } catch (e: any) { toast.error(e?.message ?? "Could not save"); }
+    finally { setSaving(false); }
+  }
 
   async function add(kind: PCMatchRule["kind"]) {
     const raw = (text[kind] ?? "").trim();
@@ -48,60 +71,183 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-no-swipe className="max-w-lg max-h-[92dvh] overflow-y-auto p-4 gap-3" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <div>
-          <DialogTitle className="text-lg font-bold">Matching Rules</DialogTitle>
-          <p className="text-xs text-muted-foreground">Voice names: what people SAY → which product. Invoice name rules: used by Import from Invoice (“Looks like: …”).</p>
-        </div>
-        <div className="flex rounded-xl bg-muted p-1">
-          {([["voice", "🎤 Voice names"], ["readings", "Arabic reading"], ["names", "Invoice name rules"], ["tags", "AI tags"]] as const).map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setTab(k)}
-              className={"flex-1 rounded-[9px] py-2 text-[13px] font-bold " + (tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
-          ))}
-        </div>
-        {tab === "voice" && <VoiceNames open={open} />}
-        {tab === "readings" && <ArabicReadings open={open} />}
-        {tab === "tags" && <AiTagsPanel />}
-        {tab === "names" && q.isLoading && <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
-        {tab === "names" && KINDS.map(({ kind, title, help, ph }) => {
-          const list = (q.data ?? []).filter((r) => r.kind === kind);
-          return (
-            <div key={kind} className="rounded-2xl border bg-card p-3 space-y-2">
-              <div>
-                <div className="text-sm font-bold">{title}</div>
-                <div className="text-[11px] text-muted-foreground">{help}</div>
+        <DialogTitle className="text-lg font-bold">Matching Rules</DialogTitle>
+
+        {!prod ? (
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search product…" className="h-11 rounded-xl pl-9" />
+            </div>
+            <div className="space-y-1">
+              {(found.data ?? []).map((p) => (
+                <button key={p.id} type="button" onClick={() => { setProd(p); setFind(""); }}
+                  className="w-full flex items-center gap-2 rounded-xl border px-2 py-2 text-left active:bg-muted">
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight break-words">{p.name}</span>
+                </button>
+              ))}
+              {find.trim() && !found.isFetching && !(found.data ?? []).length && <div className="text-xs text-muted-foreground px-1">No products found</div>}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3">
+              {prod.image_url ? <img src={prod.image_url} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="h-12 w-12 grid place-items-center rounded-xl bg-muted"><Package className="h-5 w-5" /></span>}
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-bold leading-tight break-words">{prod.name}</div>
+                <div className="text-[11px] text-muted-foreground">Selected once · used for all sections below</div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {list.map((r) => (
-                  <span key={r.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold">
-                    {r.words.join(" = ")}
-                    <button type="button" aria-label="Remove" onClick={() => void remove(r.id)} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
-                  </span>
-                ))}
-                {!list.length && !q.isLoading && <span className="text-[11px] text-muted-foreground">None yet</span>}
-              </div>
-              <div className="flex gap-2">
-                <Input value={text[kind] ?? ""} placeholder={ph} className="h-10 rounded-xl"
-                  onChange={(e) => setText((t) => ({ ...t, [kind]: e.target.value }))}
-                  onKeyDown={(e) => { if (e.key === "Enter") void add(kind); }} />
-                <Button type="button" className="h-10 rounded-xl px-3" disabled={busy === kind} onClick={() => void add(kind)}>
-                  {busy === kind ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                </Button>
+              <button type="button" onClick={() => setProd(null)} className="h-9 rounded-xl bg-background px-3 text-xs font-bold">Change</button>
+            </div>
+
+            <VoiceNames open={open} prod={prod} />
+
+            <div className="rounded-2xl border bg-card p-3 space-y-2">
+              <div className="text-sm font-bold">2 · Arabic reading (Bangla)</div>
+              <div className="text-[11px] text-muted-foreground">AI suggestion · edit if needed · shown as main name in Bangla mode and used in search</div>
+              <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={2}
+                className="w-full rounded-xl border border-input bg-transparent px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] text-muted-foreground truncate">AI suggestion: {suggestion || "—"}</div>
+                <button type="button" disabled={!suggestion} onClick={() => setVal(suggestion)} className="h-9 shrink-0 rounded-xl bg-muted px-3 text-xs font-bold disabled:opacity-50">Use AI</button>
               </div>
             </div>
-          );
-        })}
+
+            <ProductAliases prod={prod} />
+            <ProductTags prod={prod} />
+
+            <Button className="sticky bottom-0 h-12 rounded-xl" disabled={saving} onClick={() => void saveAll()}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save all changes"}
+            </Button>
+          </>
+        )}
+
+        <details className="rounded-2xl border bg-card p-3">
+          <summary className="cursor-pointer text-sm font-bold">Global word rules (all products)</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-xs text-muted-foreground">Used by Import from Invoice (“Looks like: …”).</p>
+            {q.isLoading && <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
+            {KINDS.map(({ kind, title, help, ph }) => {
+              const list = (q.data ?? []).filter((r) => r.kind === kind);
+              return (
+                <div key={kind} className="rounded-xl border p-3 space-y-2">
+                  <div>
+                    <div className="text-sm font-bold">{title}</div>
+                    <div className="text-[11px] text-muted-foreground">{help}</div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {list.map((r) => (
+                      <span key={r.id} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold">
+                        {r.words.join(" = ")}
+                        <button type="button" aria-label="Remove" onClick={() => void remove(r.id)} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                      </span>
+                    ))}
+                    {!list.length && !q.isLoading && <span className="text-[11px] text-muted-foreground">None yet</span>}
+                  </div>
+                  <div className="flex gap-2">
+                    <Input value={text[kind] ?? ""} placeholder={ph} className="h-10 rounded-xl"
+                      onChange={(e) => setText((t) => ({ ...t, [kind]: e.target.value }))}
+                      onKeyDown={(e) => { if (e.key === "Enter") void add(kind); }} />
+                    <Button type="button" className="h-10 rounded-xl px-3" disabled={busy === kind} onClick={() => void add(kind)}>
+                      {busy === kind ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+
+        <details className="rounded-2xl border bg-card p-3">
+          <summary className="cursor-pointer text-sm font-bold">AI tag queue (all products)</summary>
+          <div className="mt-3"><AiTagsPanel /></div>
+        </details>
       </DialogContent>
     </Dialog>
   );
 }
 
+/** Invoice names this product is linked to (made by Import from Invoice). */
+function ProductAliases({ prod }: { prod: PCProduct }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["pc-reading-aliases", prod.id],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("price_compare_name_aliases").select("invoice_name").eq("product_id", prod.id);
+      if (error) throw error;
+      return [...new Set((data ?? []).map((r: any) => String(r.invoice_name)))] as string[];
+    },
+  });
+  async function remove(name: string) {
+    const { error } = await (supabase as any).from("price_compare_name_aliases").delete().eq("product_id", prod.id).eq("invoice_name", name);
+    if (error) { toast.error("Could not remove"); return; }
+    resetSearchIndex();
+    void qc.invalidateQueries({ queryKey: ["pc-reading-aliases", prod.id] });
+  }
+  return (
+    <div className="rounded-2xl border bg-card p-3 space-y-2">
+      <div className="text-sm font-bold">3 · Invoice names</div>
+      <div className="text-[11px] text-muted-foreground">How invoices write this product · made when you link a name during Import</div>
+      <div className="flex flex-wrap gap-1.5">
+        {(q.data ?? []).map((n) => (
+          <span key={n} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-semibold">
+            {n}
+            <button type="button" aria-label="Remove" onClick={() => void remove(n)} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+          </span>
+        ))}
+        {!q.isLoading && !(q.data ?? []).length && <span className="text-[11px] text-muted-foreground">None yet</span>}
+      </div>
+    </div>
+  );
+}
+
+/** AI search tags for this product: turn on/off, delete, add own, make again. */
+function ProductTags({ prod }: { prod: PCProduct }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["pc-reading-tags", prod.id], queryFn: () => loadProductTags(prod.id) });
+  const [text, setText] = useState("");
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["pc-reading-tags", prod.id] });
+  async function toggle(id: string, on: boolean) {
+    try { await setProductTagEnabled(id, !on); resetSearchIndex(); refresh(); } catch { toast.error("Could not save"); }
+  }
+  async function drop(id: string) {
+    try { await deleteProductTag(id); resetSearchIndex(); refresh(); } catch { toast.error("Could not remove"); }
+  }
+  async function add() {
+    if (!text.trim()) return;
+    try { await addManualTag(prod.id, text.trim()); setText(""); resetSearchIndex(); refresh(); } catch (e: any) { toast.error(e?.message ?? "Could not add"); }
+  }
+  async function again() {
+    try { await regenerateProductTags(prod.id); resetSearchIndex(); refresh(); toast.success("Tags will be made again"); } catch { toast.error("Could not start"); }
+  }
+  return (
+    <div className="rounded-2xl border bg-card p-3 space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="text-sm font-bold">4 · AI search tags</div>
+        <button type="button" onClick={() => void again()} className="h-8 rounded-lg bg-muted px-2.5 text-xs font-bold">Regenerate</button>
+      </div>
+      <div className="text-[11px] text-muted-foreground">Blue = typed by you · grey = AI · tap a tag to turn it off</div>
+      <div className="flex flex-wrap gap-1.5">
+        {(q.data ?? []).map((t) => (
+          <span key={t.id} className={"inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold " + (t.enabled ? (t.source === "manual" ? "bg-primary/10 text-primary" : "bg-muted") : "bg-muted/40 text-muted-foreground line-through")}>
+            <button type="button" onClick={() => void toggle(t.id, t.enabled)}>{t.tag}</button>
+            <button type="button" aria-label="Delete tag" onClick={() => void drop(t.id)} className="opacity-70"><X className="h-3 w-3" /></button>
+          </span>
+        ))}
+        {!q.isLoading && !(q.data ?? []).length && <span className="text-[11px] text-muted-foreground">No tags yet</span>}
+      </div>
+      <div className="flex gap-2">
+        <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder="Add your own tag…" className="h-10 rounded-xl" />
+        <Button type="button" className="h-10 rounded-xl px-3" onClick={() => void add()}><Plus className="h-4 w-4" /></Button>
+      </div>
+    </div>
+  );
+}
+
 /** Owner teaches voice search: pick a product, then add the ways people say it ("kudrat", "বেটি কুকার"…). */
-function VoiceNames({ open }: { open: boolean }) {
+function VoiceNames({ open, prod }: { open: boolean; prod: PCProduct | null }) {
   const qc = useQueryClient();
   const mem = useQuery({ queryKey: ["pc-voice-mem"], enabled: open, queryFn: () => loadVoiceMemory() });
-  const [find, setFind] = useState("");
-  const found = useQuery({ queryKey: ["pc-voice-find", find], enabled: open && find.trim().length > 0, queryFn: () => smartSearch(find, { limit: 8 }) });
-  const [prod, setProd] = useState<PCProduct | null>(null);
   const [say, setSay] = useState("");
   const [busy, setBusy] = useState(false);
   const [mic, setMic] = useState<"idle" | "rec" | "busy">("idle");
@@ -160,36 +306,9 @@ function VoiceNames({ open }: { open: boolean }) {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl border bg-card p-3 space-y-2">
-        <div className="text-sm font-bold">1 · Pick a product</div>
-        {prod ? (
-          <div className="flex items-center gap-2 rounded-xl bg-primary/5 border border-primary/20 p-2">
-            {prod.image_url ? <img src={prod.image_url} alt="" className="h-9 w-9 rounded-lg object-cover" /> : <span className="h-9 w-9 grid place-items-center rounded-lg bg-muted"><Package className="h-4 w-4" /></span>}
-            <span className="min-w-0 flex-1 text-[13px] font-bold leading-tight break-words">{prod.name}</span>
-            <button type="button" onClick={() => setProd(null)} className="text-xs font-bold text-primary">Change</button>
-          </div>
-        ) : (
-          <>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search product…" className="h-10 rounded-xl pl-9" />
-            </div>
-            <div className="space-y-1">
-              {(found.data ?? []).map((p) => (
-                <button key={p.id} type="button" onClick={() => { setProd(p); setFind(""); }}
-                  className="w-full flex items-center gap-2 rounded-xl border px-2 py-1.5 text-left active:bg-muted">
-                  {p.image_url ? <img src={p.image_url} alt="" className="h-8 w-8 rounded-md object-cover" /> : <span className="h-8 w-8 grid place-items-center rounded-md bg-muted"><Package className="h-4 w-4" /></span>}
-                  <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-tight break-words">{p.name}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
       {prod && (
         <div className="rounded-2xl border bg-card p-3 space-y-2">
-          <div className="text-sm font-bold">2 · How do people say it?</div>
+          <div className="text-sm font-bold">1 · Voice names</div>
           <div className="text-[11px] text-muted-foreground">Tap 🎤 and say it the way people say it (best) — or type. Several with commas, e.g. <b>kudrat, কুদরত</b>. Then tap +.</div>
           <div className="flex flex-wrap gap-1.5">
             {(groups.get(prod.id)?.items ?? []).map((i) => (
@@ -215,7 +334,7 @@ function VoiceNames({ open }: { open: boolean }) {
         <div className="text-sm font-bold">Taught & learned</div>
         {mem.isLoading && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
         {!mem.isLoading && !groups.size && <div className="text-[11px] text-muted-foreground">Nothing yet</div>}
-        {[...groups.entries()].map(([pid, g]) => (
+        {[...groups.entries()].filter(([pid]) => !prod || pid === prod.id).map(([pid, g]) => (
           <div key={pid} className="border-t pt-2 first:border-t-0 first:pt-0">
             <div className="text-[12.5px] font-bold leading-tight">{g.name}</div>
             <div className="mt-1 flex flex-wrap gap-1.5">
@@ -230,71 +349,6 @@ function VoiceNames({ open }: { open: boolean }) {
         ))}
         <div className="text-[10.5px] text-muted-foreground">Blue = taught here · grey = learned from “Wrong? Pick” / searches</div>
       </div>
-    </div>
-  );
-}
-
-/** Arabic-sound reading in Bangla letters: AI suggestion per product, owner can edit or reset. */
-function ArabicReadings({ open }: { open: boolean }) {
-  const qc = useQueryClient();
-  const [find, setFind] = useState("");
-  const found = useQuery({ queryKey: ["pc-reading-find", find], enabled: open && find.trim().length > 0, queryFn: () => smartSearch(find, { limit: 8 }) });
-  const [prod, setProd] = useState<PCProduct | null>(null);
-  const suggestion = prod ? cachedLocalName(prod.name) : "";
-  const [val, setVal] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { if (prod) setVal(prod.ar_reading ?? suggestion ?? ""); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prod?.id]);
-
-  async function save(v: string | null) {
-    if (!prod) return;
-    setBusy(true);
-    try {
-      const saved = await saveProductPrices(crypto.randomUUID(), prod.id, { ar_reading: v } as Partial<PCProduct>, []);
-      setProd(saved);
-      resetSearchIndex();
-      void qc.invalidateQueries({ predicate: (q) => /^(pc-landing-|pc-quick$|price-compare|pc-reading-)/.test(String(q.queryKey[0])) });
-      toast.success("Saved");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Could not save");
-    } finally { setBusy(false); }
-  }
-
-  return (
-    <div className="space-y-3">
-      {!prod ? (
-        <>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search product…" className="h-10 rounded-xl pl-9" />
-          </div>
-          <div className="space-y-1">
-            {(found.data ?? []).map((p) => (
-              <button key={p.id} type="button" onClick={() => { setProd(p); setFind(""); }}
-                className="w-full flex items-center gap-2 rounded-xl border px-2 py-1.5 text-left active:bg-muted">
-                <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-tight break-words">{p.name}</span>
-                {p.ar_reading && <span className="text-[12px] text-muted-foreground">{p.ar_reading}</span>}
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div className="rounded-2xl border bg-card p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-bold">Product</div>
-            <button type="button" onClick={() => setProd(null)} className="text-xs font-bold text-primary">Change</button>
-          </div>
-          <div className="text-[13px] font-semibold break-words">{prod.name}</div>
-          <div className="text-[11px] text-muted-foreground">AI suggestion</div>
-          <div className="text-[13px]">{suggestion || "—"}</div>
-          <div className="text-[11px] text-muted-foreground">Reading shown in Bangla mode and used in search</div>
-          <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={2}
-            className="w-full rounded-xl border border-input bg-transparent px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-10 rounded-xl" disabled={busy || !suggestion} onClick={() => void save(null)}>Use AI suggestion</Button>
-            <Button className="h-10 rounded-xl" disabled={busy || !val.trim()} onClick={() => void save(val.trim())}>{busy ? "Saving…" : "Save"}</Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
