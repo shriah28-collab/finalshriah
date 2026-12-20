@@ -33,8 +33,8 @@ export type BarcodeScannerProps = {
   onNotFound?: (code: string) => void;
   /** continuous = stay open after each scan. single = close after first scan. */
   mode?: "single" | "continuous";
-  /** Shows a Multi Scan button next to Close while in single mode; switches the open camera to multi. */
-  onMultiScan?: () => void;
+  /** Single | Multi switch next to Close; switches the open camera between the two modes. */
+  onModeChange?: (m: "single" | "continuous") => void;
   title?: string;
   /** Optional status badge (e.g. last-scanned product name + qty). */
   statusBadge?: { label: string; sub?: string } | null;
@@ -83,7 +83,7 @@ function beep() {
 }
 
 export function BarcodeScanner({
-  open, onOpenChange, onDetected, lookupProduct, onProductScanned, onNotFound, mode = "continuous", title = "Scan barcode", statusBadge, cartPreview, onMultiScan,
+  open, onOpenChange, onDetected, lookupProduct, onProductScanned, onNotFound, mode = "continuous", title = "Scan barcode", statusBadge, cartPreview, onModeChange,
 }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
@@ -371,10 +371,18 @@ export function BarcodeScanner({
             <Button size="icon" variant="ghost" className="h-8 w-8 text-white hover:bg-white/10" onClick={() => setShowManual((v) => !v)} title="Manual entry">
               <Keyboard className="h-4 w-4" />
             </Button>
-            {onMultiScan && mode === "single" && (
-              <Button size="sm" variant="ghost" className="h-8 px-2 text-white hover:bg-white/10" onClick={onMultiScan}>
-                Multi Scan
-              </Button>
+            {onModeChange && (
+              <div className="flex h-8 items-center rounded-lg bg-white/10 p-0.5">
+                {([["single", "Single"], ["continuous", "Multi"]] as const).map(([m, label]) => (
+                  <button
+                    key={m}
+                    onClick={() => onModeChange(m)}
+                    className={cn("h-7 rounded-md px-2.5 text-[11px] font-bold", mode === m ? "bg-white text-black" : "text-white/80")}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             )}
             <Button size="icon" variant="ghost" className="h-8 w-8 text-white hover:bg-white/10" onClick={() => onOpenChange(false)} title="Close scanner">
               <X className="h-4 w-4" />

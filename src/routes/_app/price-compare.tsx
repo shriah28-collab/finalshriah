@@ -606,7 +606,7 @@ function PriceCompareInner() {
         }}
         onDetected={(c) => { if (scanMode === "multi") void multiScan(c); else void onScanned(c); }}
         mode={scanMode === "multi" ? "continuous" : "single"}
-        onMultiScan={() => setScanMode("multi")}
+        onModeChange={(m) => setScanMode(m === "continuous" ? "multi" : "single")}
         title={scanMode === "multi" ? "Multi Scan" : "Scan product"}
         statusBadge={scanMode === "multi" ? { label: `Scanned ${scanCounts(session).scanned} · Matched ${scanCounts(session).matched} · Not found ${scanCounts(session).notFound}` } : null}
         cartPreview={scanMode === "multi" ? {
