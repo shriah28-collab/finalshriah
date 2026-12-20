@@ -1394,3 +1394,119 @@ No good picture found — pick one	لم يتم العثور على صورة جي
 Find all images	ابحث عن كل الصور	সব ছবি খোঁজো
 Finding pictures…	جارٍ البحث عن الصور…	ছবি খুঁজছে…
 Find	بحث	খোঁজো
+
+Product actions		প্রোডাক্ট কাজ
+Company Name *		কোম্পানির নাম *
+Company name is required		কোম্পানির নাম লিখতে হবে
+Purchase Price *		ক্রয় মূল্য *
+Invoice No.		ইনভয়েস নম্বর
+Add another invoice for this company		এই কোম্পানির জন্য আরেকটি ইনভয়েস যোগ করুন
+Each invoice is saved as its own price in the company history.		প্রতিটা ইনভয়েস আলাদা দাম হিসেবে কোম্পানির ইতিহাসে সেভ হবে।
+Adding prices is not allowed		দাম যোগ করার অনুমতি নেই
+Invalid sale price		সেল মূল্য ভুল
+Pieces per carton must be a positive whole number		কার্টনে কয়টি পিস তা পূর্ণ সংখ্যা হতে হবে
+Background could not be removed		ব্যাকগ্রাউন্ড সরানো যায়নি
+Could not rotate the photo		ছবি ঘোরানো যায়নি
+Could not save		সেভ করা যায়নি
+Could not refresh product		প্রোডাক্ট রিফ্রেশ করা যায়নি
+Could not load products		প্রোডাক্ট লোড করা যায়নি
+Could not load products · Retry		প্রোডাক্ট লোড হয়নি · আবার চেষ্টা করুন
+Could not load the product and its prices. Please retry.		প্রোডাক্ট ও দাম লোড হয়নি। আবার চেষ্টা করুন।
+Could not look up barcode		বারকোড খোঁজা যায়নি
+Could not save favorites		পছন্দের তালিকা সেভ হয়নি
+Could not recognise the product		প্রোডাক্টটি চেনা যায়নি
+Barcode lookup failed. Please retry.		বারকোড খোঁজা ব্যর্থ। আবার চেষ্টা করুন।
+Barcode lookup failed. Scan it again.		বারকোড খোঁজা ব্যর্থ। আবার স্ক্যান করুন।
+All price records for this product will also be removed. This action cannot be undone.		এই প্রোডাক্টের সব দামের রেকর্ডও মুছে যাবে। এটা আর ফেরানো যাবে না।
+All product photos are already clean		সব প্রোডাক্টের ছবি আগেই পরিষ্কার
+BEST		সেরা
+BUY		ক্রয়
+Inv		ইনভ
+Checking which products already exist…		কোন প্রোডাক্ট আগে থেকেই আছে তা দেখা হচ্ছে…
+Clear search		সার্চ মুছুন
+Scanned products		স্ক্যান করা প্রোডাক্ট
+Scanned		স্ক্যান হয়েছে
+Matched		মিলেছে
+Not found		পাওয়া যায়নি
+Nothing scanned yet.		এখনো কিছু স্ক্যান হয়নি।
+Undo last scan		শেষ স্ক্যান আনডু করুন
+Keep		রাখুন
+Right		ঠিক
+Wrong		ভুল
+Right — remember this		ঠিক — এটা মনে রাখো
+Wrong — pick the right one		ভুল — সঠিকটি বেছে নাও
+Didn't catch that — try again		শোনা যায়নি — আবার চেষ্টা করুন
+Didn't hear anything — try again		কিছু শোনা যায়নি — আবার চেষ্টা করুন
+Microphone not allowed here. Tip: use the 🎤 on your keyboard, or update the app.		এখানে মাইক্রোফোনের অনুমতি নেই। কীবোর্ডের 🎤 ব্যবহার করুন, বা অ্যাপ আপডেট করুন।
+Microphone not available		মাইক্রোফোন পাওয়া যাচ্ছে না
+Name says another pack size		নামে অন্য প্যাক সাইজ লেখা আছে
+Price comparison mode		দাম তুলনার মোড
+Lowest recorded price per company · All dates		কোম্পানি প্রতি সবচেয়ে কম রেকর্ড করা দাম · সব তারিখ
+Set pieces per carton to include per-piece prices in comparisons, exports and shares.		তুলনা, এক্সপোর্ট ও শেয়ারে পিস-দাম দেখাতে কার্টনে কয়টি পিস তা সেট করুন।
+Retry loading prices		দাম আবার লোড করুন
+pcs not set		পিস সেট নেই
+set pcs/ctn		পিস/কার্টন সেট করুন
+Search product…		প্রোডাক্ট খুঁজুন…
+Find a product…		প্রোডাক্ট খুঁজুন…
+Show earlier purchases		আগের কেনাকাটা দেখুন
+Hide		লুকান
+Start New		নতুন শুরু করুন
+Resume Previous Draft		আগের ড্রাফট চালু রাখুন
+Discard Draft		ড্রাফট বাদ দিন
+Discard Changes		পরিবর্তন বাদ দিন
+Save Draft & Close		ড্রাফট সেভ করে বন্ধ করুন
+Unfinished product		অসম্পূর্ণ প্রোডাক্ট
+Unfinished price		অসম্পূর্ণ দাম
+Draft saved		ড্রাফট সেভ হয়েছে
+Remove invoice		ইনভয়েস সরান
+You did not finish the last form. Pick one:		আগের ফর্মটি শেষ হয়নি। একটি বেছে নিন:
+Scan or type		স্ক্যান করুন বা লিখুন
+e.g. 24		যেমন ২৪
+e.g. 378071		যেমন ৩৭৮০৭১
+Remove link		লিংক সরান
+Link removed		লিংক সরানো হয়েছে
+Remove rule		নিয়ম সরান
+Regenerate		আবার তৈরি করুন
+Retry failed		ব্যর্থগুলো আবার চেষ্টা
+Pause		থামান
+Progress		অগ্রগতি
+Completed		সম্পন্ন
+Total products		মোট প্রোডাক্ট
+Total tags		মোট ট্যাগ
+No tags		কোনো ট্যাগ নেই
+Delete tag		ট্যাগ মুছুন
+Add your own tag		নিজের ট্যাগ যোগ করুন
+AI search tags		AI সার্চ ট্যাগ
+Mini player (watch while using the app)		মিনি প্লেয়ার (অ্যাপ ব্যবহার করতে করতে দেখুন)
+The video for this page is coming soon.		এই পেজের ভিডিও শীঘ্রই আসছে।
+Recent		সাম্প্রতিক
+Scan another page		আরেক পাতা স্ক্যান করুন
+Max 6 pages per invoice.		প্রতি ইনভয়েসে সর্বোচ্চ ৬ পাতা।
+No company found		কোনো কোম্পানি পাওয়া যায়নি
+Rules		নিয়ম
+Search company		কোম্পানি খুঁজুন
+Sample invoice		নমুনা ইনভয়েস
+No rules yet		এখনো কোনো নিয়ম নেই
+Loading rules…		নিয়ম লোড হচ্ছে…
+Teach a company once — its invoices are then read the same way every time.		একবার কোম্পানিকে শেখান — তারপর তার ইনভয়েস সবসময় একইভাবে পড়া হবে।
+Rule needs fixing		নিয়ম ঠিক করা দরকার
+Nothing here		এখানে কিছু নেই
+Not this product		এটি এই প্রোডাক্ট নয়
+Pick the company first.		আগে কোম্পানি বেছে নিন।
+Nothing to save — tick the rows you want to import.		সেভ করার কিছু নেই — যেগুলো ইমপোর্ট করবেন সেগুলোতে টিক দিন।
+No pages found in that file.		ফাইলে কোনো পাতা পাওয়া যায়নি।
+These got more expensive — check their sale price		এগুলোর দাম বেড়েছে — বিক্রয় মূল্য দেখে নিন
+Type a percent, e.g. 15		শতাংশ লিখুন, যেমন ১৫
+memo not attached		মেমো যুক্ত নেই
+no photo		ছবি নেই
+view scan		স্ক্যান দেখুন
+Blue = typed by you (kept on regenerate) · grey = AI · tap a tag to turn it off		নীল = আপনার লেখা (আবার তৈরিতেও থাকবে) · ধূসর = AI · ট্যাগে চাপ দিলে বন্ধ হবে
+Blue = taught here · grey = learned from “Wrong? Pick” / searches		নীল = এখানে শেখানো · ধূসর = “ভুল? বাছাই” / সার্চ থেকে শেখা
+None yet		এখনো কিছু নেই
+Nothing yet		এখনো কিছু নেই
+Failed products will be tried again		ব্যর্থ প্রোডাক্ট আবার চেষ্টা হবে
+Tags will be made again		ট্যাগ আবার তৈরি হবে
+English, Arabic, Bangla, Banglish and voice variations, made in the background.		ইংরেজি, আরবি, বাংলা, বাংলিশ ও ভয়েসের বিভিন্ন রূপ — পেছনে তৈরি হয়।
+AI finds the company from the invoice		AI ইনভয়েস থেকে কোম্পানি খুঁজবে
+Scan one invoice of this company.		এই কোম্পানির একটি ইনভয়েস স্ক্যান করুন।
+Teach a company once		একবার কোম্পানি শেখান
