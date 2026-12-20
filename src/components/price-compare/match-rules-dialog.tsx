@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Loader2, Mic, Package, Plus, Search, X } from "lucide-react";
 import { smartSearch, resetSearchIndex } from "@/lib/price-compare/smart-search";
+import { cachedLocalName } from "@/lib/local-names";
 import { deleteVoiceAlias, loadVoiceMemory, teachVoice, nativeSpeechAvailable, nativeListen, nativeStop, startCleanRecording } from "@/lib/price-compare/voice";
 import { aiTranscribe } from "@/lib/ai.functions";
-import type { PCProduct } from "@/lib/price-compare/queries";
+import { saveProductPrices, type PCProduct } from "@/lib/price-compare/queries";
 import { AiTagsPanel } from "@/components/price-compare/ai-tags-panel";
 import { addMatchRule, deleteMatchRule, loadMatchRules, type PCMatchRule } from "@/lib/price-compare/queries";
 
@@ -24,7 +25,7 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
   const q = useQuery({ queryKey: ["pc-match-rules"], enabled: open, queryFn: () => loadMatchRules() });
   const [text, setText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<"voice" | "names" | "tags">("voice");
+  const [tab, setTab] = useState<"voice" | "names" | "tags" | "readings">("voice");
 
   async function add(kind: PCMatchRule["kind"]) {
     const raw = (text[kind] ?? "").trim();
@@ -52,12 +53,13 @@ export function MatchRulesDialog({ open, onOpenChange }: { open: boolean; onOpen
           <p className="text-xs text-muted-foreground">Voice names: what people SAY → which product. Invoice name rules: used by Import from Invoice (“Looks like: …”).</p>
         </div>
         <div className="flex rounded-xl bg-muted p-1">
-          {([["voice", "🎤 Voice names"], ["names", "Invoice name rules"], ["tags", "AI tags"]] as const).map(([k, l]) => (
+          {([["voice", "🎤 Voice names"], ["readings", "Arabic reading"], ["names", "Invoice name rules"], ["tags", "AI tags"]] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => setTab(k)}
               className={"flex-1 rounded-[9px] py-2 text-[13px] font-bold " + (tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>{l}</button>
           ))}
         </div>
         {tab === "voice" && <VoiceNames open={open} />}
+        {tab === "readings" && <ArabicReadings open={open} />}
         {tab === "tags" && <AiTagsPanel />}
         {tab === "names" && q.isLoading && <div className="grid place-items-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
         {tab === "names" && KINDS.map(({ kind, title, help, ph }) => {
@@ -228,6 +230,71 @@ function VoiceNames({ open }: { open: boolean }) {
         ))}
         <div className="text-[10.5px] text-muted-foreground">Blue = taught here · grey = learned from “Wrong? Pick” / searches</div>
       </div>
+    </div>
+  );
+}
+
+/** Arabic-sound reading in Bangla letters: AI suggestion per product, owner can edit or reset. */
+function ArabicReadings({ open }: { open: boolean }) {
+  const qc = useQueryClient();
+  const [find, setFind] = useState("");
+  const found = useQuery({ queryKey: ["pc-reading-find", find], enabled: open && find.trim().length > 0, queryFn: () => smartSearch(find, { limit: 8 }) });
+  const [prod, setProd] = useState<PCProduct | null>(null);
+  const suggestion = prod ? cachedLocalName(prod.name) : "";
+  const [val, setVal] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (prod) setVal(prod.ar_reading ?? suggestion ?? ""); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prod?.id]);
+
+  async function save(v: string | null) {
+    if (!prod) return;
+    setBusy(true);
+    try {
+      const saved = await saveProductPrices(crypto.randomUUID(), prod.id, { ar_reading: v } as Partial<PCProduct>, []);
+      setProd(saved);
+      resetSearchIndex();
+      void qc.invalidateQueries({ predicate: (q) => /^(pc-landing-|pc-quick$|price-compare|pc-reading-)/.test(String(q.queryKey[0])) });
+      toast.success("Saved");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="space-y-3">
+      {!prod ? (
+        <>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search product…" className="h-10 rounded-xl pl-9" />
+          </div>
+          <div className="space-y-1">
+            {(found.data ?? []).map((p) => (
+              <button key={p.id} type="button" onClick={() => { setProd(p); setFind(""); }}
+                className="w-full flex items-center gap-2 rounded-xl border px-2 py-1.5 text-left active:bg-muted">
+                <span className="min-w-0 flex-1 text-[12.5px] font-semibold leading-tight break-words">{p.name}</span>
+                {p.ar_reading && <span className="text-[12px] text-muted-foreground">{p.ar_reading}</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="rounded-2xl border bg-card p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-bold">Product</div>
+            <button type="button" onClick={() => setProd(null)} className="text-xs font-bold text-primary">Change</button>
+          </div>
+          <div className="text-[13px] font-semibold break-words">{prod.name}</div>
+          <div className="text-[11px] text-muted-foreground">AI suggestion</div>
+          <div className="text-[13px]">{suggestion || "—"}</div>
+          <div className="text-[11px] text-muted-foreground">Reading shown in Bangla mode and used in search</div>
+          <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={2}
+            className="w-full rounded-xl border border-input bg-transparent px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-10 rounded-xl" disabled={busy || !suggestion} onClick={() => void save(null)}>Use AI suggestion</Button>
+            <Button className="h-10 rounded-xl" disabled={busy || !val.trim()} onClick={() => void save(val.trim())}>{busy ? "Saving…" : "Save"}</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

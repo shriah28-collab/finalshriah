@@ -82,6 +82,7 @@ function mapProduct(r: any): PCProduct {
     sale_price: r.sale_price == null ? null : Number(r.sale_price),
     pcs_per_ctn: r.pcs_per_ctn == null ? null : Number(r.pcs_per_ctn),
     sale_price_unit: r.sale_price_unit === "pc" ? "pc" : "ctn",
+    ar_reading: r.ar_reading ?? null,
     user_id: r.user_id,
     created_by_name: r.created_by_name ?? null,
     created_by_role: r.created_by_role ?? null,
