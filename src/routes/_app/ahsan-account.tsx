@@ -226,6 +226,9 @@ function AhsanAccountPage() {
     setEmployees(em.data ?? []);
   };
 
+  const num = (n: number) =>
+    n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   const shopName = (id: string) => shops.find((x) => x.id === id)?.name ?? "Shop";
   const empName = (id: string) => employees.find((x) => x.id === id)?.name ?? "Employee";
   const partyLabel = (r: Entry): string | null =>
@@ -551,7 +554,7 @@ function AhsanAccountPage() {
             <Input
               type="date"
               aria-label="Anchor date"
-              className="h-8 w-[118px] shrink-0 px-2 text-[11px]"
+              className="h-7 w-[92px] shrink-0 px-1 text-[10px]"
               value={anchor}
               onChange={(e) => setAnchor(e.target.value || workingDate)}
             />
@@ -641,12 +644,13 @@ function AhsanAccountPage() {
             typeFilter === "income" && "ring-2 ring-success/60",
           )}
         >
-          <Card className="h-full rounded-2xl p-2.5">
+          <Card className="h-full min-w-0 rounded-2xl p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Income
             </p>
-            <p className="mt-1 font-display text-[15px] font-bold tabular-nums text-success">
-              {SAR(totals.income)}
+            <p className="mt-1 whitespace-nowrap font-display text-sm font-bold tabular-nums text-success">
+              <span className="mr-0.5 text-[9px] font-semibold opacity-70">SAR</span>
+              {num(totals.income)}
             </p>
           </Card>
         </button>
@@ -659,26 +663,28 @@ function AhsanAccountPage() {
             typeFilter === "expense" && "ring-2 ring-destructive/60",
           )}
         >
-          <Card className="h-full rounded-2xl p-2.5">
+          <Card className="h-full min-w-0 rounded-2xl p-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Expense
             </p>
-            <p className="mt-1 font-display text-[15px] font-bold tabular-nums text-destructive">
-              {SAR(totals.expense)}
+            <p className="mt-1 whitespace-nowrap font-display text-sm font-bold tabular-nums text-destructive">
+              <span className="mr-0.5 text-[9px] font-semibold opacity-70">SAR</span>
+              {num(totals.expense)}
             </p>
           </Card>
         </button>
-        <Card className="rounded-2xl p-2.5">
+        <Card className="min-w-0 rounded-2xl p-2.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Net
           </p>
           <p
             className={cn(
-              "mt-1 font-display text-[15px] font-bold tabular-nums",
+              "mt-1 whitespace-nowrap font-display text-sm font-bold tabular-nums",
               totals.net >= 0 ? "text-success" : "text-destructive",
             )}
           >
-            {SAR(totals.net)}
+            <span className="mr-0.5 text-[9px] font-semibold opacity-70">SAR</span>
+            {num(totals.net)}
           </p>
         </Card>
       </div>
