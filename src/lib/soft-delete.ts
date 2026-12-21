@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { restoreRecord, softDeleteRecord } from "@/lib/soft-delete.functions";
-import { purgeBlockReason } from './backup-validation';
+import { purgeBlockReason } from "./backup-validation";
 
 export const SOFT_DELETABLE_TABLES = [
   "transactions",
@@ -22,6 +22,7 @@ export const SOFT_DELETABLE_TABLES = [
   "company_transactions",
   "vault_documents",
   "vault_transactions",
+  "ahsan_account_entries",
 ] as const;
 
 export type SoftDeletableTable = (typeof SOFT_DELETABLE_TABLES)[number];
@@ -89,4 +90,5 @@ export const TABLE_LABELS: Record<SoftDeletableTable, { label: string; source: s
   company_transactions: { label: "Company transaction", source: "Company" },
   vault_documents: { label: "Vault document", source: "Company Vault" },
   vault_transactions: { label: "Vault transaction", source: "Company Vault" },
+  ahsan_account_entries: { label: "Ahsan Account entry", source: "Ahsan Account" },
 };

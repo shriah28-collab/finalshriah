@@ -48,6 +48,7 @@ const AMOUNT_FIELDS: Partial<Record<SoftDeletableTable, (r: any) => number | nul
   pos_customers: (r) => Number(r.opening_due) || 0,
   employee_entries: (r) => Number(r.amount) || 0,
   company_transactions: (r) => Number(r.amount) || 0,
+  ahsan_account_entries: (r) => Number(r.amount) || 0,
 };
 
 const TITLE_FIELDS: Record<SoftDeletableTable, (r: any) => string> = {
@@ -70,6 +71,7 @@ const TITLE_FIELDS: Record<SoftDeletableTable, (r: any) => string> = {
   company_transactions: (r) => `${r.txn_type} · ${r.category}`,
   vault_documents: (r) => `Vault doc · ${r.name ?? "—"}`,
   vault_transactions: (r) => `Vault txn · ${r.title ?? "—"}`,
+  ahsan_account_entries: (r) => `${r.txn_type}${r.category ? ` · ${r.category}` : ""}`,
 };
 
 const KIND_FIELDS: Partial<Record<SoftDeletableTable, (r: any) => string | null>> = {
@@ -78,6 +80,7 @@ const KIND_FIELDS: Partial<Record<SoftDeletableTable, (r: any) => string | null>
   employee_entries: (r) => r.entry_type ?? null,
   transactions: (r) => r.type ?? null,
   company_transactions: (r) => r.txn_type ?? null,
+  ahsan_account_entries: (r) => r.txn_type ?? null,
 };
 
 const DATE_FIELDS: Partial<Record<SoftDeletableTable, (r: any) => string | null>> = {
@@ -86,6 +89,7 @@ const DATE_FIELDS: Partial<Record<SoftDeletableTable, (r: any) => string | null>
   employee_entries: (r) => r.txn_date,
   transactions: (r) => r.txn_date,
   company_transactions: (r) => r.txn_date,
+  ahsan_account_entries: (r) => r.txn_date,
   shop_sales: (r) => r.sale_date ?? r.created_at?.slice(0, 10),
   shop_purchases: (r) => r.purchase_date ?? r.created_at?.slice(0, 10),
   shop_orders: (r) => r.created_at?.slice(0, 10),

@@ -119,10 +119,12 @@ function AhsanAccountPage() {
   const [anchor, setAnchor] = useState<string>(workingDate);
   const [customFrom, setCustomFrom] = useState<string>(workingDate);
   const [customTo, setCustomTo] = useState<string>(workingDate);
+  const [fltCat, setFltCat] = useState("all");
+  const [fltShop, setFltShop] = useState("all");
+  const [fltEmp, setFltEmp] = useState("all");
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
 
   const [rows, setRows] = useState<Entry[] | null>(null);
-  const [bin, setBin] = useState<Entry[]>([]);
   const [opening, setOpening] = useState<number>(0);
   const [categories, setCategories] = useState<Category[]>([]);
 
@@ -179,22 +181,6 @@ function AhsanAccountPage() {
     setRows(data ?? []);
   };
 
-  const loadBin = async () => {
-    const { data, error } = await (supabase as any)
-      .from("ahsan_account_entries")
-      .select(
-        "id, txn_date, txn_type, category, amount, notes, attachment_url, created_at, shop_id, employee_id, deleted_at",
-      )
-      .eq("is_deleted", true)
-      .order("deleted_at", { ascending: false })
-      .limit(30);
-    if (error) {
-      showActionError(error, "Could not load recycle bin");
-      return;
-    }
-    setBin((data ?? []) as Entry[]);
-  };
-
   const loadOpening = async () => {
     const { data, error } = await (supabase as any)
       .from("ahsan_account_openings")
@@ -226,6 +212,12 @@ function AhsanAccountPage() {
     setEmployees(em.data ?? []);
   };
 
+  const filterCategories = useMemo(() => {
+    const set = new Set<string>(categories.map((c: any) => c.name));
+    for (const r of rows ?? []) if (r.category) set.add(r.category);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [categories, rows]);
+
   const num = (n: number) =>
     n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -234,9 +226,20 @@ function AhsanAccountPage() {
   const partyLabel = (r: Entry): string | null =>
     r.shop_id ? shopName(r.shop_id) : r.employee_id ? empName(r.employee_id) : null;
 
+  const fRows = useMemo(
+    () =>
+      (rows ?? []).filter(
+        (r) =>
+          (fltCat === "all" || (fltCat === "__none" ? !r.category : r.category === fltCat)) &&
+          (fltShop === "all" || r.shop_id === fltShop) &&
+          (fltEmp === "all" || r.employee_id === fltEmp),
+      ),
+    [rows, fltCat, fltShop, fltEmp],
+  );
+  const filterActive = fltCat !== "all" || fltShop !== "all" || fltEmp !== "all";
   const partyTotals = useMemo(() => {
     const map = new Map<string, { key: string; label: string; income: number; expense: number }>();
-    for (const r of rows ?? []) {
+    for (const r of fRows) {
       const key = r.shop_id ? `s:${r.shop_id}` : r.employee_id ? `e:${r.employee_id}` : "head";
       const label = r.shop_id
         ? shopName(r.shop_id)
@@ -250,7 +253,7 @@ function AhsanAccountPage() {
     }
     return [...map.values()].sort((a, b) => b.income + b.expense - (a.income + a.expense));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, shops, employees]);
+  }, [fRows, shops, employees]);
 
   const loadCategories = async () => {
     const { data, error } = await (supabase as any)
@@ -273,14 +276,23 @@ function AhsanAccountPage() {
   }, [isAdmin, monthKey]);
   useEffect(() => {
     if (isAdmin) {
-      loadBin();
       loadCategories();
       loadParties();
     }
   }, [isAdmin]);
 
+  const allTotals = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const r of rows ?? []) {
+      if (r.txn_type === "income") income += Number(r.amount);
+      else expense += Number(r.amount);
+    }
+    return { income, expense };
+  }, [rows]);
+
   const totals = useMemo(() => {
-    const list = rows ?? [];
+    const list = fRows;
     const income = list
       .filter((r) => r.txn_type === "income")
       .reduce((s, r) => s + Number(r.amount), 0);
@@ -288,11 +300,11 @@ function AhsanAccountPage() {
       .filter((r) => r.txn_type === "expense")
       .reduce((s, r) => s + Number(r.amount), 0);
     return { income, expense, net: income - expense };
-  }, [rows]);
+  }, [fRows]);
 
   const shown = useMemo(
-    () => (rows ?? []).filter((r) => typeFilter === "all" || r.txn_type === typeFilter),
-    [rows, typeFilter],
+    () => fRows.filter((r) => typeFilter === "all" || r.txn_type === typeFilter),
+    [fRows, typeFilter],
   );
 
   const strip =
@@ -424,21 +436,6 @@ function AhsanAccountPage() {
     }
     toast.success("Moved to recycle bin");
     load();
-    loadBin();
-  };
-
-  const onRestore = async (id: string) => {
-    const { error } = await (supabase as any)
-      .from("ahsan_account_entries")
-      .update({ is_deleted: false, deleted_at: null, deleted_by: null })
-      .eq("id", id);
-    if (error) {
-      showActionError(error, "Restore failed");
-      return;
-    }
-    toast.success("Restored");
-    load();
-    loadBin();
   };
 
   const onSaveOpening = async () => {
@@ -495,7 +492,7 @@ function AhsanAccountPage() {
   const onExportPdf = () => {
     try {
       exportAhsanAccountPdf({
-        rows: (rows ?? []).map((r) => ({
+        rows: fRows.map((r) => ({
           txn_date: r.txn_date,
           txn_type: r.txn_type,
           category: r.category ?? "",
@@ -521,7 +518,7 @@ function AhsanAccountPage() {
     );
   }
 
-  const currentBalance = opening + totals.income - totals.expense;
+  const currentBalance = opening + allTotals.income - allTotals.expense;
   const catsOf = (k: TxType) => categories.filter((c) => c.kind === k);
 
   return (
@@ -675,6 +672,65 @@ function AhsanAccountPage() {
         </button>
       </div>
 
+      {/* Filters: category / shop / employee */}
+      <Card className="rounded-2xl p-2.5">
+        <div className="grid grid-cols-3 gap-2">
+          <Select value={fltCat} onValueChange={setFltCat}>
+            <SelectTrigger className="h-8 text-[11px]" aria-label="Filter by category">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All categories</SelectItem>
+              <SelectItem value="__none">No category</SelectItem>
+              {filterCategories.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={fltShop} onValueChange={setFltShop}>
+            <SelectTrigger className="h-8 text-[11px]" aria-label="Filter by shop">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All shops</SelectItem>
+              {shops.map((x) => (
+                <SelectItem key={x.id} value={x.id}>
+                  {x.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={fltEmp} onValueChange={setFltEmp}>
+            <SelectTrigger className="h-8 text-[11px]" aria-label="Filter by employee">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All employees</SelectItem>
+              {employees.map((x) => (
+                <SelectItem key={x.id} value={x.id}>
+                  {x.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {filterActive && (
+          <button
+            type="button"
+            className="mt-2 text-[11px] font-medium text-primary"
+            onClick={() => {
+              setFltCat("all");
+              setFltShop("all");
+              setFltEmp("all");
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </Card>
+
       {/* Recent entries */}
       <Card className="overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -791,34 +847,6 @@ function AhsanAccountPage() {
           </ul>
         )}
       </Card>
-
-      {/* Recycle bin */}
-      {bin.length > 0 && (
-        <Card className="rounded-2xl p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Recycle bin
-          </p>
-          <ul className="space-y-2">
-            {bin.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-2 text-xs">
-                <span className="min-w-0 truncate">
-                  {r.category ?? partyLabel(r) ?? "No category"} ·{" "}
-                  {r.txn_type === "income" ? "Money in" : "Spend"} · {r.txn_date} ·{" "}
-                  {SAR(Number(r.amount))}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 gap-1 text-primary"
-                  onClick={() => onRestore(r.id)}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Restore
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       {/* Floating + button: opens the entry form (Spend by default) */}
       <button
@@ -1153,7 +1181,7 @@ function AhsanAccountPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
             <AlertDialogDescription>
-              It moves to the recycle bin below. You can restore it there.
+              It moves to the Recycle Bin in Settings. You can restore it there.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

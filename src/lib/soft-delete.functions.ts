@@ -22,6 +22,7 @@ const TableEnum = z.enum([
   "company_transactions",
   "vault_documents",
   "vault_transactions",
+  "ahsan_account_entries",
 ]);
 
 async function assertAdmin(supabase: any, userId: string) {
@@ -37,9 +38,7 @@ async function assertAdmin(supabase: any, userId: string) {
 
 export const softDeleteRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ table: TableEnum, id: z.string().uuid() }).parse(input),
-  )
+  .inputValidator((input) => z.object({ table: TableEnum, id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
@@ -60,9 +59,7 @@ export const softDeleteRecord = createServerFn({ method: "POST" })
 
 export const restoreRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ table: TableEnum, id: z.string().uuid() }).parse(input),
-  )
+  .inputValidator((input) => z.object({ table: TableEnum, id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
