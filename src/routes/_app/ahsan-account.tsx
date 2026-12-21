@@ -25,6 +25,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -39,14 +45,17 @@ import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { showActionError } from "@/lib/permission-warning";
+import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Copy,
+  MoreVertical,
   Paperclip,
+  Plus,
   RotateCcw,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_app/ahsan-account")({
@@ -66,17 +75,8 @@ type Entry = {
   created_at: string;
   deleted_at?: string | null;
 };
+type Category = { id: string; kind: TxType; name: string };
 
-const INCOME_CATEGORIES = ["Rent Income", "Commission", "Rebate", "Other"];
-const EXPENSE_CATEGORIES = [
-  "Vehicle Expense",
-  "Office Expense",
-  "Internet Bill",
-  "Government Fee",
-  "Salary",
-  "Maintenance",
-  "Other",
-];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -117,6 +117,7 @@ function AhsanAccountPage() {
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [bin, setBin] = useState<Entry[]>([]);
   const [opening, setOpening] = useState<number>(0);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   const [formOpen, setFormOpen] = useState(false);
   const [formType, setFormType] = useState<TxType>("income");
@@ -128,9 +129,12 @@ function AhsanAccountPage() {
   const [fAttachment, setFAttachment] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const [fabOpen, setFabOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [openingInput, setOpeningInput] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [catOpen, setCatOpen] = useState(false);
+  const [newCat, setNewCat] = useState<Record<TxType, string>>({ income: "", expense: "" });
 
   const period = useMemo(
     () => resolvePeriod(mode, anchor, customFrom, customTo),
@@ -188,6 +192,19 @@ function AhsanAccountPage() {
     setOpening(Number(data?.amount ?? 0));
   };
 
+  const loadCategories = async () => {
+    const { data, error } = await (supabase as any)
+      .from("ahsan_account_categories")
+      .select("id, kind, name")
+      .eq("is_active", true)
+      .order("created_at", { ascending: true });
+    if (error) {
+      showActionError(error, "Could not load categories");
+      return;
+    }
+    setCategories((data ?? []) as Category[]);
+  };
+
   useEffect(() => {
     if (isAdmin) load(); /* eslint-disable-next-line */
   }, [isAdmin, period.from, period.to]);
@@ -195,7 +212,10 @@ function AhsanAccountPage() {
     if (isAdmin) loadOpening(); /* eslint-disable-next-line */
   }, [isAdmin, monthKey]);
   useEffect(() => {
-    if (isAdmin) loadBin();
+    if (isAdmin) {
+      loadBin();
+      loadCategories();
+    }
   }, [isAdmin]);
 
   const totals = useMemo(() => {
@@ -216,27 +236,34 @@ function AhsanAccountPage() {
 
   const strip =
     typeFilter === "income"
-      ? { label: "Money in total", value: totals.income, tone: "text-success" }
+      ? { label: "Income total", value: totals.income, tone: "text-success" }
       : typeFilter === "expense"
-        ? { label: "Spend total", value: totals.expense, tone: "text-destructive" }
+        ? { label: "Expense total", value: totals.expense, tone: "text-destructive" }
         : {
             label: "Net",
             value: totals.net,
             tone: totals.net >= 0 ? "text-success" : "text-destructive",
           };
 
+  const toggleFilter = (t: TxType) => setTypeFilter((cur) => (cur === t ? "all" : t));
+
   const openForm = (type: TxType, row: Entry | null) => {
+    setFabOpen(false);
     setEditing(row);
     setFormType(row ? row.txn_type : type);
     setFDate(row ? row.txn_date : anchor);
     setFAmount(row ? String(row.amount) : "");
-    setFCategory(row ? row.category : "Other");
+    setFCategory(row ? row.category : "");
     setFNotes(row?.notes ?? "");
     setFAttachment(row?.attachment_url ?? "");
     setFormOpen(true);
   };
 
-  const categories = formType === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const formCategories = useMemo(() => {
+    const names = categories.filter((c) => c.kind === formType).map((c) => c.name);
+    if (fCategory && !names.includes(fCategory)) names.push(fCategory);
+    return names;
+  }, [categories, formType, fCategory]);
 
   const onSave = async () => {
     if (!user) {
@@ -332,23 +359,53 @@ function AhsanAccountPage() {
     toast.success("Opening balance saved");
   };
 
-  const onCopySummary = async () => {
-    const lines = [...(rows ?? [])]
-      .sort((a, b) => a.txn_date.localeCompare(b.txn_date))
-      .map(
-        (r) =>
-          `${r.txn_date}  ${r.txn_type === "income" ? "IN " : "OUT"}  ${Number(r.amount).toFixed(2).padStart(10)}  ${r.category}${r.notes ? " - " + r.notes : ""}`,
-      );
-    const text = [
-      `Ahsan Account ${period.from} to ${period.to}`,
-      ...lines,
-      `Income: ${totals.income.toFixed(2)}  Expense: ${totals.expense.toFixed(2)}  Net: ${totals.net.toFixed(2)}`,
-    ].join("\n");
+  const onAddCategory = async (kind: TxType) => {
+    const name = newCat[kind].trim();
+    if (!name) {
+      toast.error("Type a category name");
+      return;
+    }
+    const { error } = await (supabase as any)
+      .from("ahsan_account_categories")
+      .upsert({ kind, name, is_active: true, created_by: user?.id }, { onConflict: "kind,name" });
+    if (error) {
+      showActionError(error, "Could not add category");
+      return;
+    }
+    setNewCat((c) => ({ ...c, [kind]: "" }));
+    toast.success("Category added");
+    loadCategories();
+  };
+
+  const onRemoveCategory = async (id: string) => {
+    const { error } = await (supabase as any)
+      .from("ahsan_account_categories")
+      .update({ is_active: false })
+      .eq("id", id);
+    if (error) {
+      showActionError(error, "Could not remove category");
+      return;
+    }
+    toast.success("Category removed");
+    loadCategories();
+  };
+
+  const onExportPdf = () => {
     try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Summary copied");
-    } catch {
-      toast.error("Copy not allowed here");
+      exportAhsanAccountPdf({
+        rows: (rows ?? []).map((r) => ({
+          txn_date: r.txn_date,
+          txn_type: r.txn_type,
+          category: r.category,
+          amount: Number(r.amount),
+          notes: r.notes,
+        })),
+        from: period.from,
+        to: period.to,
+        opening,
+      });
+    } catch (e) {
+      showActionError(e, "Could not create PDF");
     }
   };
 
@@ -361,21 +418,17 @@ function AhsanAccountPage() {
   }
 
   const currentBalance = opening + totals.income - totals.expense;
+  const catsOf = (k: TxType) => categories.filter((c) => c.kind === k);
 
   return (
-    <div className="mobile-page-stack animate-fade-in">
+    <div className="mobile-page-stack animate-fade-in pb-24">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-xl font-bold tracking-tight">Ahsan Account</h1>
-          <p className="mt-1 text-xs text-muted-foreground">Admin only · Income &amp; expenses</p>
-        </div>
-        <Button variant="outline" onClick={onCopySummary} className="h-9 shrink-0 gap-1.5">
-          <Copy className="h-4 w-4" /> Copy summary
-        </Button>
+      <div className="min-w-0">
+        <h1 className="font-display text-xl font-bold tracking-tight">Ahsan Account</h1>
+        <p className="mt-1 text-xs text-muted-foreground">Admin only · Income &amp; expenses</p>
       </div>
 
-      {/* Period filter */}
+      {/* Period filter + menu */}
       <Card className="rounded-2xl p-3">
         <div className="flex items-center gap-2">
           <div className="grid flex-1 grid-cols-4 gap-1 rounded-xl bg-muted/60 p-1">
@@ -402,6 +455,19 @@ function AhsanAccountPage() {
               onChange={(e) => setAnchor(e.target.value || workingDate)}
             />
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="More">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onExportPdf}>Export PDF</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setCatOpen(true)}>
+                Manage categories
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         {mode === "custom" && (
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -463,24 +529,44 @@ function AhsanAccountPage() {
         <p className="mt-1 text-[10px] text-muted-foreground">Opening + Income − Expense</p>
       </Card>
 
-      {/* Totals */}
+      {/* Totals: Income and Expense cards filter the list when tapped */}
       <div className="grid grid-cols-3 gap-2">
-        <Card className="rounded-2xl p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Income
-          </p>
-          <p className="mt-1 font-display text-[15px] font-bold tabular-nums text-success">
-            {SAR(totals.income)}
-          </p>
-        </Card>
-        <Card className="rounded-2xl p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Expense
-          </p>
-          <p className="mt-1 font-display text-[15px] font-bold tabular-nums text-destructive">
-            {SAR(totals.expense)}
-          </p>
-        </Card>
+        <button
+          type="button"
+          onClick={() => toggleFilter("income")}
+          aria-pressed={typeFilter === "income"}
+          className={cn(
+            "rounded-2xl text-left transition-all active:scale-[0.98]",
+            typeFilter === "income" && "ring-2 ring-success/60",
+          )}
+        >
+          <Card className="h-full rounded-2xl p-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Income
+            </p>
+            <p className="mt-1 font-display text-[15px] font-bold tabular-nums text-success">
+              {SAR(totals.income)}
+            </p>
+          </Card>
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleFilter("expense")}
+          aria-pressed={typeFilter === "expense"}
+          className={cn(
+            "rounded-2xl text-left transition-all active:scale-[0.98]",
+            typeFilter === "expense" && "ring-2 ring-destructive/60",
+          )}
+        >
+          <Card className="h-full rounded-2xl p-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Expense
+            </p>
+            <p className="mt-1 font-display text-[15px] font-bold tabular-nums text-destructive">
+              {SAR(totals.expense)}
+            </p>
+          </Card>
+        </button>
         <Card className="rounded-2xl p-2.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             Net
@@ -506,29 +592,6 @@ function AhsanAccountPage() {
             {shown.length} {plural(shown.length)}
           </span>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto border-b border-border/60 bg-muted/20 px-3 py-2.5">
-          {(
-            [
-              { k: "all", l: "All" },
-              { k: "income", l: "Money in" },
-              { k: "expense", l: "Spend" },
-            ] as const
-          ).map((o) => (
-            <button
-              key={o.k}
-              type="button"
-              onClick={() => setTypeFilter(o.k)}
-              className={cn(
-                "shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-all active:scale-95",
-                typeFilter === o.k
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border/70 bg-background text-muted-foreground",
-              )}
-            >
-              {o.l}
-            </button>
-          ))}
-        </div>
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-4 py-3">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/80">
@@ -547,7 +610,7 @@ function AhsanAccountPage() {
           <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
         ) : shown.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
-            No entries for this filter. Tap Add Money or Add Spend.
+            No entries for this filter. Tap + to add one.
           </p>
         ) : (
           <ul className="divide-y divide-border">
@@ -646,20 +709,40 @@ function AhsanAccountPage() {
         </Card>
       )}
 
-      {/* Bottom actions */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
-        <div className="mx-auto grid max-w-md grid-cols-2 gap-2">
-          <Button className="h-11 gap-1.5" onClick={() => openForm("income", null)}>
-            <ArrowDownLeft className="h-4 w-4" /> Add Money
-          </Button>
-          <Button
-            variant="outline"
-            className="h-11 gap-1.5 border-rose-300 text-rose-600 hover:bg-rose-50"
-            onClick={() => openForm("expense", null)}
-          >
-            <ArrowUpRight className="h-4 w-4" /> Add Spend
-          </Button>
-        </div>
+      {/* Floating + button with Add Money / Add Spend */}
+      {fabOpen && (
+        <div className="fixed inset-0 z-30" onClick={() => setFabOpen(false)} aria-hidden />
+      )}
+      <div className="fixed bottom-[calc(20px+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-2.5">
+        {fabOpen && (
+          <>
+            <button
+              type="button"
+              onClick={() => openForm("expense", null)}
+              className="flex h-11 items-center gap-2 rounded-full bg-rose-600 pl-3.5 pr-4 text-sm font-semibold text-white shadow-lg active:scale-95"
+            >
+              <ArrowUpRight className="h-4 w-4" /> Add Spend
+            </button>
+            <button
+              type="button"
+              onClick={() => openForm("income", null)}
+              className="flex h-11 items-center gap-2 rounded-full bg-emerald-600 pl-3.5 pr-4 text-sm font-semibold text-white shadow-lg active:scale-95"
+            >
+              <ArrowDownLeft className="h-4 w-4" /> Add Money
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          aria-label={fabOpen ? "Close" : "Add entry"}
+          onClick={() => setFabOpen((v) => !v)}
+          className={cn(
+            "flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_12px_28px_-10px_color-mix(in_oklab,var(--primary)_60%,transparent)] transition-transform active:scale-95",
+            fabOpen && "rotate-45",
+          )}
+        >
+          <Plus className="h-6 w-6" />
+        </button>
       </div>
 
       {/* Add / edit entry */}
@@ -684,7 +767,7 @@ function AhsanAccountPage() {
                   type="button"
                   onClick={() => {
                     setFormType(t);
-                    setFCategory("Other");
+                    setFCategory("");
                   }}
                   className={cn(
                     "rounded-lg py-2 text-xs font-semibold transition-colors",
@@ -716,18 +799,23 @@ function AhsanAccountPage() {
             </div>
             <div>
               <Label>Category</Label>
-              <Select value={fCategory} onValueChange={setFCategory}>
+              <Select value={fCategory || undefined} onValueChange={setFCategory}>
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue placeholder="Pick a category" />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map((c) => (
+                  {formCategories.map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {formCategories.length === 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  No categories yet. Add them from the ⋮ menu → Manage categories.
+                </p>
+              )}
             </div>
             <div>
               <Label>Note</Label>
@@ -765,6 +853,62 @@ function AhsanAccountPage() {
             </Button>
             <Button onClick={onSave} disabled={saving}>
               {saving ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manage categories */}
+      <Dialog open={catOpen} onOpenChange={setCatOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Manage categories</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5">
+            {(["income", "expense"] as TxType[]).map((k) => (
+              <div key={k}>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {k === "income" ? "Money in categories" : "Spend categories"}
+                </p>
+                <ul className="mb-2 space-y-1.5">
+                  {catsOf(k).map((c) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm"
+                    >
+                      <span className="truncate">{c.name}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground"
+                        aria-label={`Remove ${c.name}`}
+                        onClick={() => onRemoveCategory(c.id)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </li>
+                  ))}
+                  {catsOf(k).length === 0 && (
+                    <li className="text-xs text-muted-foreground">No categories.</li>
+                  )}
+                </ul>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="New category name"
+                    value={newCat[k]}
+                    onChange={(e) => setNewCat((c) => ({ ...c, [k]: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") onAddCategory(k);
+                    }}
+                  />
+                  <Button onClick={() => onAddCategory(k)}>Add</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCatOpen(false)}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
