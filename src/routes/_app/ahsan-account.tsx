@@ -49,6 +49,9 @@ import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Camera,
+  FileText,
+  Image as ImageIcon,
   MoreVertical,
   Paperclip,
   Plus,
@@ -57,6 +60,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { useRef } from "react";
 
 export const Route = createFileRoute("/_app/ahsan-account")({
   component: AhsanAccountPage,
@@ -77,6 +81,7 @@ type Entry = {
 };
 type Category = { id: string; kind: TxType; name: string };
 
+const ATTACH_BUCKET = "ahsan-account-files";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -127,9 +132,12 @@ function AhsanAccountPage() {
   const [fCategory, setFCategory] = useState("Other");
   const [fNotes, setFNotes] = useState("");
   const [fAttachment, setFAttachment] = useState("");
+  const [fFile, setFFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
+  const pdfRef = useRef<HTMLInputElement>(null);
 
-  const [fabOpen, setFabOpen] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [openingInput, setOpeningInput] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -248,7 +256,6 @@ function AhsanAccountPage() {
   const toggleFilter = (t: TxType) => setTypeFilter((cur) => (cur === t ? "all" : t));
 
   const openForm = (type: TxType, row: Entry | null) => {
-    setFabOpen(false);
     setEditing(row);
     setFormType(row ? row.txn_type : type);
     setFDate(row ? row.txn_date : anchor);
@@ -256,6 +263,7 @@ function AhsanAccountPage() {
     setFCategory(row ? row.category : "");
     setFNotes(row?.notes ?? "");
     setFAttachment(row?.attachment_url ?? "");
+    setFFile(null);
     setFormOpen(true);
   };
 
@@ -264,6 +272,29 @@ function AhsanAccountPage() {
     if (fCategory && !names.includes(fCategory)) names.push(fCategory);
     return names;
   }, [categories, formType, fCategory]);
+
+  const openAttachment = async (value: string) => {
+    if (/^https?:\/\//.test(value)) {
+      window.open(value, "_blank", "noopener");
+      return;
+    }
+    const { data, error } = await supabase.storage.from(ATTACH_BUCKET).createSignedUrl(value, 600);
+    if (error || !data?.signedUrl) {
+      showActionError(error, "Could not open file");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener");
+  };
+
+  const onPickFile = (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 20 * 1024 * 1024) {
+      toast.error("File is larger than 20 MB");
+      return;
+    }
+    setFFile(f);
+    setFAttachment("");
+  };
 
   const onSave = async () => {
     if (!user) {
@@ -284,13 +315,27 @@ function AhsanAccountPage() {
       return;
     }
     setSaving(true);
+    let attachment: string | null = fAttachment.trim() || null;
+    if (fFile) {
+      const safe = fFile.name.replace(/[^A-Za-z0-9._-]/g, "_");
+      const path = `${user.id}/${Date.now()}-${safe}`;
+      const up = await supabase.storage
+        .from(ATTACH_BUCKET)
+        .upload(path, fFile, { contentType: fFile.type || undefined });
+      if (up.error) {
+        setSaving(false);
+        showActionError(up.error, "Upload failed");
+        return;
+      }
+      attachment = path;
+    }
     const payload = {
       txn_date: fDate,
       txn_type: formType,
       category: fCategory,
       amount: amt,
       notes: fNotes.trim() || null,
-      attachment_url: fAttachment.trim() || null,
+      attachment_url: attachment,
       updated_at: new Date().toISOString(),
     };
     const { error } = editing
@@ -655,7 +700,19 @@ function AhsanAccountPage() {
                       {dayLabel(r.txn_date)}
                       {r.notes ? ` · ${r.notes}` : ""}
                       {r.attachment_url ? " · " : ""}
-                      {r.attachment_url && <Paperclip className="inline h-3 w-3 align-[-2px]" />}
+                      {r.attachment_url && (
+                        <button
+                          type="button"
+                          className="inline-flex items-center align-[-2px] text-primary"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openAttachment(r.attachment_url!);
+                          }}
+                          aria-label="Open attachment"
+                        >
+                          <Paperclip className="h-3 w-3" />
+                        </button>
+                      )}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
@@ -709,41 +766,15 @@ function AhsanAccountPage() {
         </Card>
       )}
 
-      {/* Floating + button with Add Money / Add Spend */}
-      {fabOpen && (
-        <div className="fixed inset-0 z-30" onClick={() => setFabOpen(false)} aria-hidden />
-      )}
-      <div className="fixed bottom-[calc(20px+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-2.5">
-        {fabOpen && (
-          <>
-            <button
-              type="button"
-              onClick={() => openForm("expense", null)}
-              className="flex h-11 items-center gap-2 rounded-full bg-rose-600 pl-3.5 pr-4 text-sm font-semibold text-white shadow-lg active:scale-95"
-            >
-              <ArrowUpRight className="h-4 w-4" /> Add Spend
-            </button>
-            <button
-              type="button"
-              onClick={() => openForm("income", null)}
-              className="flex h-11 items-center gap-2 rounded-full bg-emerald-600 pl-3.5 pr-4 text-sm font-semibold text-white shadow-lg active:scale-95"
-            >
-              <ArrowDownLeft className="h-4 w-4" /> Add Money
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          aria-label={fabOpen ? "Close" : "Add entry"}
-          onClick={() => setFabOpen((v) => !v)}
-          className={cn(
-            "flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_12px_28px_-10px_color-mix(in_oklab,var(--primary)_60%,transparent)] transition-transform active:scale-95",
-            fabOpen && "rotate-45",
-          )}
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      </div>
+      {/* Floating + button: opens the entry form (Spend by default) */}
+      <button
+        type="button"
+        aria-label="Add entry"
+        onClick={() => openForm("expense", null)}
+        className="fixed bottom-[calc(20px+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_12px_28px_-10px_color-mix(in_oklab,var(--primary)_60%,transparent)] transition-transform active:scale-95"
+      >
+        <Plus className="h-6 w-6" />
+      </button>
 
       {/* Add / edit entry */}
       <Dialog
@@ -827,11 +858,81 @@ function AhsanAccountPage() {
               />
             </div>
             <div>
-              <Label>Attachment link (optional)</Label>
-              <Input
-                value={fAttachment}
-                onChange={(e) => setFAttachment(e.target.value)}
-                placeholder="https://..."
+              <Label>Attachment (optional)</Label>
+              {fFile || fAttachment ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Paperclip className="h-4 w-4 shrink-0 text-primary" />
+                    <span className="truncate">{fFile ? fFile.name : "Attached file"}</span>
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground"
+                    aria-label="Remove attachment"
+                    onClick={() => {
+                      setFFile(null);
+                      setFAttachment("");
+                    }}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    variant="outline"
+                    className="h-11 gap-1.5"
+                    onClick={() => camRef.current?.click()}
+                  >
+                    <Camera className="h-4 w-4" /> Camera
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-11 gap-1.5"
+                    onClick={() => galRef.current?.click()}
+                  >
+                    <ImageIcon className="h-4 w-4" /> Gallery
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-11 gap-1.5"
+                    onClick={() => pdfRef.current?.click()}
+                  >
+                    <FileText className="h-4 w-4" /> PDF
+                  </Button>
+                </div>
+              )}
+              <input
+                ref={camRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  onPickFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <input
+                ref={galRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  onPickFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <input
+                ref={pdfRef}
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  onPickFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
               />
             </div>
           </div>
