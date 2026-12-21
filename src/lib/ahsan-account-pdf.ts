@@ -10,6 +10,7 @@ export type AhsanPdfRow = {
   txn_date: string;
   txn_type: "income" | "expense";
   category: string;
+  party: string;
   amount: number;
   notes: string | null;
 };
@@ -22,8 +23,9 @@ export function exportAhsanAccountPdf(opts: {
   from: string;
   to: string;
   opening: number;
+  parties: { label: string; income: number; expense: number }[];
 }) {
-  const { rows, from, to, opening } = opts;
+  const { rows, from, to, opening, parties } = opts;
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
 
@@ -64,20 +66,39 @@ export function exportAhsanAccountPdf(opts: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     startY: (doc as any).lastAutoTable.finalY + 16,
     theme: "striped",
-    head: [["Date", "Type", "Category", "Note", "Amount (SAR)"]],
+    head: [["Date", "Type", "Category", "Shop / Employee", "Note", "Amount (SAR)"]],
     body: ordered.length
       ? ordered.map((r) => [
           r.txn_date,
           r.txn_type === "income" ? "Money in" : "Spend",
-          r.category,
+          r.category || "-",
+          r.party || "-",
           r.notes ?? "",
           (r.txn_type === "income" ? "" : "-") + money(r.amount),
         ])
-      : [["No entries in this period", "", "", "", ""]],
+      : [["No entries in this period", "", "", "", "", ""]],
     styles: { fontSize: 9, cellPadding: 5 },
     headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-    columnStyles: { 4: { halign: "right" } },
+    columnStyles: { 5: { halign: "right" } },
   });
+
+  if (parties.length) {
+    autoTable(doc, {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      startY: (doc as any).lastAutoTable.finalY + 16,
+      theme: "grid",
+      head: [["By shop / employee", "Income (SAR)", "Expense (SAR)", "Total (SAR)"]],
+      body: parties.map((x) => [
+        x.label,
+        money(x.income),
+        money(x.expense),
+        money(x.income - x.expense),
+      ]),
+      styles: { fontSize: 9, cellPadding: 5 },
+      headStyles: { fillColor: [20, 184, 166], textColor: 255 },
+      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
+    });
+  }
 
   const name = `ahsan-account-${from}-to-${to}.pdf`;
   savePdfBlob(doc.output("blob"), name);

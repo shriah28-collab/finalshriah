@@ -72,7 +72,9 @@ type Entry = {
   id: string;
   txn_date: string;
   txn_type: TxType;
-  category: string;
+  category: string | null;
+  shop_id: string | null;
+  employee_id: string | null;
   amount: number;
   notes: string | null;
   attachment_url: string | null;
@@ -129,7 +131,11 @@ function AhsanAccountPage() {
   const [editing, setEditing] = useState<Entry | null>(null);
   const [fDate, setFDate] = useState(workingDate);
   const [fAmount, setFAmount] = useState("");
-  const [fCategory, setFCategory] = useState("Other");
+  const [fCategory, setFCategory] = useState("");
+  const [fShop, setFShop] = useState("");
+  const [fEmployee, setFEmployee] = useState("");
+  const [shops, setShops] = useState<{ id: string; name: string }[]>([]);
+  const [employees, setEmployees] = useState<{ id: string; name: string }[]>([]);
   const [fNotes, setFNotes] = useState("");
   const [fAttachment, setFAttachment] = useState("");
   const [fFile, setFFile] = useState<File | null>(null);
@@ -157,7 +163,9 @@ function AhsanAccountPage() {
     const { data, error } = await fetchAllRows<Entry>(() =>
       (supabase as any)
         .from("ahsan_account_entries")
-        .select("id, txn_date, txn_type, category, amount, notes, attachment_url, created_at")
+        .select(
+          "id, txn_date, txn_type, category, amount, notes, attachment_url, created_at, shop_id, employee_id",
+        )
         .eq("is_deleted", false)
         .gte("txn_date", period.from)
         .lte("txn_date", period.to)
@@ -175,7 +183,7 @@ function AhsanAccountPage() {
     const { data, error } = await (supabase as any)
       .from("ahsan_account_entries")
       .select(
-        "id, txn_date, txn_type, category, amount, notes, attachment_url, created_at, deleted_at",
+        "id, txn_date, txn_type, category, amount, notes, attachment_url, created_at, shop_id, employee_id, deleted_at",
       )
       .eq("is_deleted", true)
       .order("deleted_at", { ascending: false })
@@ -200,6 +208,47 @@ function AhsanAccountPage() {
     setOpening(Number(data?.amount ?? 0));
   };
 
+  const loadParties = async () => {
+    const [sh, em] = await Promise.all([
+      (supabase as any)
+        .from("shops")
+        .select("id, name")
+        .eq("is_deleted", false)
+        .neq("status", "archived")
+        .order("name"),
+      (supabase as any).from("employees").select("id, name").eq("is_deleted", false).order("name"),
+    ]);
+    if (sh.error || em.error) {
+      showActionError(sh.error ?? em.error, "Could not load shops or employees");
+      return;
+    }
+    setShops(sh.data ?? []);
+    setEmployees(em.data ?? []);
+  };
+
+  const shopName = (id: string) => shops.find((x) => x.id === id)?.name ?? "Shop";
+  const empName = (id: string) => employees.find((x) => x.id === id)?.name ?? "Employee";
+  const partyLabel = (r: Entry): string | null =>
+    r.shop_id ? shopName(r.shop_id) : r.employee_id ? empName(r.employee_id) : null;
+
+  const partyTotals = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; income: number; expense: number }>();
+    for (const r of rows ?? []) {
+      const key = r.shop_id ? `s:${r.shop_id}` : r.employee_id ? `e:${r.employee_id}` : "head";
+      const label = r.shop_id
+        ? shopName(r.shop_id)
+        : r.employee_id
+          ? empName(r.employee_id)
+          : "Head office";
+      const cur = map.get(key) ?? { key, label, income: 0, expense: 0 };
+      if (r.txn_type === "income") cur.income += Number(r.amount);
+      else cur.expense += Number(r.amount);
+      map.set(key, cur);
+    }
+    return [...map.values()].sort((a, b) => b.income + b.expense - (a.income + a.expense));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, shops, employees]);
+
   const loadCategories = async () => {
     const { data, error } = await (supabase as any)
       .from("ahsan_account_categories")
@@ -223,6 +272,7 @@ function AhsanAccountPage() {
     if (isAdmin) {
       loadBin();
       loadCategories();
+      loadParties();
     }
   }, [isAdmin]);
 
@@ -260,7 +310,9 @@ function AhsanAccountPage() {
     setFormType(row ? row.txn_type : type);
     setFDate(row ? row.txn_date : anchor);
     setFAmount(row ? String(row.amount) : "");
-    setFCategory(row ? row.category : "");
+    setFCategory(row?.category ?? "");
+    setFShop(row?.shop_id ?? "");
+    setFEmployee(row?.employee_id ?? "");
     setFNotes(row?.notes ?? "");
     setFAttachment(row?.attachment_url ?? "");
     setFFile(null);
@@ -310,8 +362,8 @@ function AhsanAccountPage() {
       toast.error("Enter a valid amount");
       return;
     }
-    if (!fCategory.trim()) {
-      toast.error("Pick a category");
+    if (!fCategory && !fShop && !fEmployee) {
+      toast.error("Pick a category, shop or employee");
       return;
     }
     setSaving(true);
@@ -332,7 +384,9 @@ function AhsanAccountPage() {
     const payload = {
       txn_date: fDate,
       txn_type: formType,
-      category: fCategory,
+      category: fCategory || null,
+      shop_id: fShop || null,
+      employee_id: fEmployee || null,
       amount: amt,
       notes: fNotes.trim() || null,
       attachment_url: attachment,
@@ -441,13 +495,15 @@ function AhsanAccountPage() {
         rows: (rows ?? []).map((r) => ({
           txn_date: r.txn_date,
           txn_type: r.txn_type,
-          category: r.category,
+          category: r.category ?? "",
+          party: partyLabel(r) ?? "",
           amount: Number(r.amount),
           notes: r.notes,
         })),
         from: period.from,
         to: period.to,
         opening,
+        parties: partyTotals.map((x) => ({ label: x.label, income: x.income, expense: x.expense })),
       });
     } catch (e) {
       showActionError(e, "Could not create PDF");
@@ -627,6 +683,39 @@ function AhsanAccountPage() {
         </Card>
       </div>
 
+      {/* By shop / employee */}
+      {partyTotals.length > 0 && (
+        <Card className="rounded-2xl p-3">
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            By shop / employee
+          </p>
+          <ul className="divide-y divide-border">
+            {partyTotals.map((x) => (
+              <li key={x.key} className="flex items-center justify-between gap-2 py-2 text-xs">
+                <span className="min-w-0 truncate font-medium">{x.label}</span>
+                <span className="shrink-0 tabular-nums">
+                  <span className="text-success">
+                    +
+                    {x.income.toLocaleString("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                  <span className="text-muted-foreground"> · </span>
+                  <span className="text-destructive">
+                    −
+                    {x.expense.toLocaleString("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {/* Recent entries */}
       <Card className="overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -693,8 +782,13 @@ function AhsanAccountPage() {
                         {isIn ? "Money in" : "Spend"}
                       </span>
                       <span className="h-[18px] min-w-0 truncate rounded-md border border-border px-1.5 text-[10px] font-semibold leading-[16px] text-muted-foreground">
-                        {r.category}
+                        {r.category ?? "No category"}
                       </span>
+                      {partyLabel(r) && (
+                        <span className="h-[18px] min-w-0 truncate rounded-md bg-primary/10 px-1.5 text-[10px] font-semibold leading-[16px] text-primary">
+                          {partyLabel(r)}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       {dayLabel(r.txn_date)}
@@ -749,7 +843,8 @@ function AhsanAccountPage() {
             {bin.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 text-xs">
                 <span className="min-w-0 truncate">
-                  {r.category} · {r.txn_type === "income" ? "Money in" : "Spend"} · {r.txn_date} ·{" "}
+                  {r.category ?? partyLabel(r) ?? "No category"} ·{" "}
+                  {r.txn_type === "income" ? "Money in" : "Spend"} · {r.txn_date} ·{" "}
                   {SAR(Number(r.amount))}
                 </span>
                 <Button
@@ -830,11 +925,15 @@ function AhsanAccountPage() {
             </div>
             <div>
               <Label>Category</Label>
-              <Select value={fCategory || undefined} onValueChange={setFCategory}>
+              <Select
+                value={fCategory || "__none"}
+                onValueChange={(v) => setFCategory(v === "__none" ? "" : v)}
+              >
                 <SelectTrigger>
-                  <SelectValue placeholder="Pick a category" />
+                  <SelectValue placeholder="Optional" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__none">None</SelectItem>
                   {formCategories.map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}
@@ -847,6 +946,52 @@ function AhsanAccountPage() {
                   No categories yet. Add them from the ⋮ menu → Manage categories.
                 </p>
               )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>Shop (optional)</Label>
+                <Select
+                  value={fShop || "__none"}
+                  onValueChange={(v) => {
+                    setFShop(v === "__none" ? "" : v);
+                    if (v !== "__none") setFEmployee("");
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">None</SelectItem>
+                    {shops.map((x) => (
+                      <SelectItem key={x.id} value={x.id}>
+                        {x.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Employee (optional)</Label>
+                <Select
+                  value={fEmployee || "__none"}
+                  onValueChange={(v) => {
+                    setFEmployee(v === "__none" ? "" : v);
+                    if (v !== "__none") setFShop("");
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">None</SelectItem>
+                    {employees.map((x) => (
+                      <SelectItem key={x.id} value={x.id}>
+                        {x.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div>
               <Label>Note</Label>
