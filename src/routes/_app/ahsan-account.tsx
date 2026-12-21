@@ -634,7 +634,7 @@ function AhsanAccountPage() {
       </Card>
 
       {/* Totals: Income and Expense cards filter the list when tapped */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={() => toggleFilter("income")}
@@ -673,54 +673,7 @@ function AhsanAccountPage() {
             </p>
           </Card>
         </button>
-        <Card className="min-w-0 rounded-2xl p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Net
-          </p>
-          <p
-            className={cn(
-              "mt-1 whitespace-nowrap font-display text-sm font-bold tabular-nums",
-              totals.net >= 0 ? "text-success" : "text-destructive",
-            )}
-          >
-            <span className="mr-0.5 text-[9px] font-semibold opacity-70">SAR</span>
-            {num(totals.net)}
-          </p>
-        </Card>
       </div>
-
-      {/* By shop / employee */}
-      {partyTotals.length > 0 && (
-        <Card className="rounded-2xl p-3">
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            By shop / employee
-          </p>
-          <ul className="divide-y divide-border">
-            {partyTotals.map((x) => (
-              <li key={x.key} className="flex items-center justify-between gap-2 py-2 text-xs">
-                <span className="min-w-0 truncate font-medium">{x.label}</span>
-                <span className="shrink-0 tabular-nums">
-                  <span className="text-success">
-                    +
-                    {x.income.toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                  <span className="text-muted-foreground"> · </span>
-                  <span className="text-destructive">
-                    −
-                    {x.expense.toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
 
       {/* Recent entries */}
       <Card className="overflow-hidden rounded-2xl">
