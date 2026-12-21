@@ -19,6 +19,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
+import { Route as AppAhsanAccountRouteImport } from './routes/_app/ahsan-account'
 import { Route as AppAiCenterRouteImport } from './routes/_app/ai-center'
 import { Route as AppAiInsightsRouteImport } from './routes/_app/ai-insights'
 import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
@@ -106,6 +107,11 @@ const TermsRoute = TermsRouteImport.update({
 const AppActivityRoute = AppActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAhsanAccountRoute = AppAhsanAccountRouteImport.update({
+  id: '/ahsan-account',
+  path: '/ahsan-account',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAiCenterRoute = AppAiCenterRouteImport.update({
@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
+  '/ahsan-account': typeof AppAhsanAccountRoute
   '/ai-center': typeof AppAiCenterRoute
   '/ai-insights': typeof AppAiInsightsRoute
   '/approvals': typeof AppApprovalsRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
+  '/ahsan-account': typeof AppAhsanAccountRoute
   '/ai-center': typeof AppAiCenterRoute
   '/ai-insights': typeof AppAiInsightsRoute
   '/approvals': typeof AppApprovalsRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/_app/activity': typeof AppActivityRoute
+  '/_app/ahsan-account': typeof AppAhsanAccountRoute
   '/_app/ai-center': typeof AppAiCenterRoute
   '/_app/ai-insights': typeof AppAiInsightsRoute
   '/_app/approvals': typeof AppApprovalsRoute
@@ -470,6 +479,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/terms'
     | '/activity'
+    | '/ahsan-account'
     | '/ai-center'
     | '/ai-insights'
     | '/approvals'
@@ -520,6 +530,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/terms'
     | '/activity'
+    | '/ahsan-account'
     | '/ai-center'
     | '/ai-insights'
     | '/approvals'
@@ -571,6 +582,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/terms'
     | '/_app/activity'
+    | '/_app/ahsan-account'
     | '/_app/ai-center'
     | '/_app/ai-insights'
     | '/_app/approvals'
@@ -698,6 +710,13 @@ declare module '@tanstack/react-router' {
       path: '/activity'
       fullPath: '/activity'
       preLoaderRoute: typeof AppActivityRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ahsan-account': {
+      id: '/_app/ahsan-account'
+      path: '/ahsan-account'
+      fullPath: '/ahsan-account'
+      preLoaderRoute: typeof AppAhsanAccountRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/ai-center': {
@@ -978,6 +997,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
+  AppAhsanAccountRoute: typeof AppAhsanAccountRoute
   AppAiCenterRoute: typeof AppAiCenterRoute
   AppAiInsightsRoute: typeof AppAiInsightsRoute
   AppApprovalsRoute: typeof AppApprovalsRoute
@@ -1017,6 +1037,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppActivityRoute: AppActivityRoute,
+  AppAhsanAccountRoute: AppAhsanAccountRoute,
   AppAiCenterRoute: AppAiCenterRoute,
   AppAiInsightsRoute: AppAiInsightsRoute,
   AppApprovalsRoute: AppApprovalsRoute,

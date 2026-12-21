@@ -2,10 +2,14 @@
 // Page keys correspond to top-level route segments under /_app.
 
 export type PageKey =
-  | "summary" | "shop" | "reports"
+  | "summary"
+  | "shop"
+  | "reports"
   | "daily-closing"
-  | "ai-insights" | "employees"
-  | "settings" | "store-admin"
+  | "ai-insights"
+  | "employees"
+  | "settings"
+  | "store-admin"
   | "company-transactions"
   | "sales-return"
   | "my-expenses"
@@ -14,53 +18,59 @@ export type PageKey =
   | "company-vault"
   | "purchase-tax"
   | "daily-report"
-  | "invoice-settings";
-
-
+  | "invoice-settings"
+  | "ahsan-account";
 
 export const ALL_PAGES: { key: PageKey; label: string }[] = [
-  { key: "summary",          label: "Home / Summary" },
-  { key: "shop",             label: "Shop" },
-  { key: "reports",          label: "Reports" },
-  { key: "daily-closing",    label: "Daily Closing" },
-  { key: "ai-insights",      label: "ShRiAh AI (Ask AI)" },
-  { key: "employees",        label: "Employees" },
+  { key: "summary", label: "Home / Summary" },
+  { key: "shop", label: "Shop" },
+  { key: "reports", label: "Reports" },
+  { key: "daily-closing", label: "Daily Closing" },
+  { key: "ai-insights", label: "ShRiAh AI (Ask AI)" },
+  { key: "employees", label: "Employees" },
   { key: "company-transactions", label: "Company Transactions" },
-  { key: "settings",         label: "Settings" },
-  { key: "store-admin",      label: "WholeSale" },
-  { key: "sales-return",     label: "Sales Returns" },
-  { key: "my-expenses",      label: "My Wallet (Employee)" },
+  { key: "settings", label: "Settings" },
+  { key: "store-admin", label: "WholeSale" },
+  { key: "sales-return", label: "Sales Returns" },
+  { key: "my-expenses", label: "My Wallet (Employee)" },
   { key: "employee-expenses", label: "Employee Wallet (Admin)" },
-  { key: "price-compare",    label: "Price Compare" },
-  { key: "company-vault",    label: "Company Vault" },
-  { key: "purchase-tax",     label: "Purchase Tax Management" },
-  { key: "daily-report",     label: "Daily Report" },
+  { key: "price-compare", label: "Price Compare" },
+  { key: "company-vault", label: "Company Vault" },
+  { key: "purchase-tax", label: "Purchase Tax Management" },
+  { key: "daily-report", label: "Daily Report" },
   { key: "invoice-settings", label: "Manage Invoice Settings" },
+  { key: "ahsan-account", label: "Ahsan Account" },
 ];
 
 export type AppRole =
-  | "super_admin" | "admin" | "manager" | "accountant"
-  | "cashier" | "purchaser" | "verifier" | "deliveryman"
+  | "super_admin"
+  | "admin"
+  | "manager"
+  | "accountant"
+  | "cashier"
+  | "purchaser"
+  | "verifier"
+  | "deliveryman"
   | "sales_delivery"
   | "salesman"
-  | "staff" | "viewer";
+  | "staff"
+  | "viewer";
 
-
-const ALL_KEYS = ALL_PAGES.map(p => p.key);
+const ALL_KEYS = ALL_PAGES.map((p) => p.key);
 
 const ROLE_DEFAULTS: Record<AppRole, PageKey[]> = {
   super_admin: ALL_KEYS,
-  admin:       ALL_KEYS,
-  manager:     ALL_KEYS.filter(k => k !== "invoice-settings"),
-  accountant:  ["reports", "daily-closing", "summary", "price-compare", "daily-report"],
-  cashier:     ["shop", "price-compare", "my-expenses", "daily-report"],
-  purchaser:   ["price-compare", "my-expenses"],
-  verifier:    ["price-compare", "my-expenses"],
+  admin: ALL_KEYS,
+  manager: ALL_KEYS.filter((k) => k !== "invoice-settings" && k !== "ahsan-account"),
+  accountant: ["reports", "daily-closing", "summary", "price-compare", "daily-report"],
+  cashier: ["shop", "price-compare", "my-expenses", "daily-report"],
+  purchaser: ["price-compare", "my-expenses"],
+  verifier: ["price-compare", "my-expenses"],
   deliveryman: ["store-admin", "price-compare", "my-expenses"],
   sales_delivery: ["store-admin", "price-compare", "my-expenses"],
-  salesman:    ["price-compare", "my-expenses"],
-  staff:       ["summary", "shop", "reports", "price-compare", "my-expenses", "daily-report"],
-  viewer:      [], // viewer only sees explicitly-granted pages
+  salesman: ["price-compare", "my-expenses"],
+  staff: ["summary", "shop", "reports", "price-compare", "my-expenses", "daily-report"],
+  viewer: [], // viewer only sees explicitly-granted pages
 };
 
 /** Compute the union of page keys allowed for a set of roles, merged with explicit grants. */
@@ -68,20 +78,20 @@ export function computeAllowedPages(roles: string[], explicitGrants: string[]): 
   const set = new Set<string>(explicitGrants);
   for (const r of roles) {
     const defs = ROLE_DEFAULTS[r as AppRole];
-    if (defs) defs.forEach(k => set.add(k));
+    if (defs) defs.forEach((k) => set.add(k));
     // Price Compare is on by default for every role except Viewer (incl. future roles).
     if (r !== "viewer") set.add("price-compare");
   }
   // Super Admin / Admin override
   if (roles.includes("super_admin") || roles.includes("admin")) return ALL_KEYS;
-  return ALL_KEYS.filter(k => set.has(k));
+  return ALL_KEYS.filter((k) => set.has(k));
 }
 
 /** Map a current pathname to the closest known PageKey. */
 export function pageKeyFromPath(pathname: string): PageKey | null {
   const seg = pathname.replace(/^\/+/, "").split("/")[0];
   if (!seg) return "summary";
-  const match = ALL_KEYS.find(k => k === seg);
+  const match = ALL_KEYS.find((k) => k === seg);
   return (match as PageKey) ?? null;
 }
 

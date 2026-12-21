@@ -91,6 +91,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/price-compare",      label: "Price Compare",           icon: TrendingUp,    pageKey: "price-compare" },
       { to: "/company-vault",      label: "Company Vault",           icon: FolderLock,    pageKey: "company-vault" },
       { to: "/company-transactions", label: "Company Transactions",  icon: Building2,     pageKey: "company-transactions" },
+      { to: "/ahsan-account", label: "Ahsan Account", icon: Wallet, pageKey: "ahsan-account", adminOnly: true },
       { to: "/approvals",          label: "Review",                  icon: ClipboardCheck, adminOnly: true },
       { to: "/employees",          label: "Employees",               icon: Users,         pageKey: "employees" },
       { to: "/daily-closing",      label: "Daily Closing",           icon: CalendarCheck, pageKey: "daily-closing" },
