@@ -1603,3 +1603,11 @@ Title is required	العنوان مطلوب	শিরোনাম দিতে �
 Document name is required	اسم المستند مطلوب	ডকুমেন্টের নাম দিতে হবে
 Enter 1 to 365 days	أدخل من ١ إلى ٣٦٥ يومًا	১ থেকে ৩৬৫ দিন দাও
 Up to 20 files	حتى ٢٠ ملفًا	সর্বোচ্চ ২০টা ফাইল
+Copy	نسخ	কপি
+Copied	تم النسخ	কপি হয়েছে
+Copy text	نسخ النص	লেখা কপি
+Copy failed	فشل النسخ	কপি হলো না
+Copy fields (only if you need to copy)	حقول النسخ (عند الحاجة فقط)	কপি ঘর (কপি দরকার হলে)
+Add copy field	إضافة حقل نسخ	কপি ঘর যোগ
+Number	الرقم	নাম্বার
+Enter the number, or remove the empty copy field	أدخل الرقم أو احذف الحقل الفارغ	নাম্বার দাও, নাহলে খালি ঘরটা সরাও

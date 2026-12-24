@@ -150,6 +150,7 @@ export const WHOLESALE_GUIDES: PageGuide[] = [
       ] },
       { title: "Actions", entries: [
         { name: "+ Add", text: "Add a Document, Transaction or Note, each with several photos or PDFs." },
+        { name: "Copy fields", text: "A note can hold numbers such as meter or account numbers, each with a Copy button." },
         { name: "Reminders", text: "Choose the days before and the time; the phone gets a notification. Note reminders go only to the person who wrote the note." },
         { name: "View Full Details", text: "Tap a document for preview, Download, Share, Edit, Renew, Replace, Archive and Delete.", path: "Important Papers → Document card" },
         { name: "Share", text: "Shares the file through the device share screen. Cancelling is not an error; fallbacks are Download or a one-hour secure link." },

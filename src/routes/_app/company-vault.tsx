@@ -24,6 +24,7 @@ import { requireDeleteReason, handleEntryRuleError } from "@/lib/entry-rules";
 import { EntryDialog, RenewDialog, type EntryKind, type EntryState } from "@/components/vault/vault-forms";
 import { DocumentDetailSheet, PreviewOverlay, StatusBadge } from "@/components/vault/vault-detail";
 import { FileStrip } from "@/components/vault/vault-files";
+import { CopyButton, FieldRows } from "@/components/vault/vault-copy";
 import { VaultShareHost } from "@/components/vault/vault-share";
 import { VaultPermissionsPanel } from "@/components/vault-permissions-panel";
 import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
@@ -93,7 +94,7 @@ function CompanyVaultPage() {
   const txns = can("view_transactions")
     ? data.txns.filter((t) => inShop(t) && hit(t.title, t.party, t.reference, t.notes, t.payment_method, t.amount, shopName(t.shop_id), t.txn_date, docsById.get(t.document_id ?? "")?.name))
     : [];
-  const notes = data.notes.filter((n) => inShop(n) && hit(n.title, n.body, shopName(n.shop_id), n.remind_date));
+  const notes = data.notes.filter((n) => inShop(n) && hit(n.title, n.body, shopName(n.shop_id), n.remind_date, ...n.fields.flatMap((f) => [f.name, f.value])));
 
   // ---------- actions ----------
   async function toggleArchive(doc: VaultDoc) {
@@ -162,7 +163,7 @@ function CompanyVaultPage() {
     t.txn_type === "receipt" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive", t.title,
     [fmtDate(t.txn_date), t.party].filter(Boolean).join(" · "),
     <span className={cn("text-sm font-bold", t.txn_type === "receipt" ? "text-success" : "text-destructive")}>{t.txn_type === "receipt" ? "+" : "−"} {SAR(t.amount)}</span>);
-  const noteCard = (n: VaultNote) => card(n.id, () => setNoteId(n.id), <StickyNote className="h-5 w-5" />, "bg-muted text-muted-foreground", n.title,
+  const noteHead = (n: VaultNote) => card(n.id, () => setNoteId(n.id), <StickyNote className="h-5 w-5" />, "bg-muted text-muted-foreground", n.title,
     <>
       <span className="line-clamp-1">{n.body}</span>
       {(n.remind_date || n.is_done) && (
@@ -174,6 +175,13 @@ function CompanyVaultPage() {
       )}
     </>,
     n.pinned ? <Pin className="h-3.5 w-3.5 text-primary" /> : null);
+  /** Copy fields sit under the card so they can be copied without opening it. */
+  const noteCard = (n: VaultNote) => n.fields.length === 0 ? noteHead(n) : (
+    <div key={n.id} className="space-y-1.5 rounded-2xl border border-border/60 bg-card p-1.5 shadow-sm">
+      {noteHead(n)}
+      <FieldRows fields={n.fields} />
+    </div>
+  );
 
   /** When all shops are shown, the list is split shop by shop. */
   function grouped<T extends { shop_id: string | null }>(list: T[], render: (x: T) => React.ReactNode) {
@@ -311,7 +319,13 @@ function CompanyVaultPage() {
           {noteView && <>
             <ModalHeader icon={StickyNote} tone="info" title={noteView.title} subtitle={shopName(noteView.shop_id)} />
             <ModalBody className="space-y-3">
-              {noteView.body && <p className="whitespace-pre-wrap break-words text-sm">{noteView.body}</p>}
+              <FieldRows fields={noteView.fields} />
+              {noteView.body && (
+                <div className="space-y-2">
+                  <p className="whitespace-pre-wrap break-words text-sm" data-no-translate>{noteView.body}</p>
+                  <CopyButton text={noteView.body} label="Copy text" />
+                </div>
+              )}
               {noteView.remind_date && (
                 <DetailSection>
                   <DetailRow icon={Bell} label="Reminder">{fmtDate(noteView.remind_date)} · {noteView.remind_time.slice(0, 5)}</DetailRow>

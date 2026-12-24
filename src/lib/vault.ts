@@ -48,10 +48,11 @@ export type VaultDoc = {
   is_deleted: boolean; remind_time: string | null;
 };
 export type VaultFile = { path: string; name: string | null; mime: string | null };
+export type VaultNoteField = { name: string; value: string };
 export type VaultNote = {
   id: string; shop_id: string | null; title: string; body: string | null; pinned: boolean;
   remind_date: string | null; remind_days: number[]; remind_time: string; is_done: boolean;
-  files: VaultFile[]; created_by: string; created_at: string; updated_at: string;
+  files: VaultFile[]; fields: VaultNoteField[]; created_by: string; created_at: string; updated_at: string;
 };
 export const dayLabel = (n: number) => (n === 0 ? "Same day" : n === 1 ? "1 day before" : `${n} days before`);
 export type VaultVersion = {

@@ -1,7 +1,7 @@
 // Company Vault — add/edit forms (document, transaction, note) and renew / replace file.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { FileUp, FilePlus2, RefreshCcw, ChevronDown } from "lucide-react";
+import { FileUp, FilePlus2, RefreshCcw, ChevronDown, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -118,7 +118,7 @@ export function EntryDialog({ state, allowed, data, onClose, onSaved }: {
   const [amount, setAmount] = useState(""); const [type, setType] = useState("payment"); const [party, setParty] = useState("");
   const [date, setDate] = useState(todayISO()); const [method, setMethod] = useState("cash"); const [ref, setRef] = useState(""); const [txnNote, setTxnNote] = useState("");
   // note
-  const [body, setBody] = useState(""); const [rdate, setRdate] = useState(""); const [rdays, setRdays] = useState<number[]>([1, 0]);
+  const [body, setBody] = useState(""); const [fields, setFields] = useState<{ name: string; value: string }[]>([]); const [rdate, setRdate] = useState(""); const [rdays, setRdays] = useState<number[]>([1, 0]);
   const [rtime, setRtime] = useState("09:00"); const [pin, setPin] = useState(false);
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export function EntryDialog({ state, allowed, data, onClose, onSaved }: {
     setDocDays(doc ? doc.reminder_days ?? [] : [30, 7]); setDocTime(doc?.remind_time?.slice(0, 5) ?? ""); setPriv(doc?.is_sensitive ?? false);
     setAmount(txn ? String(txn.amount) : ""); setType(txn?.txn_type ?? "payment"); setParty(txn?.party ?? ""); setDate(txn?.txn_date ?? todayISO());
     setMethod(txn?.payment_method ?? "cash"); setRef(txn?.reference ?? ""); setTxnNote(txn?.notes ?? "");
-    setBody(note?.body ?? ""); setRdate(note?.remind_date ?? ""); setRdays(note?.remind_days ?? [1, 0]); setRtime(note?.remind_time?.slice(0, 5) ?? "09:00"); setPin(note?.pinned ?? false);
+    setBody(note?.body ?? ""); setFields(note?.fields ?? []); setRdate(note?.remind_date ?? ""); setRdays(note?.remind_days ?? [1, 0]); setRtime(note?.remind_time?.slice(0, 5) ?? "09:00"); setPin(note?.pinned ?? false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
@@ -194,6 +194,8 @@ export function EntryDialog({ state, allowed, data, onClose, onSaved }: {
       title: name.trim(), body: body.trim() || null, shop_id: shop || null, pinned: pin,
       remind_date: rdate || null, remind_days: rdays, remind_time: rtime || "09:00",
     };
+    payload.fields = fields.map((f) => ({ name: f.name.trim(), value: f.value.trim() })).filter((f) => f.value);
+    if (fields.some((f) => f.name.trim() && !f.value.trim())) throw new Error("Enter the number, or remove the empty copy field");
     if (rdate && !rdays.length) throw new Error("Choose when to remind you");
     if (rdate && (rdate !== note?.remind_date)) payload.is_done = false;
     if (ownNote && (!note || filesTouched)) payload.files = await uploadAll(files, `notes/${user!.id}`);
@@ -271,6 +273,21 @@ export function EntryDialog({ state, allowed, data, onClose, onSaved }: {
               <>
                 {nameField("Title *", "e.g. Collect money from Harun")}
                 <Field label="Note"><Textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} /></Field>
+                <Field label="Copy fields (only if you need to copy)">
+                  <div className="space-y-1.5">
+                    {fields.map((f, i) => {
+                      const set = (change: Partial<typeof f>) => setFields(fields.map((x, j) => (j === i ? { ...x, ...change } : x)));
+                      return (
+                        <div key={i} className="flex gap-1.5">
+                          <Input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Name" className="h-11 min-w-0 flex-1 rounded-xl" />
+                          <Input value={f.value} onChange={(e) => set({ value: e.target.value })} placeholder="Number" className="h-11 min-w-0 flex-[1.3] rounded-xl" />
+                          <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-xl" aria-label="Remove" onClick={() => setFields(fields.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
+                        </div>
+                      );
+                    })}
+                    {fields.length < 30 && <Button type="button" variant="outline" className="h-11 w-full rounded-xl border-dashed" onClick={() => setFields([...fields, { name: "", value: "" }])}><Plus className="mr-1.5 h-4 w-4" />Add copy field</Button>}
+                  </div>
+                </Field>
                 <Field label="Reminder date (optional)"><Input type="date" value={rdate} onChange={(e) => setRdate(e.target.value)} className="h-11 rounded-xl" /></Field>
                 {rdate && <RemindPicker base={[5, 3, 1, 0]} days={rdays} onDays={setRdays} time={rtime} onTime={setRtime} />}
                 {ownNote && <FilePicker items={files} onChange={pick} />}
