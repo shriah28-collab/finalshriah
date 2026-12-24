@@ -46,7 +46,7 @@ function ShopSelect({ value, onChange, shops }: { value: string; onChange: (v: s
     <Field label="Shop">
       <NSelect value={value} onChange={onChange} className="h-11 rounded-xl">
         <option value="">Company-wide</option>
-        {shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        {shops.filter((x) => x.status !== "archived" || x.id === value).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </NSelect>
     </Field>
   );

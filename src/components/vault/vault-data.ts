@@ -40,10 +40,10 @@ export function useVaultData(enabled: boolean) {
       return data ?? [];
     },
   });
-  const shops = useQuery<{ id: string; name: string }[]>({
+  const shops = useQuery<{ id: string; name: string; status: string | null }[]>({
     queryKey: ["vault", "shops"], enabled, staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data } = await sb.from("shops").select("id,name").eq("is_deleted", false).order("name");
+      const { data } = await sb.from("shops").select("id,name,status").eq("is_deleted", false).order("name");
       return data ?? [];
     },
   });
