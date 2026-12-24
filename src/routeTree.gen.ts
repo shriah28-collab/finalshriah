@@ -15,7 +15,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as OfflineRouteImport } from './routes/offline'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
@@ -87,11 +86,6 @@ const OfflineRoute = OfflineRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoreRoute = StoreRouteImport.update({
@@ -318,7 +312,6 @@ export interface FileRoutesByFullPath {
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
   '/privacy': typeof PrivacyRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
@@ -369,7 +362,6 @@ export interface FileRoutesByTo {
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
   '/privacy': typeof PrivacyRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/activity': typeof AppActivityRoute
@@ -422,7 +414,6 @@ export interface FileRoutesById {
   '/no-access': typeof NoAccessRoute
   '/offline': typeof OfflineRoute
   '/privacy': typeof PrivacyRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/store': typeof StoreRoute
   '/terms': typeof TermsRoute
   '/_app/activity': typeof AppActivityRoute
@@ -475,7 +466,6 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/offline'
     | '/privacy'
-    | '/reset-password'
     | '/store'
     | '/terms'
     | '/activity'
@@ -526,7 +516,6 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/offline'
     | '/privacy'
-    | '/reset-password'
     | '/store'
     | '/terms'
     | '/activity'
@@ -578,7 +567,6 @@ export interface FileRouteTypes {
     | '/no-access'
     | '/offline'
     | '/privacy'
-    | '/reset-password'
     | '/store'
     | '/terms'
     | '/_app/activity'
@@ -631,7 +619,6 @@ export interface RootRouteChildren {
   NoAccessRoute: typeof NoAccessRoute
   OfflineRoute: typeof OfflineRoute
   PrivacyRoute: typeof PrivacyRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
   StoreRoute: typeof StoreRoute
   TermsRoute: typeof TermsRoute
   ApiPublicJobsBackupRunRoute: typeof ApiPublicJobsBackupRunRoute
@@ -682,13 +669,6 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/store': {
@@ -1084,7 +1064,6 @@ const rootRouteChildren: RootRouteChildren = {
   NoAccessRoute: NoAccessRoute,
   OfflineRoute: OfflineRoute,
   PrivacyRoute: PrivacyRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
   StoreRoute: StoreRoute,
   TermsRoute: TermsRoute,
   ApiPublicJobsBackupRunRoute: ApiPublicJobsBackupRunRoute,

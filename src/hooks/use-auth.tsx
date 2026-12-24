@@ -10,6 +10,12 @@ type Ctx = {
   signOut: () => Promise<void>;
 };
 
+// Password reset by email is turned off (Admin sets passwords). Supabase can still send such a link,
+// and it would sign the person in, so drop its tokens before the Supabase client reads them.
+if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+}
+
 const AuthCtx = createContext<Ctx>({ user: null, session: null, loading: true, signOut: async () => {} });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
