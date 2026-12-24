@@ -53,7 +53,7 @@ export const WIPE_GROUPS: WipeGroup[] = [
     description: "Company transactions, opening balances, vault documents, versions, folders and history.",
     tables: [
       "company_transactions", "company_opening_balances", "company_aliases", "vault_actions", "vault_document_versions", "vault_documents",
-      "vault_favorites", "vault_folders", "vault_transactions",
+      "vault_favorites", "vault_folders", "vault_transactions", "vault_notes",
     ],
   },
   {

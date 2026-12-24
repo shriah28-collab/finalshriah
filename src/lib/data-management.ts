@@ -6,7 +6,7 @@ export const DATA_SCOPES = [
   { key: 'purchase-tax', label: 'Purchase Tax Management', tables: ['pt_entries', 'pt_daily_ledgers', 'pt_ledger_closings', 'pt_entry_attachments'], reason: 'Closed ledgers, attachments and shared supplier relationships require verified recovery.' },
   { key: 'employees', label: 'Employee Management', tables: ['employees', 'employee_entries', 'employee_expenses', 'employee_wallets'], reason: 'Employee wallets, financial entries and linked login accounts cannot be purged independently.' },
   { key: 'company-transactions', label: 'Company Transactions', tables: ['company_transactions', 'company_opening_balances'], reason: 'Financial history and report dependencies require verified recovery.' },
-  { key: 'company-vault', label: 'Company Vault / Important Papers', tables: ['vault_documents', 'vault_transactions', 'vault_document_versions'], reason: 'Document versions, private attachments and linked history must be preserved until recovery is verified.' },
+  { key: 'company-vault', label: 'Company Vault / Important Papers', tables: ['vault_documents', 'vault_transactions', 'vault_document_versions', 'vault_notes'], reason: 'Document versions, private attachments and linked history must be preserved until recovery is verified.' },
   { key: 'price-compare', label: 'Price Compare', tables: ['price_compare_products', 'price_compare_records'], reason: 'Parent/product dependencies require an isolated deletion test and verified recovery.' },
 ] as const;
 export const PROTECTED_SCOPES = ['auth', 'user_roles', 'app_settings', 'rba_roles', 'app_operation_audit', 'entity_history', 'zatca_invoices', 'cash_flow_purchases'];

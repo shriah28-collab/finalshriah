@@ -22,6 +22,7 @@ export const SOFT_DELETABLE_TABLES = [
   "company_transactions",
   "vault_documents",
   "vault_transactions",
+  "vault_notes",
   "ahsan_account_entries",
 ] as const;
 
@@ -90,5 +91,6 @@ export const TABLE_LABELS: Record<SoftDeletableTable, { label: string; source: s
   company_transactions: { label: "Company transaction", source: "Company" },
   vault_documents: { label: "Vault document", source: "Company Vault" },
   vault_transactions: { label: "Vault transaction", source: "Company Vault" },
+  vault_notes: { label: "Vault note", source: "Company Vault" },
   ahsan_account_entries: { label: "Ahsan Account entry", source: "Ahsan Account" },
 };

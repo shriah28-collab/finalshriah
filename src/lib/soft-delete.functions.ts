@@ -22,6 +22,7 @@ const TableEnum = z.enum([
   "company_transactions",
   "vault_documents",
   "vault_transactions",
+  "vault_notes",
   "ahsan_account_entries",
 ]);
 

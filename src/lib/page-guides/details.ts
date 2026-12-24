@@ -82,7 +82,7 @@ export const GUIDE_DETAILS: Record<string, GuideDetails> = {
     how: "Permissions from all of a user's active roles are added together. Each role's shop and cashier scope applies only to that role's permissions.",
     warnings: "A role with no shop scope gives no shop access — it never turns into all shops.",
   },
-  "/company-vault|Document menu": {
+  "/company-vault|View Full Details": {
     warnings: "Delete moves the document to the Recycle Bin. Renew keeps the previous version in history.",
   },
   "/activity|Delete logs": {

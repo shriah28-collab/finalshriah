@@ -55,7 +55,7 @@ export function VaultShareHost() {
   const nav = typeof navigator !== "undefined" ? (navigator as any) : null;
   const files = ready.map((r) => r.file).filter(Boolean) as File[];
   const canFiles = !!nav?.share && files.length === ready.length && files.length > 0 && (nav.canShare ? nav.canShare({ files }) : false);
-  const title = ready.length === 1 ? ready[0].doc.name : `${ready.length} documents`;
+  const title = new Set(ready.map((r) => r.doc.id)).size === 1 ? ready[0].doc.name : `${ready.length} documents`;
 
   const log = () => Promise.all(ready.map((r) => logVaultEvent(r.doc.id, "share", { file: r.name, batch: ready.length }).catch(() => {})));
 
@@ -89,15 +89,15 @@ export function VaultShareHost() {
   return (
     <Dialog open={!!entries} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-md gap-0 p-0">
-        <ModalHeader icon={Share2} tone="info" title={entries && entries.length > 1 ? `Share ${entries.length} Documents` : "Share Document"} subtitle="Secure share from Company Vault" />
+        <ModalHeader icon={Share2} tone="info" title={entries && entries.length > 1 ? `Share ${entries.length} Files` : "Share Document"} subtitle="Secure share from Company Vault" />
         <ModalBody className="space-y-2">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Preparing files…</div>
           ) : (
             <>
               {ready.map((r) => (
-                <div key={r.doc.id} className="flex items-center gap-2.5 rounded-[14px] border border-border/60 px-3 py-2 text-sm">
-                  <FileText className="h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{r.doc.name}</span>
+                <div key={r.url} className="flex items-center gap-2.5 rounded-[14px] border border-border/60 px-3 py-2 text-sm">
+                  <FileText className="h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{ready.filter((x) => x.doc.id === r.doc.id).length > 1 ? `${r.doc.name} — ${r.name}` : r.doc.name}</span>
                 </div>
               ))}
               {skipped.map((s) => (

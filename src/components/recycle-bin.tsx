@@ -71,6 +71,7 @@ const TITLE_FIELDS: Record<SoftDeletableTable, (r: any) => string> = {
   company_transactions: (r) => `${r.txn_type} · ${r.category}`,
   vault_documents: (r) => `Vault doc · ${r.name ?? "—"}`,
   vault_transactions: (r) => `Vault txn · ${r.title ?? "—"}`,
+  vault_notes: (r) => `Vault note · ${r.title ?? "—"}`,
   ahsan_account_entries: (r) => `${r.txn_type}${r.category ? ` · ${r.category}` : ""}`,
 };
 

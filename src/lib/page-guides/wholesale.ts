@@ -142,19 +142,17 @@ export const WHOLESALE_GUIDES: PageGuide[] = [
     overview: "Store company documents, track expiry and renewals, and log related payments.",
     sections: [
       { title: "Tabs", entries: [
-        { name: "Filter tabs", text: "All Papers, Expiring Soon (90 days or less), Expired, Needs Attention, Shops (with shop picker), Transactions, Favorites, No Expiry and Archived — each with a count." },
+        { name: "Documents / Transactions / Notes", text: "Three lists. With All Shops selected, each list is split shop by shop." },
       ] },
       { title: "Search & filter", entries: [
-        { name: "Search", text: "Searches name, document number, category, shop, issuer, responsible person, tags, notes and year." },
-        { name: "Filter & sort", text: "Status, category, shop, responsible person, expiry and added dates; sort by urgency, expiry, added, updated or name." },
+        { name: "Search", text: "One box searches documents, transactions and notes together." },
+        { name: "Shop buttons", text: "Show one shop only, or Company-wide entries." },
       ] },
       { title: "Actions", entries: [
-        { name: "+ Add", text: "Floating button with Add Document and Add Transaction tabs." },
-        { name: "Document menu", text: "Preview, Download, Share, Edit, Renew (keeps version history), Replace attachment, Add Transaction, Archive and Delete (to Recycle Bin).", path: "Important Papers → Document → ⋮" },
-        { name: "View Full Details", text: "Tap a document for its header, preview, quick actions and folding detail sections.", path: "Important Papers → Document card" },
+        { name: "+ Add", text: "Add a Document, Transaction or Note, each with several photos or PDFs." },
+        { name: "Reminders", text: "Choose the days before and the time; the phone gets a notification. Note reminders go only to the person who wrote the note." },
+        { name: "View Full Details", text: "Tap a document for preview, Download, Share, Edit, Renew, Replace, Archive and Delete.", path: "Important Papers → Document card" },
         { name: "Share", text: "Shares the file through the device share screen. Cancelling is not an error; fallbacks are Download or a one-hour secure link." },
-        { name: "Bulk", text: "Select several documents to download or share together." },
-        { name: "Manage categories", text: "Admin-managed categories and tags." },
       ] },
       { title: "Permissions", entries: [{ name: "Access", text: "View, details, transactions, download, share, edit, replace attachment, add transactions, delete and categories are separate permissions, with All Shops / Selected Shops / No Shop Documents scope." }] },
     ],

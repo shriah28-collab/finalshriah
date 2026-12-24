@@ -1,32 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { FileUp, MapPin, Store, CheckSquare, Check, X, ChevronDown } from "lucide-react";
 import {
-  Plus, FilePlus2, Receipt, Search, SlidersHorizontal, Star, MoreVertical, FileText, Image as ImageIcon,
-  AlertTriangle, CalendarClock, CalendarRange, Infinity as InfinityIcon, Files, Wallet, FolderCog, ShieldCheck,
-  Eye, Download, Share2, Pencil, RefreshCcw, Archive, ArchiveRestore, Trash2, CalendarDays, User2, Hash, FileIcon, Lock,
+  Plus, Receipt, Search, FileText, Image as ImageIcon, AlertTriangle, Bell, Wallet, ShieldCheck, Store, StickyNote,
+  Pencil, Trash2, User2, Hash, Lock, Pin, Check, Undo2, ChevronRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useConfirm } from "@/hooks/use-confirm";
+import { FeatureHint } from "@/components/feature-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ModalHeader, ModalBody, SummaryCard, DetailSection, DetailRow, ModalActions } from "@/components/ui/detail-modal";
 import { cn } from "@/lib/utils";
-import { FeatureHint } from "@/components/feature-hint";
 import { SAR } from "@/lib/format";
 import {
-  attentionItems, nextReminder, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, remainingText, useVaultPermissions, vaultSignedUrl,
-  type VaultAction, type VaultDoc, type VaultTxn,
+  dayLabel, daysUntil, docStatus, fmtDate, friendlyVaultError, isImageMime, useVaultPermissions,
+  type VaultDoc, type VaultNote, type VaultTxn,
 } from "@/lib/vault";
 import { useVaultData, useVaultRefresh } from "@/components/vault/vault-data";
 import { requireDeleteReason, handleEntryRuleError } from "@/lib/entry-rules";
-import { ActionDialog, AddVaultDialog, DocumentDialog, ManageDialog, NSelect, RenewDialog, TransactionDialog } from "@/components/vault/vault-forms";
-import { DocumentDetailSheet, PreviewOverlay, StatusBadge, downloadVersion, shareVersion } from "@/components/vault/vault-detail";
-import { VaultShareHost, requestVaultShare } from "@/components/vault/vault-share";
+import { EntryDialog, RenewDialog, type EntryKind, type EntryState } from "@/components/vault/vault-forms";
+import { DocumentDetailSheet, PreviewOverlay, StatusBadge } from "@/components/vault/vault-detail";
+import { FileStrip } from "@/components/vault/vault-files";
+import { VaultShareHost } from "@/components/vault/vault-share";
 import { VaultPermissionsPanel } from "@/components/vault-permissions-panel";
 import { ModuleSettingsSheet } from "@/components/module-settings-sheet";
 
@@ -44,8 +42,19 @@ export const Route = createFileRoute("/_app/company-vault")({
   component: CompanyVaultPage,
 });
 
-type Tab = "all" | "expiring" | "expired" | "attention" | "shops" | "transactions" | "favorites" | "noexp" | "archived";
+type Tab = EntryKind;
 const sb = supabase as any;
+const CHIPS: Record<Tab, [string, string][]> = {
+  doc: [["all", "All"], ["soon", "Expiring"], ["expired", "Expired"], ["archived", "Archived"]],
+  txn: [["all", "All"], ["payment", "Paid"], ["receipt", "Received"]],
+  note: [["all", "All"], ["reminders", "Reminders"], ["pinned", "Pinned"]],
+};
+const ringing = (n: VaultNote) => {
+  const d = daysUntil(n.remind_date);
+  return d !== null && !n.is_done && d <= Math.max(0, ...n.remind_days);
+};
+const needsRenewal = (d: VaultDoc) => { const n = daysUntil(d.expiry_date); return !d.is_archived && n !== null && n <= 30; };
+const whenText = (date: string) => { const n = daysUntil(date)!; return n < 0 ? `${-n}d overdue` : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days left`; };
 
 function CompanyVaultPage() {
   const perm = useVaultPermissions();
@@ -55,123 +64,57 @@ function CompanyVaultPage() {
   const confirm = useConfirm();
   const { user } = useAuth();
 
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab>("doc");
+  const [chip, setChip] = useState("all");
+  /** "*" = all shops, "" = company-wide (no shop). */
+  const [shop, setShop] = useState("*");
   const [q, setQ] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
-  const [fStatus, setFStatus] = useState(""); const [fCat, setFCat] = useState(""); const [fFolder, setFFolder] = useState(""); const [card, setCard] = useState<string>("");
-  const [fWho, setFWho] = useState(""); const [fExpFrom, setFExpFrom] = useState(""); const [fExpTo, setFExpTo] = useState("");
-  const [fAddedFrom, setFAddedFrom] = useState(""); const [sort, setSort] = useState("urgent");
-
-  const [docDlg, setDocDlg] = useState<{ open: boolean; doc?: VaultDoc | null }>({ open: false });
-  const [txnDlg, setTxnDlg] = useState<{ open: boolean; txn?: VaultTxn | null; docId?: string | null }>({ open: false });
+  const [entry, setEntry] = useState<EntryState | null>(null);
   const [renew, setRenew] = useState<{ doc: VaultDoc | null; mode: "renew" | "replace" }>({ doc: null, mode: "renew" });
-  const [actDlg, setActDlg] = useState<{ doc: VaultDoc | null; action?: VaultAction | null }>({ doc: null });
   const [detailId, setDetailId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [txnView, setTxnView] = useState<VaultTxn | null>(null);
-  const [manage, setManage] = useState(false);
+  const [noteId, setNoteId] = useState<string | null>(null);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [openTxn, setOpenTxn] = useState<string | null>(null);
-  const [selMode, setSelMode] = useState(false);
-  const [sel, setSel] = useState<Set<string>>(new Set());
-  const toggleSel = (id: string) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const docsById = useMemo(() => new Map(data.docs.map((d) => [d.id, d])), [data.docs]);
   const detail = detailId ? docsById.get(detailId) ?? null : null;
   const preview = previewId ? docsById.get(previewId) ?? null : null;
+  const noteView = noteId ? data.notes.find((n) => n.id === noteId) ?? null : null;
   const userName = (id: string | null) => (id ? data.users.find((u) => u.id === id)?.name ?? "Unknown" : "—");
-  const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? "Uncategorised";
-  const selectedDocs = data.docs.filter((d) => sel.has(d.id));
-  async function downloadSelected() {
-    for (const d of selectedDocs) { await downloadVersion(d, currentVersion(d.id)); await new Promise((r) => setTimeout(r, 400)); }
-  }
+  const shopName = (id: string | null) => (id ? data.shops.find((x) => x.id === id)?.name ?? "Shop" : "Company-wide");
   const currentVersion = (docId: string) => data.versions.find((v) => v.document_id === docId && v.is_current) ?? data.versions.find((v) => v.document_id === docId);
 
-  const attention = useMemo(() => attentionItems(data.docs, data.actions, data.versions), [data.docs, data.actions, data.versions]);
-  const active = data.docs.filter((d) => !d.is_archived);
-  const stats = {
-    total: active.length,
-    expired: active.filter((d) => docStatus(d) === "expired").length,
-    in30: active.filter((d) => { const n = daysUntil(d.expiry_date); return n !== null && n >= 0 && n <= 30; }).length,
-    in90: active.filter((d) => { const n = daysUntil(d.expiry_date); return n !== null && n >= 0 && n <= 90; }).length,
-    noExp: active.filter((d) => !d.expiry_date).length,
-    txns: data.txns.length,
-    attention: new Set(attention.map((a) => a.doc.id)).size,
-  };
+  const inShop = (x: { shop_id: string | null }) => shop === "*" || (x.shop_id ?? "") === shop;
+  const qq = q.trim().toLowerCase();
+  const hit = (...parts: unknown[]) => !qq || parts.filter(Boolean).join(" ").toLowerCase().includes(qq);
 
-  const filteredDocs = useMemo(() => {
-    const qq = q.trim().toLowerCase();
-    let list = data.docs.filter((d) => {
-      if (tab === "archived") { if (!d.is_archived) return false; }
-      else if (d.is_archived && !(qq && tab === "all")) return false;
-      if (tab === "favorites" && !data.favorites.has(d.id)) return false;
-      if (tab === "expiring") { const n = daysUntil(d.expiry_date); if (n === null || n < 0 || n > 90) return false; }
-      if (tab === "expired" && docStatus(d) !== "expired") return false;
-      if (tab === "noexp" && d.expiry_date) return false;
-      if (fStatus && docStatus(d) !== fStatus) return false;
-      if (fCat && d.category_id !== fCat && data.categories.find((c) => c.id === d.category_id)?.parent_id !== fCat) return false;
-      if (fFolder && d.shop_id !== fFolder) return false;
-      if (fWho && d.responsible_user_id !== fWho) return false;
-      if (fExpFrom && (!d.expiry_date || d.expiry_date < fExpFrom)) return false;
-      if (fExpTo && (!d.expiry_date || d.expiry_date > fExpTo)) return false;
-      if (fAddedFrom && d.created_at.slice(0, 10) < fAddedFrom) return false;
-      if (!qq) return true;
-      const hay = [
-        d.name, d.doc_number, catName(d.category_id), data.shops.find((f) => f.id === d.shop_id)?.name, d.issued_by,
-        userName(d.responsible_user_id), (d.tags ?? []).join(" "), d.notes, d.issue_date?.slice(0, 4), d.expiry_date?.slice(0, 4),
-      ].filter(Boolean).join(" ").toLowerCase();
-      return hay.includes(qq);
-    });
-    const urg = (d: VaultDoc) => { const n = daysUntil(d.expiry_date); return n === null ? 99999 : n; };
-    list = [...list].sort((a, b) => {
-      switch (sort) {
-        case "expiry": return (a.expiry_date ?? "9999").localeCompare(b.expiry_date ?? "9999");
-        case "added": return b.created_at.localeCompare(a.created_at);
-        case "updated": return b.updated_at.localeCompare(a.updated_at);
-        case "name": return a.name.localeCompare(b.name);
-        default: return urg(a) - urg(b);
-      }
-    });
-    // pinned first
-    return [...list.filter((d) => data.favorites.has(d.id)), ...list.filter((d) => !data.favorites.has(d.id))];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.docs, data.favorites, tab, q, fStatus, fCat, fFolder, fWho, fExpFrom, fExpTo, fAddedFrom, sort, data.categories, data.shops, data.users]);
-
-  const filteredTxns = useMemo(() => {
-    const qq = q.trim().toLowerCase();
-    return data.txns.filter((t) => (!fFolder || tab !== "shops" || t.shop_id === fFolder) && (!qq || [t.title, t.party, t.reference, t.notes, t.payment_method, String(t.amount), catName(t.category_id), data.shops.find((x) => x.id === t.shop_id)?.name, docsById.get(t.document_id ?? "")?.name, t.txn_date.slice(0, 4)]
-      .filter(Boolean).join(" ").toLowerCase().includes(qq)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.txns, q, docsById, data.categories, data.shops, fFolder, tab]);
+  const docs = data.docs.filter((d) => inShop(d) && hit(d.name, d.doc_number, d.notes, d.issued_by, (d.tags ?? []).join(" "), shopName(d.shop_id), d.expiry_date));
+  const txns = can("view_transactions")
+    ? data.txns.filter((t) => inShop(t) && hit(t.title, t.party, t.reference, t.notes, t.payment_method, t.amount, shopName(t.shop_id), t.txn_date, docsById.get(t.document_id ?? "")?.name))
+    : [];
+  const notes = data.notes.filter((n) => inShop(n) && hit(n.title, n.body, shopName(n.shop_id), n.remind_date));
 
   // ---------- actions ----------
-  async function toggleFav(doc: VaultDoc) {
-    const isFav = data.favorites.has(doc.id);
-    const { error } = isFav
-      ? await sb.from("vault_favorites").delete().eq("document_id", doc.id).eq("user_id", user!.id)
-      : await sb.from("vault_favorites").insert({ document_id: doc.id });
-    if (error) toast.error(friendlyVaultError(error)); else refresh();
-  }
   async function toggleArchive(doc: VaultDoc) {
-    if (!doc.is_archived && !(await confirm({ title: "Archive this document?", description: "It will move to the Archived tab and stay searchable.", confirmText: "Archive", tone: "warning" }))) return;
+    if (!doc.is_archived && !(await confirm({ title: "Archive this document?", description: "It will move to the Archived list and stay searchable.", confirmText: "Archive", tone: "warning" }))) return;
     const { error } = await sb.from("vault_documents").update({ is_archived: !doc.is_archived }).eq("id", doc.id);
     if (error) toast.error(friendlyVaultError(error)); else { toast.success(doc.is_archived ? "Document restored" : "Document archived"); refresh(); }
   }
+  const binIt = () => confirm({ title: "Move to Recycle Bin?", description: "An admin can restore it from the Recycle Bin.", confirmText: "Move to Bin", icon: "recycle", tone: "warning" });
+  async function softRemove(table: string, id: string, done: () => void) {
+    const { error } = await sb.from(table).update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id }).eq("id", id);
+    if (error) { if (!handleEntryRuleError(error)) toast.error(friendlyVaultError(error)); } else { toast.success("Moved to Recycle Bin"); done(); refresh(); }
+  }
   async function deleteDoc(doc: VaultDoc) {
-    if (!(await confirm({ title: "Move document to Recycle Bin?", description: "An admin can restore it from the Recycle Bin.", confirmText: "Move to Bin", icon: "recycle", tone: "warning" }))) return;
+    if (!(await binIt())) return;
     try { await requireDeleteReason("vault_documents", doc.id, "company_vault"); } catch (e: any) { toast.warning(e?.message ?? "Cancelled"); return; }
-    const { error } = await sb.from("vault_documents").update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id }).eq("id", doc.id);
-    if (error) { if (!handleEntryRuleError(error)) toast.error(friendlyVaultError(error)); } else { toast.success("Moved to Recycle Bin"); setDetailId(null); refresh(); }
+    await softRemove("vault_documents", doc.id, () => setDetailId(null));
   }
-  async function deleteTxn(t: VaultTxn) {
-    if (!(await confirm({ title: "Move transaction to Recycle Bin?", description: "An admin can restore it from the Recycle Bin.", confirmText: "Move to Bin", icon: "recycle", tone: "warning" }))) return;
-    const { error } = await sb.from("vault_transactions").update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: user?.id }).eq("id", t.id);
-    if (error) toast.error(friendlyVaultError(error)); else { toast.success("Moved to Recycle Bin"); setTxnView(null); refresh(); }
-  }
-  async function toggleAction(a: VaultAction) {
-    const { error } = await sb.from("vault_actions").update(a.is_done ? { is_done: false, done_at: null, done_by: null } : { is_done: true, done_at: new Date().toISOString(), done_by: user?.id }).eq("id", a.id);
+  async function deleteTxn(t: VaultTxn) { if (await binIt()) await softRemove("vault_transactions", t.id, () => setTxnView(null)); }
+  async function deleteNote(n: VaultNote) { if (await binIt()) await softRemove("vault_notes", n.id, () => setNoteId(null)); }
+  async function patchNote(n: VaultNote, change: Partial<VaultNote>) {
+    const { error } = await sb.from("vault_notes").update(change).eq("id", n.id);
     if (error) toast.error(friendlyVaultError(error)); else refresh();
   }
 
@@ -187,280 +130,164 @@ function CompanyVaultPage() {
     );
   }
 
-  const tabs: { k: Tab; label: string; count?: number }[] = [
-    { k: "all", label: "All Papers", count: stats.total },
-    { k: "expiring", label: "Expiring Soon", count: stats.in90 },
-    { k: "expired", label: "Expired", count: stats.expired },
-    { k: "attention", label: "Needs Attention", count: stats.attention },
-    { k: "shops", label: "Shops" },
-    ...(can("view_transactions") ? [{ k: "transactions" as Tab, label: "Transactions", count: stats.txns }] : []),
-    { k: "favorites", label: "Favorites", count: data.favorites.size },
-    { k: "noexp", label: "No Expiry", count: stats.noExp },
-    { k: "archived", label: "Archived", count: data.docs.filter((d) => d.is_archived).length },
-  ];
-  const shopName = (id: string | null) => (id ? data.shops.find((x) => x.id === id)?.name ?? null : null);
-  async function openReceipt(t: VaultTxn) {
-    if (!t.receipt_path) return;
-    try { window.open(await vaultSignedUrl(t.receipt_path), "_blank", "noreferrer"); } catch (e) { toast.error(friendlyVaultError(e)); }
-  }
-  const txnCard = (t: VaultTxn, badge = false) => {
-    return (
-      <div key={t.id} className="rounded-[20px] border border-border/60 bg-card shadow-sm transition-all duration-150 active:scale-[0.99] active:bg-muted/40">
-        <button onClick={() => setTxnView(t)} className="flex w-full items-center gap-3 p-3.5 text-left">
-          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px]", t.txn_type === "receipt" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}><Receipt className="h-4 w-4" /></div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <p className="min-w-0 truncate text-sm font-semibold">{t.title}</p>
-              {badge && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">Transaction</span>}
-            </div>
-            <p className="truncate text-[11px] text-muted-foreground">{fmtDate(t.txn_date)}{shopName(t.shop_id) ? ` · ${shopName(t.shop_id)}` : ""}{t.document_id ? ` · ${docsById.get(t.document_id)?.name ?? ""}` : ""}</p>
-          </div>
-          <span className={cn("shrink-0 text-sm font-bold", t.txn_type === "receipt" ? "text-success" : "text-destructive")}>{SAR(t.amount)}</span>
-        </button>
-      </div>
-    );
-  };
+  const tabs: [Tab, string][] = [["doc", "Documents"], ...(can("view_transactions") ? [["txn", "Transactions"] as [Tab, string]] : []), ["note", "Notes"]];
+  const allowed = { doc: can("add_documents"), txn: can("add_transactions"), note: true };
 
   const openDetail = (d: VaultDoc) => {
     if (can("view_details", d)) setDetailId(d.id);
     else toast.error("You don't have permission to perform this action.");
   };
-  const docMenu = (d: VaultDoc) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button onClick={(e) => e.stopPropagation()} className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted" aria-label="Actions"><MoreVertical className="h-4 w-4" /></button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onClick={() => setPreviewId(d.id)}><Eye className="mr-2 h-4 w-4" />Preview</DropdownMenuItem>
-        {can("download", d) && <DropdownMenuItem onClick={() => downloadVersion(d, currentVersion(d.id))}><Download className="mr-2 h-4 w-4" />Download</DropdownMenuItem>}
-        {can("share", d) && <DropdownMenuItem onClick={() => shareVersion(d, currentVersion(d.id))}><Share2 className="mr-2 h-4 w-4" />Share</DropdownMenuItem>}
-        {can("edit_documents", d) && <DropdownMenuItem onClick={() => setDocDlg({ open: true, doc: d })}><Pencil className="mr-2 h-4 w-4" />Edit</DropdownMenuItem>}
-        {can("edit_documents", d) && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "renew" })}><RefreshCcw className="mr-2 h-4 w-4" />Renew</DropdownMenuItem>}
-        {can("replace_attachment", d) && <DropdownMenuItem onClick={() => setRenew({ doc: d, mode: "replace" })}><FileUp className="mr-2 h-4 w-4" />Replace</DropdownMenuItem>}
-        {can("add_transactions") && <DropdownMenuItem onClick={() => setTxnDlg({ open: true, txn: null, docId: d.id })}><Receipt className="mr-2 h-4 w-4" />Add Transaction</DropdownMenuItem>}
-        {(can("delete_documents", d) || can("edit_documents", d)) && <DropdownMenuSeparator />}
-        {can("delete_documents", d) && can("edit_documents", d) && <DropdownMenuItem onClick={() => toggleArchive(d)}>{d.is_archived ? <><ArchiveRestore className="mr-2 h-4 w-4" />Unarchive</> : <><Archive className="mr-2 h-4 w-4" />Archive</>}</DropdownMenuItem>}
-        {can("delete_documents", d) && <DropdownMenuItem className="text-destructive" onClick={() => deleteDoc(d)}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
+
+  const card = (key: string, onClick: () => void, icon: React.ReactNode, iconClass: string, title: string, sub: React.ReactNode, right: React.ReactNode) => (
+    <button key={key} type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl border border-border/60 bg-card p-3 text-left shadow-sm active:scale-[0.99]">
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[14px]", iconClass)}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-semibold">{title}</span>
+        <span className="block text-[11px] text-muted-foreground">{sub}</span>
+      </span>
+      <span className="shrink-0 text-right">{right}</span>
+    </button>
   );
+  const docCard = (d: VaultDoc) => {
+    const v = currentVersion(d.id);
+    const s = docStatus(d);
+    return card(d.id, () => openDetail(d),
+      v?.file_path && isImageMime(v.mime, v.file_path) ? <ImageIcon className="h-5 w-5" /> : <FileText className="h-5 w-5" />,
+      s === "expired" ? "bg-destructive/10 text-destructive" : s === "expiring" ? "bg-warning/15 text-warning-foreground dark:text-warning" : "bg-muted text-muted-foreground",
+      d.name,
+      <span className="mt-1 flex flex-wrap items-center gap-1.5"><StatusBadge doc={d} />{d.expiry_date && <span>{fmtDate(d.expiry_date)}</span>}{d.is_sensitive && <Lock className="h-3 w-3" />}</span>,
+      null);
+  };
+  const txnCard = (t: VaultTxn) => card(t.id, () => setTxnView(t), <Receipt className="h-5 w-5" />,
+    t.txn_type === "receipt" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive", t.title,
+    [fmtDate(t.txn_date), t.party].filter(Boolean).join(" · "),
+    <span className={cn("text-sm font-bold", t.txn_type === "receipt" ? "text-success" : "text-destructive")}>{t.txn_type === "receipt" ? "+" : "−"} {SAR(t.amount)}</span>);
+  const noteCard = (n: VaultNote) => card(n.id, () => setNoteId(n.id), <StickyNote className="h-5 w-5" />, "bg-muted text-muted-foreground", n.title,
+    <>
+      <span className="line-clamp-1">{n.body}</span>
+      {(n.remind_date || n.is_done) && (
+        <span className="mt-1 flex flex-wrap items-center gap-1.5">
+          {n.is_done ? <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Done</span>
+            : <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", ringing(n) ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground")}>{whenText(n.remind_date!)}</span>}
+          {n.remind_date && <span className="flex items-center gap-1"><Bell className="h-3 w-3" />{fmtDate(n.remind_date)}</span>}
+        </span>
+      )}
+    </>,
+    n.pinned ? <Pin className="h-3.5 w-3.5 text-primary" /> : null);
+
+  /** When all shops are shown, the list is split shop by shop. */
+  function grouped<T extends { shop_id: string | null }>(list: T[], render: (x: T) => React.ReactNode) {
+    if (shop !== "*") return <div className="space-y-2">{list.map(render)}</div>;
+    const known = new Set(data.shops.map((s) => s.id));
+    return [...known, ""].map((id) => {
+      const g = list.filter((x) => (x.shop_id && known.has(x.shop_id) ? x.shop_id : "") === id);
+      return g.length ? (
+        <section key={id || "company"} className="space-y-2">
+          <h3 className="flex items-center gap-1.5 px-1 pt-2 text-[13px] font-semibold"><Store className="h-3.5 w-3.5 text-primary" />{id ? shopName(id) : "Company-wide"}<span className="font-normal text-muted-foreground">{g.length}</span></h3>
+          {g.map(render)}
+        </section>
+      ) : null;
+    });
+  }
+
+  function listing() {
+    if (data.loading) return <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted" />)}</div>;
+    if (qq) {
+      // One search box for all three kinds.
+      if (!docs.length && !txns.length && !notes.length) return <Empty text="Nothing found." />;
+      const block = (title: string, n: number, body: React.ReactNode) => n > 0 && (
+        <div className="mb-3"><p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</p>{body}</div>
+      );
+      return <>{block("Documents", docs.length, grouped(docs, docCard))}{block("Transactions", txns.length, grouped(txns, txnCard))}{block("Notes", notes.length, grouped(notes, noteCard))}</>;
+    }
+    if (tab === "doc") {
+      const list = docs.filter((d) => {
+        if (chip === "archived") return d.is_archived;
+        if (d.is_archived) return false;
+        const n = daysUntil(d.expiry_date);
+        if (chip === "soon") return n !== null && n >= 0 && n <= 90;
+        if (chip === "expired") return n !== null && n < 0;
+        if (chip === "renewal") return needsRenewal(d);
+        return true;
+      }).sort((a, b) => (a.expiry_date ?? "9999").localeCompare(b.expiry_date ?? "9999"));
+      const bad = docs.filter(needsRenewal).length;
+      return (
+        <>
+          {chip === "all" && bad > 0 && <Alert icon={AlertTriangle} text={`${bad} document${bad > 1 ? "s" : ""} need renewal`} onClick={() => setChip("renewal")} />}
+          {list.length ? grouped(list, docCard) : <Empty text="No documents here." />}
+        </>
+      );
+    }
+    if (tab === "txn") {
+      const list = txns.filter((t) => chip === "all" || t.txn_type === chip);
+      const sum = (k: string) => list.filter((t) => t.txn_type === k).reduce((s, t) => s + Number(t.amount), 0);
+      return list.length ? (
+        <>
+          <p className="px-1 text-xs text-muted-foreground"><span>Paid</span> <b className="text-destructive">{SAR(sum("payment"))}</b> · <span>Received</span> <b className="text-success">{SAR(sum("receipt"))}</b></p>
+          {grouped(list, txnCard)}
+        </>
+      ) : <Empty text="No transactions yet." />;
+    }
+    const list = notes.filter((n) => chip === "reminders" ? !!n.remind_date && !n.is_done : chip === "pinned" ? n.pinned : chip === "due" ? ringing(n) : true)
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+    const due = notes.filter(ringing).length;
+    return (
+      <>
+        {chip === "all" && due > 0 && <Alert icon={Bell} text={`${due} reminder${due > 1 ? "s" : ""} due`} onClick={() => setChip("due")} />}
+        {list.length ? grouped(list, noteCard) : <Empty text="No notes yet." />}
+      </>
+    );
+  }
+
+  const pill = (on: boolean) => cn("h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold", on ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground");
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 pb-32 sm:px-5 animate-in fade-in-0 duration-300">
+    <div className="mx-auto w-full max-w-3xl px-3 pb-32 sm:px-5">
       {perm.isAdmin && <ModuleSettingsSheet open={permissionsOpen} onOpenChange={setPermissionsOpen} title="Company Vault permissions"><VaultPermissionsPanel /></ModuleSettingsSheet>}
-      <div className="mb-2 flex items-start justify-between gap-3 px-1">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Company Vault</h1>
-          <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">Important papers, expiry tracking and occasional payments.</p>
-        </div>
-      </div>
+      <h1 className="mb-2 px-1 font-display text-2xl font-semibold tracking-tight">Company Vault</h1>
 
-      {/* Tabs */}
-      <div className="sticky top-0 z-10 -mx-3 mt-1 bg-background/90 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {tabs.map((t) => (
-            <button key={t.k} onClick={() => { setTab(t.k); setCard(""); }}
-              className={cn("inline-flex shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-200", tab === t.k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground")}>
-              {t.label}{t.count ? <span className={cn("ml-1.5 rounded-full px-1.5 text-[10px] leading-4", tab === t.k ? "bg-primary-foreground/20" : t.k === "expired" || t.k === "attention" ? "bg-destructive/10 text-destructive" : "bg-muted")}>{t.count}</span> : null}
-            </button>
+      <div className="sticky top-0 z-10 -mx-3 space-y-2 bg-background/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
+        <div className="flex gap-1 rounded-full bg-muted p-1">
+          {tabs.map(([k, l]) => (
+            <button key={k} type="button" onClick={() => { setTab(k); setChip("all"); setQ(""); }}
+              className={cn("h-10 flex-1 rounded-full text-[13px] font-semibold", tab === k && !qq ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{l}</button>
           ))}
         </div>
-        {tab === "shops" && (
-          <div className="mt-2 flex items-center gap-2">
-            <Store className="h-4 w-4 shrink-0 text-primary" />
-            <NSelect value={fFolder} onChange={setFFolder} className={cn("h-10 flex-1 rounded-full font-semibold", fFolder && "border-primary text-primary")}>
-              <option value="">All Shops</option>{data.shops.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </NSelect>
-          </div>
-        )}
-        <div className="mt-2 flex gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === "transactions" ? "Search transactions…" : "Search papers and transactions…"} className="h-10 rounded-full pl-9" />
-          </div>
-          {tab !== "transactions" && tab !== "attention" && (
-            <>
-              <NSelect value={sort} onChange={setSort} className="hidden h-10 w-44 rounded-full sm:block">
-                <option value="urgent">Most urgent</option><option value="expiry">Expiry date</option><option value="added">Recently added</option>
-                <option value="updated">Recently updated</option><option value="name">Name</option>
-              </NSelect>
-              <Button variant="outline" size="icon" className={cn("h-10 w-10 rounded-full", showFilters && "bg-muted")} onClick={() => setShowFilters((s) => !s)} aria-label="Filters"><SlidersHorizontal className="h-4 w-4" /></Button><FeatureHint id="g:/company-vault|Filter & sort" />
-            </>
-          )}
-          {can("manage_categories") && (
-            <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-full" onClick={() => setManage(true)} aria-label="Categories" title="Categories"><FolderCog className="h-4 w-4" /></Button>
-          )}
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search documents, payments, notes…" className="h-11 rounded-full pl-10" />
         </div>
-        {showFilters && tab !== "transactions" && tab !== "attention" && (
-          <div className="mt-2 grid grid-cols-2 gap-2 rounded-[20px] border border-border/60 bg-card p-3 sm:grid-cols-4">
-            <NSelect value={sort} onChange={setSort} className="sm:hidden">
-              <option value="urgent">Sort: Most urgent</option><option value="expiry">Sort: Expiry</option><option value="added">Sort: Added</option>
-              <option value="updated">Sort: Updated</option><option value="name">Sort: Name</option>
-            </NSelect>
-            <NSelect value={fStatus} onChange={setFStatus}>
-              <option value="">All statuses</option><option value="valid">Valid</option><option value="expiring">Expiring soon</option>
-              <option value="expired">Expired</option><option value="no_expiry">No expiry</option><option value="archived">Archived</option>
-            </NSelect>
-            <NSelect value={fCat} onChange={setFCat}>
-              <option value="">All categories</option>
-              {data.categories.filter((c) => c.kind === "document").map((c) => <option key={c.id} value={c.id}>{c.parent_id ? "— " : ""}{c.name}</option>)}
-            </NSelect>
-            <NSelect value={fFolder} onChange={setFFolder}>
-              <option value="">All Shops</option>{data.shops.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </NSelect>
-            <NSelect value={fWho} onChange={setFWho}>
-              <option value="">Anyone responsible</option>{data.users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </NSelect>
-            <label className="text-[11px] text-muted-foreground">Expiry from<Input type="date" value={fExpFrom} onChange={(e) => setFExpFrom(e.target.value)} /></label>
-            <label className="text-[11px] text-muted-foreground">Expiry to<Input type="date" value={fExpTo} onChange={(e) => setFExpTo(e.target.value)} /></label>
-            <label className="text-[11px] text-muted-foreground">Added since<Input type="date" value={fAddedFrom} onChange={(e) => setFAddedFrom(e.target.value)} /></label>
-            <Button variant="ghost" className="self-end" onClick={() => { setFStatus(""); setFCat(""); setFFolder(""); setFWho(""); setFExpFrom(""); setFExpTo(""); setFAddedFrom(""); }}>Clear filters</Button>
+        <div className="flex gap-1.5 overflow-x-auto">
+          {[["*", "All Shops"], ...data.shops.map((s) => [s.id, s.name]), ["", "Company-wide"]].map(([k, l]) => (
+            <button key={k || "company"} type="button" onClick={() => setShop(k)} className={cn(pill(shop === k), shop === k && "!border-foreground !bg-foreground !text-background")}>{l}</button>
+          ))}
+        </div>
+        {!qq && (
+          <div className="flex gap-1.5 overflow-x-auto">
+            {CHIPS[tab].map(([k, l]) => <button key={k} type="button" onClick={() => setChip(k)} className={pill(chip === k)}>{l}</button>)}
           </div>
         )}
       </div>
 
-      {/* Content */}
-      <div className="mt-2">
-        {data.loading ? (
-          <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-[20px] bg-muted" />)}</div>
-        ) : tab === "attention" ? (
-          attention.length === 0 ? <Empty text="Nothing needs attention right now." /> : (
-            <div className="space-y-2">
-              {attention.filter((a) => !q || a.doc.name.toLowerCase().includes(q.toLowerCase())).map((a) => {
-                const danger = a.days !== null && a.days < 0;
-                return (
-                  <div key={a.key} onClick={() => openDetail(a.doc)} className={cn("flex cursor-pointer items-center gap-3 rounded-[20px] border bg-card p-3.5 shadow-sm", danger ? "border-destructive/40" : "border-border/60")}>
-                    <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[14px]", danger ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning-foreground dark:text-warning")}><AlertTriangle className="h-4 w-4" /></div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{a.doc.name}</p>
-                      <p className={cn("text-xs", danger ? "text-destructive" : "text-muted-foreground")}>{a.problem}</p>
-                      <p className="text-[11px] text-muted-foreground">Responsible: {userName(a.responsible)}</p>
-                    </div>
-                    <Button size="sm" variant={danger ? "destructive" : "outline"} className="shrink-0 rounded-full" onClick={(e) => {
-                      e.stopPropagation();
-                      if (a.action === "renew") { if (can("edit_documents", a.doc)) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
-                      else if (a.action === "update") { if (can("edit_documents", a.doc)) setRenew({ doc: a.doc, mode: "renew" }); else openDetail(a.doc); }
-                      else if (a.action === "pay") { if (can("add_transactions")) setTxnDlg({ open: true, txn: null, docId: a.doc.id }); else openDetail(a.doc); }
-                      else if (a.action === "edit") { if (can("edit_documents", a.doc)) setDocDlg({ open: true, doc: a.doc }); else openDetail(a.doc); }
-                      else openDetail(a.doc);
-                    }}>
-                      {a.action === "renew" ? "Renew" : a.action === "update" ? "Update Document" : a.action === "pay" ? "Pay Fee" : a.action === "edit" ? "Complete" : "Open"}
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          )
-        ) : tab === "transactions" ? (
-          filteredTxns.length === 0 ? <Empty text="No transactions yet." /> : (
-            <div className="space-y-2">
-              {filteredTxns.map((t) => txnCard(t))}
-              <p className="px-2 pt-1 text-right text-xs text-muted-foreground">
-                Paid {SAR(filteredTxns.filter((t) => t.txn_type === "payment").reduce((s, t) => s + Number(t.amount), 0))} · Received {SAR(filteredTxns.filter((t) => t.txn_type === "receipt").reduce((s, t) => s + Number(t.amount), 0))}
-              </p>
-            </div>
-          )
-        ) : filteredDocs.length === 0 ? (
-          <Empty text={data.docs.length ? "No documents match." : "No documents yet. Tap Add to store your first paper."} />
-        ) : (
-          <>
-          {can("share") || can("download") ? (
-            <div className="mb-2 flex items-center justify-between px-1">
-              <p className="text-xs text-muted-foreground">{filteredDocs.length} document{filteredDocs.length === 1 ? "" : "s"}{fFolder ? ` · ${data.shops.find((x) => x.id === fFolder)?.name ?? ""}` : ""}</p>
-              {selMode ? (
-                <div className="flex gap-1.5">
-                  <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setSel(new Set(filteredDocs.map((d) => d.id)))}>Select all</Button>
-                  <Button size="sm" variant="ghost" className="h-8 rounded-full" onClick={() => { setSelMode(false); setSel(new Set()); }}>Done</Button>
-                </div>
-              ) : (
-                <Button size="sm" variant="outline" className="h-8 rounded-full" onClick={() => setSelMode(true)}><CheckSquare className="mr-1 h-3.5 w-3.5" />Select</Button>
-              )}
-            </div>
-          ) : null}
-          <div className="grid gap-2.5 md:grid-cols-2">
-            {filteredDocs.map((d) => {
-              const s = docStatus(d);
-              const v = currentVersion(d.id);
-              return (
-                <div key={d.id} className={cn("self-start rounded-[20px] border bg-card shadow-sm transition-all duration-150 hover:shadow-md active:scale-[0.99] active:bg-muted/40",
-                    selMode && sel.has(d.id) && "!border-primary ring-2 ring-primary/30 bg-primary/[0.04]",
-                    s === "expired" ? "border-destructive/50 bg-destructive/[0.03]" : s === "expiring" ? "border-warning/50" : "border-border/60")}>
-                  <div role="button" tabIndex={0} onClick={() => selMode ? toggleSel(d.id) : openDetail(d)} className="flex cursor-pointer gap-3 p-3.5">
-                  {selMode && (
-                    <div className={cn("mt-3 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition", sel.has(d.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
-                      {sel.has(d.id) && <Check className="h-3.5 w-3.5" />}
-                    </div>
-                  )}
-                  <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[14px]", s === "expired" ? "bg-destructive/10 text-destructive" : s === "expiring" ? "bg-warning/15 text-warning-foreground dark:text-warning" : "bg-muted text-muted-foreground")}>
-                    {v?.file_path ? (isImageMime(v.mime, v.file_path) ? <ImageIcon className="h-5 w-5" /> : <FileText className="h-5 w-5" />) : <FileIcon className="h-5 w-5 opacity-50" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-1.5">
-                      <p className="min-w-0 flex-1 truncate text-sm font-semibold">{d.name}</p>
-                      {q.trim() && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">Document</span>}
-                      {d.is_sensitive && <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                      <button onClick={(e) => { e.stopPropagation(); toggleFav(d); }} aria-label="Favorite" className="-mt-0.5"><Star className={cn("h-4 w-4", data.favorites.has(d.id) ? "fill-warning text-warning" : "text-muted-foreground/50")} /></button>
-                    </div>
-                    <p className="truncate text-[11px] text-muted-foreground">{catName(d.category_id)}{d.doc_number ? <> · <Hash className="inline h-3 w-3" />{d.doc_number}</> : null}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                      <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{fmtDate(d.expiry_date)}</span>
-                      <span className={cn("font-semibold", s === "expired" ? "text-destructive" : s === "expiring" ? "text-warning-foreground dark:text-warning" : "")}>{remainingText(d.expiry_date)}</span>
-                      {d.shop_id && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{data.shops.find((x) => x.id === d.shop_id)?.name ?? "Shop"}</span>}
-                    </div>
-                    <div className="mt-1.5"><StatusBadge doc={d} /></div>
-                  </div>
-                  {!selMode && <div className="shrink-0" onClick={(e) => e.stopPropagation()}>{docMenu(d)}</div>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          </>
-        )}
-        {q.trim() && can("view_transactions") && tab !== "transactions" && tab !== "attention" && filteredTxns.length > 0 && (
-          <div className="mt-4 space-y-2">
-            <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Matching transactions</p>
-            {filteredTxns.map((t) => txnCard(t, true))}
-          </div>
-        )}
-      </div>
+      <div className="mt-1 space-y-2">{listing()}</div>
 
-      {selMode && (
-        <div className="fixed inset-x-3 z-40 mx-auto flex max-w-md items-center gap-2 rounded-[22px] border border-border/60 bg-card/95 p-2 pl-4 shadow-xl backdrop-blur"
-          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
-          <p className="flex-1 text-sm font-semibold">{sel.size} Selected</p>
-          {can("download") && <Button size="sm" variant="outline" className="h-10 rounded-full" disabled={!sel.size} onClick={downloadSelected}><Download className="mr-1 h-4 w-4" />Download</Button>}
-          {can("share") && <Button size="sm" className="h-10 rounded-full" disabled={!sel.size} onClick={() => requestVaultShare(selectedDocs.map((d) => ({ doc: d, version: currentVersion(d.id) })))}><Share2 className="mr-1 h-4 w-4" />Share</Button>}
-          <Button size="icon" variant="ghost" className="h-10 w-10 rounded-full" onClick={() => setSel(new Set())} aria-label="Clear"><X className="h-4 w-4" /></Button>
-        </div>
-      )}
+      <button type="button" onClick={() => setEntry({ kind: tab, shop: shop === "*" ? "" : shop })}
+        className="fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 active:scale-95 sm:right-8"
+        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
+        <Plus className="h-5 w-5" />Add<FeatureHint id="g:/company-vault|+ Add" className="text-primary-foreground/70" />
+      </button>
+
       <VaultShareHost />
-      {!selMode && (can("add_documents") || can("add_transactions")) && (
-        <button onClick={() => setAddOpen(true)}
-          className="fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition hover:scale-[1.03] active:scale-95 sm:right-8"
-          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 5.5rem)" }}>
-          <Plus className="h-5 w-5" />Add<FeatureHint id="g:/company-vault|+ Add" className="text-primary-foreground/70" />
-        </button>
-      )}
-      <AddVaultDialog open={addOpen} onOpenChange={setAddOpen} data={data} canDoc={can("add_documents")} canTxn={can("add_transactions")}
-        onSavedDoc={(id) => { refresh(); setDetailId(id); }} onSavedTxn={refresh} />
-
-      {/* Dialogs */}
-      <DocumentDialog open={docDlg.open} onOpenChange={(o) => setDocDlg((s) => ({ ...s, open: o }))} doc={docDlg.doc} data={data} onSaved={(id) => { refresh(); if (!docDlg.doc) setDetailId(id); }} />
-      <TransactionDialog open={txnDlg.open} onOpenChange={(o) => setTxnDlg((s) => ({ ...s, open: o }))} txn={txnDlg.txn} defaultDocId={txnDlg.docId} data={data} onSaved={refresh} />
+      <EntryDialog state={entry} allowed={allowed} data={data} onClose={() => { setEntry(null); refresh(); }}
+        onSaved={(kind, savedShop) => { setTab(kind); setChip("all"); setQ(""); if (shop !== "*") setShop(savedShop); }} />
       <RenewDialog open={!!renew.doc} onOpenChange={(o) => !o && setRenew((s) => ({ ...s, doc: null }))} doc={renew.doc} mode={renew.mode} canAddTxn={can("add_transactions")} onSaved={refresh} />
-      <ActionDialog open={!!actDlg.doc} onOpenChange={(o) => !o && setActDlg({ doc: null })} doc={actDlg.doc} action={actDlg.action} data={data} onSaved={refresh} />
-      <ManageDialog open={manage} onOpenChange={setManage} data={data} canCats={can("manage_categories")} canFolders={can("manage_folders")} onSaved={refresh} />
 
       <DocumentDetailSheet doc={detail} data={data} can={(c) => can(c, detail)} isAdmin={perm.isAdmin} onClose={() => setDetailId(null)} on={{
         preview: () => { if (detail) { setPreviewId(detail.id); setDetailId(null); } },
-        edit: () => detail && setDocDlg({ open: true, doc: detail }),
+        edit: () => detail && setEntry({ kind: "doc", doc: detail }),
         renew: () => detail && setRenew({ doc: detail, mode: "renew" }),
         replace: () => detail && setRenew({ doc: detail, mode: "replace" }),
-        addTxn: () => detail && setTxnDlg({ open: true, txn: null, docId: detail.id }),
-        addAction: (a) => detail && setActDlg({ doc: detail, action: a ?? null }),
-        toggleAction,
-        fav: () => detail && toggleFav(detail),
+        addTxn: () => detail && setEntry({ kind: "txn", docId: detail.id, shop: detail.shop_id ?? "" }),
         archive: () => detail && toggleArchive(detail),
         del: () => detail && deleteDoc(detail),
         openTxn: (t) => setTxnView(t),
@@ -468,48 +295,65 @@ function CompanyVaultPage() {
 
       {preview && (
         <PreviewOverlay doc={preview} version={currentVersion(preview.id)} versions={data.versions.filter((v) => v.document_id === preview.id)}
-          onClose={() => setPreviewId(null)} can={(c) => can(c, preview)} fav={data.favorites.has(preview.id)} onFav={() => toggleFav(preview)}
+          onClose={() => setPreviewId(null)} can={(c) => can(c, preview)}
           onDetails={() => { openDetail(preview); setPreviewId(null); }} onReplace={() => { setRenew({ doc: preview, mode: "replace" }); setPreviewId(null); }} />
       )}
 
       <TxnDetail txn={txnView} onClose={() => setTxnView(null)} docName={txnView?.document_id ? docsById.get(txnView.document_id)?.name : undefined}
-        catName={txnView ? catName(txnView.category_id) : ""} userName={userName}
+        shopName={shopName(txnView?.shop_id ?? null)} userName={userName}
         canEdit={can("edit_transactions")} canDelete={can("delete_transactions")}
         onOpenDoc={() => { if (txnView?.document_id) { setDetailId(txnView.document_id); setTxnView(null); } }}
-        onEdit={() => { setTxnDlg({ open: true, txn: txnView }); setTxnView(null); }}
+        onEdit={() => { setEntry({ kind: "txn", txn: txnView }); setTxnView(null); }}
         onDelete={() => txnView && deleteTxn(txnView)} />
+
+      <Dialog open={!!noteView} onOpenChange={(o) => !o && setNoteId(null)}>
+        <DialogContent className="max-w-md gap-0 p-0">
+          {noteView && <>
+            <ModalHeader icon={StickyNote} tone="info" title={noteView.title} subtitle={shopName(noteView.shop_id)} />
+            <ModalBody className="space-y-3">
+              {noteView.body && <p className="whitespace-pre-wrap break-words text-sm">{noteView.body}</p>}
+              {noteView.remind_date && (
+                <DetailSection>
+                  <DetailRow icon={Bell} label="Reminder">{fmtDate(noteView.remind_date)} · {noteView.remind_time.slice(0, 5)}</DetailRow>
+                  <DetailRow icon={Bell} label="Notify">{[...noteView.remind_days].sort((a, b) => b - a).map(dayLabel).join(", ")}</DetailRow>
+                </DetailSection>
+              )}
+              {noteView.files.length > 0 && <FileStrip files={noteView.files} />}
+              <div className="grid grid-cols-2 gap-2">
+                {noteView.remind_date && (
+                  <Button variant="outline" className="h-11 rounded-xl" onClick={() => patchNote(noteView, { is_done: !noteView.is_done })}>
+                    {noteView.is_done ? <><Undo2 className="mr-1.5 h-4 w-4" />Not done</> : <><Check className="mr-1.5 h-4 w-4" />Done</>}
+                  </Button>
+                )}
+                <Button variant="outline" className="h-11 rounded-xl" onClick={() => patchNote(noteView, { pinned: !noteView.pinned })}><Pin className="mr-1.5 h-4 w-4" />{noteView.pinned ? "Unpin" : "Pin"}</Button>
+              </div>
+            </ModalBody>
+            <ModalActions>
+              <Button variant="outline" onClick={() => { setEntry({ kind: "note", note: noteView }); setNoteId(null); }}><Pencil className="mr-1.5 h-4 w-4" />Edit</Button>
+              <Button variant="destructive" onClick={() => deleteNote(noteView)}><Trash2 className="mr-1.5 h-4 w-4" />Delete</Button>
+            </ModalActions>
+          </>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function Stat({ id, active, icon: Icon, label, value, tone, onClick }: { id: string; active: string; icon: React.ElementType; label: string; value: number; tone?: "danger" | "warning"; onClick: () => void }) {
-  const sel = id === active;
+function Alert({ icon: Icon, text, onClick }: { icon: React.ElementType; text: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} aria-pressed={sel} className={cn("rounded-[20px] border bg-card p-3 text-left shadow-sm transition-all duration-200 hover:shadow-md",
-      sel ? "border-primary bg-primary/[0.07] ring-2 ring-primary/30 shadow-md"
-        : tone === "danger" && value > 0 ? "border-destructive/40" : tone === "warning" && value > 0 ? "border-warning/50" : "border-border/60")}>
-      <div className={cn("mb-2 grid h-8 w-8 place-items-center rounded-[12px] transition-colors",
-        sel ? "bg-primary text-primary-foreground"
-          : tone === "danger" && value > 0 ? "bg-destructive/10 text-destructive" : tone === "warning" && value > 0 ? "bg-warning/15 text-warning-foreground dark:text-warning" : "bg-muted text-muted-foreground")}>
-        <Icon className="h-4 w-4" />
-      </div>
-      <p className="font-display text-2xl font-bold leading-none">{value}</p>
-      <p className={cn("mt-1 text-[11px]", sel ? "font-semibold text-primary" : "text-muted-foreground")}>{label}</p>
+    <button type="button" onClick={onClick} className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-destructive/10 px-3 text-sm font-semibold text-destructive">
+      <Icon className="h-4 w-4" /><span className="flex-1 text-left">{text}</span><ChevronRight className="h-4 w-4" />
     </button>
   );
 }
 function Empty({ text }: { text: string }) {
-  return <div className="rounded-[20px] border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{text}</div>;
+  return <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">{text}</div>;
 }
 
-function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, canDelete, onOpenDoc, onEdit, onDelete }: {
-  txn: VaultTxn | null; onClose: () => void; docName?: string; catName: string; userName: (id: string | null) => string;
+function TxnDetail({ txn, onClose, docName, shopName, userName, canEdit, canDelete, onOpenDoc, onEdit, onDelete }: {
+  txn: VaultTxn | null; onClose: () => void; docName?: string; shopName: string; userName: (id: string | null) => string;
   canEdit: boolean; canDelete: boolean; onOpenDoc: () => void; onEdit: () => void; onDelete: () => void;
 }) {
-  const openReceipt = async () => {
-    if (!txn?.receipt_path) return;
-    try { window.open(await vaultSignedUrl(txn.receipt_path), "_blank", "noreferrer"); } catch (e) { toast.error(friendlyVaultError(e)); }
-  };
   return (
     <Dialog open={!!txn} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md gap-0 p-0">
@@ -520,13 +364,13 @@ function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, canDelet
             <DetailSection>
               <DetailRow icon={Wallet} label="Method">{txn.payment_method}</DetailRow>
               {txn.party && <DetailRow icon={User2} label={txn.txn_type === "receipt" ? "Received from" : "Paid to"}>{txn.party}</DetailRow>}
-              <DetailRow icon={FolderCog} label="Category">{catName}</DetailRow>
+              <DetailRow icon={Store} label="Shop">{shopName}</DetailRow>
               {txn.reference && <DetailRow icon={Hash} label="Reference">{txn.reference}</DetailRow>}
               {docName && <DetailRow icon={FileText} label="Document" tone="info"><button className="text-primary underline-offset-2 hover:underline" onClick={onOpenDoc}>{docName}</button></DetailRow>}
               <DetailRow icon={User2} label="Entered by">{userName(txn.created_by)}</DetailRow>
               {txn.notes && <DetailRow icon={FileText} label="Notes" multiline>{txn.notes}</DetailRow>}
             </DetailSection>
-            {txn.receipt_path && <Button variant="outline" className="h-12 w-full rounded-[18px]" onClick={openReceipt}><Eye className="mr-2 h-4 w-4" />View receipt</Button>}
+            <FileStrip files={[...(txn.receipt_path ? [{ path: txn.receipt_path, name: "Receipt", mime: txn.receipt_mime }] : []), ...(txn.extra_files ?? [])]} />
           </ModalBody>
           <ModalActions>
             {canEdit || canDelete ? <>
@@ -538,8 +382,4 @@ function TxnDetail({ txn, onClose, docName, catName, userName, canEdit, canDelet
       </DialogContent>
     </Dialog>
   );
-}
-
-function Info({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="min-w-0"><p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p><p className="truncate font-medium">{children}</p></div>;
 }

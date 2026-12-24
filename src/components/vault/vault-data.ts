@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { VaultAction, VaultCategory, VaultDoc, VaultFolder, VaultTxn, VaultVersion } from "@/lib/vault";
+import type { VaultCategory, VaultDoc, VaultNote, VaultTxn, VaultVersion } from "@/lib/vault";
 
 const sb = supabase as any;
 
@@ -26,31 +26,17 @@ export function useVaultData(enabled: boolean) {
       if (error) return []; return data ?? [];
     },
   });
-  const actions = useQuery<VaultAction[]>({
-    queryKey: ["vault", "actions"], enabled,
+  const notes = useQuery<VaultNote[]>({
+    queryKey: ["vault", "notes"], enabled,
     queryFn: async () => {
-      const { data, error } = await sb.from("vault_actions").select("*").order("created_at", { ascending: false });
+      const { data, error } = await sb.from("vault_notes").select("*").eq("is_deleted", false).order("created_at", { ascending: false });
       if (error) throw error; return data ?? [];
-    },
-  });
-  const favorites = useQuery<string[]>({
-    queryKey: ["vault", "favs"], enabled,
-    queryFn: async () => {
-      const { data } = await sb.from("vault_favorites").select("document_id");
-      return (data ?? []).map((r: any) => r.document_id);
     },
   });
   const categories = useQuery<VaultCategory[]>({
     queryKey: ["vault", "cats"], enabled,
     queryFn: async () => {
       const { data } = await sb.from("vault_categories").select("*").order("sort_order").order("name");
-      return data ?? [];
-    },
-  });
-  const folders = useQuery<VaultFolder[]>({
-    queryKey: ["vault", "folders"], enabled,
-    queryFn: async () => {
-      const { data } = await sb.from("vault_folders").select("*").order("sort_order").order("name");
       return data ?? [];
     },
   });
@@ -71,8 +57,8 @@ export function useVaultData(enabled: boolean) {
   return {
     loading: docs.isLoading,
     error: docs.error,
-    docs: docs.data ?? [], versions: versions.data ?? [], txns: txns.data ?? [], actions: actions.data ?? [],
-    favorites: new Set(favorites.data ?? []), categories: categories.data ?? [], folders: folders.data ?? [], shops: shops.data ?? [],
+    docs: docs.data ?? [], versions: versions.data ?? [], txns: txns.data ?? [], notes: notes.data ?? [],
+    categories: categories.data ?? [], shops: shops.data ?? [],
     users: users.data ?? [],
   };
 }

@@ -1542,3 +1542,64 @@ Ahsan Account entry	قيد حساب أحسن	আহসান অ্যাকা�
 It moves to the Recycle Bin in Settings. You can restore it there.	ينتقل إلى سلة المحذوفات في الإعدادات. يمكنك استعادته من هناك.	এটা Settings-এর রিসাইকেল বিনে যাবে। সেখান থেকে ফিরিয়ে আনা যাবে।
 Download App	تحميل التطبيق	অ্যাপ ডাউনলোড
 If you forgot your password, please contact Admin.	إذا نسيت كلمة المرور، يرجى التواصل مع المسؤول.	পাসওয়ার্ড ভুলে গেলে অ্যাডমিনের সাথে যোগাযোগ করুন।
+Company Vault	خزنة الشركة	কোম্পানি ভল্ট
+Transaction	معاملة	লেনদেন
+Search documents, payments, notes…	ابحث في المستندات والمدفوعات والملاحظات…	ডকুমেন্ট, পেমেন্ট, নোট খোঁজ…
+Expiring	قارب على الانتهاء	মেয়াদ শেষের পথে
+Expired	منتهي	মেয়াদ শেষ
+Received	مستلم	পাওয়া
+Reminders	التذكيرات	রিমাইন্ডার
+Pinned	المثبتة	পিন করা
+Add new	إضافة جديد	নতুন যোগ
+Edit Document	تعديل المستند	ডকুমেন্ট এডিট
+Edit Transaction	تعديل المعاملة	লেনদেন এডিট
+Edit Note	تعديل الملاحظة	নোট এডিট
+Document name	اسم المستند	ডকুমেন্টের নাম
+Gallery / PDF	المعرض / PDF	গ্যালারি / PDF
+Expiry date (optional)	تاريخ الانتهاء (اختياري)	মেয়াদ শেষের তারিখ (ঐচ্ছিক)
+Document / Ref no.	رقم المستند / المرجع	ডকুমেন্ট / রেফ নম্বর
+Remind me (tap one or more)	ذكّرني (اختر واحدًا أو أكثر)	মনে করিয়ে দাও (এক বা একাধিক বাছ)
+Same day	نفس اليوم	সেদিনই
+1 day before	قبل يوم	১ দিন আগে
+3 days before	قبل ٣ أيام	৩ দিন আগে
+5 days before	قبل ٥ أيام	৫ দিন আগে
+7 days before	قبل ٧ أيام	৭ দিন আগে
+30 days before	قبل ٣٠ يومًا	৩০ দিন আগে
+60 days before	قبل ٦٠ يومًا	৬০ দিন আগে
+days before	يوم قبل	দিন আগে
+Other: days before	غير ذلك: أيام قبل	অন্য: কত দিন আগে
+Reminder time (Saudi)	وقت التذكير (السعودية)	রিমাইন্ডারের সময় (সৌদি)
+Empty: the app's alert time is used.	فارغ: يُستخدم وقت التنبيه في التطبيق.	খালি রাখলে অ্যাপের অ্যালার্ট টাইমে যাবে।
+Private (admin only)	خاص (للمدير فقط)	গোপন (শুধু অ্যাডমিন)
+For what	مقابل ماذا	কীসের জন্য
+Paid to	دُفع إلى	কাকে দেওয়া
+Received from	استُلم من	কার কাছ থেকে
+Reminder date (optional)	تاريخ التذكير (اختياري)	রিমাইন্ডারের তারিখ (ঐচ্ছিক)
+Pin to top	تثبيت في الأعلى	উপরে পিন করো
+e.g. Trade License	مثال: السجل التجاري	যেমন: ট্রেড লাইসেন্স
+e.g. License renewal fee	مثال: رسوم تجديد الرخصة	যেমন: লাইসেন্স নবায়ন ফি
+e.g. Collect money from Harun	مثال: تحصيل المبلغ من هارون	যেমন: হারুন থেকে টাকা নিতে হবে
+No documents here.	لا توجد مستندات هنا.	এখানে কোনো ডকুমেন্ট নেই।
+No transactions yet.	لا توجد معاملات بعد.	এখনো কোনো লেনদেন নেই।
+No notes yet.	لا توجد ملاحظات بعد.	এখনো কোনো নোট নেই।
+documents need renewal	مستندات تحتاج إلى تجديد	টি ডকুমেন্ট নবায়ন করতে হবে
+document need renewal	مستند يحتاج إلى تجديد	টি ডকুমেন্ট নবায়ন করতে হবে
+reminders due	تذكيرات مستحقة	টি রিমাইন্ডার এসে গেছে
+reminder due	تذكير مستحق	টি রিমাইন্ডার এসে গেছে
+days left	يوم متبقٍ	দিন বাকি
+d overdue	يوم تأخير	দিন পার হয়েছে
+Tomorrow	غدًا	কাল
+Not done	لم يتم	হয়নি
+Pin	تثبيت	পিন
+Unpin	إلغاء التثبيت	পিন সরাও
+Reminder	تذكير	রিমাইন্ডার
+Notify	التنبيه	জানাবে
+No shop	بدون محل	দোকান ছাড়া
+Archive this document?	أرشفة هذا المستند؟	ডকুমেন্টটা আর্কাইভ করবে?
+Move to Recycle Bin?	نقل إلى سلة المحذوفات؟	রিসাইকেল বিনে পাঠাবে?
+Move to Bin	نقل إلى السلة	বিনে পাঠাও
+Choose when to remind you	اختر متى نذكّرك	কখন মনে করাব বাছ
+Title is required	العنوان مطلوب	শিরোনাম দিতে হবে
+Document name is required	اسم المستند مطلوب	ডকুমেন্টের নাম দিতে হবে
+Enter 1 to 365 days	أدخل من ١ إلى ٣٦٥ يومًا	১ থেকে ৩৬৫ দিন দাও
+Up to 20 files	حتى ٢٠ ملفًا	সর্বোচ্চ ২০টা ফাইল

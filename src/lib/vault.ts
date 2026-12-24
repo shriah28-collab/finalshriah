@@ -45,19 +45,26 @@ export type VaultDoc = {
   is_sensitive: boolean; allowed_roles: string[]; allowed_users: string[];
   renewal_fee_pending: boolean; is_archived: boolean; archived_at: string | null; archived_by: string | null;
   created_by: string | null; updated_by: string | null; created_at: string; updated_at: string;
-  is_deleted: boolean;
+  is_deleted: boolean; remind_time: string | null;
 };
+export type VaultFile = { path: string; name: string | null; mime: string | null };
+export type VaultNote = {
+  id: string; shop_id: string | null; title: string; body: string | null; pinned: boolean;
+  remind_date: string | null; remind_days: number[]; remind_time: string; is_done: boolean;
+  files: VaultFile[]; created_by: string; created_at: string; updated_at: string;
+};
+export const dayLabel = (n: number) => (n === 0 ? "Same day" : n === 1 ? "1 day before" : `${n} days before`);
 export type VaultVersion = {
   id: string; document_id: string; version_label: string | null; file_path: string | null;
   file_name: string | null; mime: string | null; issue_date: string | null; expiry_date: string | null;
   renewal_cost: number | null; notes: string | null; is_current: boolean; kind: string;
-  created_by: string | null; created_at: string;
+  created_by: string | null; created_at: string; extra_files?: VaultFile[];
 };
 export type VaultTxn = {
   id: string; title: string; txn_type: "payment" | "receipt"; category_id: string | null;
   amount: number; txn_date: string; party: string | null; payment_method: string;
   reference: string | null; shop_id: string | null; document_id: string | null; version_id: string | null; notes: string | null;
-  receipt_path: string | null; receipt_mime: string | null; created_by: string | null;
+  receipt_path: string | null; receipt_mime: string | null; extra_files?: VaultFile[]; created_by: string | null;
   updated_by: string | null; created_at: string; updated_at: string;
 };
 export type VaultAction = {
