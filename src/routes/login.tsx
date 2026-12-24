@@ -12,13 +12,25 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Wallet, Mail, MessageCircle, Eye, EyeOff } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Wallet, Mail, MessageCircle, Eye, EyeOff, Download } from "lucide-react";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
 const REMEMBER_KEY = "shriah.remember.identifier";
+// Always points at the newest signed APK published by the "Build Android APK" workflow.
+const APK_URL =
+  "https://github.com/shriah28-collab/finalshriah/releases/latest/download/ShRiAh-ERP.apk";
+
+function inNativeApp() {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 function LoginPage() {
   const { user, loading } = useAuth();
@@ -32,11 +44,19 @@ function LoginPage() {
   const resetFn = useServerFn(requestPasswordReset);
   const forgot = async () => {
     const id = identifier.trim();
-    if (!id) { toast.error("Enter your account first"); return; }
+    if (!id) {
+      toast.error("Enter your account first");
+      return;
+    }
     setBusy(true);
-    try { await resetFn({ data: { identifier: id } }); toast.success("If the account exists, a reset link was sent to its email."); }
-    catch { toast.error("Could not send. Try again."); }
-    finally { setBusy(false); }
+    try {
+      await resetFn({ data: { identifier: id } });
+      toast.success("If the account exists, a reset link was sent to its email.");
+    } catch {
+      toast.error("Could not send. Try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -47,7 +67,12 @@ function LoginPage() {
     }
   }, []);
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
+  if (loading)
+    return (
+      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
+        Loading…
+      </div>
+    );
   if (user) return <Navigate to="/" />;
 
   const submit = async (e: React.FormEvent) => {
@@ -62,21 +87,33 @@ function LoginPage() {
       const login = await loginFn({ data: { identifier: id, password } });
       if (!login.ok || !login.email) {
         const l = login as { reason?: string; until?: string; triesLeft?: number };
-        const at = l.until ? new Date(l.until).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
-        toast.error(l.reason === "inactive"
-          ? "Your employee account is inactive. Please contact an administrator."
-          : l.reason === "locked"
-            ? `Too many wrong passwords. Login is locked for 5 minutes${at ? ` (try again after ${at})` : ""}.`
-            : l.triesLeft === 1
-              ? "Wrong username or password. 1 try left before a 5-minute lock."
-              : "Wrong username or password.");
+        const at = l.until
+          ? new Date(l.until).toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+              timeZone: "Asia/Riyadh",
+            })
+          : "";
+        toast.error(
+          l.reason === "inactive"
+            ? "Your employee account is inactive. Please contact an administrator."
+            : l.reason === "locked"
+              ? `Too many wrong passwords. Login is locked for 5 minutes${at ? ` (try again after ${at})` : ""}.`
+              : l.triesLeft === 1
+                ? "Wrong username or password. 1 try left before a 5-minute lock."
+                : "Wrong username or password.",
+        );
         setBusy(false);
         return;
       }
 
       const { error } = login.token_hash
         ? await supabase.auth.verifyOtp({ type: "magiclink", token_hash: login.token_hash })
-        : await supabase.auth.verifyOtp({ email: login.email.toLowerCase(), token: login.otp!, type: "magiclink" });
+        : await supabase.auth.verifyOtp({
+            email: login.email.toLowerCase(),
+            token: login.otp!,
+            type: "magiclink",
+          });
       if (error) {
         throw new Error("Could not create session. Try again.");
       }
@@ -99,14 +136,21 @@ function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background via-background to-accent/30 px-4 py-8">
       <Card className="w-full max-w-md bg-card p-8 shadow-[var(--shadow-elegant)]">
         <div className="mb-6 flex flex-col items-center gap-3">
-          <BrandLogo variant="full" className="h-36 w-auto" fallback={<>
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-[var(--shadow-glow)]">
-            <Wallet className="h-6 w-6" />
-          </div>
-          <div className="text-center">
-            <h1 className="font-display text-2xl font-bold tracking-tight">ShRiAh Group</h1>
-            <p className="text-sm text-muted-foreground">Finance & Warehouse</p>
-          </div></>} />
+          <BrandLogo
+            variant="full"
+            className="h-36 w-auto"
+            fallback={
+              <>
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-[var(--shadow-glow)]">
+                  <Wallet className="h-6 w-6" />
+                </div>
+                <div className="text-center">
+                  <h1 className="font-display text-2xl font-bold tracking-tight">ShRiAh Group</h1>
+                  <p className="text-sm text-muted-foreground">Finance & Warehouse</p>
+                </div>
+              </>
+            }
+          />
         </div>
 
         <form onSubmit={submit} className="space-y-4">
@@ -151,8 +195,26 @@ function LoginPage() {
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Please wait…" : "Sign in"}
           </Button>
-          <button type="button" onClick={forgot} disabled={busy} className="block min-h-11 w-full text-center text-sm font-medium text-primary disabled:opacity-50">Forgot password?</button>
+          <button
+            type="button"
+            onClick={forgot}
+            disabled={busy}
+            className="block min-h-11 w-full text-center text-sm font-medium text-primary disabled:opacity-50"
+          >
+            Forgot password?
+          </button>
         </form>
+
+        {!inNativeApp() && (
+          <a
+            href={APK_URL}
+            download
+            className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/5 text-sm font-semibold text-primary hover:bg-primary/10"
+          >
+            <Download className="h-4 w-4" />
+            Download App
+          </a>
+        )}
 
         <div className="mt-8 space-y-2 border-t border-border/60 pt-5 text-center">
           <p className="text-xs font-medium text-muted-foreground">
