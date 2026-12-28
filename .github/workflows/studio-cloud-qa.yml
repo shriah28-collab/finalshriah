@@ -1,0 +1,36 @@
+name: Studio isolated cloud QA
+on:
+  push:
+    branches: ["studio-ci/**"]
+permissions:
+  contents: read
+jobs:
+  qa:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/studio-ci/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare isolated runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -type f -not -path "./.git/*" \( -name ".env" -o -name ".env.*" -o -name ".dev.vars" \) -delete
+          docker build -t studio-qa-local - <<'DOCKER'
+          FROM node:24-bookworm
+          RUN npm install --global bun@1.3.4
+          DOCKER
+      - name: Install locked dependencies without lifecycle scripts
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$GITHUB_WORKSPACE:/work" -w /work studio-qa-local bun install --frozen-lockfile --ignore-scripts
+      - name: Wallet feature regression (offline)
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -e VITE_SUPABASE_URL=http://127.0.0.1:54321 -e VITE_SUPABASE_PUBLISHABLE_KEY=fixture-only -v "$GITHUB_WORKSPACE:/work" -w /work studio-qa-local bunx --no-install vitest run src/lib/studio-wallet-search.test.ts
+      - name: Existing test suite (offline)
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -e VITE_SUPABASE_URL=http://127.0.0.1:54321 -e VITE_SUPABASE_PUBLISHABLE_KEY=fixture-only -v "$GITHUB_WORKSPACE:/work" -w /work studio-qa-local bunx --no-install vitest run
+      - name: Full TanStack build (offline, no deploy)
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -e VITE_SUPABASE_URL=http://127.0.0.1:54321 -e VITE_SUPABASE_PUBLISHABLE_KEY=fixture-only -v "$GITHUB_WORKSPACE:/work" -w /work studio-qa-local bun run build

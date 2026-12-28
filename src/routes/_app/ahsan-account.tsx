@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { matchesWalletEntry } from "@/lib/studio-wallet-search";
 import { showActionError } from "@/lib/permission-warning";
 import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
 import {
@@ -123,6 +124,7 @@ function AhsanAccountPage() {
   const [fltShop, setFltShop] = useState("all");
   const [fltEmp, setFltEmp] = useState("all");
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [opening, setOpening] = useState<number>(0);
@@ -306,6 +308,10 @@ function AhsanAccountPage() {
     () => fRows.filter((r) => typeFilter === "all" || r.txn_type === typeFilter),
     [fRows, typeFilter],
   );
+
+  const recentEntries = searchQuery.trim()
+    ? shown.filter((r) => matchesWalletEntry(r, searchQuery, partyLabel(r)))
+    : shown;
 
   const strip =
     typeFilter === "income"
@@ -738,8 +744,17 @@ function AhsanAccountPage() {
             <Wallet className="h-4 w-4 text-primary" /> Recent Entries
           </span>
           <span className="text-xs text-muted-foreground">
-            {shown.length} {plural(shown.length)}
+            {recentEntries.length} {plural(recentEntries.length)}
           </span>
+        </div>
+        <div className="border-b border-border px-4 py-3">
+          <Input
+            type="search"
+            aria-label="Search recent entries"
+            placeholder="Search notes, category or party"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-4 py-3">
           <div className="min-w-0">
@@ -747,7 +762,7 @@ function AhsanAccountPage() {
               {strip.label}
             </p>
             <p className="mt-0.5 text-[10px] text-muted-foreground">
-              {period.from} → {period.to} · {shown.length} {plural(shown.length)}
+              {period.from} → {period.to} · {recentEntries.length} {plural(recentEntries.length)}
             </p>
           </div>
           <p className={cn("font-display text-base font-bold tabular-nums", strip.tone)}>
@@ -757,13 +772,13 @@ function AhsanAccountPage() {
 
         {rows === null ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
-        ) : shown.length === 0 ? (
+        ) : recentEntries.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
-            No entries for this filter. Tap + to add one.
+            {searchQuery.trim() ? "No matching entries." : "No entries for this filter. Tap + to add one."}
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {shown.map((r) => {
+            {recentEntries.map((r) => {
               const isIn = r.txn_type === "income";
               return (
                 <li
