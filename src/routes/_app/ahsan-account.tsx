@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { matchesWalletEntry } from "@/lib/studio-wallet-search";
 import { showActionError } from "@/lib/permission-warning";
 import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
 import {
@@ -56,6 +57,7 @@ import {
   Paperclip,
   Plus,
   RotateCcw,
+  Search,
   Trash2,
   Wallet,
   X,
@@ -123,6 +125,10 @@ function AhsanAccountPage() {
   const [fltShop, setFltShop] = useState("all");
   const [fltEmp, setFltEmp] = useState("all");
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
+  const [search, setSearch] = useState("");
+  const [searchRows, setSearchRows] = useState<Entry[] | null>(null);
+  const [searchError, setSearchError] = useState(false);
+  const [searchRetry, setSearchRetry] = useState(0);
 
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [opening, setOpening] = useState<number>(0);
@@ -281,6 +287,43 @@ function AhsanAccountPage() {
     }
   }, [isAdmin]);
 
+  const searchQuery = search.trim();
+  const searchActive = searchQuery !== "";
+  useEffect(() => {
+    setSearchError(false);
+    if (!isAdmin || !searchActive) {
+      setSearchRows(null);
+      return;
+    }
+    const controller = new AbortController();
+    let stale = false;
+    setSearchRows(null);
+    (async () => {
+      const { data, error } = await fetchAllRows<Entry>(() =>
+        (supabase as any)
+          .from("ahsan_account_entries")
+          .select(
+            "id, txn_date, txn_type, category, amount, notes, attachment_url, created_at, shop_id, employee_id",
+          )
+          .eq("is_deleted", false)
+          .order("txn_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .abortSignal(controller.signal),
+      );
+      if (stale) return;
+      if (error) {
+        showActionError(error, "Could not search entries");
+        setSearchError(true);
+        return;
+      }
+      setSearchRows(data ?? []);
+    })();
+    return () => {
+      stale = true;
+      controller.abort();
+    };
+  }, [isAdmin, searchActive, rows, searchRetry]);
+
   const allTotals = useMemo(() => {
     let income = 0;
     let expense = 0;
@@ -303,8 +346,20 @@ function AhsanAccountPage() {
   }, [fRows]);
 
   const shown = useMemo(
-    () => fRows.filter((r) => typeFilter === "all" || r.txn_type === typeFilter),
-    [fRows, typeFilter],
+    () => {
+      const base = searchActive
+        ? (searchRows ?? []).filter(
+            (r) =>
+              (fltCat === "all" || (fltCat === "__none" ? !r.category : r.category === fltCat)) &&
+              (fltShop === "all" || r.shop_id === fltShop) &&
+              (fltEmp === "all" || r.employee_id === fltEmp) &&
+              matchesWalletEntry(r, searchQuery, partyLabel(r)),
+          )
+        : fRows;
+      return base.filter((r) => typeFilter === "all" || r.txn_type === typeFilter);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searchActive, searchRows, searchQuery, fRows, typeFilter, fltCat, fltShop, fltEmp, shops, employees],
   );
 
   const strip =
@@ -741,6 +796,34 @@ function AhsanAccountPage() {
             {shown.length} {plural(shown.length)}
           </span>
         </div>
+        <div className="border-b border-border/60 px-4 py-3">
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="text"
+              inputMode="search"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search notes, category, amount, date, shop or employee"
+              aria-label="Search all wallet entries"
+              className="h-10 pl-9 pr-9 text-base sm:text-sm"
+            />
+            {search !== "" && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-4 py-3">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary/80">
@@ -755,11 +838,15 @@ function AhsanAccountPage() {
           </p>
         </div>
 
-        {rows === null ? (
+        {searchActive && searchError ? (
+          <div role="alert" className="p-6 text-center text-sm text-muted-foreground"><p>Could not search entries. Try again.</p><Button variant="outline" className="mt-3" onClick={() => { setSearchError(false); setSearchRetry((n) => n + 1); }}>Retry search</Button></div>
+        ) : (searchActive ? searchRows : rows) === null ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
         ) : shown.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">
-            No entries for this filter. Tap + to add one.
+          <p role="status" className="p-8 text-center text-sm text-muted-foreground">
+            {searchActive
+              ? `No entries match "${searchQuery}".`
+              : "No entries for this filter. Tap + to add one."}
           </p>
         ) : (
           <ul className="divide-y divide-border">
