@@ -127,6 +127,8 @@ function AhsanAccountPage() {
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
   const [search, setSearch] = useState("");
   const [searchRows, setSearchRows] = useState<Entry[] | null>(null);
+  const [searchError, setSearchError] = useState(false);
+  const [searchRetry, setSearchRetry] = useState(0);
 
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [opening, setOpening] = useState<number>(0);
@@ -288,6 +290,7 @@ function AhsanAccountPage() {
   const searchQuery = search.trim();
   const searchActive = searchQuery !== "";
   useEffect(() => {
+    setSearchError(false);
     if (!isAdmin || !searchActive) {
       setSearchRows(null);
       return;
@@ -310,7 +313,7 @@ function AhsanAccountPage() {
       if (stale) return;
       if (error) {
         showActionError(error, "Could not search entries");
-        setSearchRows([]);
+        setSearchError(true);
         return;
       }
       setSearchRows(data ?? []);
@@ -319,7 +322,7 @@ function AhsanAccountPage() {
       stale = true;
       controller.abort();
     };
-  }, [isAdmin, searchActive, rows]);
+  }, [isAdmin, searchActive, rows, searchRetry]);
 
   const allTotals = useMemo(() => {
     let income = 0;
@@ -835,7 +838,9 @@ function AhsanAccountPage() {
           </p>
         </div>
 
-        {(searchActive ? searchRows : rows) === null ? (
+        {searchActive && searchError ? (
+          <div role="alert" className="p-6 text-center text-sm text-muted-foreground"><p>Could not search entries. Try again.</p><Button variant="outline" className="mt-3" onClick={() => { setSearchError(false); setSearchRetry((n) => n + 1); }}>Retry search</Button></div>
+        ) : (searchActive ? searchRows : rows) === null ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
         ) : shown.length === 0 ? (
           <p role="status" className="p-8 text-center text-sm text-muted-foreground">

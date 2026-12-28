@@ -1,7 +1,7 @@
 name: Studio isolated cloud QA
 on:
   push:
-    branches: ["studio-ci/**"]
+    branches: ["studio-ci/wallet-preview-20261228"]
 permissions:
   contents: read
 jobs:
@@ -34,3 +34,16 @@ jobs:
       - name: Full TanStack build (offline, no deploy)
         run: |
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -e VITE_SUPABASE_URL=http://127.0.0.1:54321 -e VITE_SUPABASE_PUBLISHABLE_KEY=fixture-only -v "$GITHUB_WORKSPACE:/work" -w /work studio-qa-local bun run build
+      - name: Build isolated Wallet preview
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$GITHUB_WORKSPACE:/work" -w /work studio-qa-local sh -c 'bunx --no-install vite build --config studio-preview/vite.config.mts && node studio-preview/inline.mjs'
+      - name: Mobile and desktop browser integration
+        run: |
+          npm install --prefix "$RUNNER_TEMP/studio-browser" --ignore-scripts playwright-core@1.51.1
+          PLAYWRIGHT_PATH="$RUNNER_TEMP/studio-browser/node_modules/playwright-core" CHROME_PATH="$(which google-chrome)" node studio-preview/browser.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-wallet-preview
+          path: wallet-preview-artifact/
+          if-no-files-found: error
+          retention-days: 14\n
