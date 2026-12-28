@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { showActionError } from "@/lib/permission-warning";
 import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
+import { matchesWalletEntry } from "@/lib/studio-wallet-search";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -123,6 +124,7 @@ function AhsanAccountPage() {
   const [fltShop, setFltShop] = useState("all");
   const [fltEmp, setFltEmp] = useState("all");
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
+  const [search, setSearch] = useState("");
 
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [opening, setOpening] = useState<number>(0);
@@ -303,8 +305,14 @@ function AhsanAccountPage() {
   }, [fRows]);
 
   const shown = useMemo(
-    () => fRows.filter((r) => typeFilter === "all" || r.txn_type === typeFilter),
-    [fRows, typeFilter],
+    () =>
+      fRows.filter(
+        (r) =>
+          (typeFilter === "all" || r.txn_type === typeFilter) &&
+          matchesWalletEntry(r, search, partyLabel(r)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fRows, typeFilter, search, shops, employees],
   );
 
   const strip =
@@ -755,6 +763,15 @@ function AhsanAccountPage() {
           </p>
         </div>
 
+        <div className="border-b border-border/60 px-4 py-2">
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes, category, party…"
+            aria-label="Search entries"
+            className="h-8 text-xs"
+          />
+        </div>
         {rows === null ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
         ) : shown.length === 0 ? (
