@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { SAR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { matchesWalletEntry } from "@/lib/studio-wallet-search";
 import { showActionError } from "@/lib/permission-warning";
 import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
 import {
@@ -125,6 +126,11 @@ function AhsanAccountPage() {
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
 
   const [rows, setRows] = useState<Entry[] | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [historyRows, setSearchRows] = useState<Entry[] | null>(null);
+  const searchRows = isAdmin ? historyRows : (rows ?? []);
+  const [searchError, setSearchError] = useState(false);
+  const searching = searchQuery.trim().length > 0;
   const [opening, setOpening] = useState<number>(0);
   const [categories, setCategories] = useState<Category[]>([]);
 
@@ -226,15 +232,16 @@ function AhsanAccountPage() {
   const partyLabel = (r: Entry): string | null =>
     r.shop_id ? shopName(r.shop_id) : r.employee_id ? empName(r.employee_id) : null;
 
+  const matchesFilters = useMemo(
+    () => (r: Entry) =>
+      (fltCat === "all" || (fltCat === "__none" ? !r.category : r.category === fltCat)) &&
+      (fltShop === "all" || r.shop_id === fltShop) &&
+      (fltEmp === "all" || r.employee_id === fltEmp),
+    [fltCat, fltShop, fltEmp],
+  );
   const fRows = useMemo(
-    () =>
-      (rows ?? []).filter(
-        (r) =>
-          (fltCat === "all" || (fltCat === "__none" ? !r.category : r.category === fltCat)) &&
-          (fltShop === "all" || r.shop_id === fltShop) &&
-          (fltEmp === "all" || r.employee_id === fltEmp),
-      ),
-    [rows, fltCat, fltShop, fltEmp],
+    () => (rows ?? []).filter(matchesFilters),
+    [rows, matchesFilters],
   );
   const filterActive = fltCat !== "all" || fltShop !== "all" || fltEmp !== "all";
   const partyTotals = useMemo(() => {
@@ -281,6 +288,39 @@ function AhsanAccountPage() {
     }
   }, [isAdmin]);
 
+  useEffect(() => {
+    setSearchRows(null);
+    setSearchError(false);
+    if (!isAdmin || !searching) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const loadHistory = async () => {
+      try {
+        const { data, error } = await fetchAllRows<Entry>(() =>
+          (supabase as any)
+            .from("ahsan_account_entries")
+            .select(
+              "id, txn_date, txn_type, category, amount, notes, attachment_url, created_at, shop_id, employee_id",
+            )
+            .eq("is_deleted", false)
+            .order("txn_date", { ascending: false })
+            .order("created_at", { ascending: false })
+            .abortSignal(signal),
+        );
+        if (signal.aborted) return;
+        if (error) throw error;
+        setSearchRows(data ?? []);
+      } catch (error) {
+        if (signal.aborted) return;
+        setSearchError(true);
+        showActionError(error, "Could not search entries");
+      }
+    };
+    void loadHistory();
+    return () => controller.abort();
+  }, [isAdmin, user?.id, searching, rows]);
+
   const allTotals = useMemo(() => {
     let income = 0;
     let expense = 0;
@@ -306,6 +346,20 @@ function AhsanAccountPage() {
     () => fRows.filter((r) => typeFilter === "all" || r.txn_type === typeFilter),
     [fRows, typeFilter],
   );
+
+  const recentEntries = useMemo(() => {
+    if (!searching) return shown;
+    if (!isAdmin || !searchRows) return [];
+    return searchRows.filter((r) => {
+      if (!matchesFilters(r) || (typeFilter !== "all" && r.txn_type !== typeFilter)) return false;
+      const partyName = r.shop_id
+        ? shops.find((s) => s.id === r.shop_id)?.name
+        : r.employee_id
+          ? employees.find((e) => e.id === r.employee_id)?.name
+          : null;
+      return matchesWalletEntry(r, searchQuery, partyName ?? null);
+    });
+  }, [searching, shown, isAdmin, searchRows, matchesFilters, typeFilter, shops, employees, searchQuery]);
 
   const strip =
     typeFilter === "income"
@@ -738,8 +792,17 @@ function AhsanAccountPage() {
             <Wallet className="h-4 w-4 text-primary" /> Recent Entries
           </span>
           <span className="text-xs text-muted-foreground">
-            {shown.length} {plural(shown.length)}
+            {recentEntries.length} {plural(recentEntries.length)}
           </span>
+        </div>
+        <div className="border-b border-border px-4 py-3">
+          <Input
+            type="search"
+            aria-label="Search wallet entries across all dates"
+            placeholder="Search entries across all dates…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent px-4 py-3">
           <div className="min-w-0">
@@ -755,15 +818,17 @@ function AhsanAccountPage() {
           </p>
         </div>
 
-        {rows === null ? (
+        {searching && searchError ? (
+          <p className="p-6 text-center text-sm text-destructive">Could not search entries.</p>
+        ) : (searching ? searchRows === null : rows === null) ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>
-        ) : shown.length === 0 ? (
+        ) : recentEntries.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
-            No entries for this filter. Tap + to add one.
+            {searching ? "No matching entries." : "No entries for this filter. Tap + to add one."}
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {shown.map((r) => {
+            {recentEntries.map((r) => {
               const isIn = r.txn_type === "income";
               return (
                 <li
