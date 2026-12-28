@@ -46,4 +46,4 @@ jobs:
           name: verified-wallet-preview
           path: wallet-preview-artifact/
           if-no-files-found: error
-          retention-days: 14\n
+          retention-days: 14
