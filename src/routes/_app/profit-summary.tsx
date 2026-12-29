@@ -1,3 +1,4 @@
+import { salaryForPeriod } from "@/lib/salary";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -283,7 +284,7 @@ async function computeReport(opts: {
     const salary_rows: SalaryRow[] = shopEmps.map((emp) => {
       const monthly_salary = Number(emp.monthly_salary || 0);
       const worked_days = period_days;
-      const calculated_salary = (monthly_salary / 30) * worked_days;
+      const calculated_salary = salaryForPeriod(monthly_salary, from, to);
       return { name: emp.name, monthly_salary, worked_days, calculated_salary };
     });
     const salary_total = salary_rows.reduce((sum, r) => sum + r.calculated_salary, 0);

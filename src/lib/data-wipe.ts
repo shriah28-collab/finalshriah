@@ -57,6 +57,12 @@ export const WIPE_GROUPS: WipeGroup[] = [
     ],
   },
   {
+    key: "ahsan",
+    label: "Ahsan Account",
+    description: "Ahsan Account income, expenses and opening balances. Its categories are kept.",
+    tables: ["ahsan_account_entries", "ahsan_account_openings"],
+  },
+  {
     key: "price_compare",
     label: "Price Compare",
     description: "Price Compare products and recorded prices.",
@@ -88,5 +94,7 @@ export function tablesForGroups(keys: string[]): { tables: string[]; deleteShops
   if (deleteShops && WIPE_GROUPS.some((g) => !keys.includes(g.key))) throw new Error("To delete shops, select every data group as well.");
   // Price Compare tables reference the supplier list; the database refuses to delete suppliers while they exist.
   if (keys.includes("purchase_tax") && !keys.includes("price_compare")) throw new Error("To delete Purchase Tax & suppliers, select Price Compare as well.");
+  // Ahsan Account lines point at employees; the database cannot clear employees without them.
+  if (keys.includes("employees") && !keys.includes("ahsan")) throw new Error("To delete Employees, select Ahsan Account as well.");
   return { tables: [...new Set(tables)], deleteShops };
 }
