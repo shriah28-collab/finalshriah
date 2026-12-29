@@ -49,6 +49,7 @@ import { exportAhsanAccountPdf } from "@/lib/ahsan-account-pdf";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  CalendarDays,
   Camera,
   FileText,
   Image as ImageIcon,
@@ -144,7 +145,6 @@ function AhsanAccountPage() {
   const [fFile, setFFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
-  const anchorRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
 
@@ -529,23 +529,17 @@ function AhsanAccountPage() {
             ))}
           </div>
           {mode !== "custom" && (
-            <button
-              type="button"
-              aria-label="Pick date"
-              onClick={() => anchorRef.current?.showPicker?.()}
-              className="relative flex h-8 min-w-10 shrink-0 items-center justify-center rounded-lg border bg-muted/40 px-3 text-sm font-semibold tabular-nums"
-            >
-              {Number(anchor.slice(8, 10))}
+            <label className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border bg-muted/40 px-2.5 text-sm font-semibold tabular-nums">
+              <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              {Number(anchor.slice(8, 10)) || "–"}
               <input
-                ref={anchorRef}
                 type="date"
-                tabIndex={-1}
-                aria-hidden
+                aria-label="Pick date"
                 value={anchor}
                 onChange={(e) => setAnchor(e.target.value || workingDate)}
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
-            </button>
+            </label>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
