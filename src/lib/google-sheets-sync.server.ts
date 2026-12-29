@@ -198,7 +198,7 @@ export async function processGoogleSheetsBatch(reportUser?: string) {
     requests.push({ updateCells: { range: { sheetId: sheet.properties.sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: headers.length }, rows: [{ values: headers.map(header => ({ userEnteredValue: { stringValue: header } })) }], fields: 'userEnteredValue' } }, ...plan.requests);
     // Google structural batchUpdate is atomic: retries re-read stable IDs after unknown outcomes.
     await sheetsCall(target.user_id, `/sheets/v4/spreadsheets/${target.spreadsheet_id}:batchUpdate`, { requests });
-    const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false });
+    const finished = await db.rpc('gs_finish', { _user: target.user_id, _lease: lease, _ok: true, _error: '', _retry: true, _next: new Date().toISOString(), _reconnect: false, ...(source ? { _worksheet: source.title } : {}) });
     if (finished.error) throw finished.error;
     return { processed: jobs.length, state: 'successful' };
   } catch (error) {

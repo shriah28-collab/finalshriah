@@ -128,8 +128,9 @@ function integerToWords(n: number): string {
 
 export function amountInWordsSAR(amount: number): string {
   const safe = Math.max(0, Number(amount) || 0);
-  const riyals = Math.floor(safe);
-  const halalas = Math.round((safe - riyals) * 100);
+  const cents = Math.round(safe * 100);
+  const riyals = Math.floor(cents / 100);
+  const halalas = cents % 100;
   const riyalWords = integerToWords(riyals);
   let s = `${riyalWords} Saudi Riyals`;
   if (halalas > 0) s += ` and ${integerToWords(halalas)} Halalas`;

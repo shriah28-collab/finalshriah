@@ -169,7 +169,9 @@ export const linkEmployeeLogin = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const db = await admin();
     const emp = await getEmployee(db, data.employee_id);
+    if (emp.user_id) await assertNotSuperAdminTarget(db, context, emp.user_id);
     if (data.user_id) {
+      await assertNotSuperAdminTarget(db, context, data.user_id);
       const { data: other } = await db.from("employees").select("id").eq("user_id", data.user_id).neq("id", emp.id).limit(1);
       if (other?.length) throw new Error("That login is already linked to another employee");
     }
@@ -217,6 +219,7 @@ export const resetEmployeePassword = createServerFn({ method: "POST" })
     if (ae) throw new Error(ae.message);
     const { error } = await db.rpc("set_erp_user_password", { _user_id: emp.user_id, _password: data.password });
     if (error) throw new Error(error.message);
+    if (emp.user_id !== context.userId) await db.rpc("erp_revoke_sessions", { _user_id: emp.user_id });
     await log(db, context.userId, emp.user_id, "login_password_reset", emp);
     return { ok: true };
   });

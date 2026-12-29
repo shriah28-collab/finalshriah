@@ -375,6 +375,7 @@ function deepMerge<T>(base: T, inc: any): T {
     const out: any = { ...(base as any) };
     if (inc && typeof inc === "object") {
       for (const k of Object.keys(inc)) {
+        if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
         out[k] = k in (base as any) ? deepMerge((base as any)[k], inc[k]) : inc[k];
       }
     }

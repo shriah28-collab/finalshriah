@@ -108,12 +108,13 @@ export const sellerAddress = (s: Partial<SharedSeller>) =>
  * only — never part of the tax invoice total.
  */
 export async function fetchSaleAccountBalance(saleId: string): Promise<{ previous: number; current: number; outstanding: number } | null> {
-  const { data: s } = await supabase.from("shop_sales").select("customer_id,due_amount,total").eq("id", saleId).maybeSingle();
+  const { data: s } = await supabase.from("shop_sales").select("customer_id,due_amount,total,prev_balance" as "*").eq("id", saleId).maybeSingle();
   const cid = (s as any)?.customer_id as string | null;
   if (!s || !cid) return null;
   const bal = await fetchCustomerBalance(cid);
   const outstanding = Number(bal.current_due ?? 0);
-  const previous = Math.max(0, outstanding - Number((s as any).due_amount ?? 0));
+  const saved = (s as any).prev_balance;
+  const previous = saved != null ? Number(saved) : Math.max(0, outstanding - Number((s as any).due_amount ?? 0));
   return { previous, current: Number((s as any).total ?? 0), outstanding };
 }
 

@@ -27,7 +27,7 @@ export async function buildAm80DataFromSaleId(saleId: string): Promise<InvoiceV2
   }
 
   const thisSaleDue = Number(r.due_amount ?? 0);
-  const previousDue = Math.max(0, currentDue - thisSaleDue);
+  const previousDue = (r as any).prev_balance != null ? Number((r as any).prev_balance) : Math.max(0, currentDue - thisSaleDue);
 
   const retMap = await fetchReturnedQtyMap(saleId).catch(() => new Map<string, { qty: number; value: number }>());
 

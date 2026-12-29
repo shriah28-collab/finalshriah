@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv";
 import { escHtml } from "@/lib/html-escape";
 import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useMemo, useState, type ReactNode } from "react";
@@ -30,7 +31,7 @@ import { fetchAllRows } from "@/lib/fetch-all-rows";
 function downloadCSV(filename: string, rows: (string | number)[][]) {
   if (rows.length <= 1) return toast.error("No data to export");
   const csv = rows
-    .map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
+    .map((r) => r.map((c) => `"${csvSafe(c).replace(/"/g, '""')}"`).join(","))
     .join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

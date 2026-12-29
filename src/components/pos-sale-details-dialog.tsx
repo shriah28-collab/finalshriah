@@ -291,7 +291,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     const r = sale.data;
     const currentDue = customerBalance.data?.current_due ?? 0;
     const thisSaleDue = Number(r.due_amount ?? 0);
-    const previousDue = Math.max(0, currentDue - thisSaleDue);
+    const previousDue = (r as any).prev_balance != null ? Number((r as any).prev_balance) : Math.max(0, currentDue - thisSaleDue);
     const vat = await (await import("@/lib/pos-ledger")).fetchCustomerVatForSale({
       customer_id: (r as any).customer_id,
       customer_mobile: r.customer_mobile,

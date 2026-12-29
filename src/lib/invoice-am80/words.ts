@@ -30,8 +30,9 @@ function intToWords(n: number): string {
 
 export function amountInWordsSAR(amount: number): string {
   const v = Math.max(0, Number(amount) || 0);
-  const riyals = Math.floor(v);
-  const halalas = Math.round((v - riyals) * 100);
+  const cents = Math.round(v * 100);
+  const riyals = Math.floor(cents / 100);
+  const halalas = cents % 100;
   const r = intToWords(riyals);
   const h = halalas ? ` and ${intToWords(halalas)} Halalas` : "";
   return `${r} Saudi Riyal${riyals === 1 ? "" : "s"}${h} Only`;

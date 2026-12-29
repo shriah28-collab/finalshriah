@@ -1,3 +1,4 @@
+import { isHttpUrl } from "@/lib/safe-url";
 import { useEffect, useRef, useState } from "react";
 import { useStoreI18n } from "@/lib/store-i18n";
 import { useSwipe } from "@/hooks/use-swipe";
@@ -61,11 +62,11 @@ export function StoreBannerCarousel({
       return;
     }
     if (lt === "url" && b.link_value) {
-      window.open(b.link_value, "_blank", "noopener,noreferrer");
+      if (isHttpUrl(b.link_value)) window.open(b.link_value, "_blank", "noopener,noreferrer");
       return;
     }
     if (b.link_url) {
-      window.open(b.link_url, "_blank", "noopener,noreferrer");
+      if (isHttpUrl(b.link_url)) window.open(b.link_url!, "_blank", "noopener,noreferrer");
     }
   };
 

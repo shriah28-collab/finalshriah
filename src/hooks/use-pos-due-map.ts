@@ -14,7 +14,7 @@ export function usePosDueMap(enabled = true) {
     staleTime: 30_000,
     queryFn: async (): Promise<Map<string, number>> => {
       const [custRes, salesRes, payRes] = await Promise.all([
-        fetchAllRows(() => supabase.from("pos_customers").select("id,opening_due").eq("is_active", true).eq("is_deleted", false)),
+        fetchAllRows(() => supabase.from("pos_customers").select("id,opening_due").eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_sales").select("customer_id,due_amount,status").not("customer_id", "is", null).eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind")),
       ]);

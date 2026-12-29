@@ -53,6 +53,11 @@ export const getPushState = createServerFn({ method: 'POST' }).middleware([requi
 const sub = z.object({ endpoint: z.string().url().max(1000).startsWith('https://').refine(publicUrl, 'Invalid push address'), p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40), userAgent: z.string().max(300).optional() });
 export const subscribePush = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => sub.parse(d)).handler(async ({ context, data }) => {
   const db = await serviceDb();
+  const existing = await db.from('push_subscriptions').select('user_id,p256dh,auth').eq('endpoint', data.endpoint).maybeSingle();
+  if (existing.error) throw existing.error;
+  const old = existing.data;
+  // Another account may take over an address only from the same browser (same keys).
+  if (old && old.user_id !== context.userId && (old.p256dh !== data.p256dh || old.auth !== data.auth)) throw new Error('This device address belongs to another account');
   const saved = await db.from('push_subscriptions').upsert({ user_id: context.userId, endpoint: data.endpoint, p256dh: data.p256dh, auth: data.auth, user_agent: data.userAgent ?? null }, { onConflict: 'endpoint' });
   if (saved.error) throw saved.error;
   return { ok: true };

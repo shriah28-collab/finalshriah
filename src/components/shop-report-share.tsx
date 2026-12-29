@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv";
 import { escHtml } from "@/lib/html-escape";
 // Premium shop report: image + PDF print + Excel CSV + WhatsApp share.
 // Zero new deps — canvas for image, window.print() for PDF, CSV blob for Excel.
@@ -344,7 +345,7 @@ export function downloadShopReportExcel(input: ShopReportInput) {
   const lines = [headers.join(",")];
   for (const r of input.rows) {
     lines.push([
-      `"${r.shop_name.replace(/"/g, '""')}"`,
+      `"${csvSafe(r.shop_name).replace(/"/g, '""')}"`,
       r.pos, r.cash, r.bank, r.credit, r.totalSale, r.purchase, r.expense, r.withdraw, r.diff,
     ].join(","));
   }

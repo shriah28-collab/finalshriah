@@ -17,7 +17,7 @@ export const createRbaUser = createServerFn({ method: "POST" })
     email: z.string().trim().email().max(255).optional().or(z.literal("")),
     username: z.string().trim().min(2).max(60).regex(/^[a-zA-Z0-9._-]+$/).optional().or(z.literal("")),
     password: z.string().min(6).max(128),
-    avatar_url: z.string().url().max(1000).optional().or(z.literal("")),
+    avatar_url: z.string().url().max(1000).regex(/^https?:\/\//i, "Use a web address").optional().or(z.literal("")),
     active: z.boolean(),
   }).refine((d) => !!(d.email || d.username || d.mobile), { message: "Enter a mobile number, email or username" }).parse(i))
   .handler(async ({ data, context }) => {
@@ -75,6 +75,7 @@ export const updateRbaUser = createServerFn({ method: "POST" })
     if (data.new_password) {
       const { error: pErr } = await (supabaseAdmin as any).rpc("set_erp_user_password", { _user_id: data.user_id, _password: data.new_password });
       if (pErr) throw new Error(pErr.message);
+      if (data.user_id !== context.userId) await (supabaseAdmin as any).rpc("erp_revoke_sessions", { _user_id: data.user_id });
     }
     return { ok: true };
   });
@@ -100,6 +101,7 @@ export const setAccountLevel = createServerFn({ method: "POST" })
     } else {
       await (supabaseAdmin as any).rpc("rba_assign_basic", { _uid: data.user_id });
     }
+    await (supabaseAdmin as any).from("rba_audit_logs").insert({ actor_user_id: context.userId, target_user_id: data.user_id, action_type: "account_level_changed", new_value: { level: data.level } });
     return { ok: true };
   });
 
@@ -114,7 +116,9 @@ export const deleteRbaUser = createServerFn({ method: "POST" })
     const { data: mine } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "super_admin");
     const { data: target } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", data.user_id).in("role", ["admin", "super_admin"]);
     if (target?.length && !mine?.length) throw new Error("Only a Super Admin can delete a Manager or Super Admin");
+    const { data: gone } = await supabaseAdmin.from("profiles").select("username,full_name,email").eq("id", data.user_id).maybeSingle();
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.user_id);
     if (error) throw new Error(error.message);
+    await (supabaseAdmin as any).from("rba_audit_logs").insert({ actor_user_id: context.userId, target_user_id: null, action_type: "account_deleted", new_value: { user_id: data.user_id, ...(gone ?? {}) } });
     return { ok: true };
   });

@@ -1,3 +1,4 @@
+import { isHttpUrl } from "@/lib/safe-url";
 import { useEffect, useRef, useState } from "react";
 
 export type ShopAd = {
@@ -15,7 +16,7 @@ function handleBannerClick(
   onAction?: (a: ShopAd) => void,
 ) {
   if (ad.link_type === "url" && ad.link_value) {
-    window.open(ad.link_value, "_blank", "noopener,noreferrer");
+    if (isHttpUrl(ad.link_value)) window.open(ad.link_value, "_blank", "noopener,noreferrer");
     return;
   }
   if ((ad.link_type === "product" || ad.link_type === "category") && ad.link_value) {

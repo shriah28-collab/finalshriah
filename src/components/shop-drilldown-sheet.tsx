@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -99,7 +100,7 @@ export function ShopDrilldownSheet({ open, onOpenChange, shop, kind, initialFrom
     const lines = [cols.join(",")].concat(
       filtered.map((r) =>
         [r.date, r.amount.toFixed(2), r.cashier ?? "", r.attachment ? "Yes" : "No", r.hasOcr ? "Yes" : "No", (r.notes ?? "").replace(/[",\n]/g, " ")]
-          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`)
           .join(","),
       ),
     );

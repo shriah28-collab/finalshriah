@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/public/jobs/push-event')({
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const db = supabaseAdmin as unknown as import('@/lib/push.server').LooseDb;
     // One-time capability issued by the database right after the notification was queued.
-    const ok = await db.rpc('push_consume_ticket', { _token: parsed.data.ticket });
+    const ok = await db.rpc('push_consume_ticket_for', { _token: parsed.data.ticket, _purpose: 'push' });
     if (ok.error) return new Response('Delivery authorization unavailable', { status: 503 });
     if (!ok.data) return new Response('Unauthorized', { status: 401 });
     const { adminUserIds, deliver, recipientsFor } = await import('@/lib/push.server');

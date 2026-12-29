@@ -10,7 +10,10 @@ export function formatSAR(halalas: number | string | null | undefined): string {
 
 /** "1,250.5" → 125050; returns null for invalid / more than 2 decimals / non-positive. */
 export function parseSAR(input: string): number | null {
-  const s = input.replace(/[,\s]/g, "").replace(/^SAR/i, "");
+  const raw = input.replace(/\s/g, "").replace(/^SAR/i, "");
+  // A comma is only a thousands separator (1,250 or 1,25,000); "12,50" is rejected.
+  if (raw.includes(",") && !/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,2})?$/.test(raw)) return null;
+  const s = raw.replace(/,/g, "");
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   const [w, f = ""] = s.split(".");
   const v = Number(w) * 100 + Number((f + "00").slice(0, 2));

@@ -13,7 +13,7 @@ export const Route = createFileRoute('/api/public/jobs/backup-run')({
     if (!parsed.success) return new Response('Unauthorized', { status: 401 });
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const db = supabaseAdmin as any;
-    const ok = await db.rpc('push_consume_ticket', { _token: parsed.data.ticket });
+    const ok = await db.rpc('push_consume_ticket_for', { _token: parsed.data.ticket, _purpose: 'backup' });
     if (ok.error) return new Response('Authorization unavailable', { status: 503 });
     if (!ok.data) return new Response('Unauthorized', { status: 401 });
     const since = new Date(Date.now() - 6 * 3600_000).toISOString();
@@ -29,7 +29,8 @@ export const Route = createFileRoute('/api/public/jobs/backup-run')({
       await runCleanup(env).catch((e: unknown) => console.warn('cleanup failed', e));
       return Response.json({ ok: true, bytes: res.bytes }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (e: any) {
-      return Response.json({ ok: false, error: String(e?.message ?? e).slice(0, 200) }, { status: 500 });
+      console.error('backup failed', e);
+      return Response.json({ ok: false, error: 'Backup failed' }, { status: 500 });
     }
   } } },
 });

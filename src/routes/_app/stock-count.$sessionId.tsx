@@ -229,15 +229,20 @@ function SessionPage() {
   const flushPendingEdits = useCallback(async () => {
     const timers = saveTimers.current;
     const pending: Array<Promise<void>> = [];
+    let failed = 0;
     timers.forEach((t, id) => {
       clearTimeout(t);
-      if (id in edits) {
-        pending.push(updateItemQty(id, edits[id]).catch(() => {}));
-      }
+      if (!(id in edits)) { timers.delete(id); return; }
+      // A count that could not be saved stays on screen and is retried on the next save.
+      pending.push(updateItemQty(id, edits[id]).then(() => { timers.delete(id); }).catch(() => { failed += 1; }));
     });
-    timers.clear();
     if (pending.length === 0) return;
     await Promise.all(pending);
+    if (failed) {
+      const message = `${failed} count(s) could not be saved. Check the internet and try again.`;
+      toast.error(message);
+      throw new Error(message);
+    }
     setEdits({});
     await qc.invalidateQueries({ queryKey: ["sc-items", sessionId] });
     await qc.invalidateQueries({ queryKey: ["sc-summary", sessionId] });

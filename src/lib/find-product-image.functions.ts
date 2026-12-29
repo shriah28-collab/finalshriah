@@ -120,7 +120,8 @@ export const saveRemoteProductImage = createServerFn({ method: "POST" })
 /** Remaining Serper credits for the ShRiAh AI credit panel (key from Settings → Find Image or Cloudflare). */
 export const serperAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    await assertCanFindImages((context as any).userId);
     const { loadProviders, fetchBalance } = await import("@/lib/image-search.server");
     const r = (await loadProviders()).find((x) => x.provider === "serper");
     if (!r?.api_key) return { configured: false as const, balance: null as number | null, error: null as string | null };

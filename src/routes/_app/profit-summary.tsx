@@ -225,7 +225,7 @@ async function computeReport(opts: {
       .gte("txn_date", from).lte("txn_date", to)),
     supabase
       .from("employees").select("id,name,shop_id,monthly_salary")
-      .eq("is_deleted", false).in("shop_id", targetIds),
+      .eq("is_deleted", false).eq("status", "active").in("shop_id", targetIds),
   ]);
 
   const entries = (entriesRes.data ?? []) as any[];

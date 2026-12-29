@@ -50,13 +50,19 @@ async function checkBudget() {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as any;
-    const { data: cfg } = await db.from("ai_config").select("*").eq("id", 1).maybeSingle();
+    const { data: cfg, error: cfgError } = await db.from("ai_config").select("*").eq("id", 1).maybeSingle();
+    if (cfgError) throw cfgError;
     if (!cfg?.hard_stop || !(Number(cfg.monthly_limit_usd) > 0)) return;
     const start = new Date(`${riyadhMonth()}-01T00:00:00+03:00`); // month starts at midnight Saudi time
-    const { data } = await db.from("ai_usage_log").select("cost_usd").gte("created_at", start.toISOString());
-    const spent = (data ?? []).reduce((a: number, x: any) => a + Number(x.cost_usd), 0);
+    const { data, error } = await db.rpc("ai_spend_since", { _since: start.toISOString() });
+    if (error) throw error;
+    const spent = Number(data ?? 0);
     if (spent >= Number(cfg.monthly_limit_usd)) throw new AiError("Monthly AI limit reached. Super Admin can raise it in the AI page.", "CREDITS");
-  } catch (e) { if (e instanceof AiError) throw e; }
+  } catch (e) {
+    if (e instanceof AiError) throw e;
+    // Never spend when the limit cannot be checked.
+    throw new AiError("AI limit could not be checked. Please try again.", "CREDITS");
+  }
 }
 
 const ANTHROPIC_MODEL = { fast: "claude-haiku-5-5", smart: "claude-sonnet-5-5" } as const;
