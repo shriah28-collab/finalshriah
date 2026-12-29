@@ -1,3 +1,4 @@
+import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { FeatureHint } from "@/components/feature-hint";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
@@ -450,7 +451,7 @@ function BusinessOverview() {
         fetchAllRows(() => supabase.from("shop_sales" as any).select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_purchases").select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false)),
-        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,kind")),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind")),
       ]);
       const pendingOrders = orders.count ?? 0;
       // Vyapar parity: clamp negative stock to 0 in valuation (still visible elsewhere).
@@ -471,9 +472,9 @@ function BusinessOverview() {
       // Customer due (approximation): sum of opening_due + (sales totals) – (payment_in totals)
       // Use sales totals + opening due − payments for a rough but cheap snapshot.
       const opening = (customers.data ?? []).reduce((s: number, r: any) => s + Number(r.opening_due ?? 0), 0);
-      const allSalesQ = await fetchAllRows(() => supabase.from("shop_sales" as any).select("total,due_amount,customer_id").eq("is_deleted", false));
+      const allSalesQ = await fetchAllRows(() => supabase.from("shop_sales" as any).select("total,due_amount,customer_id").eq("is_deleted", false).neq("status", "cancelled"));
       const dueSum = (allSalesQ.data ?? []).reduce((s: number, r: any) => s + Number(r.due_amount ?? 0), 0);
-      const paidIn = (payments.data ?? []).filter((p: any) => p.kind === "payment_in").reduce((s: number, r: any) => s + Number(r.amount ?? 0), 0);
+      const paidIn = (payments.data ?? []).filter((p: any) => p.kind === "payment_in").reduce((s: number, r: any) => s + unallocatedPaymentAmount(r), 0);
       const customerDue = Math.max(0, opening + dueSum - paidIn);
 
       return { pendingOrders, stockValue, lowStock, negativeStock, todaySales, todayPurchases, customerDue };

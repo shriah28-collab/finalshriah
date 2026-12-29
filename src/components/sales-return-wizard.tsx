@@ -37,6 +37,8 @@ type SaleRow = {
   due_amount: number;
   status: string;
   items: SaleItem[];
+  subtotal?: number;
+  discount?: number;
 };
 
 type LineDraft = {
@@ -55,9 +57,13 @@ type Step = 1 | 2 | 3;
 
 type Props = { open: boolean; onOpenChange: (v: boolean) => void };
 
+/** Part of each price the customer really paid after the invoice discount (same rule as the server). */
+const discountRatio = (s: SaleRow | null) =>
+  s && Number(s.discount) > 0 && Number(s.subtotal) > 0 ? Math.max(0, Number(s.subtotal) - Number(s.discount)) / Number(s.subtotal) : 1;
+
 /** Money value of returning `qty` units: paid units come back first, free units are worth nothing (same rule as the server). */
-const lineValue = (l: { sold: number; already: number; free: number; price: number }, qty: number) =>
-  Math.min(qty, Math.max(0, l.sold - l.free - l.already)) * l.price;
+const lineValue = (l: { sold: number; already: number; free: number; price: number }, qty: number, ratio = 1) =>
+  Math.round(Math.min(qty, Math.max(0, l.sold - l.free - l.already)) * l.price * ratio * 100) / 100;
 
 const keyOf = (it: { product_id?: string | null; name: string }) =>
   String(it.product_id ?? it.name);
@@ -92,7 +98,7 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
     queryFn: async (): Promise<SaleRow[]> => {
       const { data, error } = await supabase
         .from("shop_sales")
-        .select("id,invoice_number,created_at,total,paid_amount,due_amount,status,items")
+        .select("id,invoice_number,created_at,total,paid_amount,due_amount,status,items,subtotal,discount")
         .eq("customer_id", customer!.id)
         .neq("status", "fully_returned")
         .order("created_at", { ascending: false })
@@ -136,7 +142,7 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
   }, [step, sale, returned.data]);
 
   const totals = useMemo(() => {
-    const value = sumSar(lines.map((l) => lineValue(l, l.qty)));
+    const value = sumSar(lines.map((l) => lineValue(l, l.qty, discountRatio(sale))));
     const totalQty = lines.reduce((s, l) => s + l.qty, 0);
     const oldBal = Number(balance.data?.current_due ?? 0);
     // The server first lowers this invoice's due; only the rest is credit or paid out in cash.
@@ -311,7 +317,7 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
                       </div>
                       {l.qty > 0 && (
                         <p className="mt-1 text-right text-xs font-semibold">
-                          Line: {SAR(lineValue(l, l.qty))}
+                          Line: {SAR(lineValue(l, l.qty, discountRatio(sale)))}
                         </p>
                       )}
                     </div>

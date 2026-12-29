@@ -70,8 +70,15 @@ export function useStoreCart() {
 
   const clear = useCallback(() => write([]), []);
 
+  /** A saved cart can hold old prices; the server refuses them, so follow the shop's current price. */
+  const reprice = useCallback((prices: Map<string, number>) => {
+    const cur = read();
+    if (!cur.some(i => prices.has(i.id) && prices.get(i.id) !== i.price)) return;
+    write(cur.map(i => ({ ...i, price: prices.get(i.id) ?? i.price })));
+  }, []);
+
   const count = items.reduce((s, i) => s + i.qty, 0);
   const total = items.reduce((s, i) => s + i.qty * i.price, 0);
 
-  return { items, count, total, add, setQty, remove, clear };
+  return { items, count, total, add, setQty, remove, clear, reprice };
 }

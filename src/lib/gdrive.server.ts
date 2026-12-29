@@ -54,13 +54,15 @@ export async function ensureFolder(e: DriveEnv): Promise<string> {
 }
 
 export async function uploadFile(e: DriveEnv, folderId: string, name: string, bytes: ArrayBuffer): Promise<string> {
-  const boundary = "bkp" + Math.random().toString(36).slice(2);
-  const head = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folderId] })}\r\n--${boundary}\r\nContent-Type: application/gzip\r\n\r\n`;
-  const tail = `\r\n--${boundary}--`;
-  const body = new Blob([head, bytes, tail]);
-  const r = await api(e, "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
-    method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body,
+  // Resumable upload: Google's one-request "multipart" upload stops at 5 MB.
+  const start = await api(e, "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
+    method: "POST",
+    headers: { "content-type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/gzip" },
+    body: JSON.stringify({ name, parents: [folderId] }),
   });
+  const session = start.headers.get("location");
+  if (!start.ok || !session) throw new Error(`Drive upload failed (${start.status}): ${(await start.text()).slice(0, 200)}`);
+  const r = await api(e, session, { method: "PUT", headers: { "content-type": "application/gzip" }, body: bytes });
   if (!r.ok) throw new Error(`Drive upload failed (${r.status}): ${(await r.text()).slice(0, 200)}`);
   return ((await r.json()) as { id: string }).id;
 }

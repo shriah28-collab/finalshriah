@@ -339,7 +339,8 @@ let flushing = false;
 function rebuild(item: QueuedItem, token: string, apiKey: string): RequestInit {
   const headers: Record<string, string> = { ...item.headers, apikey: apiKey, Authorization: `Bearer ${token}` };
   if (item.kind === "rest") {
-    headers.prefer = "return=minimal";
+    // keep "resolution=…" so a queued upsert stays an upsert
+    headers.prefer = [...(item.headers.prefer ?? "").split(",").map((s) => s.trim()).filter((s) => s && !s.startsWith("return=")), "return=minimal"].join(",");
     return { method: item.method, headers, body: item.body };
   }
   if (item.form) {
@@ -383,7 +384,8 @@ export async function flushQueue(deps: FlushDeps): Promise<{ sent: number; faile
         sent++;
         continue;
       }
-      if (res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500) {
+      // A request the server keeps crashing on is set aside after 5 tries so it cannot block the ones behind it.
+      if (res.status === 401 || res.status === 408 || res.status === 429 || (res.status >= 500 && item.attempts < 4)) {
         await store.update(item.seq!, { attempts: item.attempts + 1 });
         break; // sign-in refresh or server hiccup: retry on the next round
       }

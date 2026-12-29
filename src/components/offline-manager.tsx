@@ -52,6 +52,9 @@ export function OfflineManager() {
     if (res.failed) toast.error(`${res.failed} offline ${res.failed === 1 ? "entry was" : "entries were"} rejected by the server. Tap the red badge to review.`);
   }, [qc]);
 
+  const { user: prefs, loading: prefsLoading } = useGlobalPreferences();
+  const offlineOn = prefs.offline;
+
   // App shell worker: lets the app open without internet. Never in previews.
   useEffect(() => {
     if (!user || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
@@ -61,7 +64,8 @@ export function OfflineManager() {
       .then((reg) => {
         // Download every page's code only after the app has finished loading and the phone is idle, so it never slows the page the user opened.
         const conn = (navigator as any).connection;
-        if (!navigator.onLine || conn?.saveData) return;
+        // Downloading every page costs mobile data, so only when Offline Mode is on.
+        if (!offlineOn || !navigator.onLine || conn?.saveData) return;
         window.setTimeout(() => {
           const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => void);
           const go = () => reg.active?.postMessage({ type: "precache" });
@@ -69,12 +73,10 @@ export function OfflineManager() {
         }, 25_000);
       })
       .catch(() => {});
-  }, [user?.id]);
+  }, [user?.id, offlineOn]);
 
   // Offline start: bring back the saved copy of the data. Online: keep the copy fresh.
   // Only when the user turned Offline Mode on: otherwise nothing is copied to the device and any old copy is removed.
-  const { user: prefs, loading: prefsLoading } = useGlobalPreferences();
-  const offlineOn = prefs.offline;
   useEffect(() => {
     if (!user || prefsLoading) return undefined;
     if (!offlineOn) { void clearQueryCache().catch(() => {}); return undefined; }

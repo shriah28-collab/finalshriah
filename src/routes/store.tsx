@@ -221,6 +221,11 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
     } catch { /* ignore */ }
   }, [qcStore]);
 
+  const { reprice } = cart;
+  useEffect(() => {
+    if (products.data) reprice(new Map(products.data.map(p => [p.id, Number(p.price)])));
+  }, [products.data, cart.items.length, reprice]);
+
   const categories = useQuery({
     queryKey: ["store-categories"],
     queryFn: async (): Promise<Category[]> => {
@@ -466,7 +471,7 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
       if (qty > 0) {
         const cp = product?.compare_price ?? it.compare_price ?? null;
         cart.setQty(
-          { id: it.id, name: it.name, price: Number(it.price), compare_price: cp != null ? Number(cp) : null, image_url: it.image_url ?? null },
+          { id: it.id, name: it.name, price: Number(product?.price ?? it.price), compare_price: cp != null ? Number(cp) : null, image_url: it.image_url ?? null },
           qty
         );
       }

@@ -12,9 +12,9 @@ export const getRouter = () => {
       queries: {
         staleTime: 5 * 60_000,       // 5-min dashboard cache; mutations explicitly invalidate
         gcTime: 30 * 60_000,         // keep cache warm between page returns
-        refetchOnMount: false,
+        // refetchOnMount stays on (default): it only refetches data that is old or was marked stale by a save.
         refetchOnWindowFocus: false, // don't refetch on tab focus
-        refetchOnReconnect: false,
+        refetchOnReconnect: true,
         retry: 1,
       },
     },

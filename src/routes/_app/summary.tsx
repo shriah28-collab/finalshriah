@@ -84,22 +84,6 @@ function SummaryPage() {
       return sortShops((data ?? []) as any[]);
     },
   });
-  const { data: parties = [] } = useQuery<any[]>({
-    queryKey: ["parties"],
-    queryFn: async () => (((await (supabase as any).from("parties").select("*").eq("is_deleted", false)).data) ?? []) as any[],
-  });
-  void parties;
-  const { data: settings } = useQuery<any>({
-    queryKey: ["app_settings"],
-    queryFn: async () => (await supabase.from("app_settings").select("*").eq("id", 1).single()).data,
-  });
-  void settings;
-  const { data: txns = [] } = useQuery<any[]>({
-    queryKey: ["txns"],
-    queryFn: async () => (await supabase.from("transactions").select("*").eq("is_deleted", false)).data ?? [],
-  });
-  void txns;
-
   // shop_entries no longer fetched here — useShopPositions owns the master calc.
 
   // ---- Warehouse / Wholesale Value ----

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SARAmount } from "@/components/sar-amount";
 import { SAR } from "@/lib/format";
+import { useUserAccess } from "@/hooks/use-user-access";
 import {
   listSessions, startNewStockCountSession, endStockCountSession,
   getStockCountSummary, listAdjustments, getSession, softDeleteSession,
@@ -44,6 +45,7 @@ function StockCountPage() {
     staleTime: 15_000,
   });
 
+  const { isAdmin } = useUserAccess();
   const active = useMemo(
     () => (sessionsQ.data ?? []).find(
       (s) => s.status === "draft" || s.status === "in_progress"
@@ -131,13 +133,15 @@ function StockCountPage() {
               >
                 <PlayCircle className="me-1 h-4 w-4" /> Continue counting
               </Button>
-              <Button
-                onClick={() => setEndOpen(true)}
-                variant="destructive"
-                className="h-11 rounded-xl"
-              >
-                <StopCircle className="me-1 h-4 w-4" /> End Stock Count
-              </Button>
+              {isAdmin && (
+                <Button
+                  onClick={() => setEndOpen(true)}
+                  variant="destructive"
+                  className="h-11 rounded-xl"
+                >
+                  <StopCircle className="me-1 h-4 w-4" /> End Stock Count
+                </Button>
+              )}
             </div>
             <Button
               onClick={() => setDiscardOpen(true)}
