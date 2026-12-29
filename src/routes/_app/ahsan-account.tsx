@@ -127,7 +127,6 @@ function AhsanAccountPage() {
   const [typeFilter, setTypeFilter] = useState<"all" | TxType>("all");
 
   const [rows, setRows] = useState<Entry[] | null>(null);
-  const [opening, setOpening] = useState<number>(0);
   const [categories, setCategories] = useState<Category[]>([]);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -148,8 +147,6 @@ function AhsanAccountPage() {
   const galRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
 
-  const [openingOpen, setOpeningOpen] = useState(false);
-  const [openingInput, setOpeningInput] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [catOpen, setCatOpen] = useState(false);
   const [newCat, setNewCat] = useState<Record<TxType, string>>({ income: "", expense: "" });
@@ -158,11 +155,6 @@ function AhsanAccountPage() {
     () => resolvePeriod(mode, anchor, customFrom, customTo),
     [mode, anchor, customFrom, customTo],
   );
-  const monthKey = useMemo(() => {
-    const d = new Date(period.from + "T00:00:00");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
-  }, [period.from]);
-
   const load = async () => {
     const { data, error } = await fetchAllRows<Entry>(() =>
       (supabase as any)
@@ -181,19 +173,6 @@ function AhsanAccountPage() {
       return;
     }
     setRows(data ?? []);
-  };
-
-  const loadOpening = async () => {
-    const { data, error } = await (supabase as any)
-      .from("ahsan_account_openings")
-      .select("amount")
-      .eq("month", monthKey)
-      .maybeSingle();
-    if (error) {
-      showActionError(error, "Could not load opening balance");
-      return;
-    }
-    setOpening(Number(data?.amount ?? 0));
   };
 
   const loadParties = async () => {
@@ -296,9 +275,6 @@ function AhsanAccountPage() {
   useEffect(() => {
     if (isAdmin) load(); /* eslint-disable-next-line */
   }, [isAdmin, period.from, period.to]);
-  useEffect(() => {
-    if (isAdmin) loadOpening(); /* eslint-disable-next-line */
-  }, [isAdmin, monthKey]);
   useEffect(() => {
     if (isAdmin) {
       loadCategories();
@@ -463,26 +439,6 @@ function AhsanAccountPage() {
     load();
   };
 
-  const onSaveOpening = async () => {
-    const amt = Number(openingInput || 0);
-    const { error } = await (supabase as any).from("ahsan_account_openings").upsert(
-      {
-        month: monthKey,
-        amount: amt,
-        updated_by: user?.id,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "month" },
-    );
-    if (error) {
-      showActionError(error, "Save failed");
-      return;
-    }
-    setOpening(amt);
-    setOpeningOpen(false);
-    toast.success("Opening balance saved");
-  };
-
   const onAddCategory = async (kind: TxType) => {
     const name = newCat[kind].trim();
     if (!name) {
@@ -527,7 +483,6 @@ function AhsanAccountPage() {
         })),
         from: period.from,
         to: period.to,
-        opening,
         parties: partyTotals.map((x) => ({ label: x.label, income: x.income, expense: x.expense })),
       });
     } catch (e) {
@@ -543,7 +498,7 @@ function AhsanAccountPage() {
     );
   }
 
-  const currentBalance = opening + allTotals.income - allTotals.expense;
+  const currentBalance = allTotals.income - allTotals.expense;
   const catsOf = (k: TxType) => categories.filter((c) => c.kind === k);
 
   return (
@@ -618,27 +573,6 @@ function AhsanAccountPage() {
         </p>
       </Card>
 
-      {/* Opening balance (compact) */}
-      <Card className="flex items-center justify-between gap-3 rounded-2xl border-amber-500/20 bg-amber-500/5 px-4 py-2.5">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-500">
-            Opening balance · {monthKey.slice(0, 7)}
-          </p>
-          <p className="font-display text-base font-bold tabular-nums">{SAR(opening)}</p>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 text-primary"
-          onClick={() => {
-            setOpeningInput(String(opening || ""));
-            setOpeningOpen(true);
-          }}
-        >
-          Edit
-        </Button>
-      </Card>
-
       {/* Current balance */}
       <Card className="rounded-2xl border-primary/20 bg-gradient-to-br from-primary/15 via-card to-card p-4">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -652,7 +586,7 @@ function AhsanAccountPage() {
         >
           {SAR(currentBalance)}
         </p>
-        <p className="mt-1 text-[10px] text-muted-foreground">Opening + Income − Expense</p>
+        <p className="mt-1 text-[10px] text-muted-foreground">Income − Expense</p>
       </Card>
 
       {/* Totals: Income and Expense cards filter the list when tapped */}
@@ -1189,34 +1123,6 @@ function AhsanAccountPage() {
             <Button variant="outline" onClick={() => setCatOpen(false)}>
               Close
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Opening balance */}
-      <Dialog open={openingOpen} onOpenChange={setOpeningOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Set Opening Balance</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label>Month</Label>
-            <Input value={monthKey.slice(0, 7)} disabled />
-            <Label>Amount (SAR)</Label>
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={openingInput}
-              onChange={(e) => setOpeningInput(e.target.value)}
-              placeholder="0.00"
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpeningOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={onSaveOpening}>Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

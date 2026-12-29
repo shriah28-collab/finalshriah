@@ -22,10 +22,9 @@ export function exportAhsanAccountPdf(opts: {
   rows: AhsanPdfRow[];
   from: string;
   to: string;
-  opening: number;
   parties: { label: string; income: number; expense: number }[];
 }) {
-  const { rows, from, to, opening, parties } = opts;
+  const { rows, from, to, parties } = opts;
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
 
@@ -48,15 +47,12 @@ export function exportAhsanAccountPdf(opts: {
   const expense = rows
     .filter((r) => r.txn_type === "expense")
     .reduce((s, r) => s + Number(r.amount), 0);
-  const current = opening + income - expense;
 
   autoTable(doc, {
     startY: 90,
     theme: "grid",
-    head: [["Opening", "Income", "Expense", "Net", "Current balance"]],
-    body: [
-      [money(opening), money(income), money(expense), money(income - expense), money(current)],
-    ],
+    head: [["Income", "Expense", "Net"]],
+    body: [[money(income), money(expense), money(income - expense)]],
     styles: { fontSize: 10, cellPadding: 6 },
     headStyles: { fillColor: [20, 184, 166], textColor: 255 },
   });
