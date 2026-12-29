@@ -529,7 +529,7 @@ function AhsanAccountPage() {
             ))}
           </div>
           {mode !== "custom" && (
-            <label className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border bg-muted/40 px-2.5 text-sm font-semibold tabular-nums">
+            <label className="relative flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border bg-muted/40 px-2.5 text-sm font-semibold tabular-nums focus-within:ring-2 focus-within:ring-primary/50">
               <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               {Number(anchor.slice(8, 10)) || "–"}
               <input
@@ -537,6 +537,14 @@ function AhsanAccountPage() {
                 aria-label="Pick date"
                 value={anchor}
                 onChange={(e) => setAnchor(e.target.value || workingDate)}
+                onClick={(e) => {
+                  // Desktop browsers: open the calendar on click anywhere on the pill.
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {
+                    /* already open or unsupported: the native control still works */
+                  }
+                }}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
             </label>
