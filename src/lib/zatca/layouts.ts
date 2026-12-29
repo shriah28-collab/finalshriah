@@ -95,6 +95,7 @@ export async function buildA4Html(r: ZatcaInvoiceRecord & { display?: DocDisplay
       ${t.discount ? `<div class="kv"><span>Discount / خصم</span><b>-${fmt(t.discount)}</b></div>` : ""}
       <div class="kv"><span>Taxable amount / المبلغ الخاضع للضريبة</span><b>${fmt(t.taxable)}</b></div>
       <div class="kv"><span>VAT 15% / ضريبة القيمة المضافة</span><b>${fmt(t.vat)}</b></div>
+      ${t.rounding ? `<div class="kv"><span>Rounding / التقريب</span><b>${fmt(t.rounding)}</b></div>` : ""}
       <div class="kv g"><span>${r.doc_type === "invoice" ? "Total SAR / الإجمالي" : "Total adjustment SAR / إجمالي التعديل"}</span><span>${fmt(t.total)}</span></div>
       ${r.doc_type === "invoice" ? `<div class="kv"><span>Paid / المدفوع</span><b>${fmt(t.paid)}</b></div><div class="kv"><span>Due / المتبقي</span><b>${fmt(t.due)}</b></div>` : ""}</div>`;
   const bal = r.doc_type === "invoice" && L?.show_old_balance && live?.balance ? `<div class="box" style="margin-top:4mm;page-break-inside:avoid">

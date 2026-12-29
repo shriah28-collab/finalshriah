@@ -112,11 +112,12 @@ export function ZatcaNoteDialog({ original, notes, kind, onClose, onIssued }: {
   );
 }
 
-function Totals({ t }: { t: { taxable: number; vat: number; total: number } }) {
+function Totals({ t }: { t: { taxable: number; vat: number; rounding?: number; total: number } }) {
   return (
     <div className="rounded-xl border p-3 text-sm">
       <div className="flex justify-between"><span>Taxable</span><span>SAR {fmt(t.taxable)}</span></div>
       <div className="flex justify-between"><span>VAT 15%</span><span>SAR {fmt(t.vat)}</span></div>
+      {t.rounding ? <div className="flex justify-between"><span>Rounding</span><span>SAR {fmt(t.rounding)}</span></div> : null}
       <div className="flex justify-between font-bold"><span>Total adjustment</span><span>SAR {fmt(t.total)}</span></div>
     </div>
   );

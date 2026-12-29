@@ -96,10 +96,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;700&family=Noto+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Noto+Sans+Bengali:wght@400;500;700&display=swap",
-      },
     ],
   }),
   shellComponent: RootShell,
@@ -110,10 +106,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   ),
 });
 
+// Added by script so the page can paint before Google Fonts answers (text swaps to the font when it arrives).
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;700&family=Noto+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Noto+Sans+Bengali:wght@400;500;700&display=swap";
+const LOAD_FONTS = `var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(FONT_CSS)};document.head.appendChild(l);`;
+
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <head><HeadContent /></head>
+      <head><HeadContent /><script dangerouslySetInnerHTML={{ __html: LOAD_FONTS }} /></head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         {children}
         <Scripts />

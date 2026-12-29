@@ -1,6 +1,5 @@
 // @ts-nocheck
 // Invoice photo → ZATCA QR (read on the phone, free).
-import * as ZXing from "@zxing/library";
 
 const isHeic = (f) => /image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || "");
 /** Phone cameras often save HEIC, which the app's browser view cannot open: turn it into a JPEG first. */
@@ -62,6 +61,7 @@ export async function findQR(cands, stop = { v: false }, budgetMs = 12000, maxTr
     for (const c of cands) { tries++; const r = await bd.detect(c); log.push(`bd ${r.length}`); if (r[0]?.rawValue) return done(r[0].rawValue, "found by bd"); } } catch (e) { log.push(`bd err ${String(e?.message ?? e).slice(0, 60)}`); } }
   else log.push("no bd");
   // 2) zxing (JS) on the whole photo — enough for clean QRs
+  const ZXing = await import("@zxing/library"); // large: downloaded only when a QR is read
   const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.QR_CODE]);
   const reader = new ZXing.QRCodeReader();
   const tryC = (c) => { tries++; try { const src = new ZXing.RGBLuminanceSource(gray(c), c.width, c.height);

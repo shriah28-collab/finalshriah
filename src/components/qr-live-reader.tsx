@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { fileToCanvas, findQR, getWasmReader, parseZatca, toJpegIfHeic } from "@/lib/scan-proto/engine";
 import { qrResult, type MemoScanCompany } from "@/components/memo-scan-button";
-import * as ZXing from "@zxing/library";
 
 type QrPart = ReturnType<typeof qrResult>;
 const isZatca = (q: any) => q && !q.bad && (q[2] || q[4]);
@@ -69,6 +68,7 @@ function QrLiveReader({ companies, onClose, onFound }: { companies: MemoScanComp
         const BD = (window as any).BarcodeDetector;
         const fmts: string[] = BD ? await BD.getSupportedFormats?.().catch(() => []) : [];
         const bd = BD && fmts.includes("qr_code") ? new BD({ formats: ["qr_code"] }) : null;
+        const ZXing = await import("@zxing/library"); // large: downloaded only when the camera opens
         const hints = new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER, true); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.QR_CODE]);
         const zx = new ZXing.QRCodeReader();
         const wasm = await getWasmReader().catch(() => null);

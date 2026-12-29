@@ -113,7 +113,7 @@ const ALL_RECORDS: PCFilters = { from: null, to: null, supplier: null };
 
 
 
-export function PriceComparePage() {
+function PriceComparePage() {
   const { user } = useAuth();
   const sd = useSalesDeliveryPermissions();
   if (!sd.can("view_purchase_rate")) {

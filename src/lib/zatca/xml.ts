@@ -55,7 +55,7 @@ export function buildXml(r: ZatcaInvoiceRecord & { note_reason?: string | null }
     + discount
     + `<cac:TaxTotal>${el("cbc:TaxAmount", a(t.vat), sar)}</cac:TaxTotal>`
     + `<cac:TaxTotal>${el("cbc:TaxAmount", a(t.vat), sar)}<cac:TaxSubtotal>${el("cbc:TaxableAmount", a(t.taxable), sar)}${el("cbc:TaxAmount", a(t.vat), sar)}<cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>15.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>`
-    + `<cac:LegalMonetaryTotal>${el("cbc:LineExtensionAmount", a(t.line_net), sar)}${el("cbc:TaxExclusiveAmount", a(t.taxable), sar)}${el("cbc:TaxInclusiveAmount", a(t.total), sar)}${el("cbc:AllowanceTotalAmount", a(t.discount), sar)}<cbc:PrepaidAmount currencyID="SAR">0.00</cbc:PrepaidAmount>${el("cbc:PayableAmount", a(t.total), sar)}</cac:LegalMonetaryTotal>`
+    + `<cac:LegalMonetaryTotal>${el("cbc:LineExtensionAmount", a(t.line_net), sar)}${el("cbc:TaxExclusiveAmount", a(t.taxable), sar)}${el("cbc:TaxInclusiveAmount", a(t.total - (t.rounding ?? 0)), sar)}${el("cbc:AllowanceTotalAmount", a(t.discount), sar)}<cbc:PrepaidAmount currencyID="SAR">0.00</cbc:PrepaidAmount>${t.rounding ? el("cbc:PayableRoundingAmount", a(t.rounding), sar) : ""}${el("cbc:PayableAmount", a(t.total), sar)}</cac:LegalMonetaryTotal>`
     + lines + `</Invoice>`;
 }
 
@@ -69,7 +69,7 @@ export function validateRecord(r: ZatcaInvoiceRecord & { note_reason?: string | 
   if (!/^3\d{13}3$/.test(r.seller.vat_number ?? "")) e.push("Seller VAT number is invalid");
   if (t.line_net - t.discount !== t.taxable) e.push("Line total minus discount does not equal taxable amount");
   if (Math.abs(Math.round(t.taxable * 0.15) - t.vat) > 1) e.push("VAT does not equal 15% of taxable amount");
-  if (t.taxable + t.vat !== t.total) e.push("Taxable + VAT does not equal total");
+  if (t.taxable + t.vat + (t.rounding ?? 0) !== t.total || Math.abs(t.rounding ?? 0) > 1) e.push("Taxable + VAT does not equal total");
   if (r.lines.reduce((s, l) => s + l.net, 0) !== t.line_net) e.push("Line amounts do not add up");
   if (r.invoice_type === "standard") {
     const b = r.buyer;

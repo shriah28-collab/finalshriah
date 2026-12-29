@@ -8,6 +8,20 @@ const BUCKET = "shop-product-images";
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
 
+/** Only people who can add or edit products somewhere: admin, manager, wholesale product staff, Price Compare users. */
+async function assertCanFindImages(userId: string) {
+  const db = supabaseAdmin as any;
+  const checks = await Promise.all([
+    db.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    db.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
+    db.rpc("has_role", { _user_id: userId, _role: "manager" }),
+    db.rpc("pc_can_access", { _user: userId }),
+    db.rpc("rba_has", { _uid: userId, _key: "wholesale.products.create" }),
+    db.rpc("rba_has", { _uid: userId, _key: "wholesale.products.edit" }),
+  ]);
+  if (!checks.some((c: { data: unknown }) => c.data === true)) throw new Error("You do not have permission to add product pictures.");
+}
+
 const providerEnum = z.enum(["serper", "serpapi", "brave", "duckduckgo", "bing"]);
 
 /** One search. Order, cache, saved pictures and credit limits are decided in image-search.server.ts. */
@@ -25,6 +39,7 @@ export const searchProductImages = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    await assertCanFindImages((context as any).userId);
     const { searchImages } = await import("@/lib/image-search.server");
     const text = data.query?.trim() || [data.brand, data.name].filter(Boolean).join(" ").trim() || data.itemCode?.trim() || data.barcode?.trim() || "";
     const res = await searchImages({ text, barcode: data.barcode, provider: data.provider, userId: (context as any).userId as string | undefined });
@@ -76,7 +91,8 @@ export const saveRemoteProductImage = createServerFn({ method: "POST" })
       title: z.string().max(200).optional(),
     }).parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertCanFindImages((context as any).userId);
     // Many shop sites block downloads of the full picture; then the search engine's preview copy is used.
     const got = (await fetchImage(data.url)) ?? (data.fallbackUrl ? await fetchImage(data.fallbackUrl) : null);
     if (!got) throw new Error("This picture's website blocks downloads. Please pick another picture.");

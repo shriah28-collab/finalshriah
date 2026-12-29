@@ -21,7 +21,8 @@ export type ZatcaLine = {
   ref_line?: number; // for notes: original invoice line no.
   by_amount?: boolean; // note line adjusts amount only, not quantity
 };
-export type ZatcaTotals = { line_net: number; discount: number; taxable: number; vat: number; total: number; paid: number; due: number };
+// `total` is the amount payable. `rounding` (-1/0/+1 halala) is what 15% VAT rounding leaves between it and taxable + VAT.
+export type ZatcaTotals = { line_net: number; discount: number; taxable: number; vat: number; rounding?: number; total: number; paid: number; due: number };
 export type ZatcaInvoiceRecord = {
   id: string; uuid: string; icv: number; invoice_number: string; sale_id: string | null;
   invoice_type: "standard" | "simplified"; doc_type: "invoice" | "credit" | "debit";
@@ -67,12 +68,14 @@ function mkLine(no: number, name: string, unit: string, qty: number, free: numbe
   const vat = vatOf(net);
   return { no, name, unit, qty, free_qty: free, unit_price_excl: Math.round(net / charged), net, vat_category: "S", vat_rate: 15, vat, total: net + vat, ...(ref ? { ref_line: ref } : {}) };
 }
-function sumTotals(lines: ZatcaLine[], taxable: number, paid = 0): ZatcaTotals {
+function sumTotals(lines: ZatcaLine[], taxable: number, paid = 0, payable?: number): ZatcaTotals {
   const line_net = lines.reduce((s, l) => s + l.net, 0);
   if (taxable > line_net) taxable = line_net;
   const vat = vatOf(taxable);
-  const total = taxable + vat;
-  return { line_net, discount: line_net - taxable, taxable, vat, total, paid: Math.min(paid, total), due: Math.max(0, total - paid) };
+  // e.g. a 10.00 sale: 8.70 + 1.31 = 10.01, so -0.01 rounding keeps the total at what was sold.
+  const rounding = payable !== undefined && Math.abs(payable - taxable - vat) <= 1 ? payable - taxable - vat : 0;
+  const total = taxable + vat + rounding;
+  return { line_net, discount: line_net - taxable, taxable, vat, rounding, total, paid: Math.min(paid, total), due: Math.max(0, total - paid) };
 }
 
 /** Lines + totals from a wholesale sale. Item prices are VAT-inclusive; free qty is not charged. */
@@ -82,7 +85,7 @@ export function computeFromSale(sale: { items: any[]; total: number; paid_amount
     const free = Math.min(qty, Number(it.free_qty) || 0);
     return mkLine(i + 1, String(it.name ?? ""), String(it.unit ?? "PCE"), qty, free, exclOf(toH(it.price) * (qty - free)));
   });
-  return { lines, totals: sumTotals(lines, exclOf(toH(sale.total)), toH(sale.paid_amount)) };
+  return { lines, totals: sumTotals(lines, exclOf(toH(sale.total)), toH(sale.paid_amount), toH(sale.total)) };
 }
 
 export type NoteInput = { lineNo: number; qty: number; amountIncl: number }; // amountIncl in halalas (used when qty = 0)
@@ -99,7 +102,12 @@ export function computeNote(orig: ZatcaInvoiceRecord, input: NoteInput[]) {
     else if (i.amountIncl > 0) { qty = 1; net = exclOf(i.amountIncl); }
     if (net > 0) lines.push({ ...mkLine(lines.length + 1, o.name, o.unit, qty, 0, net, o.no), ...(i.qty > 0 ? {} : { by_amount: true }) });
   }
-  return { lines, totals: sumTotals(lines, lines.reduce((s, l) => s + l.net, 0)) };
+  const net = lines.reduce((s, l) => s + l.net, 0);
+  // A full note must equal the invoice; an amount-only note must equal the amounts typed.
+  const payable = net === orig.totals.taxable ? orig.totals.total
+    : lines.length && lines.every((l) => l.by_amount) ? input.reduce((s, i) => s + (i.qty > 0 ? 0 : Math.max(0, i.amountIncl)), 0)
+    : undefined;
+  return { lines, totals: sumTotals(lines, net, 0, payable) };
 }
 
 /** Already credited net per original line (to stop over-crediting). */

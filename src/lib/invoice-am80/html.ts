@@ -79,7 +79,7 @@ export async function buildInvoiceAm80Node(
     items: data.items.map((it) => ({ name: it.name, qty: it.qty, price: it.price, free_qty: it.freeQty ?? 0 })),
     total: data.total, paid_amount: data.paidAmount ?? 0,
   });
-  const T = { taxable: calc.totals.taxable / 100, vat: calc.totals.vat / 100, total: calc.totals.total / 100 };
+  const T = { taxable: calc.totals.taxable / 100, vat: calc.totals.vat / 100, rounding: (calc.totals.rounding ?? 0) / 100, total: calc.totals.total / 100 };
   const info = showF("sku") ? await fetchProductInfo(data.items.map((i) => i.productId)).catch(() => new Map()) : new Map();
 
   const iso = toIsoTimestamp(data.timestamp);
@@ -356,6 +356,7 @@ ${itemsHtml || `<div class="am-title">No items / لا توجد أصناف</div><
   <tbody>
     <tr><td class="l">Subtotal <span class="ar">المجموع الفرعي</span></td><td class="r">SAR ${money(subtotal)}</td></tr>
     <tr><td class="l">VAT 15% <span class="ar">ضريبة القيمة المضافة ١٥٪</span></td><td class="r">SAR ${money(T.vat)}</td></tr>
+    ${T.rounding ? `<tr><td class="l">Rounding <span class="ar">التقريب</span></td><td class="r">SAR ${money(T.rounding)}</td></tr>` : ""}
     <tr class="grand"><td class="l">Grand Total <span class="ar">الإجمالي النهائي</span></td><td class="r">SAR ${money(T.total)}</td></tr>
   </tbody>
 </table>
