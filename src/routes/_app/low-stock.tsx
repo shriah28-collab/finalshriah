@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -42,11 +43,11 @@ function LowStockPage() {
     queryKey: ["low-stock-products"],
     staleTime: 30_000,
     queryFn: async (): Promise<LowProduct[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("shop_products_safe")
         .select("id,name,image_url,stock,min_stock,price,purchase_price")
         .eq("is_deleted", false)
-        .order("stock", { ascending: true });
+        .order("stock", { ascending: true }));
       if (error) throw error;
       return ((data ?? []) as LowProduct[]).filter((p) => {
         const st = Number(p.stock ?? 0);

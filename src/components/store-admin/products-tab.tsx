@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { FeatureHint } from "@/components/feature-hint";
 import { SalesDeliveryPermissionsPanel } from "@/components/sales-delivery-permissions-panel";
 import { StockValidationSection } from "@/components/wholesale/stock-validation-settings";
@@ -151,7 +152,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   const products = useQuery({
     queryKey: ["admin-products"],
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase.from("shop_products_safe").select("*").eq("is_deleted", false).order("sort_order").order("name");
+      const { data, error } = await fetchAllRows(() => supabase.from("shop_products_safe").select("*").eq("is_deleted", false).order("sort_order").order("name"));
       if (error) throw error;
       return (data ?? []) as Product[];
     },

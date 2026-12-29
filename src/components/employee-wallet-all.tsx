@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,13 +103,13 @@ export function AllEmployeeWalletPage() {
     queryKey: ["employee-wallet", "all", fromDate, toDate],
     enabled: canView,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await fetchAllRows<any>(() => (supabase as any)
         .from("employee_expenses")
         .select("id, employee_id, kind, status, amount, category, note, txn_date, attachment_url, created_at")
         .eq("is_deleted", false)
         .gte("txn_date", fromDate).lte("txn_date", toDate)
         .order("txn_date", { ascending: false })
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []) as WalletRow[];
     },

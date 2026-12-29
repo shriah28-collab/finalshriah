@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 function timeOf(ts: string | null | undefined): string {
   if (!ts) return "—";
   const d = new Date(ts);
-  return Number.isNaN(d.getTime()) ? "—" : format(d, "hh:mm a");
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleTimeString("en-US", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit" });
 }
 
 async function fetchAll(build: () => any): Promise<any[]> {

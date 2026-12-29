@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
@@ -11,6 +12,7 @@ import { registerNativeToken } from "@/lib/push.functions";
  */
 export function NativePushRegistrar() {
   const { user } = useAuth();
+  const router = useRouter();
   const register = useServerFn(registerNativeToken);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -46,11 +48,11 @@ export function NativePushRegistrar() {
         }));
         handles.push(await PushNotifications.addListener("pushNotificationActionPerformed", a => {
           const url = (a.notification.data as { url?: string } | undefined)?.url;
-          if (url && url.startsWith("/")) window.location.assign(url);
+          if (url && url.startsWith("/")) void router.history.push(url);
         }));
         handles.push(await LocalNotifications.addListener("localNotificationActionPerformed", a => {
           const url = (a.notification.extra as { url?: string } | undefined)?.url;
-          if (url && url.startsWith("/")) window.location.assign(url);
+          if (url && url.startsWith("/")) void router.history.push(url);
         }));
         await PushNotifications.register();
       } catch (e) {

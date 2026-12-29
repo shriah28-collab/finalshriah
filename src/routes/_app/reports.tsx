@@ -1,3 +1,5 @@
+import { escHtml } from "@/lib/html-escape";
+import { saleTotal } from "@/lib/sale-total";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -554,7 +556,7 @@ function openStatementPDF(
   const lineHtml = normal
     .map(
       (s) =>
-        `<div class="ln"><div class="lblwrap"><div class="lbl">${s.label}</div>${s.hint ? `<div class="hint">${s.hint}</div>` : ""}</div><span class="dots"></span><span class="amt">${SAR_WHOLE(s.value)}</span></div>`,
+        `<div class="ln"><div class="lblwrap"><div class="lbl">${escHtml(s.label)}</div>${s.hint ? `<div class="hint">${escHtml(s.hint)}</div>` : ""}</div><span class="dots"></span><span class="amt">${SAR_WHOLE(s.value)}</span></div>`,
     )
     .join("");
   const hlHtml = highlight
@@ -564,15 +566,15 @@ function openStatementPDF(
       const bg = positive ? "#ecfdf5" : "#fef2f2";
       const status = s.status ?? (positive ? "Healthy Position" : "Negative Position");
       return `<div class="cashbox" style="border-color:${color};background:${bg}">
-        <div class="cb-l">${s.label.toUpperCase()}</div>
-        ${s.hint ? `<div class="cb-h">${s.hint}</div>` : ""}
-        <div class="cb-s" style="color:${color}">${status}</div>
+        <div class="cb-l">${escHtml(s.label.toUpperCase())}</div>
+        ${s.hint ? `<div class="cb-h">${escHtml(s.hint)}</div>` : ""}
+        <div class="cb-s" style="color:${color}">${escHtml(status)}</div>
         <div class="cb-v" style="color:${color}">${SAR_WHOLE(s.value)}</div>
       </div>`;
     })
     .join("");
   const now = new Date();
-  w.document.write(`<!doctype html><html><head><title>${title}</title>
+  w.document.write(`<!doctype html><html><head><title>${escHtml(title)}</title>
     <style>
       *{box-sizing:border-box}
       @page{size:A4;margin:12mm}
@@ -599,9 +601,9 @@ function openStatementPDF(
       .footer{margin-top:10px;font-size:9px;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:4px}
     </style></head><body>
     <div class="head">
-      <div class="co">${opts.scopeLabel}</div>
-      <div class="ti">${title}</div>
-      <div class="dt">${opts.rangeLabel}</div>
+      <div class="co">${escHtml(opts.scopeLabel)}</div>
+      <div class="ti">${escHtml(title)}</div>
+      <div class="dt">${escHtml(opts.rangeLabel)}</div>
     </div>
     <div class="meta">
       <div><b>Generated:</b> ${now.toLocaleString()}</div>
@@ -724,7 +726,7 @@ function openPDF(
   const summary = normalRows
     .map(
       (s) =>
-        `<div class="kpi"><div class="kpi-l">${s.label}</div><div class="kpi-v">${SAR_WHOLE(s.value)}</div></div>`,
+        `<div class="kpi"><div class="kpi-l">${escHtml(s.label)}</div><div class="kpi-v">${SAR_WHOLE(s.value)}</div></div>`,
     )
     .join("");
   const highlightHtml = highlightRows
@@ -734,14 +736,14 @@ function openPDF(
       const bg = positive ? "#ecfdf5" : "#fef2f2";
       const status = s.status ?? (positive ? "Healthy Position" : "Negative Position");
       return `<div class="hl" style="border-color:${color};background:${bg}">
-        <div><div class="hl-l">${s.label}</div><div class="hl-s" style="color:${color}">${status}</div></div>
+        <div><div class="hl-l">${escHtml(s.label)}</div><div class="hl-s" style="color:${color}">${escHtml(status)}</div></div>
         <div class="hl-v" style="color:${color}">${SAR_WHOLE(s.value)}</div>
       </div>`;
     })
     .join("");
   let detailsHtml = "";
   if (table && table.rows.length > 0) {
-    const head = table.headers.map((h) => `<th>${h}</th>`).join("");
+    const head = table.headers.map((h) => `<th>${escHtml(h)}</th>`).join("");
     const body = table.rows
       .map(
         (r) =>
@@ -749,7 +751,7 @@ function openPDF(
             .map(
               (c, i) =>
                 `<td style="${i >= table.headers.length - 4 ? "text-align:right" : ""}">${
-                  typeof c === "number" ? SAR(c) : String(c ?? "").replace(/</g, "&lt;")
+                  typeof c === "number" ? SAR(c) : escHtml(c)
                 }</td>`,
             )
             .join("")}</tr>`,
@@ -758,7 +760,7 @@ function openPDF(
     detailsHtml = `<h2>Details</h2><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   }
 
-  w.document.write(`<!doctype html><html><head><title>${title}</title>
+  w.document.write(`<!doctype html><html><head><title>${escHtml(title)}</title>
     <style>
       *{box-sizing:border-box}
       @page{size:A4;margin:12mm}
@@ -784,10 +786,10 @@ function openPDF(
       .footer{margin-top:10px;font-size:9px;color:#94a3b8;text-align:center}
     </style></head><body>
     <div style="text-align:center;border-bottom:2px solid #0f172a;padding-bottom:6px;margin-bottom:8px">
-      <div style="font-size:24px;font-weight:800;letter-spacing:-0.01em;color:#0f172a">${scopeLabel}</div>
-      <div style="font-size:14px;font-weight:600;color:#334155;margin-top:2px">${title}</div>
+      <div style="font-size:24px;font-weight:800;letter-spacing:-0.01em;color:#0f172a">${escHtml(scopeLabel)}</div>
+      <div style="font-size:14px;font-weight:600;color:#334155;margin-top:2px">${escHtml(title)}</div>
     </div>
-    <div class="brand"><div><h1>ShRiAh Group</h1><p>${title}</p></div><p>${meta}</p></div>
+    <div class="brand"><div><h1>ShRiAh Group</h1><p>${escHtml(title)}</p></div><p>${escHtml(meta)}</p></div>
     <h2>Summary</h2><div class="kpis">${summary}</div>
     ${highlightHtml}
     ${detailsHtml}
@@ -804,15 +806,15 @@ function shareWhatsApp(
   summary: SummaryRow[],
 ) {
   const lines = [
-    `*${title}*`,
+    `*${escHtml(title)}*`,
     meta,
     ``,
     ...summary.map((s) => {
       if (s.highlight) {
         const status = s.status ?? (s.value >= 0 ? "Healthy Position" : "Negative Position");
-        return `*${s.label}*: ${SAR_WHOLE(s.value)} (${status})`;
+        return `*${escHtml(s.label)}*: ${SAR_WHOLE(s.value)} (${escHtml(status)})`;
       }
-      return `${s.label}: ${SAR_WHOLE(s.value)}`;
+      return `${escHtml(s.label)}: ${SAR_WHOLE(s.value)}`;
 
     }),
   ];
@@ -1112,10 +1114,7 @@ const SHOP_TXN_BADGE: Record<string, { label: string; cls: string }> = {
 function entryAmount(e: any): number {
   switch (e.entry_type) {
     case "sale": {
-      const t = e.total_sale != null
-        ? Number(e.total_sale)
-        : Number(e.cash_sale || 0) + Number(e.bank_sale || 0) + Number(e.credit_sale || 0);
-      return t;
+      return saleTotal(e);
     }
     case "purchase": return Number(e.purchase_amount || 0);
     case "expense": return Number(e.expense_amount || 0);
@@ -1261,7 +1260,7 @@ function ShopReport(props: any) {
     const credit = sales.reduce((a: number, e: any) => a + Number(e.credit_sale || 0), 0);
     const dueRecv = sales.reduce((a: number, e: any) => a + Number(e.due_receivable || 0), 0);
     const diff = sales.reduce((a: number, e: any) => a + Number(e.difference || 0), 0);
-    const total = cash + bank + credit;
+    const total = cash + bank + credit - dueRecv;
     const withdraw = es
       .filter((e: any) => e.entry_type === "withdraw")
       .reduce((a: number, e: any) => a + Number(e.withdraw_amount || 0), 0);
@@ -1304,7 +1303,7 @@ function ShopReport(props: any) {
       const cash = Number(r.cash_sale || 0);
       const bank = Number(r.bank_sale || 0);
       const credit = Number(r.credit_sale || 0);
-      const total = r.total_sale != null ? Number(r.total_sale) : cash + bank + credit;
+      const total = saleTotal(r);
       acc.cash += cash;
       acc.bank += bank;
       acc.pos += Number(r.pos_sale || 0);
@@ -1365,7 +1364,7 @@ function ShopReport(props: any) {
       const cash = Number(r.cash_sale || 0);
       const bank = Number(r.bank_sale || 0);
       const credit = Number(r.credit_sale || 0);
-      const total = r.total_sale != null ? Number(r.total_sale) : cash + bank + credit;
+      const total = saleTotal(r);
       cur.cash += cash;
       cur.bank += bank;
       cur.pos += Number(r.pos_sale || 0);
@@ -1443,10 +1442,7 @@ function ShopReport(props: any) {
         })();
   const meta = `${from} → ${to} · ${rows.length} entries · ${SHOP_TXN_OPTIONS.find((o) => o.value === txnType)?.label}`;
 
-  const rowTotal = (r: any) =>
-    r.total_sale != null
-      ? Number(r.total_sale)
-      : Number(r.cash_sale || 0) + Number(r.bank_sale || 0) + Number(r.credit_sale || 0);
+  const rowTotal = (r: any) => saleTotal(r);
 
   const exportCSV = (mode: ReportMode = reportMode) => {
     const summaryBlock: (string | number)[][] = [

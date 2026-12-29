@@ -1,5 +1,7 @@
 // Standalone Sales Return module — Wholesale.
 // Recent returns, filters, analytics, and the "New Sales Return" wizard.
+import { riyadhToday, monthStartYmd } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -51,11 +53,12 @@ type SettlementKey = "all" | "due_reduction" | "cash" | "credit";
 
 function startOf(range: RangeKey): string | null {
   const now = new Date();
-  if (range === "today") return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+  const riyadhStart = (ymd: string) => new Date(`${ymd}T00:00:00+03:00`).toISOString();
+  if (range === "today") return riyadhStart(riyadhToday());
   if (range === "week") {
     const d = new Date(now); d.setDate(d.getDate() - 7); return d.toISOString();
   }
-  if (range === "month") return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  if (range === "month") return riyadhStart(monthStartYmd(riyadhToday()));
   return null;
 }
 
@@ -79,11 +82,10 @@ function SalesReturnPage() {
     queryKey: ["sales-returns", "list"],
     enabled: canView,
     queryFn: async (): Promise<ReturnRow[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("sales_returns" as any)
         .select("id,sale_id,return_number,invoice_number,customer_name,customer_mobile,total_qty,return_value,refund_type,refund_amount,reason,processed_by_name,notes,created_at")
-        .order("created_at", { ascending: false })
-        .limit(500);
+        .order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []) as any;
     },
@@ -93,10 +95,9 @@ function SalesReturnPage() {
     queryKey: ["sales-returns", "items"],
     enabled: canView,
     queryFn: async (): Promise<ReturnItemRow[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("sales_return_items" as any)
-        .select("return_id,name,qty,line_value")
-        .limit(5000);
+        .select("return_id,name,qty,line_value"));
       if (error) throw error;
       return (data ?? []) as any;
     },

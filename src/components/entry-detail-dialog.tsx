@@ -1,3 +1,4 @@
+import { saleTotal } from "@/lib/sale-total";
 import { useMemo, useState } from "react";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,7 +54,7 @@ export function EntryDetailDialog({ open, onOpenChange, entryId, kind }: Props) 
 
   const totalSale = useMemo(() => {
     if (!entry) return 0;
-    return Number(entry.cash_sale ?? 0) + Number(entry.bank_sale ?? 0) + Number(entry.credit_sale ?? 0);
+    return saleTotal(entry);
   }, [entry]);
 
   const handleEdit = () => {

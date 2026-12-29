@@ -1,3 +1,4 @@
+import { saleTotal } from "@/lib/sale-total";
 import { useMemo, useState } from "react";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -68,7 +69,7 @@ export function RecordDetailDialog({ open, onOpenChange, recordId, kind }: Props
   const enteredBy = useEnteredBy(rec?.created_by);
   const totalSale = useMemo(() => {
     if (!rec || kind !== "shop_entry") return 0;
-    return Number(rec.cash_sale ?? 0) + Number(rec.bank_sale ?? 0) + Number(rec.credit_sale ?? 0);
+    return saleTotal(rec);
   }, [rec, kind]);
 
   const isImage = rec?.attachment_url && /\.(png|jpe?g|webp|gif)$/i.test(rec.attachment_url);

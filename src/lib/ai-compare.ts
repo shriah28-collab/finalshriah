@@ -104,25 +104,26 @@ export function periodToBounds(p: string): Bounds {
 
 async function shopAgg(filter: { shopName?: string; cashierName?: string }, b: Bounds) {
   let qb: any = supabase.from("shop_entries")
-    .select("entry_type, cash_sale, pos_sale, bank_sale, credit_sale, purchase_amount, withdraw_amount, expense_amount, shops!inner(name), cashiers(name)")
+    .select("entry_type, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, purchase_amount, withdraw_amount, expense_amount, shops!inner(name), cashiers(name)")
     .eq("is_deleted", false);
   if (b.from) qb = qb.gte("txn_date", b.from);
   if (b.to) qb = qb.lte("txn_date", b.to);
   if (filter.shopName) qb = qb.ilike("shops.name", filter.shopName);
   if (filter.cashierName) qb = qb.ilike("cashiers.name", filter.cashierName);
   const { data } = await qb.limit(5000);
-  const t = { cash_sale: 0, pos_sale: 0, bank_sale: 0, credit_sale: 0, total_sale: 0, purchase: 0, withdraw: 0, expense: 0 };
+  const t = { cash_sale: 0, pos_sale: 0, bank_sale: 0, credit_sale: 0, total_sale: 0, due: 0, purchase: 0, withdraw: 0, expense: 0 };
   for (const r of (data ?? []) as any[]) {
     if (r.entry_type === "sale") {
       t.cash_sale += +r.cash_sale || 0;
       t.pos_sale += +r.pos_sale || 0;
       t.bank_sale += +r.bank_sale || 0;
       t.credit_sale += +r.credit_sale || 0;
+      t.due += +r.due_receivable || 0;
     } else if (r.entry_type === "purchase") t.purchase += +r.purchase_amount || 0;
     else if (r.entry_type === "withdraw") t.withdraw += +r.withdraw_amount || 0;
     else if (r.entry_type === "expense") t.expense += +r.expense_amount || 0;
   }
-  t.total_sale = t.cash_sale + t.pos_sale + t.bank_sale + t.credit_sale;
+  t.total_sale = t.cash_sale + t.bank_sale + t.credit_sale - t.due;
   return t;
 }
 

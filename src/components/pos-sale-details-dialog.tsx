@@ -150,9 +150,9 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const totals = useMemo(() => {
     const items = live?.items ?? [];
     const subtotal = items.reduce((s, l: any) => s + Math.max(0, l.qty - (Number(l.free_qty) || 0)) * l.price, 0);
-    const tax = Math.max(0, subtotal - subtotal / 1.15);
     const discount = Number(live?.discount ?? 0);
     const total = Math.max(0, subtotal - discount);
+    const tax = total - total / 1.15;
     return { subtotal, tax, discount, total };
   }, [live]);
 

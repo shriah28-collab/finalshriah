@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { customerStatementLedger } from "@/lib/customer-statement-ledger";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,12 +99,12 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
     enabled: open && !!customer?.id,
     queryFn: async () => {
       if (!customer) throw new Error("Select a customer");
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows<any>(() => supabase
         .from("shop_sales")
         .select("id,invoice_number,total,paid_amount,due_amount,txn_date,created_at,status,payment_method")
         .eq("customer_id", customer.id)
         .eq("is_deleted", false)
-        .order("created_at", { ascending: true }).order("id", { ascending: true });
+        .order("created_at", { ascending: true }).order("id", { ascending: true }));
       if (error) throw error;
       return data ?? [];
     },
@@ -114,11 +115,11 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
     enabled: open && !!customer?.id,
     queryFn: async () => {
       if (!customer) throw new Error("Select a customer");
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows<any>(() => supabase
         .from("pos_payments")
         .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id")
         .eq("customer_id", customer.id)
-        .order("created_at", { ascending: true }).order("id", { ascending: true });
+        .order("created_at", { ascending: true }).order("id", { ascending: true }));
       if (error) throw error;
       return data ?? [];
     },

@@ -192,7 +192,7 @@ export function buildA4InvoiceHTML(p: InvoicePayload, opts: A4BuildOptions = {})
     const priceIncl = Number(it.price) || 0;
     // Show unit price & subtotal EXCLUDING VAT (line excludes tax column entirely)
     const unitExcl = priceIncl / (1 + VAT_RATE);
-    const subExcl = unitExcl * qty;
+    const subExcl = unitExcl * Math.max(0, qty - (Number((it as any).free_qty) || 0));
     return `
       <tr>
         <td class="c sl">${idx + 1}</td>

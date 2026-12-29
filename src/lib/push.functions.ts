@@ -1,3 +1,4 @@
+import { publicUrl } from '@/lib/public-url';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -49,7 +50,7 @@ export const getPushState = createServerFn({ method: 'POST' }).middleware([requi
   return { ...base, global: { enabled: settings.data?.enabled !== false, notifySelf: settings.data?.notify_self === true, rules: (settings.data?.rules ?? {}) as PushRules, times: (settings.data?.alert_times ?? {}) as Record<string, string> }, totalDevices: all.count ?? 0 };
 });
 
-const sub = z.object({ endpoint: z.string().url().max(1000).startsWith('https://'), p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40), userAgent: z.string().max(300).optional() });
+const sub = z.object({ endpoint: z.string().url().max(1000).startsWith('https://').refine(publicUrl, 'Invalid push address'), p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40), userAgent: z.string().max(300).optional() });
 export const subscribePush = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => sub.parse(d)).handler(async ({ context, data }) => {
   const db = await serviceDb();
   const saved = await db.from('push_subscriptions').upsert({ user_id: context.userId, endpoint: data.endpoint, p256dh: data.p256dh, auth: data.auth, user_agent: data.userAgent ?? null }, { onConflict: 'endpoint' });

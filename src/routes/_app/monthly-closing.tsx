@@ -1,3 +1,4 @@
+import { riyadhMonth } from "@/lib/riyadh-time";
 import { FeatureHint } from "@/components/feature-hint";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -88,8 +89,7 @@ function expectedReopenPassword(monthISO: string) {
 function MonthlyClosingPage() {
   const { user } = useAuth();
   const { isAdmin } = useUserAccess();
-  const now = new Date();
-  const defaultMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const defaultMonth = riyadhMonth();
 
   const [monthISO, setMonthISO] = useState<string>(defaultMonth);
   const [bankBalance, setBankBalance] = useState<string>("");

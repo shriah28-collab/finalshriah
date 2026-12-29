@@ -1,3 +1,5 @@
+import { thumbUrl, thumbFallback } from "@/lib/thumb";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -198,12 +200,12 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
   const products = useQuery({
     queryKey: ["store-products"],
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("shop_products_public" as any)
         .select("id,name,name_bn,name_ar,description,image_url,price,compare_price,stock,category_id,category_ids,barcode,is_featured,show_stock")
         .order("is_featured", { ascending: false })
         .order("sort_order", { ascending: true })
-        .order("name", { ascending: true });
+        .order("name", { ascending: true }));
       if (error) throw error;
       const list = ((data ?? []) as unknown) as Product[];
       try { localStorage.setItem("store-products-cache-v1", JSON.stringify({ t: Date.now(), list })); } catch { /* storage full or blocked */ }
@@ -962,7 +964,7 @@ function ProductCard({ product, cfg, qty, onInc, onDec, onSet }: { product: Prod
     <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
       <div className="relative aspect-square bg-muted">
         {product.image_url ? (
-          <img src={product.image_url} alt={displayName} className="h-full w-full object-cover" loading="lazy" />
+          <img src={thumbUrl(product.image_url, 400)} onError={thumbFallback(product.image_url)} alt={displayName} className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground text-xs">—</div>
         )}
@@ -1053,7 +1055,7 @@ function FeaturedCard({ product, cfg, qty, onInc, onDec, onSet }: { product: Pro
   return (
     <div className="flex w-44 flex-shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-amber-50/50 to-amber-100/20 dark:from-amber-950/20 dark:to-amber-900/10">
       <div className="relative aspect-square w-full bg-muted">
-        {product.image_url && <img src={product.image_url} alt={displayName} className="h-full w-full object-cover" loading="lazy" />}
+        {product.image_url && <img src={thumbUrl(product.image_url, 400)} onError={thumbFallback(product.image_url)} alt={displayName} className="h-full w-full object-cover" loading="lazy" />}
         <Badge className="absolute start-2 top-2 bg-amber-500 text-white text-[10px]">★ {t("store.featuredBanner")}</Badge>
         {out && !canBackorder && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/70 text-[11px] font-bold uppercase">
@@ -1189,7 +1191,7 @@ function CartSheet({
                   <div key={i.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5">
                     <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-muted">
                       {i.image_url ? (
-                        <img src={i.image_url} alt={i.name} className="h-full w-full object-cover" loading="lazy" />
+                        <img src={thumbUrl(i.image_url, 160)} onError={thumbFallback(i.image_url)} alt={i.name} className="h-full w-full object-cover" loading="lazy" />
                       ) : null}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1568,7 +1570,7 @@ function OrderDetailsDialog({
                   <li key={i.id} className="flex items-center gap-3 p-2.5">
                     <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
                       {i.image_url ? (
-                        <img src={i.image_url} alt={i.name} loading="lazy" className="h-full w-full object-cover" />
+                        <img src={thumbUrl(i.image_url, 160)} onError={thumbFallback(i.image_url)} alt={i.name} loading="lazy" className="h-full w-full object-cover" />
                       ) : null}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1856,7 +1858,7 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
                     return (
                     <div key={i.id} className="flex items-center gap-3">
                       <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                        {i.image_url ? <img src={i.image_url} alt="" className="h-full w-full object-cover" loading="lazy" /> : null}
+                        {i.image_url ? <img src={thumbUrl(i.image_url, 160)} onError={thumbFallback(i.image_url)} alt="" className="h-full w-full object-cover" loading="lazy" /> : null}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{i.name}</p>

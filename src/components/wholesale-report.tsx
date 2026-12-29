@@ -1,3 +1,4 @@
+import { escHtml } from "@/lib/html-escape";
 import { unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -51,10 +52,10 @@ function openPDF(
   const kpis = summary
     .map(
       (s) =>
-        `<div class="kpi"><div class="kpi-l">${s.label}</div><div class="kpi-v">${SAR_WHOLE(s.value)}</div></div>`,
+        `<div class="kpi"><div class="kpi-l">${escHtml(s.label)}</div><div class="kpi-v">${SAR_WHOLE(s.value)}</div></div>`,
     )
     .join("");
-  const head = table.headers.map((h) => `<th>${h}</th>`).join("");
+  const head = table.headers.map((h) => `<th>${escHtml(h)}</th>`).join("");
   const body =
     table.rows
       .map(
@@ -63,14 +64,14 @@ function openPDF(
             .map(
               (c, i) =>
                 `<td style="${i >= table.headers.length - 4 ? "text-align:right" : ""}">${
-                  typeof c === "number" ? SAR(c) : String(c ?? "").replace(/</g, "&lt;")
+                  typeof c === "number" ? SAR(c) : escHtml(c)
                 }</td>`,
             )
             .join("")}</tr>`,
       )
       .join("") ||
     `<tr><td colspan="${table.headers.length}" style="text-align:center;color:#888;padding:18px">No data</td></tr>`;
-  w.document.write(`<!doctype html><html><head><title>${title}</title>
+  w.document.write(`<!doctype html><html><head><title>${escHtml(title)}</title>
   <style>
     body{font-family:Inter,system-ui,Arial;padding:28px;color:#0f172a;background:#fff}
     .brand{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f172a;padding-bottom:10px}
@@ -84,7 +85,7 @@ function openPDF(
     td{padding:7px 8px;border-bottom:1px solid #e2e8f0}
     tr:nth-child(even) td{background:#fafafa}
   </style></head><body>
-  <div class="brand"><div><h1>ShRiAh Group · WholeSale</h1><p>${title}</p></div><p>${meta}</p></div>
+  <div class="brand"><div><h1>ShRiAh Group · WholeSale</h1><p>${escHtml(title)}</p></div><p>${escHtml(meta)}</p></div>
   <h2>Summary</h2><div class="kpis">${kpis}</div>
   <h2>Details</h2><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
   <script>window.onload=()=>setTimeout(()=>window.print(),250)</script>

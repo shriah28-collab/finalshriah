@@ -1,3 +1,4 @@
+import { escHtml } from "@/lib/html-escape";
 import { riyadhToday } from "@/lib/riyadh-time";
 // Premium LIGHT employee statement: high-res fintech-style image + printable PDF + silent WhatsApp share.
 // Pure white background, teal accent, modern banking aesthetic (Apple Wallet / Stripe / Notion).
@@ -416,13 +417,13 @@ export function printEmployeeStatementPDF(input: StatementInput) {
     return `<tr>
       <td>${fmtDate(e.txn_date)}</td>
       <td><span class="tag ${isGiven ? "given" : "received"}">${isGiven ? "GIVEN" : "RECEIVED"}</span></td>
-      <td class="notes">${(e.notes ?? "").replace(/</g, "&lt;")}</td>
+      <td class="notes">${escHtml(e.notes)}</td>
       <td class="amount" style="color:${color}">${isGiven ? "−" : "+"} SAR ${fmt(Number(e.amount))}</td>
     </tr>`;
   }).join("");
 
   const html = `<!doctype html><html><head><meta charset="utf-8"/>
-<title>${input.employeeName} — Statement</title>
+<title>${escHtml(input.employeeName)} — Statement</title>
 <style>
   *{box-sizing:border-box}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;color:#111827;margin:0;padding:32px;background:#fff}
@@ -459,7 +460,7 @@ export function printEmployeeStatementPDF(input: StatementInput) {
 </style></head><body>
   <div class="head">
     <div>
-      <div class="brand">${company}</div>
+      <div class="brand">${escHtml(company)}</div>
       <div class="subtitle">Employee Statement</div>
     </div>
     <div>
@@ -470,11 +471,11 @@ export function printEmployeeStatementPDF(input: StatementInput) {
 
   <div class="profile">
     <div>
-      <h1>${input.employeeName}</h1>
+      <h1>${escHtml(input.employeeName)}</h1>
       <div class="meta">
-        ${input.shopName ? `<div>Shop: ${input.shopName}</div>` : ""}
-        ${input.mobile ? `<div>Mobile: ${input.mobile}</div>` : ""}
-        ${input.iqama ? `<div>Iqama: ${input.iqama}</div>` : ""}
+        ${input.shopName ? `<div>Shop: ${escHtml(input.shopName)}</div>` : ""}
+        ${input.mobile ? `<div>Mobile: ${escHtml(input.mobile)}</div>` : ""}
+        ${input.iqama ? `<div>Iqama: ${escHtml(input.iqama)}</div>` : ""}
       </div>
     </div>
     <div class="bal">

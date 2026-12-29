@@ -470,7 +470,7 @@ export function TransactionDialog({
   }
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
   const total = Math.max(0, subtotal - discount);
-  const vatPortion = subtotal - subtotal / 1.15;
+  const vatPortion = total - total / 1.15;
   const estProfit = kind === "sale"
     ? lines.reduce((s, l) => s + paidQty(l) * l.price - l.qty * (l.cost ?? 0), 0) - discount
     : 0;

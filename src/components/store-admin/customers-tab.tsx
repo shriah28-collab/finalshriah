@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { FeatureHint } from "@/components/feature-hint";
 import { SalesDeliveryPermissionsPanel } from "@/components/sales-delivery-permissions-panel";
 import { StockValidationSection } from "@/components/wholesale/stock-validation-settings";
@@ -94,12 +95,12 @@ export function CustomersTab({ onAdd }: { onAdd: () => void }) {
   const customers = useQuery({
     queryKey: ["pos-customers-admin"],
     queryFn: async (): Promise<PosCustomer[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("pos_customers")
         .select("id,name,phone,alias,opening_due,notes,is_active,created_at,tags")
         .eq("is_active", true)
         .eq("is_deleted", false)
-        .order("name");
+        .order("name"));
       if (error) throw error;
       return (data ?? []) as PosCustomer[];
     },

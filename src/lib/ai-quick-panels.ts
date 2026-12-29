@@ -1,6 +1,7 @@
 // AI Quick Panels — pre-computed lightweight insights for the empty state.
 // One Supabase round-trip per panel. Cached results are passed via React state.
 
+import { saleTotal } from "@/lib/sale-total";
 import { supabase } from "@/integrations/supabase/client";
 
 function pad(n: number) { return String(n).padStart(2, "0"); }
@@ -19,23 +20,23 @@ export async function fetchDailySummary(date = new Date()): Promise<DailySummary
   const d = ymd(date);
   const [{ data: shop }, { data: cls }] = await Promise.all([
     supabase.from("shop_entries")
-      .select("entry_type, cash_sale, pos_sale, bank_sale, credit_sale, expense_amount, withdraw_amount, purchase_amount")
+      .select("entry_type, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, expense_amount, withdraw_amount, purchase_amount")
       .eq("is_deleted", false).eq("txn_date", d),
     supabase.from("daily_closings")
       .select("difference").eq("is_deleted", false).eq("closing_date", d),
   ]);
-  const s = { cash: 0, pos: 0, bank: 0, credit: 0, expense: 0, withdraw: 0, purchase: 0 };
+  const s = { cash: 0, pos: 0, bank: 0, credit: 0, due: 0, expense: 0, withdraw: 0, purchase: 0 };
   for (const r of (shop ?? []) as any[]) {
     if (r.entry_type === "sale") {
       s.cash += +r.cash_sale || 0; s.pos += +r.pos_sale || 0;
-      s.bank += +r.bank_sale || 0; s.credit += +r.credit_sale || 0;
+      s.bank += +r.bank_sale || 0; s.credit += +r.credit_sale || 0; s.due += +r.due_receivable || 0;
     } else if (r.entry_type === "expense") s.expense += +r.expense_amount || 0;
     else if (r.entry_type === "withdraw") s.withdraw += +r.withdraw_amount || 0;
     else if (r.entry_type === "purchase") s.purchase += +r.purchase_amount || 0;
   }
   const closingDiff = (cls ?? []).reduce((a, r: any) => a + (+r.difference || 0), 0);
   return {
-    totalSale: s.cash + s.pos + s.bank + s.credit,
+    totalSale: s.cash + s.bank + s.credit - s.due,
     cashSale: s.cash, expense: s.expense, withdraw: s.withdraw,
     purchase: s.purchase, closingDiff,
   };
@@ -79,7 +80,7 @@ export async function fetchStabilityScore(): Promise<StabilityScore> {
 
   const [{ data: shop }, { data: cls }] = await Promise.all([
     supabase.from("shop_entries")
-      .select("txn_date, entry_type, cash_sale, pos_sale, bank_sale, credit_sale, expense_amount, withdraw_amount, purchase_amount")
+      .select("txn_date, entry_type, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, expense_amount, withdraw_amount, purchase_amount")
       .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to).limit(10000),
     supabase.from("daily_closings")
       .select("difference, closing_date").eq("is_deleted", false).gte("closing_date", from).lte("closing_date", to),
@@ -90,7 +91,7 @@ export async function fetchStabilityScore(): Promise<StabilityScore> {
   for (const r of (shop ?? []) as any[]) {
     const day = perDay.get(r.txn_date) ?? { sale: 0, out: 0 };
     if (r.entry_type === "sale") {
-      day.sale += (+r.cash_sale || 0) + (+r.pos_sale || 0) + (+r.bank_sale || 0) + (+r.credit_sale || 0);
+      day.sale += saleTotal(r);
     } else if (r.entry_type === "expense") day.out += +r.expense_amount || 0;
     else if (r.entry_type === "purchase") day.out += +r.purchase_amount || 0;
     perDay.set(r.txn_date, day);

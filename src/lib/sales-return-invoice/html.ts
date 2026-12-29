@@ -63,7 +63,7 @@ export async function buildSalesReturnInvoiceNode(
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:18px;border-bottom:2px solid #0f172a;">
       <div style="display:flex;gap:14px;align-items:flex-start;">
         <div style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#1e293b);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:26px;color:#fff;overflow:hidden;">
-          ${company.logoDataUrl ? `<img src="${company.logoDataUrl}" style="width:100%;height:100%;object-fit:contain;" />` : escapeHtml(company.name.charAt(0).toUpperCase())}
+          ${company.logoDataUrl ? `<img src="${escapeHtml(company.logoDataUrl)}" style="width:100%;height:100%;object-fit:contain;" />` : escapeHtml(company.name.charAt(0).toUpperCase())}
         </div>
         <div>
           <div style="font-size:22px;font-weight:800;color:#0f172a;">${escapeHtml(company.name)}</div>

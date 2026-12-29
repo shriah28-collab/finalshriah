@@ -1,6 +1,7 @@
 // Magic Search aggregator — runs minimal indexed queries per metric/report.
 // Filters by shop, cashier, employee, and party scopes server-side.
 
+import { saleTotal } from "@/lib/sale-total";
 import { supabase } from "@/integrations/supabase/client";
 import type { ErpIntent, ErpMetric } from "./erp-query";
 import { METRIC_LABEL } from "./erp-query";
@@ -53,16 +54,29 @@ async function fetchEmployeeIdByName(name: string): Promise<string | null> {
   return data?.[0]?.id ?? null;
 }
 
+/** Every matching row (the server returns 1000 at a time); a failed read is an error, not a zero total. */
+async function readAll(qb: any): Promise<any[]> {
+  const q = qb.order("id");
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await q.range(offset, offset + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) return rows;
+  }
+}
+
 async function shopAggregates(shopId: string | null, cashierId: string | null, b: Bounds) {
   let qb: any = supabase.from("shop_entries")
-    .select("id, txn_date, entry_type, cash_sale, pos_sale, bank_sale, credit_sale, purchase_amount, withdraw_amount, expense_amount, notes, shop_id, cashier_id, shops(name), cashiers(name)")
+    .select("id, txn_date, entry_type, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, purchase_amount, withdraw_amount, expense_amount, notes, shop_id, cashier_id, shops(name), cashiers(name)")
     .eq("is_deleted", false);
   if (b.from) qb = qb.gte("txn_date", b.from);
   if (b.to) qb = qb.lte("txn_date", b.to);
   if (shopId) qb = qb.eq("shop_id", shopId);
   if (cashierId) qb = qb.eq("cashier_id", cashierId);
-  const { data } = await qb.order("txn_date", { ascending: false }).limit(2000);
-  const tot = { cash_sale: 0, pos_sale: 0, bank_sale: 0, credit_sale: 0, purchase: 0, withdraw: 0, expense: 0 };
+  qb = qb.order("txn_date", { ascending: false });
+  const data = await readAll(qb);
+  const tot = { cash_sale: 0, pos_sale: 0, bank_sale: 0, credit_sale: 0, due_receivable: 0, purchase: 0, withdraw: 0, expense: 0 };
   const rows = (data ?? []) as any[];
   for (const r of rows) {
     if (r.entry_type === "sale") {
@@ -70,6 +84,7 @@ async function shopAggregates(shopId: string | null, cashierId: string | null, b
       tot.pos_sale += +r.pos_sale || 0;
       tot.bank_sale += +r.bank_sale || 0;
       tot.credit_sale += +r.credit_sale || 0;
+      tot.due_receivable += +r.due_receivable || 0;
     } else if (r.entry_type === "purchase") tot.purchase += +r.purchase_amount || 0;
     else if (r.entry_type === "withdraw") tot.withdraw += +r.withdraw_amount || 0;
     else if (r.entry_type === "expense") tot.expense += +r.expense_amount || 0;
@@ -84,7 +99,8 @@ async function warehouseAggregates(party: string | null, b: Bounds) {
   if (b.from) qb = qb.gte("txn_date", b.from);
   if (b.to) qb = qb.lte("txn_date", b.to);
   if (party) qb = qb.ilike("party_name", party);
-  const { data } = await qb.order("txn_date", { ascending: false }).limit(2000);
+  qb = qb.order("txn_date", { ascending: false });
+  const data = await readAll(qb);
   const tot = { cash_buy: 0, credit_buy: 0, due_payment: 0, total_purchase: 0 };
   const rows = (data ?? []) as any[];
   for (const r of rows) {
@@ -111,7 +127,8 @@ async function employeeAggregates(employeeId: string | null, b: Bounds) {
   if (b.from) qb = qb.gte("txn_date", b.from);
   if (b.to) qb = qb.lte("txn_date", b.to);
   if (employeeId) qb = qb.eq("employee_id", employeeId);
-  const { data } = await qb.order("txn_date", { ascending: false }).limit(2000);
+  qb = qb.order("txn_date", { ascending: false });
+  const data = await readAll(qb);
   const tot = { given: 0, received: 0 };
   const rows = (data ?? []) as any[];
   for (const r of rows) {
@@ -125,7 +142,7 @@ async function otherIncome(b: Bounds) {
   let qb: any = supabase.from("overview_entries").select("entry_type, amount").eq("is_deleted", false);
   if (b.from) qb = qb.gte("txn_date", b.from);
   if (b.to) qb = qb.lte("txn_date", b.to);
-  const { data } = await qb.limit(2000);
+  const data = await readAll(qb);
   let total = 0;
   for (const r of (data ?? []) as any[]) {
     if (r.entry_type === "income" || r.entry_type === "other_income") total += +r.amount || 0;
@@ -139,7 +156,7 @@ async function closingAggregates(b: Bounds) {
     .eq("is_deleted", false);
   if (b.from) qb = qb.gte("closing_date", b.from);
   if (b.to) qb = qb.lte("closing_date", b.to);
-  const { data } = await qb.limit(1000);
+  const data = await readAll(qb);
   const tot = { expected: 0, actual: 0, diff: 0, count: 0 };
   for (const r of (data ?? []) as any[]) {
     tot.expected += +r.expected_cash || 0;
@@ -209,9 +226,9 @@ export async function runMetric(intent: ErpIntent, b: Bounds): Promise<MetricRes
       value = t.credit_sale;
       entries = shopEntriesToBreakdown(rows.filter((r) => r.entry_type === "sale"), (r) => +r.credit_sale || 0, (r) => `Credit Sale · ${r.shops?.name ?? ""}`);
     } else if (m === "total_sale") {
-      value = t.cash_sale + t.pos_sale + t.bank_sale + t.credit_sale;
+      value = saleTotal(t);
       entries = shopEntriesToBreakdown(rows.filter((r) => r.entry_type === "sale"),
-        (r) => (+r.cash_sale || 0) + (+r.pos_sale || 0) + (+r.bank_sale || 0) + (+r.credit_sale || 0),
+        (r) => saleTotal(r),
         (r) => `Sale · ${r.shops?.name ?? ""}`);
     } else if (m === "expense") {
       value = t.expense;
@@ -222,9 +239,9 @@ export async function runMetric(intent: ErpIntent, b: Bounds): Promise<MetricRes
     }
     const breakdown = m === "total_sale" ? [
       { label: "Cash", value: t.cash_sale },
-      { label: "POS", value: t.pos_sale },
       { label: "Bank", value: t.bank_sale },
       { label: "Credit", value: t.credit_sale },
+      { label: "Due Received (−)", value: t.due_receivable },
     ] : undefined;
     return { metric: m, label: METRIC_LABEL[m], value, scopeLabel: sLabel, dateLabel: dLabel, breakdown, entries, intent };
   }
@@ -312,7 +329,7 @@ export async function runReport(intent: ErpIntent, b: Bounds): Promise<ReportRes
     closingAggregates(b),
   ]);
 
-  const totalSale = s.tot.cash_sale + s.tot.pos_sale + s.tot.bank_sale + s.tot.credit_sale;
+  const totalSale = saleTotal(s.tot);
   const cashPosition = (s.tot.cash_sale + s.tot.withdraw) - (s.tot.purchase + s.tot.expense);
 
   return {

@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,12 +64,14 @@ export function WholesaleExpensesView({ embedded = false }: { embedded?: boolean
     queryKey: ["wh-expenses", f0, f1],
     enabled: allowed,
     queryFn: async () => {
-      let qq = (supabase as any).from("wholesale_expenses")
-        .select(SELECT)
-        .eq("is_deleted", false).order("expense_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
-      if (f0) qq = qq.gte("expense_date", f0);
-      if (f1) qq = qq.lte("expense_date", f1);
-      const { data, error } = await qq;
+      const { data, error } = await fetchAllRows<any>(() => {
+        let qq = (supabase as any).from("wholesale_expenses")
+          .select(SELECT)
+          .eq("is_deleted", false).order("expense_date", { ascending: false }).order("created_at", { ascending: false });
+        if (f0) qq = qq.gte("expense_date", f0);
+        if (f1) qq = qq.lte("expense_date", f1);
+        return qq;
+      });
       if (error) throw error;
       return (data ?? []) as Row[];
     },

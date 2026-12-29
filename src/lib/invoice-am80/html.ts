@@ -290,7 +290,7 @@ export async function buildInvoiceAm80Node(
 
 <!-- HEADER -->
 <div class="am-header">
-  ${company.logoDataUrl ? `<img src="${company.logoDataUrl}" alt="logo" style="max-width:120px;max-height:60px;margin-bottom:2px;" />` : ""}
+  ${company.logoDataUrl ? `<img src="${escapeHtml(company.logoDataUrl)}" alt="logo" style="max-width:120px;max-height:60px;margin-bottom:2px;" />` : ""}
   <div class="company-ar ar">${escapeHtml((company as any).nameAr || company.name)}</div>
   <div class="company-en">${escapeHtml(company.name)}</div>
   <div class="addr">${escapeHtml(company.address)}</div>

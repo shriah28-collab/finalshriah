@@ -2,6 +2,7 @@
 // One shop per section (with page break between shops). Every transaction
 // row is preserved exactly as stored — no merging by date or type.
 
+import { saleTotal } from "@/lib/sale-total";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { riyadhToday } from "@/lib/riyadh-time";
@@ -55,7 +56,7 @@ function entryTypeLabel(e: any): string {
 function totalsFor(entries: any[]) {
   const t = {
     pos: 0, cash: 0, bank: 0, credit: 0,
-    purchase: 0, expense: 0, withdraw: 0, difference: 0,
+    purchase: 0, expense: 0, withdraw: 0, difference: 0, due: 0,
   };
   for (const e of entries) {
     t.pos += Number(e.pos_sale) || 0;
@@ -66,8 +67,9 @@ function totalsFor(entries: any[]) {
     t.expense += Number(e.expense_amount) || 0;
     t.withdraw += Number(e.withdraw_amount) || 0;
     t.difference += Number(e.difference) || 0;
+    t.due += Number(e.due_receivable) || 0;
   }
-  const totalSale = t.pos + t.cash + t.bank + t.credit;
+  const totalSale = t.cash + t.bank + t.credit - t.due;
   const netCash = t.cash + t.withdraw - t.purchase - t.expense;
   const netBank = t.bank - t.withdraw;
   const grand = totalSale - t.purchase - t.expense;
@@ -144,8 +146,7 @@ export function buildShopLedgerPdfDoc(input: ShopLedgerInput): jsPDF {
       const bankAmt = (Number(e.bank_sale) || 0) - (Number(e.withdraw_amount) || 0);
       const dueAmt = Number(e.credit_sale) || 0;
       const total =
-        (Number(e.pos_sale) || 0) + (Number(e.cash_sale) || 0) +
-        (Number(e.bank_sale) || 0) + (Number(e.credit_sale) || 0) -
+        saleTotal(e) -
         (Number(e.purchase_amount) || 0) - (Number(e.expense_amount) || 0);
       running += total;
       const notes = (e.notes ?? "").toString();

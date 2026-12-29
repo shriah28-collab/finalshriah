@@ -115,15 +115,15 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
   // Per-shop
   const shopMap = new Map<string, { name: string; cash: number; bank: number; credit: number; pos: number; expense: number; total: number }>();
   for (const s of shops) shopMap.set(s.id, { name: s.name, cash: 0, bank: 0, credit: 0, pos: 0, expense: 0, total: 0 });
-  let cashSales = 0, bankSales = 0, creditSales = 0, posSales = 0, expenses = 0;
+  let cashSales = 0, bankSales = 0, creditSales = 0, posSales = 0, dueReceived = 0, expenses = 0;
   for (const e of shopEntries) {
     if (e.is_deleted) continue;
-    const c = num(e.cash_sale), b = num(e.bank_sale), cr = num(e.credit_sale), p = num(e.pos_sale), ex = num(e.expense_amount);
-    cashSales += c; bankSales += b; creditSales += cr; posSales += p; expenses += ex;
+    const c = num(e.cash_sale), b = num(e.bank_sale), cr = num(e.credit_sale), p = num(e.pos_sale), ex = num(e.expense_amount), due = num(e.due_receivable);
+    cashSales += c; bankSales += b; creditSales += cr; posSales += p; dueReceived += due; expenses += ex;
     const s = shopMap.get(e.shop_id);
-    if (s) { s.cash += c; s.bank += b; s.credit += cr; s.pos += p; s.expense += ex; s.total += c + b + cr + p; }
+    if (s) { s.cash += c; s.bank += b; s.credit += cr; s.pos += p; s.expense += ex; s.total += c + b + cr - due; }
   }
-  const totalSales = cashSales + bankSales + creditSales + posSales;
+  const totalSales = cashSales + bankSales + creditSales - dueReceived;
 
   // Wholesale
   let wSales = 0, wPurch = 0, wPaid = 0, wDue = 0;

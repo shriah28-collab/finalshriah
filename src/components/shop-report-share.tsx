@@ -1,3 +1,4 @@
+import { escHtml } from "@/lib/html-escape";
 // Premium shop report: image + PDF print + Excel CSV + WhatsApp share.
 // Zero new deps — canvas for image, window.print() for PDF, CSV blob for Excel.
 
@@ -263,7 +264,7 @@ export function printShopReportPDF(input: ShopReportInput) {
          <th>Total Sale</th><th>Purchase</th><th>Expense</th><th>Withdraw</th><th>+/-</th>
        </tr></thead><tbody>
        ${input.rows.map((r) => `<tr>
-         <td><b>${r.shop_name}</b></td>
+         <td><b>${escHtml(r.shop_name)}</b></td>
          <td>${fmt(r.pos)}</td><td>${fmt(r.cash)}</td><td>${fmt(r.bank)}</td><td>${fmt(r.credit)}</td>
          <td><b>${fmt(r.totalSale)}</b></td>
          <td>${fmt(r.purchase)}</td><td>${fmt(r.expense)}</td><td>${fmt(r.withdraw)}</td>
@@ -273,7 +274,7 @@ export function printShopReportPDF(input: ShopReportInput) {
     : "";
 
   const html = `<!doctype html><html><head><meta charset="utf-8"/>
-<title>${input.title} — ${company}</title>
+<title>${escHtml(input.title)} — ${escHtml(company)}</title>
 <style>
   *{box-sizing:border-box}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;color:#0f172a;margin:0;padding:32px;background:#fff}
@@ -298,15 +299,15 @@ export function printShopReportPDF(input: ShopReportInput) {
 </style></head><body>
   <div class="head">
     <div>
-      <div class="brand">${company}</div>
-      <div class="subtitle">${input.title}</div>
+      <div class="brand">${escHtml(company)}</div>
+      <div class="subtitle">${escHtml(input.title)}</div>
     </div>
     <div class="meta">
       <div>${new Date().toLocaleDateString()}</div>
-      <div>${input.rangeLabel}</div>
+      <div>${escHtml(input.rangeLabel)}</div>
     </div>
   </div>
-  <div class="scope">Scope: <b>${input.scopeLabel}</b></div>
+  <div class="scope">Scope: <b>${escHtml(input.scopeLabel)}</b></div>
   <div class="grid">
     ${stat("POS Sale", t.pos)}
     ${stat("Cash Sale", t.cash)}

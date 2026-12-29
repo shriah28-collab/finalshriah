@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,13 +54,13 @@ export function MyWalletPage() {
     queryKey: ["employee-wallet", employee?.id],
     enabled: !!employee?.id,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await fetchAllRows<any>(() => (supabase as any)
         .from("employee_expenses")
         .select("id, employee_id, kind, status, amount, category, note, txn_date, attachment_url, created_at, created_by")
         .eq("employee_id", employee!.id)
         .eq("is_deleted", false)
         .order("txn_date", { ascending: false })
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []) as WalletRow[];
     },
@@ -79,7 +80,10 @@ export function MyWalletPage() {
 
   const delMut = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await (supabase as any).from("employee_expenses").delete().eq("id", id);
+      // Kept in the database (soft delete) so a removed entry can still be traced.
+      const { error } = await (supabase as any).from("employee_expenses")
+        .update({ is_deleted: true, deleted_at: new Date().toISOString(), deleted_by: (await supabase.auth.getUser()).data.user?.id })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {

@@ -1,6 +1,7 @@
 // ShRiAh AI — extra question types: VAT by month, overdue invoices, shop rankings / "which shop…",
 // "why …" explanations, and several questions in one message.
 // Pure helpers are exported so they can be tested offline; numbers always come from the database.
+import { saleTotal } from "@/lib/sale-total";
 import { supabase } from "@/integrations/supabase/client";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 import type { AnswerCard, Bounds } from "@/lib/ai-answers";
@@ -102,12 +103,12 @@ export function splitQuestions(text: string): string[] {
 /* ---------------- aggregations (pure) ---------------- */
 export type EntryRow = {
   shop_id: string; shop_name?: string; txn_date: string; entry_type: string;
-  cash_sale?: any; pos_sale?: any; bank_sale?: any; credit_sale?: any;
+  cash_sale?: any; pos_sale?: any; bank_sale?: any; credit_sale?: any; due_receivable?: any;
   purchase_amount?: any; expense_amount?: any; withdraw_amount?: any; difference?: any;
 };
 
 export function metricValue(r: EntryRow, m: Metric): number {
-  if (m === "sale") return r.entry_type === "sale" ? num(r.cash_sale) + num(r.pos_sale) + num(r.bank_sale) + num(r.credit_sale) : 0;
+  if (m === "sale") return r.entry_type === "sale" ? saleTotal(r) : 0;
   if (m === "expense") return r.entry_type === "expense" ? num(r.expense_amount) : 0;
   if (m === "purchase") return r.entry_type === "purchase" ? num(r.purchase_amount) : 0;
   if (m === "withdraw") return r.entry_type === "withdraw" ? num(r.withdraw_amount) : 0;
@@ -157,7 +158,7 @@ const NAME: Record<Metric, string> = { sale: "Sale", expense: "Expense", purchas
 
 async function shopRows(b: { from: string; to: string }): Promise<EntryRow[]> {
   const { data, error } = await db.from("shop_entries")
-    .select("shop_id,txn_date,entry_type,cash_sale,pos_sale,bank_sale,credit_sale,purchase_amount,expense_amount,withdraw_amount,difference,shops(name)")
+    .select("shop_id,txn_date,entry_type,cash_sale,pos_sale,bank_sale,credit_sale,due_receivable,purchase_amount,expense_amount,withdraw_amount,difference,shops(name)")
     .eq("is_deleted", false).gte("txn_date", b.from).lte("txn_date", b.to).limit(20000);
   if (error) throw error;
   return ((data ?? []) as any[]).map((r) => ({ ...r, shop_name: r.shops?.name ?? undefined }));

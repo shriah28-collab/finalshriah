@@ -1,4 +1,5 @@
 // Sales Return Invoice — share/download/print helpers.
+import { escHtml } from "@/lib/html-escape";
 import { toast } from "sonner";
 import { buildSalesReturnInvoicePng } from "./image";
 const buildSalesReturnInvoicePdf = (...a: Parameters<typeof import("./pdf").buildSalesReturnInvoicePdf>) => import("./pdf").then((m) => m.buildSalesReturnInvoicePdf(...a));
@@ -74,7 +75,7 @@ export async function printSalesReturnInvoice(d: SalesReturnInvoiceData) {
     const { dataUrl } = await buildSalesReturnInvoicePng(d);
     const w = window.open("", "_blank", "width=900,height=1200");
     if (!w) { toast.error("Popup blocked"); return; }
-    w.document.write(`<!doctype html><html><head><title>${d.returnNumber}</title>
+    w.document.write(`<!doctype html><html><head><title>${escHtml(d.returnNumber)}</title>
       <style>@page{size:A4;margin:8mm;} body{margin:0;} img{width:100%;display:block;}</style>
       </head><body><img src="${dataUrl}" onload="setTimeout(()=>{window.focus();window.print();},200)"/></body></html>`);
     w.document.close();

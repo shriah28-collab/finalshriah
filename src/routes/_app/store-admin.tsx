@@ -440,9 +440,8 @@ function BusinessOverview() {
     queryKey: ["store-admin-overview", workingDate],
     staleTime: 60_000,
     queryFn: async () => {
-      const [wy, wm, wd] = workingDate.split("-").map(Number);
-      const dayStart = new Date(wy, (wm || 1) - 1, wd || 1); dayStart.setHours(0, 0, 0, 0);
-      const dayEnd = new Date(dayStart); dayEnd.setHours(23, 59, 59, 999);
+      const dayStart = new Date(`${workingDate}T00:00:00+03:00`);
+      const dayEnd = new Date(`${workingDate}T23:59:59.999+03:00`);
       const iso = dayStart.toISOString();
       const isoEnd = dayEnd.toISOString();
       const [orders, products, sales, purchases, customers, payments] = await Promise.all([
@@ -969,9 +968,8 @@ function SalesDeliveryDashboard({
 }) {
   const { workingDate } = useWorkingDate();
   const { dayIso, dayEndIso } = useMemo(() => {
-    const [wy, wm, wd] = workingDate.split("-").map(Number);
-    const s = new Date(wy, (wm || 1) - 1, wd || 1); s.setHours(0, 0, 0, 0);
-    const e = new Date(s); e.setHours(23, 59, 59, 999);
+    const s = new Date(`${workingDate}T00:00:00+03:00`);
+    const e = new Date(`${workingDate}T23:59:59.999+03:00`);
     return { dayIso: s.toISOString(), dayEndIso: e.toISOString() };
   }, [workingDate]);
 

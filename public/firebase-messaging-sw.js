@@ -90,7 +90,12 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  const target = data.url || (data.orderId ? "/store-admin" : "/");
+  // Only pages of this app may be opened from a notification.
+  let target = data.url || (data.orderId ? "/store-admin" : "/");
+  try {
+    const t = new URL(target, self.location.origin);
+    target = t.origin === self.location.origin ? t.pathname + t.search : "/";
+  } catch { target = "/"; }
   console.log("[FCM SW] notification click:", { target, orderId: data.orderId, tag: event.notification.tag });
   event.waitUntil((async () => {
     const all = await clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -166,7 +171,7 @@ self.addEventListener("fetch", (event) => {
         if (hit) return hit;
         const last = await cache.match("/__last");
         const lastUrl = last ? await last.text() : "";
-        if (lastUrl && lastUrl !== url.pathname + url.search) {
+        if (lastUrl && lastUrl.startsWith("/") && !lastUrl.startsWith("//") && lastUrl !== url.pathname + url.search) {
           return new Response(
             "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>ShRiAh ERP</title><script>location.replace(" + JSON.stringify(lastUrl) + ")</script>",
             { headers: { "content-type": "text/html; charset=utf-8" } },

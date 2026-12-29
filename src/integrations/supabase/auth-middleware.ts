@@ -100,6 +100,12 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       throw new Error('Unauthorized: No user ID found in token');
     }
 
+    // A disabled account stops working at once, not only when its token expires.
+    const { data: profile } = await supabase.from('profiles').select('is_disabled').eq('id', data.claims.sub).maybeSingle();
+    if (profile?.is_disabled) {
+      throw new Error('Unauthorized: This account is disabled');
+    }
+
     return next({
       context: {
         supabase,

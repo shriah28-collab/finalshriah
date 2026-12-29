@@ -1,6 +1,6 @@
 // Daily Report — Shop summary. Read-only aggregation of existing shop_entries rows,
 // mirroring the Shop Page report rules (src/routes/_app/shop.tsx perShop / buildReportInput):
-//   Total Sale = POS + Cash + Bank + Credit; Plus/Minus come from the stored `difference` column.
+//   Total Sale = Cash + Bank + Credit − Due Receivable; Plus/Minus come from the stored `difference` column.
 export type ShopDaySummary = {
   cash: number; bank: number; credit: number; pos: number; dueReceivable: number;
   plus: number; minus: number; totalSale: number;
@@ -34,7 +34,7 @@ export function summarizeShopDay(shopId: string, entries: Entry[]): ShopDaySumma
     s.withdraw += n(e.withdraw_amount);
     s.purchase += n(e.purchase_amount);
   }
-  s.totalSale = s.pos + s.cash + s.bank + s.credit;
+  s.totalSale = s.cash + s.bank + s.credit - s.dueReceivable;
   return s;
 }
 

@@ -22,7 +22,14 @@ function dist(a: Fix, b: Fix) {
 }
 
 /** Sends queued fixes. Returns false when tracking was switched off by an admin. */
-export async function flushLocations(): Promise<boolean> {
+// One send at a time: the timer and the "back online" event must not post the same points twice.
+let sending: Promise<boolean> | null = null;
+export function flushLocations(): Promise<boolean> {
+  sending ??= sendQueued().finally(() => { sending = null; });
+  return sending;
+}
+
+async function sendQueued(): Promise<boolean> {
   const q = load();
   if (!q.length || (typeof navigator !== "undefined" && !navigator.onLine)) return true;
   const batch = q.slice(0, 200);

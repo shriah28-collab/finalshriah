@@ -1,3 +1,4 @@
+import { saleTotal } from "@/lib/sale-total";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -320,7 +321,7 @@ export function GlobalSearch({
           filters.push(...numFilters(f));
         }
         let qb: any = supabase.from("shop_entries")
-          .select("id, entry_type, notes, txn_date, created_at, cash_sale, pos_sale, bank_sale, credit_sale, purchase_amount, withdraw_amount, expense_amount, shop_id, cashier_id, shops(name), cashiers(name)")
+          .select("id, entry_type, notes, txn_date, created_at, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, purchase_amount, withdraw_amount, expense_amount, shop_id, cashier_id, shops(name), cashiers(name)")
           .eq("is_deleted", false);
         if (matchedShop) qb = qb.eq("shop_id", matchedShop.id);
         if (effectiveFrom) qb = qb.gte("txn_date", effectiveFrom);
@@ -346,7 +347,7 @@ export function GlobalSearch({
           }
           if (!amount) {
             amount =
-              r.entry_type === "sale" ? Number(r.cash_sale ?? 0) + Number(r.pos_sale ?? 0) + Number(r.bank_sale ?? 0) + Number(r.credit_sale ?? 0)
+              r.entry_type === "sale" ? saleTotal(r)
               : r.entry_type === "purchase" ? Number(r.purchase_amount ?? 0)
               : r.entry_type === "withdraw" ? Number(r.withdraw_amount ?? 0)
               : r.entry_type === "expense" ? Number(r.expense_amount ?? 0)
@@ -612,7 +613,7 @@ export function GlobalSearch({
               purchase_amount: "Purchase", withdraw_amount: "Withdraw", expense_amount: "Expense",
             };
             let qb: any = supabase.from("shop_entries")
-              .select("id, entry_type, notes, txn_date, cash_sale, pos_sale, bank_sale, credit_sale, purchase_amount, withdraw_amount, expense_amount, shop_id, cashier_id, shops(name), cashiers(name)")
+              .select("id, entry_type, notes, txn_date, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, purchase_amount, withdraw_amount, expense_amount, shop_id, cashier_id, shops(name), cashiers(name)")
               .eq("is_deleted", false);
             if (matchedShop) qb = qb.eq("shop_id", matchedShop.id);
             if (effectiveFrom) qb = qb.gte("txn_date", effectiveFrom);
@@ -721,7 +722,7 @@ export function GlobalSearch({
             purchase_amount: "Purchase", withdraw_amount: "Withdraw", expense_amount: "Expense",
           };
           let qb: any = supabase.from("shop_entries")
-            .select("id, entry_type, notes, txn_date, cash_sale, pos_sale, bank_sale, credit_sale, purchase_amount, withdraw_amount, expense_amount, shop_id, cashier_id, shops(name), cashiers(name)")
+            .select("id, entry_type, notes, txn_date, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, purchase_amount, withdraw_amount, expense_amount, shop_id, cashier_id, shops(name), cashiers(name)")
             .eq("is_deleted", false);
           if (effectiveFrom) qb = qb.gte("txn_date", effectiveFrom);
           if (sq.dateTo) qb = qb.lte("txn_date", sq.dateTo);

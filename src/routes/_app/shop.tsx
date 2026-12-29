@@ -1,3 +1,4 @@
+import { saleTotal } from "@/lib/sale-total";
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { DeliveryPanel, DeliveryRows, DeliveryDetail, DeliverySummary, DeliveryListItem, useFilteredDeliveries, buildShopTones, type DeliveryRow, type DeliveryLine } from "@/components/shop-delivery";
 import { Bike } from "lucide-react";
@@ -66,7 +67,7 @@ const SHOP_KIND_MODULE = {
 } as const;
 function shopEntryAmount(e: any): number {
   const k = e?.entry_type;
-  if (k === "sale") return (+e.pos_sale || 0) + (+e.cash_sale || 0) + (+e.bank_sale || 0) + (+e.credit_sale || 0);
+  if (k === "sale") return saleTotal(e);
   if (k === "purchase") return +e.purchase_amount || 0;
   if (k === "expense") return +e.expense_amount || 0;
   if (k === "withdraw") return +e.withdraw_amount || 0;
@@ -482,8 +483,7 @@ function ShopPage() {
       );
       if (hit) {
         const cName = cashiers.find((c) => c.id === cashierId)?.name ?? "—";
-        const amt = Number(hit.cash_sale || 0) + Number(hit.bank_sale || 0)
-          + Number(hit.credit_sale || 0) + Number(hit.pos_sale || 0);
+        const amt = saleTotal(hit);
         return {
           kind: "hard",
           existing: { id: hit.id, label: `Sale · ${cName} · ${date}` },
@@ -795,7 +795,7 @@ function ShopPage() {
     if (activeFilters.length === 0) {
       const cash = sumField("cash_sale"), bank = sumField("bank_sale"), credit = sumField("credit_sale");
       const wd = sumField("withdraw_amount"), pu = sumField("purchase_amount"), ex = sumField("expense_amount");
-      const v = cash + bank + credit + wd - pu - ex;
+      const v = cash + bank + credit - sumField("due_receivable") + wd - pu - ex;
       return { label: "Net Total (All Entries)", value: v, tone: v < 0 ? "danger" : "success" };
     }
     const parts: string[] = [];
@@ -841,7 +841,7 @@ function ShopPage() {
     for (const s of seedShops) {
       map.set(s.id, {
         shop_id: s.id, shop_name: s.name, simple: isSimpleShop(s),
-        sale: 0, purchase: 0, cash: 0, bank: 0, credit: 0, diff: 0, withdraw: 0,
+        sale: 0, purchase: 0, cash: 0, bank: 0, credit: 0, due: 0, diff: 0, withdraw: 0,
         cashIn: 0, expense: 0,
       });
     }
@@ -853,7 +853,7 @@ function ShopPage() {
           shop_id: k,
           shop_name: s?.name ?? "—",
           simple: isSimpleShop(s),
-          sale: 0, purchase: 0, cash: 0, bank: 0, credit: 0, diff: 0, withdraw: 0,
+          sale: 0, purchase: 0, cash: 0, bank: 0, credit: 0, due: 0, diff: 0, withdraw: 0,
           cashIn: 0, expense: 0,
         });
       }
@@ -863,6 +863,7 @@ function ShopPage() {
       row.cash += Number(e.cash_sale) || 0;
       row.bank += Number(e.bank_sale) || 0;
       row.credit += Number(e.credit_sale) || 0;
+      row.due += Number(e.due_receivable) || 0;
       row.diff += Number(e.difference) || 0;
       row.withdraw += Number(e.withdraw_amount) || 0;
       // Simple-shop figures: cash_sale represents Cash In; expense_amount represents Expense
@@ -972,7 +973,7 @@ function ShopPage() {
   // Build the share-ready Shop Report payload from current filters & perShop data.
   const buildReportInput = (): ShopReportInput => {
     const rows: ShopReportRow[] = perShop.map((r: any) => {
-      const totalSale = (Number(r.sale) || 0) + (Number(r.cash) || 0) + (Number(r.bank) || 0) + (Number(r.credit) || 0);
+      const totalSale = (Number(r.cash) || 0) + (Number(r.bank) || 0) + (Number(r.credit) || 0) - (Number(r.due) || 0);
       return {
         shop_id: r.shop_id,
         shop_name: r.shop_name,
@@ -1941,7 +1942,7 @@ const ShopEntryRow = memo(function ShopEntryRow({
 }) {
   const defaultTotal =
     entry.entry_type === "sale"
-      ? Number(entry.cash_sale) + Number(entry.bank_sale) + Number(entry.credit_sale)
+      ? saleTotal(entry)
       : entry.entry_type === "purchase"
         ? Number(entry.purchase_amount)
         : entry.entry_type === "expense"

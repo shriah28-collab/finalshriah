@@ -51,13 +51,17 @@ function useProfit(workingDate: string) {
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const [products, sales, expenses] = await Promise.all([
+      const [products, sales, expenses, returns] = await Promise.all([
         fetchAllRows(() => supabase.from("shop_products_safe").select("id,purchase_price,price")),
         fetchAllRows(() => supabase.from("shop_sales" as any)
-          .select("items,created_at")
+          .select("items,created_at,discount")
           .eq("is_deleted", false)
           .neq("status", "cancelled")),
         fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount,expense_date").eq("is_deleted", false)),
+        fetchAllRows(() => (supabase as any).from("sales_returns")
+          .select("created_at,sales_return_items(product_id,qty,line_value),shop_sales!inner(is_deleted,status)")
+          .eq("shop_sales.is_deleted", false)
+          .neq("shop_sales.status", "cancelled")),
       ]);
 
       const costMap = new Map<string, number>();
@@ -66,34 +70,37 @@ function useProfit(workingDate: string) {
       );
 
       // Anchor "today/month" to the global working date.
-      const [wy, wm, wd] = workingDate.split("-").map(Number);
-      const startOfDay = new Date(wy, (wm || 1) - 1, wd || 1);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(startOfDay); endOfDay.setHours(23, 59, 59, 999);
-      const startOfMonth = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), 1);
+      const startOfDay = new Date(`${workingDate}T00:00:00+03:00`);
+      const endOfDay = new Date(`${workingDate}T23:59:59.999+03:00`);
+      const startOfMonth = new Date(`${workingDate.slice(0, 7)}-01T00:00:00+03:00`);
 
       const make = (): ProfitBucket => ({ profit: 0, revenue: 0, cost: 0, qty: 0, expense: 0, net: 0 });
       const daily = make(), monthly = make(), all = make();
 
+      const add = (at: string, rev: number, totalCost: number, qty: number) => {
+        const t = new Date(at).getTime();
+        const buckets = [all];
+        if (t >= startOfMonth.getTime() && t <= endOfDay.getTime()) buckets.push(monthly);
+        if (t >= startOfDay.getTime() && t <= endOfDay.getTime()) buckets.push(daily);
+        for (const x of buckets) { x.profit += rev - totalCost; x.revenue += rev; x.cost += totalCost; x.qty += qty; }
+      };
+
       for (const row of (sales.data ?? []) as any[]) {
-        const t = new Date(row.created_at).getTime();
         for (const it of (row.items ?? []) as any[]) {
           const pid = it.product_id ?? it.id;
           const qty = Number(it.qty ?? 0);
-          const sale = Number(it.price ?? 0);
           if (!pid || qty <= 0) continue;
-          const cost = costMap.get(pid) ?? 0;
-          const rev = sale * qty;
-          const totalCost = cost * qty;
-          const profit = rev - totalCost;
-
-          all.profit += profit; all.revenue += rev; all.cost += totalCost; all.qty += qty;
-          if (t >= startOfMonth.getTime() && t <= endOfDay.getTime()) {
-            monthly.profit += profit; monthly.revenue += rev; monthly.cost += totalCost; monthly.qty += qty;
-          }
-          if (t >= startOfDay.getTime() && t <= endOfDay.getTime()) {
-            daily.profit += profit; daily.revenue += rev; daily.cost += totalCost; daily.qty += qty;
-          }
+          // Free units cost money but earn nothing.
+          const paidQty = Math.max(0, qty - Number(it.free_qty ?? 0));
+          add(row.created_at, Number(it.price ?? 0) * paidQty, (costMap.get(pid) ?? 0) * qty, qty);
+        }
+        add(row.created_at, -Number(row.discount ?? 0), 0, 0);
+      }
+      // Returns count on the day they were made (line_value is already after discount).
+      for (const r of (returns.data ?? []) as any[]) {
+        for (const it of (r.sales_return_items ?? []) as any[]) {
+          const qty = Number(it.qty ?? 0);
+          add(r.created_at, -Number(it.line_value ?? 0), -(costMap.get(it.product_id) ?? 0) * qty, -qty);
         }
       }
 

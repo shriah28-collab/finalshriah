@@ -12,7 +12,7 @@ describe("summarizeShopDay", () => {
   ];
   it("matches the spec example and ignores duplicates/other shops", () => {
     const s = summarizeShopDay("A", rows);
-    expect(s.totalSale).toBe(10500);
+    expect(s.totalSale).toBe(3500);
     expect([s.expense, s.withdraw, s.purchase]).toEqual([500, 1000, 1000]);
   });
   it("splits difference into Plus and Minus", () => {
@@ -25,11 +25,11 @@ describe("summarizeShopDay", () => {
   it("uses Riyadh date", () => {
     expect(reportBusinessDate(new Date("2026-10-20T19:00:00Z"))).toBe("2026-10-20");
   });
-  it("keeps Due Receivable separate without changing Total Sale", () => {
+  it("subtracts Due Receivable and never adds POS Sale", () => {
     const s = summarizeShopDay("A", [{ id: "due", shop_id: "A", pos_sale: 100, cash_sale: 200, bank_sale: 300, credit_sale: 400, due_receivable: 50, difference: -20 }]);
     expect(s.dueReceivable).toBe(50);
     expect(s.credit).toBe(400);
-    expect(s.totalSale).toBe(1000);
+    expect(s.totalSale).toBe(850);
     expect(s.minus).toBe(20);
   });
   it("uses the Riyadh day boundary regardless of UTC date", () => {

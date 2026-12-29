@@ -29,7 +29,8 @@ export const erpPasswordLogin = createServerFn({ method: "POST" })
     }
 
     // Inactive employees are archived: correct credentials still may not sign in.
-    const { data: prof } = await (supabaseAdmin as any).from("profiles").select("id").ilike("email", match.email).maybeSingle();
+    const { data: prof } = await (supabaseAdmin as any).from("profiles").select("id,is_disabled").ilike("email", match.email).maybeSingle();
+    if (prof?.is_disabled) return { ok: false as const, reason: "inactive" as const };
     if (prof?.id) {
       const { data: emp } = await (supabaseAdmin as any).from("employees").select("status").eq("user_id", prof.id).maybeSingle();
       if (emp?.status === "inactive") return { ok: false as const, reason: "inactive" as const };

@@ -1,3 +1,4 @@
+import { saleTotal } from "@/lib/sale-total";
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { useEnteredBy } from "@/hooks/use-entered-by";
@@ -64,7 +65,7 @@ const SHOP_KIND_MODULE = {
 } as const;
 function shopEntryAmount(e: any): number {
   const k = e?.entry_type;
-  if (k === "sale") return (+e.pos_sale || 0) + (+e.cash_sale || 0) + (+e.bank_sale || 0) + (+e.credit_sale || 0);
+  if (k === "sale") return saleTotal(e);
   if (k === "purchase") return +e.purchase_amount || 0;
   if (k === "expense") return +e.expense_amount || 0;
   if (k === "withdraw") return +e.withdraw_amount || 0;
@@ -125,7 +126,7 @@ function shareShopEntryAsImage(entry: any, shopName?: string, cashierName?: stri
 
   const amountNum =
     type === "sale"
-      ? Number(entry?.cash_sale ?? 0) + Number(entry?.bank_sale ?? 0) + Number(entry?.credit_sale ?? 0)
+      ? saleTotal(entry ?? {})
       : type === "purchase" ? Number(entry?.purchase_amount ?? 0)
       : type === "expense"  ? Number(entry?.expense_amount ?? 0)
       : Number(entry?.withdraw_amount ?? 0);
@@ -220,7 +221,7 @@ export function EntryDetail({
   const cashier = cashiers.find((c) => c.id === entry?.cashier_id);
   const isImg = url ? /\.(png|jpe?g|webp|gif|svg)($|\?)/i.test(url) : false;
   const isPdf = url ? /\.pdf($|\?)/i.test(url) : false;
-  const totalSale = Number(entry?.cash_sale ?? 0) + Number(entry?.bank_sale ?? 0) + Number(entry?.credit_sale ?? 0) - Number(entry?.due_receivable ?? 0);
+  const totalSale = saleTotal(entry ?? {});
 
   const syncedCash =
     entryType === "sale" ? Number(entry?.cash_sale ?? 0) + Number(entry?.bank_sale ?? 0)

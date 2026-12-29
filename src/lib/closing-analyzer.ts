@@ -1,6 +1,7 @@
 // Lightweight rule-based analyzer for Smart Daily Closing Assistant.
 // Runs only on user click — never on render. No AI / network calls.
 
+import { saleTotal } from "@/lib/sale-total";
 export type Severity = "info" | "warning" | "critical";
 
 export type Finding = {
@@ -53,7 +54,7 @@ function detectDuplicates(input: AnalyzeInput): Finding[] {
       t === "purchase" ? Number(e.purchase_amount || 0) :
       t === "withdraw" ? Number(e.withdraw_amount || 0) :
       t === "expense"  ? Number(e.expense_amount || 0) :
-      t === "sale"     ? Number(e.cash_sale || 0) + Number(e.pos_sale || 0) + Number(e.bank_sale || 0) + Number(e.credit_sale || 0)
+      t === "sale"     ? saleTotal(e)
       : 0;
     if (amount > 0) rows.push({ id: e.id, type: `shop_${t}`, amount, created_at: e.created_at });
   }

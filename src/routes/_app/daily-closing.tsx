@@ -299,7 +299,7 @@ function DailyClosingPage() {
   const expense = useMemo(
     () => shopEntries.filter((e) => e.entry_type === "expense")
       .reduce((s, e) => s + Number(e.expense_amount || 0), 0)
-      + txns.filter((t) => t.type === "cash_out" && !t.source)
+      + txns.filter((t) => t.type === "cash_out" && t.payment_method === "cash" && !t.source)
         .reduce((s, t) => s + Number(t.amount || 0), 0),
     [shopEntries, txns],
   );

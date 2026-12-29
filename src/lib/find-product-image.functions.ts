@@ -1,3 +1,4 @@
+import { publicUrl } from "@/lib/public-url";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -39,28 +40,24 @@ function sniffImage(b: Uint8Array): string | null {
   return null;
 }
 
-/** Only public web addresses (no local or private network). */
-function publicUrl(u: string): boolean {
-  try {
-    const x = new URL(u);
-    if (x.protocol !== "https:" && x.protocol !== "http:") return false;
-    const h = x.hostname.toLowerCase();
-    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h === "[::1]") return false;
-    if (/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(h)) return false;
-    return true;
-  } catch { return false; }
-}
-
 /** Download a picture; null when the address gives no picture (blocked page, HTML, error). */
 async function fetchImage(url: string): Promise<{ buf: Uint8Array; type: string } | null> {
-  if (!publicUrl(url)) return null;
   try {
     const origin = new URL(url).origin;
-    const res = await fetch(url, {
-      headers: { "User-Agent": UA, "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", "Referer": origin + "/" },
-      redirect: "follow",
-    });
-    if (!res.ok) return null;
+    // Redirects are followed by hand so that every hop is checked.
+    let next = url;
+    let res: Response | null = null;
+    for (let hop = 0; hop < 6; hop++) {
+      if (!publicUrl(next)) return null;
+      res = await fetch(next, {
+        headers: { "User-Agent": UA, "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", "Referer": origin + "/" },
+        redirect: "manual",
+      });
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+      if (!to) break;
+      next = new URL(to, next).href;
+    }
+    if (!res?.ok) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (!buf.byteLength || buf.byteLength > 8 * 1024 * 1024) return null;
     const header = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
