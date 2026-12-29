@@ -144,6 +144,7 @@ function AhsanAccountPage() {
   const [fFile, setFFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
+  const anchorRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
 
@@ -528,13 +529,23 @@ function AhsanAccountPage() {
             ))}
           </div>
           {mode !== "custom" && (
-            <Input
-              type="date"
-              aria-label="Anchor date"
-              className="h-7 w-[92px] shrink-0 px-1 text-[10px]"
-              value={anchor}
-              onChange={(e) => setAnchor(e.target.value || workingDate)}
-            />
+            <button
+              type="button"
+              aria-label="Pick date"
+              onClick={() => anchorRef.current?.showPicker?.()}
+              className="relative flex h-8 min-w-10 shrink-0 items-center justify-center rounded-lg border bg-muted/40 px-3 text-sm font-semibold tabular-nums"
+            >
+              {Number(anchor.slice(8, 10))}
+              <input
+                ref={anchorRef}
+                type="date"
+                tabIndex={-1}
+                aria-hidden
+                value={anchor}
+                onChange={(e) => setAnchor(e.target.value || workingDate)}
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+              />
+            </button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
