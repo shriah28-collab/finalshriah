@@ -56,6 +56,7 @@ import {
   Paperclip,
   Plus,
   RotateCcw,
+  Search,
   Trash2,
   Wallet,
   X,
@@ -119,6 +120,7 @@ function AhsanAccountPage() {
   const [anchor, setAnchor] = useState<string>(workingDate);
   const [customFrom, setCustomFrom] = useState<string>(workingDate);
   const [customTo, setCustomTo] = useState<string>(workingDate);
+  const [search, setSearch] = useState("");
   const [fltCat, setFltCat] = useState("all");
   const [fltShop, setFltShop] = useState("all");
   const [fltEmp, setFltEmp] = useState("all");
@@ -226,17 +228,40 @@ function AhsanAccountPage() {
   const partyLabel = (r: Entry): string | null =>
     r.shop_id ? shopName(r.shop_id) : r.employee_id ? empName(r.employee_id) : null;
 
+  // Free-text search: amount, type (money in / spend), category, shop, employee, note, date.
+  const matchesSearch = (r: Entry) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const amt = Number(r.amount);
+    const blob = [
+      r.category ?? "",
+      partyLabel(r) ?? "",
+      r.notes ?? "",
+      r.txn_date,
+      r.txn_type === "income" ? "money in income" : "spend expense",
+      String(amt),
+      amt.toFixed(2),
+      amt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return q.split(/\s+/).every((w) => blob.includes(w));
+  };
+
   const fRows = useMemo(
     () =>
       (rows ?? []).filter(
         (r) =>
           (fltCat === "all" || (fltCat === "__none" ? !r.category : r.category === fltCat)) &&
           (fltShop === "all" || r.shop_id === fltShop) &&
-          (fltEmp === "all" || r.employee_id === fltEmp),
+          (fltEmp === "all" || r.employee_id === fltEmp) &&
+          matchesSearch(r),
       ),
-    [rows, fltCat, fltShop, fltEmp],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, fltCat, fltShop, fltEmp, search, shops, employees],
   );
-  const filterActive = fltCat !== "all" || fltShop !== "all" || fltEmp !== "all";
+  const filterActive =
+    fltCat !== "all" || fltShop !== "all" || fltEmp !== "all" || search.trim() !== "";
   const partyTotals = useMemo(() => {
     const map = new Map<string, { key: string; label: string; income: number; expense: number }>();
     for (const r of fRows) {
@@ -674,6 +699,26 @@ function AhsanAccountPage() {
 
       {/* Filters: category / shop / employee */}
       <Card className="rounded-2xl p-2.5">
+        <div className="relative mb-2">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search amount, category, shop, employee, note…"
+            className="h-10 rounded-xl bg-muted/40 pl-9 pr-9 text-sm"
+            aria-label="Search entries"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <Select value={fltCat} onValueChange={setFltCat}>
             <SelectTrigger className="h-8 text-[11px]" aria-label="Filter by category">
@@ -724,6 +769,7 @@ function AhsanAccountPage() {
               setFltCat("all");
               setFltShop("all");
               setFltEmp("all");
+              setSearch("");
             }}
           >
             Clear filters
