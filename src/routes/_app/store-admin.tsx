@@ -457,7 +457,7 @@ function BusinessOverview() {
       // Vyapar parity: clamp negative stock to 0 in valuation (still visible elsewhere).
       const stockValue = (products.data ?? []).reduce((s, p: any) => {
         const qty = Math.max(0, Number(p.stock ?? 0));
-        const cost = Number(p.purchase_price ?? 0) || Number(p.price ?? 0);
+        const cost = Number(p.purchase_price ?? 0);
         return s + qty * cost;
       }, 0);
       const lowStock = (products.data ?? []).filter((p: any) => {

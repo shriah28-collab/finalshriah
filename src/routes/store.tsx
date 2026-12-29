@@ -753,6 +753,7 @@ function StorePage({ cfg }: { cfg: WebsiteSettings }) {
         open={accountOpen}
         onOpenChange={setAccountOpen}
         profile={profile}
+        cfg={cfg}
         onReorder={reorder}
         contactWA={contactWA}
       />
@@ -1245,11 +1246,12 @@ function CartSheet({
 }
 
 function AccountSheet({
-  open, onOpenChange, profile, onReorder, contactWA,
+  open, onOpenChange, profile, cfg, onReorder, contactWA,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   profile: ReturnType<typeof useStoreProfile>;
+  cfg?: WebsiteSettings;
   onReorder: (items: any[]) => void;
   contactWA?: string;
 }) {
@@ -1402,11 +1404,18 @@ function AccountSheet({
   );
 }
 
+/** Same rule as public_delivery_fee() in the database. */
+function deliveryFeeFor(itemsTotal: number, cfg?: { deliveryCharge?: number; freeDeliveryLimit?: number }): number {
+  const limit = Number(cfg?.freeDeliveryLimit || 0);
+  return limit > 0 && itemsTotal >= limit ? 0 : Number(cfg?.deliveryCharge || 0);
+}
+
 function OrderDetailsDialog({
-  order, profile, contactWA, onOpenChange, onReorder,
+  order, profile, cfg, contactWA, onOpenChange, onReorder,
 }: {
   order: ReturnType<typeof useStoreProfile>["history"][number] | null;
   profile: ReturnType<typeof useStoreProfile>;
+  cfg?: WebsiteSettings;
   contactWA?: string;
   onOpenChange: (v: boolean) => void;
   onReorder: (items: any[]) => void;
@@ -1470,7 +1479,7 @@ function OrderDetailsDialog({
         _notes: draftNotes.trim() || null,
       });
       if (error) throw error;
-      return { items, total };
+      return { items, total: total + deliveryFeeFor(total, cfg) };
     },
     onSuccess: ({ items, total }) => {
       if (order) profile.updateOrder(order.order_number, { items, total, notes: draftNotes.trim() || undefined });
@@ -1720,7 +1729,7 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
   const [success, setSuccess] = useState<null | { orderNumber: number; message: string; itemIds: string[]; categoryIds: string[]; saving: number; otherTotal: number; ourTotal: number }>(null);
 
   // Delivery / order-amount rules
-  const deliveryFee = cfg.freeDeliveryLimit > 0 && cart.total >= cfg.freeDeliveryLimit ? 0 : Number(cfg.deliveryCharge || 0);
+  const deliveryFee = deliveryFeeFor(cart.total, cfg);
   const grandTotal = cart.total + deliveryFee;
   const minOk = !cfg.minOrderAmount || cart.total >= cfg.minOrderAmount;
   const maxOk = !cfg.maxOrderAmount || cart.total <= cfg.maxOrderAmount;
@@ -1774,7 +1783,7 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
         customerName: name.trim(),
         customerMobile: mobile.trim(),
         items: items.map(({ image_url, compare_price, ...rest }) => rest),
-        total: cart.total,
+        total: grandTotal,
         orderNumber,
         status: orderIsBackorder ? "Backorder / Pre-Order" : "Pending",
       });
@@ -1785,7 +1794,7 @@ function CheckoutSheet({ open, onOpenChange, cart, profile, contactWA, successAd
         id: (data as any)?.id,
         order_number: orderNumber,
         created_at: new Date().toISOString(),
-        total: cart.total,
+        total: grandTotal,
         status: orderIsBackorder ? "backorder" : "pending",
         items,
         notes: notes.trim() || undefined,

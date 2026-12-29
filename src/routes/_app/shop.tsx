@@ -211,23 +211,6 @@ function ShopPage() {
     const floor = new Date(Date.now() + 3 * 3600e3 - entryRules.view_days * 864e5).toISOString().slice(0, 10);
     return entriesRaw.filter((e: any) => String(e.txn_date) >= floor);
   }, [entriesRaw, entryRules.view_days]);
-  // Live updates: entries added/edited/deleted by anyone show up without a manual refresh.
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const channel = supabase
-      .channel("shop-entries-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "shop_entries" }, () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          qc.invalidateQueries({ queryKey: ["shop_entries"] });
-        }, 1500);
-      })
-      .subscribe();
-    return () => {
-      clearTimeout(timer);
-      void supabase.removeChannel(channel);
-    };
-  }, [qc]);
   const { data: creatorRoleMap = {} } = useQuery<Record<string, string[]>>({
     queryKey: ["user_roles", "map-all"],
     queryFn: async () => {

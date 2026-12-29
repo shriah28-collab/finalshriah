@@ -11,6 +11,24 @@ const LIVE_TABLES = [
   "overview_entries", "pt_entries", "purchaser_companies", "price_compare_records", "shop_orders", "employees",
 ];
 
+// Self-contained areas: their data is shown only by their own screens, so a change there refreshes only them,
+// and changes elsewhere (sales, shop entries, …) leave them alone.
+const AREAS: { tables: string[]; key: RegExp }[] = [
+  { tables: ["vault_documents", "vault_transactions"], key: /^vault$/ },
+  { tables: ["price_compare_records"], key: /^(price-compare|pc-)/ },
+];
+
+export function areaOf(table: string): number {
+  return AREAS.findIndex((a) => a.tables.includes(table));
+}
+
+/** Whether a query must be re-fetched after others changed these areas (-1 = the general business data). */
+export function needsRefresh(queryKey: readonly unknown[], changed: ReadonlySet<number>): boolean {
+  const name = String(queryKey[0] ?? "");
+  const own = AREAS.findIndex((a) => a.key.test(name));
+  return changed.has(own);
+}
+
 /**
  * Keeps every screen current without a manual refresh:
  *  - after this device saves anything, all on-screen data is re-fetched;
@@ -26,7 +44,14 @@ export function useAutoRefresh(enabled = true) {
     let pendingWhileHidden = false;
     // This device's own saves refresh quickly. Changes made by other people are batched: with many staff
     // entering data, refreshing every screen on every change made the whole app slow and heavy.
-    const run = () => { last = Date.now(); void qc.invalidateQueries(); };
+    let own = false;
+    const changed = new Set<number>();
+    const run = () => {
+      last = Date.now();
+      const all = own, areas = new Set(changed);
+      own = false; changed.clear();
+      void qc.invalidateQueries(all ? undefined : { predicate: (q) => needsRefresh(q.queryKey, areas) });
+    };
     const refresh = (delay: number, minGap: number) => {
       if (typeof document !== "undefined" && document.hidden) { pendingWhileHidden = true; return; }
       clearTimeout(timer);
@@ -38,12 +63,12 @@ export function useAutoRefresh(enabled = true) {
     };
     const onVisible = () => { if (!document.hidden && pendingWhileHidden) { pendingWhileHidden = false; refresh(300, 1500); } };
     document.addEventListener("visibilitychange", onVisible);
-    const onWritten = () => refresh(350, 1500);
+    const onWritten = () => { own = true; refresh(350, 1500); };
     window.addEventListener(DATA_WRITTEN_EVENT, onWritten);
     let channel: ReturnType<typeof supabase.channel> | undefined;
     try {
       channel = supabase.channel("erp-live-data");
-      for (const table of LIVE_TABLES) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => refresh(1500, 6000));
+      for (const table of LIVE_TABLES) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, () => { changed.add(areaOf(table)); refresh(1500, 6000); });
       channel.subscribe();
     } catch { /* realtime is best-effort */ }
     return () => {

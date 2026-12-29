@@ -485,16 +485,21 @@ export function TransactionDialog({
   async function ensureCustomerForOrder(): Promise<PosCustomer | null> {
     if (customer) return customer;
     if (kind !== "sale" || !initial?.orderId) return null;
+    // Matching the customer and marking the order Delivered both need the server.
+    if (typeof navigator !== "undefined" && navigator.onLine === false)
+      throw new Error("Connect to the internet to convert a website order");
     const name = (initial.partyName ?? "").trim();
     const phone = (initial.partyMobile ?? "").trim();
     if (!name && !phone) return null;
     let found: any = null;
     if (phone) {
-      const { data } = await supabase.from("pos_customers").select("*").eq("phone", phone).limit(1);
+      const { data, error } = await supabase.from("pos_customers").select("*").eq("phone", phone).limit(1);
+      if (error) throw error;
       found = data?.[0] ?? null;
     }
     if (!found && name) {
-      const { data } = await supabase.from("pos_customers").select("*").ilike("name", name).limit(1);
+      const { data, error } = await supabase.from("pos_customers").select("*").ilike("name", name).limit(1);
+      if (error) throw error;
       found = data?.[0] ?? null;
     }
     if (!found) {
@@ -579,8 +584,10 @@ export function TransactionDialog({
 
     onSuccess: async ({ row, action }) => {
       traceWholesaleFlow("mutation success", { type: kind, id: (row as any)?.id, action });
+      // No invoice number = the sale is only saved on this phone (offline); the server numbers it when it syncs.
+      const queuedOffline = kind === "sale" && (row as any).invoice_number == null;
       const listKey = [`admin-${kind}s`];
-      qc.setQueryData<any[]>(listKey, (old = []) => [row, ...old.filter((r) => r.id !== (row as any).id)].slice(0, 200));
+      if (!queuedOffline) qc.setQueryData<any[]>(listKey, (old = []) => [row, ...old.filter((r) => r.id !== (row as any).id)].slice(0, 200));
       // Invalidate the paginated product browse + any active search so stock
       // numbers refresh on next view. Cheaper than mutating every cached page.
       qc.invalidateQueries({ queryKey: ["txn-products-browse"] });
@@ -588,7 +595,7 @@ export function TransactionDialog({
       if (isEdit) {
         qc.invalidateQueries({ queryKey: ["wh-purchase-detail", editId] });
         qc.invalidateQueries({ queryKey: ["wh-recent-entries"] });
-      } else {
+      } else if (!queuedOffline) {
         qc.setQueryData<any[]>(["wh-recent-entries", 20], (old = []) => [{
           id: `${kind === "sale" ? "s" : "p"}-${(row as any).id}`,
           refId: (row as any).id,
@@ -600,7 +607,7 @@ export function TransactionDialog({
         }, ...old].slice(0, 20));
       }
       refreshWholesaleDataInBackground(qc);
-      toast.success(isEdit ? "Purchase updated" : (kind === "sale" ? "Sale completed" : "Purchase completed"));
+      toast.success(queuedOffline ? "Saved on this phone. It will be sent when you are online." : isEdit ? "Purchase updated" : (kind === "sale" ? "Sale completed" : "Purchase completed"));
       // Fire-and-forget audit email (never blocks)
       try {
         const r: any = row;
@@ -619,6 +626,7 @@ export function TransactionDialog({
       navigate({ to: "/store-admin", search: { tab: "dashboard" } as any });
 
       if (action === "save") return;
+      if (queuedOffline) { toast.info("Share or print the invoice after it syncs."); return; }
 
       const r: any = row;
       // Only sales are supported by the 80mm by AM invoice template.
