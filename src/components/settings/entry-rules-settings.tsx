@@ -254,7 +254,7 @@ export function EntryRulesSettings() {
       </section>
     </>}
 
-    {tab !== 'wholesale' && <div className="sticky bottom-2 flex gap-2 rounded-xl border border-border bg-card/95 p-2 backdrop-blur">
+    {tab !== 'wholesale' && <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height))] z-30 flex gap-2 rounded-xl border border-border bg-card p-2 shadow-lg md:sticky md:inset-x-auto md:bottom-2 md:shadow-none">
       <Button className="h-11 flex-1 rounded-xl" onClick={save} disabled={saving}>{saving ? 'Saving…' : scope === 'default' ? 'Save default rules' : 'Save rules for this user'}</Button>
       {hasOverride && <Button variant="outline" className="h-11 rounded-xl" onClick={resetUser}>Use default</Button>}
     </div>}
