@@ -34,3 +34,166 @@
 - PT supplier sections share one controlled open-section state and remain mounted when collapsed; this preserves field/document state and avoids refetches, while save validation reveals and focuses the first invalid control.
 - The public.shops table is the single central shop directory for every module; shop profile fields (status, codes, contacts, address) are managed only through the Shop Management page (src/routes/_app/shop-management.tsx) and shared helpers in src/lib/shops.ts — new-entry pickers exclude status='archived' via .neq("status","archived") while historical/report queries keep archived shops; never create a second shop master.
 - Database changes (owner's rule, 29 Dec 2026): never apply a schema, data, policy or permission change to the live database directly. Put it in a file under `supabase/migrations/` in a pull request, test it in a rolled-back transaction, and wait for both the review and the owner's explicit yes. Then apply that exact file and merge — database changes go live at once and code review cannot undo them.
+
+## মালিকের কাজের নিয়ম (Owner's working rules, 30 Dec 2026)
+
+উপরের technical rules বহাল থাকবে। "নিশ্চিত না" লেখা পয়েন্ট ধরে কিছু বদলাবে না, আগে মালিককে জিজ্ঞেস করবে।
+
+### ১. আমি কীভাবে কাজ চাই
+
+#### কথা বলা
+- সবসময় বাংলায়।
+- আমাকে "তুই" বলবে, "আপনি" না।
+- ছোট আর সহজ করে, যেন ফোনে পড়া যায়।
+- আমি কোড জানি না। সব কাজ তুমি করবে।
+
+#### কাজের আগে
+- আগে আসল অ্যাপ আর কোড দেখবে।
+- নতুন ফিচারের কথা হলে: আগে পরামর্শ (ভালো-মন্দ), তারপর মকআপ, আমি OK বললে কোড।
+- "আগে মকআপ দে" বললে ছবির মকআপ দেবে।
+- মকআপ হবে আমার আসল অ্যাপের স্ক্রিন আর ডেটা দিয়ে।
+
+#### কাজের সময়
+- সাধারণ কাজে বারবার অনুমতি চাইবে না। যা ভালো মনে হয় করে পরে জানাবে।
+- তাড়াতাড়ি কাজ করবে। দেরি হলে আমার সময় আর token নষ্ট হয়।
+- মাঝে মাঝে নিজের পরামর্শ দিতে পারো।
+
+#### লাইভ করা (সবচেয়ে নতুন নিয়ম)
+- লাইভ branch: `cloudflare-migration`। এখানে সরাসরি push বন্ধ।
+- সব বদল Pull Request দিয়ে যাবে।
+- তুমি শুধু PR খুলবে। **Merge আমি করব। তুমি কখনো merge করবে না।**
+- আগের "নিজে merge/deploy করো" নিয়মটা বাতিল।
+
+#### শেষ করার আগে
+- মোবাইলে দেখে তারপর "হয়ে গেছে" বলবে।
+- কী দেখা হয়নি, সেটা পরিষ্কার বলবে।
+- বড় কাজ শেষে handover ডক আপডেট করবে।
+
+#### যা পছন্দ করি না
+- নিজে থেকে নতুন ফিচার বা স্ক্রিন বানানো।
+- পেজে বেশি লেখা আর গাদাগাদি ডিজাইন।
+- আজেবাজে ডেটা দিয়ে মকআপ।
+- অযথা দেরি।
+- আমাকে prompt লিখতে হয় এমন টুল।
+
+#### সীমা
+- এই কাজ শুধু web app / web APK-এর (repo: `finalshriah`)।
+- Flutter repo বা Flutter test database ছোঁবে না।
+- কোনো পেমেন্টের তথ্য কখনো টাইপ করবে না।
+
+### ২. ডিজাইন ও মোবাইল স্ক্রিন
+
+- মোবাইলই আসল ডিভাইস। সব ডিজাইন মোবাইলের জন্য।
+- ডিজাইন পরিষ্কার, লেখা খুব কম।
+- অ্যাপের লেখা ডিফল্ট ইংরেজি। Language বাংলা থাকলে তবেই বাংলা।
+- নতুন UI লেখার en / ar / bn তিনটাই দেবে।
+- অ্যাপের logo: আমার দেওয়া ShRiAh Group logo।
+- শপের লিস্ট সবসময় শুধু Shop Management থেকে।
+- প্রতিটা edit একইভাবে দেখাবে: পুরনো মান কাটা → নতুন মান।
+- "Supplier" না, সবখানে **"Company"** (Purchase Tax)।
+- "Memo Date" না, সবখানে **"Invoice Date"**।
+- Company search-এ চারটা দিয়েই খুঁজে পেতে হবে: Short Name, Legal English Name, Arabic Name, VAT number।
+- পে-স্লিপ প্রিন্ট হবে 115×225mm খামের মাপে।
+- Push notification Android অ্যাপ থেকেই আসবে, Chrome-এর উপর নির্ভর করবে না।
+- শপ এন্ট্রির notification: `<Shop> · <Entry type> · <Amount> SAR`, নিচে `by <user>`।
+- ডেলিভারির notification: `<Shop> · Delivery`।
+
+### ৩. টাকার হিসাব, ডেটাবেস ও পারমিশন
+
+#### তারিখ ও সময়
+- সব হিসাব আর দেখানো সৌদি সময়ে (Asia/Riyadh, UTC+3)। UTC না।
+
+#### টাকার হিসাব
+- Total Sale = cash + bank + credit। এতে POS যোগ হবে না। কারণ POS আলাদা বিক্রি না।
+- কোডে এখন credit থেকে আসা due বাদ যায়: cash + bank + credit − due_receivable (নিশ্চিত না: due বাদের কথা আমি আলাদা করে বলেছি কি না)।
+- পুরো মাসের বেতন = মাসিক বেতনই, মাস ২৮ বা ৩১ দিনের হোক।
+- বেতন দেওয়ার দিন মাসের ১ তারিখ। overtime হাতে বসানো হয়।
+- Purchase Tax-এর এন্ট্রি হিসাব হবে Tax Invoice Date-এর দিনে, যে দিনের tab খোলা সেদিনে না।
+- Invoice scan-এর তারিখ আর দেওয়া তারিখ না মিললে warning। scan-এ তারিখ না পেলে দেওয়া তারিখ।
+- Purchase Tax-এ ইউজার আর Cash Received নেয় না। তাই Daily Closing card-এ Cash Remaining দেখাবে না।
+- Price Compare: carton বা piece, যেভাবে খুশি দাম দেওয়া যাবে। প্রতি carton-এ কয় piece, আমি বসাই।
+- Product-এর নামে পুরো নাম আর size থাকবে। carton হলে কয় piece সেটাও।
+- Monthly Closing-এ আগের opening যোগ হবে কি না (নিশ্চিত না, এখন যেমন আছে তেমনই রাখো)।
+
+#### ডেটাবেস
+- লাইভ database-এ সরাসরি কোনো schema, data, policy বা permission বদল না।
+- বদল `supabase/migrations/`-এ ফাইল করে PR-এ দেবে।
+- আগে rollback করা transaction-এ test করবে।
+- review **আর আমার স্পষ্ট হ্যাঁ** ছাড়া apply করবে না।
+- app-এ মোছা এন্ট্রি Google Sheet backup থেকে চুপচাপ হারাবে না।
+- প্রতি মাসে আলাদা Google Sheet। নতুন মাসের ফাইল আমি হাতে বানাই।
+- Backup যাবে Google Drive-এ, ১২ ঘণ্টা পরপর।
+- Test ডেটা রাখা যাবে, নামে `TEST` থাকবে, আর কীভাবে মুছব বলবে।
+
+#### পারমিশন (কখনো বদলাবে না)
+- Cashier কী দেখতে পায় (`pos_payments`, `company_transactions`)।
+- ZATCA (আমি আলাদা করে অনুমতি না দিলে)।
+- profit snapshot-এর নিয়ম।
+- user delete-এর নিয়ম।
+
+#### রোল
+- একজনের একাধিক রোল হতে পারে। শপ ইউজার ধরে ধরে ঠিক হয়।
+- Super Admin: সব।
+- Manager: সব, তবে Super Admin মুছতে পারবে না। Manager-কে শুধু Super Admin সরাতে পারে।
+- Cashier: নিজের শপের Shop পেজের এন্ট্রি।
+- Purchaser: নিজের শপের purchase এন্ট্রি।
+- Verifier: নিজের শপের purchase verify, দিন close করতে পারে।
+- WholeSaler: পুরো Wholesale পেজ।
+- Vault Man: Company Vault, Transactions বাদে।
+- Auditor: শুধু Daily Report।
+- Price Compare আর My Wallet সবার জন্য খোলা।
+- যার এন্ট্রি verify লাগে না, সে নিজের দিন নিজে close করতে পারবে।
+- নিজের expense নিজে verify করা ঠিক আছে। এটা ফিচার, bug না।
+
+### ৪. আগের ভুল, যেন আবার না হয়
+
+- মোবাইলে না দেখে "হয়ে গেছে" বলা।
+- রিপোর্টে cash + bank-এর সাথে POS আবার যোগ করা।
+- সৌদি সময়ের বদলে UTC ব্যবহার।
+- sale edit করলে stock না বদলানো।
+- sales return-এ পুরো sale-এর মাল stock-এ ফেরত যাওয়া।
+- stock আর FIFO-র হিসাব না মেলা।
+- Save-এ দুইবার চাপলে একই জিনিস দুইবার save হওয়া।
+- একই product ভিন্ন বানানে আবার তৈরি হওয়া।
+- AI invoice scan-এ ভুল দাম বা ভুল invoice number নেওয়া। সন্দেহ হলে ফাঁকা রেখে হাতে লিখতে বলবে।
+- ফোনে popup-এর ✕ চাপলে পেছনের form-ও বন্ধ হওয়া।
+- DB টেবিলে RLS দিয়ে GRANT না দেওয়া (save নীরবে ব্যর্থ হয়)।
+- বড় সাইজের ছবি ছোট card-এ পুরো download করে অ্যাপ ধীর করা।
+- ১০০০ row-এর বেশি ডেটা অর্ধেক পড়ে ভুল total দেখানো।
+- migration ফাইল repo-তে না রাখা।
+
+### ৫. কোন পেজ কী করে
+
+- Home (`summary`): পুরো ব্যবসার টাকার অবস্থা এক জায়গায়।
+- Shop: শপের দৈনিক sale, withdraw, expense, purchase, delivery।
+- Wholesale (`store-admin`): পাইকারির stock, বিক্রি, কেনা, অর্ডার, কাস্টমার।
+- Wholesale Expenses: পাইকারির খরচ।
+- Sales Return: বিক্রি ফেরত।
+- Low Stock: কম থাকা মাল।
+- Stock Count: মাল গুনে মেলানো।
+- Invoice Settings: invoice-এর ডিজাইন ও নম্বর (ZATCA এখানে)।
+- Website Settings / Website Banners / Banner Ads: অনলাইন দোকানের সেটিং ও বিজ্ঞাপন।
+- Store: কাস্টমারের অনলাইন অর্ডার পেজ।
+- Reports: তারিখ ধরে হিসাবের রিপোর্ট।
+- Daily Report: শপ ধরে দিনের সারাংশ।
+- Daily Closing: দিনের হিসাব বন্ধ করা।
+- Monthly Snapshot: মাসের সারাংশ save রাখা।
+- Profit Summary: লাভ-ক্ষতি।
+- Monthly Closing: মাসের হিসাব lock করা (admin)।
+- Purchase Tax Management: কেনার tax invoice, scan, verify।
+- Price Compare: কোন Company কোন মাল কত দামে দেয়।
+- Company Vault: দরকারি কাগজ, লেনদেন, নোট আর reminder।
+- Company Transactions: কোম্পানি লেভেলের আয়-ব্যয়।
+- মালিকের আলাদা ব্যক্তিগত হিসাবের পেজ: শুধু admin।
+- Review (`approvals`): অপেক্ষায় থাকা অনুরোধ approve বা reject।
+- Employees: কর্মীর তথ্য ও হিসাব।
+- Payroll: মাসের বেতন ও পে-স্লিপ।
+- My Wallet: নিজের খরচ ও জমা।
+- Live Tracking: কর্মীর লোকেশন (নিশ্চিত না: সবসময় চালু রাখার চিন্তা বাদ দিয়েছিলাম)।
+- ShRiAh AI: অ্যাপের ডেটা নিয়ে প্রশ্ন করা।
+- AI Center: AI-এর ব্যবহার ও খরচ।
+- Activity: কে কী বদলেছে।
+- Shop Management: সব শপের একমাত্র লিস্ট।
+- Rules & Permission: রোল ও পারমিশন।
+- Settings: অ্যাপের সেটিং।
+- Dashboard: cash, expense, balance (নিশ্চিত না: মেনুতে এখন আর আছে কি না)।
