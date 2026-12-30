@@ -362,6 +362,7 @@ function mapRecord(r: any): PCRecord {
     market_name: r.market_name ?? null,
     supplier_name: r.supplier_name ?? null,
     purchase_price: Number(r.purchase_price) || 0,
+    invoice_no: r.invoice_no ?? null,
     price_unit: r.price_unit === "pc" ? "pc" : "ctn",
     selling_price: r.selling_price == null ? null : Number(r.selling_price),
     offer_price: r.offer_price == null ? null : Number(r.offer_price),

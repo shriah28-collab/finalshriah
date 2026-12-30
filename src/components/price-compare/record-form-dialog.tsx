@@ -68,16 +68,18 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
   const [unsavedOpen, setUnsavedOpen] = useState(false);
   const key = draftKey(user?.id ?? "anon", `${productId}:rec:${record?.id ?? "new"}`);
 
+  /** The form before any typing: the saved price when editing, empty when adding. */
+  const initialForm = (): Form => record
+    ? {
+      company: record.supplier_name ?? "", unit: record.price_unit ?? "ctn",
+      invoices: [{ key: crypto.randomUUID(), record_id: record.id, invoice_no: record.invoice_no ?? "", date: record.record_date, price: record.purchase_price ? String(record.purchase_price) : "", memo: record.image_url, mime: null }],
+    }
+    : { company: "", unit, invoices: [newInvoice(riyadhToday())] };
+
   useEffect(() => {
     if (!open) return;
     request.current = crypto.randomUUID();
-    const today = riyadhToday();
-    const init: Form = record
-      ? {
-        company: record.supplier_name ?? "", unit: record.price_unit ?? "ctn",
-        invoices: [{ key: crypto.randomUUID(), record_id: record.id, invoice_no: record.invoice_no ?? "", date: record.record_date, price: record.purchase_price ? String(record.purchase_price) : "", memo: record.image_url, mime: null }],
-      }
-      : { company: "", unit, invoices: [newInvoice(today)] };
+    const init = initialForm();
     setForm(init);
     baseline.current = snapshot(init, []);
     const d = readDraft(key);
@@ -202,7 +204,8 @@ export function RecordFormDialog({ open, onOpenChange, productId, record, onSave
             }}>Resume Previous Draft</Button>
             <Button variant="outline" className="h-12 rounded-xl" onClick={() => {
               clearDraft(key); promptRef.current = false; setDraft(null);
-              const init: Form = { company: "", unit, invoices: [newInvoice(riyadhToday())] };
+              // Editing: back to the saved price (an empty form would add a new price instead of changing this one).
+              const init = initialForm();
               setForm(init); baseline.current = snapshot(init, []);
             }}>Start New</Button>
             <Button variant="outline" className="h-12 rounded-xl text-destructive" onClick={() => {
