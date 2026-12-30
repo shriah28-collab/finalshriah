@@ -75,6 +75,17 @@ input[type=number]{font-weight:700}
 .err{min-height:19px;margin:0 0 5px;color:var(--red);font-size:12px}
 .row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
 .row span{color:var(--soft)}.row b{text-align:right;overflow-wrap:anywhere}
+/* Small phones and notches */
+header{padding-top:max(8px,env(safe-area-inset-top))}
+#form .box{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.custom,.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+input,select{min-width:0}
+.ranges button,.types button{min-height:44px}
+.ranges button{flex:1 1 auto}
+.kinds button{font-size:11px}
+.shop b{white-space:nowrap}
+.chip{width:auto;min-width:78px;white-space:nowrap}
+@media(max-width:400px){.shop{flex-wrap:wrap}.shop b{flex-basis:calc(100% - 43px)}.chip{flex:1}}
 .toast{position:fixed;z-index:9;top:68px;left:50%;transform:translateX(-50%);padding:10px 17px;border-radius:13px;background:#15122e;color:#fff;font-size:13px;font-weight:600}
 </style>
 </head>
@@ -116,7 +127,8 @@ input[type=number]{font-weight:700}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const money = n => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const round = n => Math.round(n * 100) / 100 || 0; // whole halalas, never -0
+const money = n => round(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const icon = {
   store: '<path d="M3 9l2-6h14l2 6M4 10v11h16V10M3 9h18M9 21v-7h6v7"/>',
   sale: '<circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l3 12h11l2-8H6"/>',
@@ -132,7 +144,7 @@ const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>`;
 
 // Business dates in Saudi time (UTC+3)
 const day = ago => new Date(Date.now() + 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
-const shops = ["Azzouz", "Nujum", "Aklas", "Khaled"];
+const shops = ["TEST Shop 1", "TEST Shop 2", "TEST Shop 3", "TEST Shop 4"]; // public page: no real shop names
 const tones = ["#c026d3", "#0891b2", "#65a30d", "#7c3aed"];
 const kinds = ["sale", "purchase", "expense", "withdraw", "delivery"];
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -179,6 +191,7 @@ function render() {
       if (e.kind === "withdraw") { cash += e.amount; bank -= e.amount; }
       if (e.kind === "purchase" || e.kind === "expense") cash -= e.amount;
     }
+    cash = round(cash); bank = round(bank);
     const chip = (label, v) => `<span class="chip ${v < 0 ? "neg" : v > 0 ? label.toLowerCase() : ""}"><small>${label}</small>${money(v)}</span>`;
     return `<button class="shop ${shop === i ? "on" : ""}" data-shop="${i}"><span class="ico">${svg("store")}</span><b>${name}</b>${chip("Cash", cash)}${chip("Bank", bank)}</button>`;
   }).join("");
@@ -186,24 +199,25 @@ function render() {
   $("title").textContent = `${shop === null ? "All Shops" : shops[shop]} · Recent Entries`;
   $("count").textContent = rows.length;
   $("types").innerHTML = types.map(t => `<button data-type="${t}" class="${t === type ? "on" : ""}">${t}</button>`).join("");
-  const net = rows.reduce((s, e) => {
+  // "All" adds withdraw, exactly like Net Total in src/routes/_app/shop.tsx
+  const net = round(rows.reduce((s, e) => {
     if (type !== "All") return s + shown(e);
     return e.kind === "delivery" ? s : s + (e.kind === "purchase" || e.kind === "expense" ? -1 : 1) * total(e);
-  }, 0);
+  }, 0));
   $("netLabel").textContent = type === "All" ? "Net Total" : `${type} Total`;
   $("net").textContent = money(net);
   $("net").style.color = net < 0 ? "var(--red)" : "var(--green)";
   $("list").innerHTML = rows.map(e => `<button class="entry" data-entry="${entries.indexOf(e)}"><span class="ico ${e.kind}">${svg(e.kind)}</span><div><span class="tag" style="background:${tones[e.shop]}">${shops[e.shop]}</span><span class="tag ${e.kind}">${cap(e.kind)}</span><p>${e.date}${e.notes ? " · " + esc(e.notes) : ""}</p></div><b>${money(shown(e))}</b></button>`).join("") || '<div class="empty">No entries</div>';
 }
 
-const field = (id, label) => `<label>${label}<input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" id="${id}"></label>`;
-const val = id => Math.max(0, Number($(id).value) || 0);
+const field = (id, label, step = "0.01") => `<label>${label}<input type="number" inputmode="decimal" min="0" step="${step}" placeholder="${step === "1" ? "0" : "0.00"}" id="${id}"></label>`;
+const val = id => Number($(id).value) || 0;
 function drawForm() {
   $("err").textContent = "";
   $("kinds").innerHTML = kinds.map(k => `<button type="button" data-kind="${k}" class="${k === kind ? "on" : ""}">${svg(k)}${cap(k)}</button>`).join("");
   $("fields").innerHTML = kind === "sale"
     ? `<div class="two">${field("pos", "POS Sale")}${field("cash", "Cash Sale")}${field("bank", "Bank Sale")}${field("credit", "Credit Sale")}</div>${field("due", "Due Receivable")}<div class="sum"><span>Total Sale</span><span id="sumTotal">0.00</span></div><div class="sum"><span>Plus / Minus</span><span id="sumDiff">0.00</span></div>`
-    : (kind === "delivery" ? field("deliveries", "Total Delivery") : "") + field("amount", kind === "delivery" ? "Total Amount" : `${cap(kind)} Amount`);
+    : (kind === "delivery" ? field("deliveries", "Total Delivery", "1") : "") + field("amount", kind === "delivery" ? "Total Amount" : `${cap(kind)} Amount`);
 }
 const readSale = () => ({ kind: "sale", pos: val("pos"), cash: val("cash"), bank: val("bank"), credit: val("credit"), due: val("due") });
 function toast(text) {
@@ -213,7 +227,7 @@ function toast(text) {
 
 document.addEventListener("click", ev => {
   const b = ev.target.closest("button");
-  if (ev.target.tagName === "DIALOG") return ev.target.close();
+  if (ev.target === $("detail")) return ev.target.close(); // the entry form stays open: typed data is kept
   if (!b) return;
   const d = b.dataset;
   if ("close" in d) b.closest("dialog").close();
@@ -246,8 +260,9 @@ $("entryForm").onsubmit = ev => {
   if (!$("form").open) return;
   const notes = $("fNotes").value.trim();
   const e = kind === "sale" ? readSale() : { kind, amount: val("amount") };
-  if (kind === "delivery") e.count = Math.floor(val("deliveries"));
+  if (kind === "delivery") e.count = val("deliveries");
   const error = !$("fDate").value ? "Select a date"
+    : $("fields").querySelector("input:invalid") ? "Enter valid numbers (0 or more)"
     : kind === "sale" ? (e.pos + e.cash + e.bank + e.credit > 0 ? "" : "Enter sale amounts")
     : kind === "delivery" ? (e.count > 0 ? "" : "Enter delivery count")
     : e.amount <= 0 ? `Enter ${kind} amount` : !notes ? "Notes is required." : "";
