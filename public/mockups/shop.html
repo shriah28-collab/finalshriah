@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Shop Page Mockup (TEST)</title>
+<!-- Standalone prototype: fake data in memory only. No login, database or network API. -->
+<style>
+:root{--bg:#f3f2f9;--fg:#15122e;--card:#fff;--primary:#6b4cff;--glow:#18c8e8;--muted:#ebe9f5;--soft:#6a6785;--line:#e3e0f0;--green:#0f9f6e;--cyan:#0b86a8;--red:#e11d48}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 "Plus Jakarta Sans",Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{max-width:480px;margin:auto;min-height:100vh;position:relative}
+header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+header img{height:38px;display:block}
+.date{font-size:12px;font-weight:700}
+.test{justify-self:end;padding:4px 9px;border-radius:9px;background:#fff0cc;color:#8a5700;font-size:11px;font-weight:800}
+main{padding:12px 14px 185px}
+.ranges{display:flex;background:var(--muted);border-radius:15px;padding:3px}
+.ranges button{flex:1;min-height:38px;padding:0;border-radius:12px;font-size:12px;font-weight:600;color:var(--soft)}
+.ranges .on{background:var(--card);color:var(--primary);box-shadow:0 1px 3px #140a3c2e}
+.custom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.panel{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:19px;overflow:hidden;box-shadow:0 6px 18px #1a10400f}
+.shop{display:flex;align-items:center;gap:8px;width:100%;padding:9px 11px;border-top:1px solid var(--line);text-align:left}
+.shop:first-child{border-top:0}
+.shop.on{background:#f0edff}
+.ico{display:grid;place-items:center;width:35px;height:35px;border-radius:11px;background:#ece8ff;color:var(--primary);flex:none}
+.shop b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.chip{width:92px;padding:5px 7px;border-radius:12px;text-align:right;background:var(--muted);color:var(--soft);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.chip small{display:block;font-size:9px;text-transform:uppercase}
+.chip.cash{background:#dbf4ea;color:var(--green)}.chip.bank{background:#daf3f8;color:var(--cyan)}.chip.neg{background:#fde3e8;color:var(--red)}
+.head{display:flex;justify-content:space-between;padding:13px 14px 5px;font-weight:700}
+.head span:last-child{color:var(--soft);font-size:12px}
+.types{display:flex;gap:6px;overflow-x:auto;padding:7px 11px;scrollbar-width:none}
+.types::-webkit-scrollbar{display:none}
+.types button{flex:none;min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:12px;color:var(--soft);font-size:12px;font-weight:600}
+.types .on{background:var(--primary);border-color:var(--primary);color:#fff}
+.net{display:flex;justify-content:space-between;align-items:center;margin:5px 11px 8px;padding:11px 13px;border-radius:15px;background:#eeebff;font-size:12px;font-weight:700;color:var(--primary)}
+.net b{font-size:20px;font-variant-numeric:tabular-nums}
+.entry{display:flex;align-items:center;gap:11px;width:100%;padding:11px 14px;border-top:1px solid var(--line);text-align:left}
+.entry>div:nth-child(2){flex:1;min-width:0}
+.entry p{margin:3px 0 0;color:var(--soft);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entry>b{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:700;margin-right:4px;color:#fff}
+.sale{background:#dcfce7;color:#15803d}.purchase{background:#ffedd5;color:#c2410c}.expense{background:#fee2e2;color:#b91c1c}.withdraw{background:#dbeafe;color:#1d4ed8}.delivery{background:#e5dfff;color:#6b4cff}
+.empty{padding:28px;text-align:center;color:var(--soft)}
+.fixed{position:fixed;z-index:6;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;pointer-events:none}
+.fixed>*{pointer-events:auto}
+nav{display:flex;margin:0 12px max(12px,env(safe-area-inset-bottom));padding:6px;border:1px solid var(--line);border-radius:17px;background:var(--card)}
+nav span{flex:1;display:grid;justify-items:center;gap:2px;padding:5px;color:var(--soft);font-size:10px}
+nav .on{color:var(--primary);font-weight:700}
+.fab{display:grid;place-items:center;width:56px;height:56px;margin:0 18px 14px auto;border-radius:50%;background:linear-gradient(var(--primary),var(--glow));color:#fff;box-shadow:0 12px 28px -8px var(--primary)}
+.fab svg{width:25px;height:25px}
+dialog{width:100%;max-width:480px;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:24px 24px 0 0;background:var(--card);color:var(--fg)}
+dialog.center{width:calc(100% - 28px);margin:auto;border-radius:22px}
+dialog::backdrop{background:#0b092080}
+.box{padding:18px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.top h2{margin:0;font-size:18px}
+.x{width:40px;height:40px;border-radius:12px;background:var(--muted);font-size:17px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;margin-bottom:11px;font-size:12px;font-weight:600}
+input,select,textarea{width:100%;min-height:45px;margin-top:4px;padding:9px 11px;border:1px solid var(--line);border-radius:13px;background:var(--card);font-size:16px}
+input[type=number]{font-weight:700}
+.kinds{display:flex;gap:5px;margin:2px 0 13px}
+.kinds button{flex:1;min-width:0;min-height:52px;padding:4px 0;border:1px solid var(--line);border-radius:12px;font-size:10.5px;font-weight:600}
+.kinds svg{display:block;margin:0 auto 2px}
+.kinds .on{background:var(--primary);color:#fff}
+.sum{display:flex;justify-content:space-between;margin-bottom:9px;padding:11px 13px;border-radius:13px;background:#eeebff;font-weight:700}
+.save{width:100%;min-height:49px;border-radius:14px;background:var(--primary);color:#fff;font-weight:700}
+.err{min-height:19px;margin:0 0 5px;color:var(--red);font-size:12px}
+.row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row span{color:var(--soft)}.row b{text-align:right;overflow-wrap:anywhere}
+.toast{position:fixed;z-index:9;top:68px;left:50%;transform:translateX(-50%);padding:10px 17px;border-radius:13px;background:#15122e;color:#fff;font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><span class="date" id="today"></span><img src="../brand/emblem.png" alt="ShRiAh Group"><span class="test">TEST DATA</span></header>
+  <main>
+    <div class="ranges" id="ranges"></div>
+    <div class="custom" id="custom" hidden><input type="date" id="from" aria-label="From"><input type="date" id="to" aria-label="To"></div>
+    <section class="panel" id="shops"></section>
+    <section class="panel">
+      <div class="head"><span id="title"></span><span id="count"></span></div>
+      <div class="types" id="types"></div>
+      <div class="net"><span id="netLabel"></span><b id="net"></b></div>
+      <div id="list"></div>
+    </section>
+  </main>
+  <div class="fixed">
+    <button class="fab" id="fab" aria-label="New entry"></button>
+    <nav id="nav"></nav>
+  </div>
+</div>
+
+<dialog id="form"><form class="box" id="entryForm" novalidate>
+  <div class="top"><h2>New Entry</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>
+  <div class="two"><label>Date<input type="date" id="fDate"></label><label>Shop<select id="fShop"></select></label></div>
+  <div class="kinds" id="kinds"></div>
+  <div id="fields"></div>
+  <label>Notes<textarea id="fNotes" rows="2"></textarea></label>
+  <p class="err" id="err" role="alert"></p>
+  <button class="save">Save entry</button>
+</form></dialog>
+<dialog id="detail" class="center"><div class="box">
+  <div class="top"><h2 id="dTitle"></h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>
+  <div id="dRows"></div>
+</div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const money = n => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const icon = {
+  store: '<path d="M3 9l2-6h14l2 6M4 10v11h16V10M3 9h18M9 21v-7h6v7"/>',
+  sale: '<circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 3h3l3 12h11l2-8H6"/>',
+  purchase: '<path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
+  expense: '<path d="M6 2h9l4 4v16H6zM9 11h7M9 15h7"/>',
+  withdraw: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>',
+  delivery: '<circle cx="5" cy="17" r="3"/><circle cx="19" cy="17" r="3"/><path d="M5 17l4-8h6l4 8M9 9l4 8M14 5h3"/>',
+  home: '<path d="M3 11l9-8 9 8v10H3zM9 21v-7h6v7"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c5 5 5 15 0 20-5-5-5-15 0-20"/>',
+  chart: '<path d="M4 21V10M12 21V3M20 21v-7"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>`;
+
+// Business dates in Saudi time (UTC+3)
+const day = ago => new Date(Date.now() + 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
+const shops = ["Azzouz", "Nujum", "Aklas", "Khaled"];
+const tones = ["#c026d3", "#0891b2", "#65a30d", "#7c3aed"];
+const kinds = ["sale", "purchase", "expense", "withdraw", "delivery"];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+// Fake TEST entries
+const entries = [
+  { kind: "sale", shop: 0, date: day(0), pos: 4250, cash: 2600, bank: 1450, credit: 200, due: 0, notes: "TEST" },
+  { kind: "delivery", shop: 0, date: day(0), amount: 640, count: 18, notes: "TEST" },
+  { kind: "expense", shop: 1, date: day(0), amount: 85, notes: "TEST cleaning items" },
+  { kind: "sale", shop: 1, date: day(0), pos: 3180, cash: 1900, bank: 1300, credit: 0, due: 0, notes: "TEST" },
+  { kind: "purchase", shop: 0, date: day(1), amount: 1150, notes: "TEST cold drinks" },
+  { kind: "sale", shop: 2, date: day(1), pos: 2765, cash: 1500, bank: 1200, credit: 100, due: 50, notes: "TEST" },
+  { kind: "withdraw", shop: 1, date: day(1), amount: 500, notes: "TEST bank withdraw" },
+  { kind: "purchase", shop: 3, date: day(2), amount: 2400, notes: "TEST rice and oil" },
+  { kind: "sale", shop: 3, date: day(2), pos: 3520, cash: 2100, bank: 1400, credit: 0, due: 0, notes: "TEST" },
+  { kind: "expense", shop: 2, date: day(4), amount: 120, notes: "TEST transport" }
+];
+
+let range = "Monthly", shop = null, type = "All", kind = "sale";
+const ranges = ["Today", "Yesterday", "Weekly", "Monthly", "Custom"];
+const saleFields = { "POS Sale": "pos", "Cash Sale": "cash", "Bank Sale": "bank", "Credit Sale": "credit" };
+const types = ["All", ...Object.keys(saleFields), "Purchase", "Expense", "Withdraw", "Plus/Minus", "Delivery"];
+
+// Same formulas as the current Shop page. POS and Delivery are never added to totals.
+const total = e => e.kind === "sale" ? e.cash + e.bank + e.credit - e.due : e.amount;
+const inRange = e => {
+  if (range === "Today") return e.date === day(0);
+  if (range === "Yesterday") return e.date === day(1);
+  if (range === "Weekly") return e.date >= day(6) && e.date <= day(0);
+  if (range === "Monthly") return e.date.slice(0, 7) === day(0).slice(0, 7);
+  return (!$("from").value || e.date >= $("from").value) && (!$("to").value || e.date <= $("to").value);
+};
+const matches = e => type === "All" || (saleFields[type] || type === "Plus/Minus" ? e.kind === "sale" : e.kind === type.toLowerCase());
+const shown = e => saleFields[type] ? e[saleFields[type]] : type === "Plus/Minus" ? total(e) - e.pos : total(e);
+
+function render() {
+  const period = entries.filter(inRange);
+  $("ranges").innerHTML = ranges.map(r => `<button data-range="${r}" class="${r === range ? "on" : ""}">${r}</button>`).join("");
+  $("custom").hidden = range !== "Custom";
+  $("shops").innerHTML = shops.map((name, i) => {
+    let cash = 0, bank = 0;
+    for (const e of period.filter(e => e.shop === i)) {
+      if (e.kind === "sale") { cash += e.cash; bank += e.bank; }
+      if (e.kind === "withdraw") { cash += e.amount; bank -= e.amount; }
+      if (e.kind === "purchase" || e.kind === "expense") cash -= e.amount;
+    }
+    const chip = (label, v) => `<span class="chip ${v < 0 ? "neg" : v > 0 ? label.toLowerCase() : ""}"><small>${label}</small>${money(v)}</span>`;
+    return `<button class="shop ${shop === i ? "on" : ""}" data-shop="${i}"><span class="ico">${svg("store")}</span><b>${name}</b>${chip("Cash", cash)}${chip("Bank", bank)}</button>`;
+  }).join("");
+  const rows = period.filter(e => (shop === null || e.shop === shop) && matches(e)).sort((a, b) => b.date.localeCompare(a.date));
+  $("title").textContent = `${shop === null ? "All Shops" : shops[shop]} · Recent Entries`;
+  $("count").textContent = rows.length;
+  $("types").innerHTML = types.map(t => `<button data-type="${t}" class="${t === type ? "on" : ""}">${t}</button>`).join("");
+  const net = rows.reduce((s, e) => {
+    if (type !== "All") return s + shown(e);
+    return e.kind === "delivery" ? s : s + (e.kind === "purchase" || e.kind === "expense" ? -1 : 1) * total(e);
+  }, 0);
+  $("netLabel").textContent = type === "All" ? "Net Total" : `${type} Total`;
+  $("net").textContent = money(net);
+  $("net").style.color = net < 0 ? "var(--red)" : "var(--green)";
+  $("list").innerHTML = rows.map(e => `<button class="entry" data-entry="${entries.indexOf(e)}"><span class="ico ${e.kind}">${svg(e.kind)}</span><div><span class="tag" style="background:${tones[e.shop]}">${shops[e.shop]}</span><span class="tag ${e.kind}">${cap(e.kind)}</span><p>${e.date}${e.notes ? " · " + esc(e.notes) : ""}</p></div><b>${money(shown(e))}</b></button>`).join("") || '<div class="empty">No entries</div>';
+}
+
+const field = (id, label) => `<label>${label}<input type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" id="${id}"></label>`;
+const val = id => Math.max(0, Number($(id).value) || 0);
+function drawForm() {
+  $("err").textContent = "";
+  $("kinds").innerHTML = kinds.map(k => `<button type="button" data-kind="${k}" class="${k === kind ? "on" : ""}">${svg(k)}${cap(k)}</button>`).join("");
+  $("fields").innerHTML = kind === "sale"
+    ? `<div class="two">${field("pos", "POS Sale")}${field("cash", "Cash Sale")}${field("bank", "Bank Sale")}${field("credit", "Credit Sale")}</div>${field("due", "Due Receivable")}<div class="sum"><span>Total Sale</span><span id="sumTotal">0.00</span></div><div class="sum"><span>Plus / Minus</span><span id="sumDiff">0.00</span></div>`
+    : (kind === "delivery" ? field("deliveries", "Total Delivery") : "") + field("amount", kind === "delivery" ? "Total Amount" : `${cap(kind)} Amount`);
+}
+const readSale = () => ({ kind: "sale", pos: val("pos"), cash: val("cash"), bank: val("bank"), credit: val("credit"), due: val("due") });
+function toast(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").hidden = true, 2200);
+}
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button");
+  if (ev.target.tagName === "DIALOG") return ev.target.close();
+  if (!b) return;
+  const d = b.dataset;
+  if ("close" in d) b.closest("dialog").close();
+  else if (d.range) { range = d.range; render(); }
+  else if (d.shop) { shop = shop === +d.shop ? null : +d.shop; render(); }
+  else if (d.type) { type = d.type; render(); }
+  else if (d.kind) { kind = d.kind; drawForm(); }
+  else if (d.entry) {
+    const e = entries[d.entry];
+    const rows = [["Date", e.date], ["Shop", shops[e.shop]]];
+    if (e.kind === "sale") rows.push(["POS Sale", money(e.pos)], ["Cash Sale", money(e.cash)], ["Bank Sale", money(e.bank)], ["Credit Sale", money(e.credit)], ["Due Receivable", money(e.due)], ["Total Sale", money(total(e))], ["Plus / Minus", money(total(e) - e.pos)]);
+    else { if (e.kind === "delivery") rows.push(["Total Delivery", e.count]); rows.push(["Amount", money(e.amount)]); }
+    if (e.notes) rows.push(["Notes", e.notes]);
+    $("dTitle").textContent = `${cap(e.kind)} entry`;
+    $("dRows").innerHTML = rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${esc(v)}</b></div>`).join("");
+    $("detail").showModal();
+  }
+});
+$("fab").onclick = () => {
+  kind = "sale"; $("fDate").value = day(0); $("fShop").value = shop ?? 0; $("fNotes").value = "";
+  drawForm(); $("form").showModal();
+};
+$("fields").oninput = () => {
+  if (kind !== "sale") return;
+  const e = readSale();
+  $("sumTotal").textContent = money(total(e)); $("sumDiff").textContent = money(total(e) - e.pos);
+};
+$("entryForm").onsubmit = ev => {
+  ev.preventDefault();
+  if (!$("form").open) return;
+  const notes = $("fNotes").value.trim();
+  const e = kind === "sale" ? readSale() : { kind, amount: val("amount") };
+  if (kind === "delivery") e.count = Math.floor(val("deliveries"));
+  const error = !$("fDate").value ? "Select a date"
+    : kind === "sale" ? (e.pos + e.cash + e.bank + e.credit > 0 ? "" : "Enter sale amounts")
+    : kind === "delivery" ? (e.count > 0 ? "" : "Enter delivery count")
+    : e.amount <= 0 ? `Enter ${kind} amount` : !notes ? "Notes is required." : "";
+  $("err").textContent = error;
+  if (error) return;
+  entries.unshift({ ...e, shop: +$("fShop").value, date: $("fDate").value, notes });
+  $("form").close(); render(); toast("Saved in mockup only");
+};
+$("from").onchange = $("to").onchange = render;
+
+$("today").textContent = day(0);
+$("from").value = day(6); $("to").value = day(0);
+$("fab").innerHTML = svg("sale");
+$("fShop").innerHTML = shops.map((s, i) => `<option value="${i}">${s}</option>`).join("");
+$("nav").innerHTML = [["home", "Home"], ["store", "Shop"], ["globe", "Wholesale"], ["chart", "Reports"]].map(([i, l]) => `<span class="${l === "Shop" ? "on" : ""}">${svg(i)}${l}</span>`).join("");
+render();
+</script>
+</body>
+</html>
