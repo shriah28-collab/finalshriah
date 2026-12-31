@@ -1,4 +1,4 @@
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
 // Wholesale Report PDF — combined Customer Due + Product Stock report.
 // A4 portrait, two sections with a forced page break between them.
 
@@ -45,7 +45,7 @@ async function fetchCustomerDues(
     return q;
   };
   const payQ = () => {
-    let q: any = supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date");
+    let q: any = supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date,shop_sales!pos_payments_sale_id_fkey(is_deleted)");
     if (filter?.from) q = q.gte("txn_date", filter.from);
     if (filter?.to) q = q.lte("txn_date", filter.to);
     return q;
@@ -76,7 +76,7 @@ async function fetchCustomerDues(
     dueMap.set(s.customer_id, (dueMap.get(s.customer_id) ?? 0) + Number(s.due_amount ?? 0));
   }
   for (const p of (payRes.data as any[]) ?? []) {
-    if (!p.customer_id || p.kind !== "payment_in") continue;
+    if (!p.customer_id || !countsInCustomerBalance(p)) continue;
     dueMap.set(p.customer_id, (dueMap.get(p.customer_id) ?? 0) - unallocatedPaymentAmount(p));
   }
 

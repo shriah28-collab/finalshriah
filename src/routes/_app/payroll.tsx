@@ -207,7 +207,9 @@ function SlipDialog({ slip, onClose, onSaved, onPrint, onPay, onUndo }: { slip: 
   });
   if (!slip) return null;
   const paid = slip.status === "paid";
-  const absence = r2((slip.basic / 30) * num(f.absent));
+  // One absent day = salary / days of that month (same rule as _payslip_calc in the database).
+  const [slipY, slipM] = String(slip.month).split("-").map(Number);
+  const absence = paid ? Number(slip.absence_deduction) : r2((slip.basic / new Date(Date.UTC(slipY, slipM, 0)).getUTCDate()) * num(f.absent));
   const net = r2(slip.basic + num(f.ota) + num(f.bonus) - absence - num(f.adv) - num(f.pen));
   const field = (id: string, label: string, hint?: string) => (
     <div className="space-y-1"><Label className="text-xs">{label}</Label>

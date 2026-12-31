@@ -6,6 +6,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { riyadhDateOf, riyadhTimeOf } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { jsPDF } from "jspdf";
@@ -83,6 +84,7 @@ type Summary = {
     creditSales: number;
     posSales: number;
     collections: number;
+    purchases: number;
     expenses: number;
     income: number;
     profit: number;
@@ -102,10 +104,22 @@ type Summary = {
   counts: Record<string, number>;
 };
 
-function buildSummary(data: Record<string, any[]>, company: Record<string, any>): Summary {
+type WholesaleRows = { sales: any[]; purchases: any[] };
+
+/** Wholesale invoices are not in BACKUP_TABLES, so the summary reads them itself. */
+async function fetchWholesaleRows(): Promise<WholesaleRows> {
+  const [sales, purchases] = await Promise.all([
+    fetchAllRows(() => supabase.from("shop_sales").select("total,paid_amount,due_amount").eq("is_deleted", false).neq("status", "cancelled")),
+    fetchAllRows(() => supabase.from("shop_purchases").select("total").eq("is_deleted", false).neq("status", "cancelled")),
+  ]);
+  const error = sales.error ?? purchases.error;
+  if (error) throw new Error(`Wholesale data did not load: ${error.message}`);
+  return { sales: sales.data ?? [], purchases: purchases.data ?? [] };
+}
+
+function buildSummary(data: Record<string, any[]>, company: Record<string, any>, wholesale: WholesaleRows): Summary {
   const shopEntries = data.shop_entries ?? [];
   const shops = data.shops ?? [];
-  const wh = data.warehouse_ledger ?? [];
   const items = data.warehouse_items ?? [];
   const parties = data.parties ?? [];
   const employees = data.employees ?? [];
@@ -115,9 +129,10 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
   // Per-shop
   const shopMap = new Map<string, { name: string; cash: number; bank: number; credit: number; pos: number; expense: number; total: number }>();
   for (const s of shops) shopMap.set(s.id, { name: s.name, cash: 0, bank: 0, credit: 0, pos: 0, expense: 0, total: 0 });
-  let cashSales = 0, bankSales = 0, creditSales = 0, posSales = 0, dueReceived = 0, expenses = 0;
+  let cashSales = 0, bankSales = 0, creditSales = 0, posSales = 0, dueReceived = 0, expenses = 0, purchases = 0, withdraws = 0;
   for (const e of shopEntries) {
     if (e.is_deleted) continue;
+    purchases += num(e.purchase_amount); withdraws += num(e.withdraw_amount);
     const c = num(e.cash_sale), b = num(e.bank_sale), cr = num(e.credit_sale), p = num(e.pos_sale), ex = num(e.expense_amount), due = num(e.due_receivable);
     cashSales += c; bankSales += b; creditSales += cr; posSales += p; dueReceived += due; expenses += ex;
     const s = shopMap.get(e.shop_id);
@@ -127,13 +142,8 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
 
   // Wholesale
   let wSales = 0, wPurch = 0, wPaid = 0, wDue = 0;
-  for (const r of wh) {
-    if (r.is_deleted) continue;
-    const a = num(r.amount), p = num(r.paid_amount), d = num(r.remaining_due);
-    if (r.entry_type === "sale" || r.entry_type === "credit_sale") wSales += a;
-    if (r.entry_type === "purchase") wPurch += a;
-    wPaid += p; wDue += d;
-  }
+  for (const r of wholesale.sales) { wSales += num(r.total); wPaid += num(r.paid_amount); wDue += num(r.due_amount); }
+  for (const r of wholesale.purchases) wPurch += num(r.total);
 
   // Products
   const activeItems = items.filter((i: any) => !i.is_deleted);
@@ -176,8 +186,8 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
   const collections = wPaid;
   const income = oIncome + totalSales;
   const totalExpense = expenses + oExpense;
-  const profit = income - totalExpense;
-  const cashInHand = openingCash + cashSales - expenses;
+  const profit = income - purchases - totalExpense;
+  const cashInHand = openingCash + cashSales + withdraws - purchases - expenses;
 
   const counts: Record<string, number> = {};
   for (const t of BACKUP_TABLES) counts[t] = data[t]?.length ?? 0;
@@ -185,7 +195,7 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>)
   return {
     company,
     generatedAt: new Date().toLocaleString(),
-    totals: { totalSales, cashSales, bankSales, creditSales, posSales, collections, expenses: totalExpense, income, profit, cashInHand },
+    totals: { totalSales, cashSales, bankSales, creditSales, posSales, collections, purchases, expenses: totalExpense, income, profit, cashInHand },
     shops: Array.from(shopMap.values()),
     wholesale: { totalSales: wSales, totalPurchases: wPurch, totalPaid: wPaid, totalDue: wDue },
     retail: { totalSales, cash: cashSales, bank: bankSales },
@@ -233,7 +243,7 @@ export async function generateBusinessSummaryPDF(onProgress?: ExportProgress): P
     onProgress?.(`Fetching ${SHEET_LABELS[t] ?? t}`, 5 + Math.round((i / total) * 55)),
   );
   onProgress?.("Building summary…", 65);
-  const s = buildSummary(data, company);
+  const s = buildSummary(data, company, await fetchWholesaleRows());
 
   onProgress?.("Generating PDF…", 75);
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -270,6 +280,7 @@ export async function generateBusinessSummaryPDF(onProgress?: ExportProgress): P
       ["  Credit / Due Sales", money(s.totals.creditSales)],
       ["Total Collections", money(s.totals.collections)],
       ["Total Income", money(s.totals.income)],
+      ["Total Purchases", money(s.totals.purchases)],
       ["Total Expenses", money(s.totals.expenses)],
       ["Profit / Loss", money(s.totals.profit)],
       ["Cash in Hand (est.)", money(s.totals.cashInHand)],
@@ -413,6 +424,7 @@ export async function generateBusinessSummaryPDF(onProgress?: ExportProgress): P
     head: [["Metric", "Amount"]],
     body: [
       ["Total Revenue", money(s.totals.income)],
+      ["Total Purchases", money(s.totals.purchases)],
       ["Total Expenses", money(s.totals.expenses)],
       ["Net Profit / Loss", money(s.totals.profit)],
       ["Customer Receivable", money(s.customers.totalDue + s.wholesale.totalDue)],

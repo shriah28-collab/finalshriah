@@ -85,7 +85,8 @@ function CompanyTransactionsPage() {
   const { workingDate } = useWorkingDate();
   const { isAdmin } = useUserAccess();
 
-  const [rows, setRows] = useState<CompanyTxn[] | null>(null);
+  // From the 1st of the month (needed for the balance) up to the end of the period.
+  const [monthRows, setMonthRows] = useState<CompanyTxn[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [openingBalance, setOpeningBalance] = useState<number>(0);
   const [openingDialog, setOpeningDialog] = useState(false);
@@ -118,17 +119,23 @@ function CompanyTransactionsPage() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
   }, [period.from]);
 
+  // The list and the Income / Expense / Net cards show the selected period only.
+  const rows = useMemo(
+    () => monthRows && monthRows.filter((r) => r.txn_date >= period.from && r.txn_date <= period.to),
+    [monthRows, period.from, period.to],
+  );
+
   const load = async () => {
     setLoading(true);
     const { data, error } = await fetchAllRows(() => (supabase as any)
       .from("company_transactions").select("*")
       .eq("is_deleted", false)
-      .gte("txn_date", period.from).lte("txn_date", period.to)
+      .gte("txn_date", monthKey).lte("txn_date", period.to)
       .order("txn_date", { ascending: false })
       .order("created_at", { ascending: false }));
     setLoading(false);
     if (error) { toast.error(error.message); return; }
-    setRows((data ?? []) as CompanyTxn[]);
+    setMonthRows((data ?? []) as CompanyTxn[]);
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [period.from, period.to]);
@@ -157,7 +164,7 @@ function CompanyTransactionsPage() {
     if (error) { toast.error(error.message); return; }
     toast.success("Deleted");
     setDeleteId(null);
-    setRows((prev) => (prev ?? []).filter((r) => r.id !== deleteId));
+    setMonthRows((prev) => (prev ?? []).filter((r) => r.id !== deleteId));
     try {
     } catch (e) { /* noop */ }
   };
@@ -270,7 +277,8 @@ function CompanyTransactionsPage() {
 
       {/* Current Company Balance (Opening + Income − Expense; excludes shops) */}
       {(() => {
-        const current = openingBalance + totals.income - totals.expense;
+        // Opening is for the 1st of the month, so every entry since then counts, not only the period's.
+        const current = openingBalance + (monthRows ?? []).reduce((s, r) => s + (r.txn_type === "income" ? 1 : -1) * Number(r.amount || 0), 0);
         return (
           <Card className="rounded-2xl p-4 bg-gradient-to-br from-emerald-500/10 via-card to-card border-emerald-500/20">
             <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fuzzyScore, rankFuzzy, lev, soundKey } from "./ai-fuzzy";
 import { AI_PAGES } from "./ai-pages";
 import { riyadhToday, riyadhDateOf } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { fetchPosDueMap } from "@/hooks/use-pos-due-map";
 
 export type AnswerCard = {
   title: string;
@@ -23,10 +25,9 @@ export { keywordRoute, type KeywordRoute } from "./ai-route";
 import { keywordRoute } from "./ai-route";
 const has = (t: string, re: RegExp) => re.test(t.toLowerCase());
 
-async function loadAll(table: string, cols: string, extra?: (q: any) => any, limit = 5000): Promise<any[]> {
-  let q = db.from(table).select(cols).limit(limit);
-  if (extra) q = extra(q);
-  const { data, error } = await q;
+/** Every matching row (Supabase gives 1000 per request); a failed load is an error, never 0. */
+async function loadAll(table: string, cols: string, extra?: (q: any) => any): Promise<any[]> {
+  const { data, error } = await fetchAllRows(() => { const q = db.from(table).select(cols); return extra ? extra(q) : q; });
   if (error) throw error;
   return data ?? [];
 }
@@ -154,7 +155,7 @@ export function priceHistoryCard(text: string, prods: any[], recs: any[]): Answe
 export async function answerPrice(text: string): Promise<AnswerCard | null> {
   const [prods, recs] = await Promise.all([
     loadAll("price_compare_products", "id,name,brand,barcode,category,sale_price"),
-    loadAll("price_compare_records", "product_id,record_date,market_name,supplier_name,purchase_price,selling_price,offer_price", undefined, 20000),
+    loadAll("price_compare_records", "product_id,record_date,market_name,supplier_name,purchase_price,selling_price,offer_price"),
   ]);
   const hist = PRICE_HIST.test(text.toLowerCase());
   if (hist) {
@@ -279,12 +280,10 @@ export async function answerSupplier(text: string, b: Bounds): Promise<AnswerCar
   const comps = await loadAll("purchaser_companies", "id,name,legal_name,arabic_name,code,vat_number,phone,mobile_number,city,supplier_type,is_active");
   const sub = subject(text);
   const hit = sub ? rankFuzzy(sub, comps, (c) => `${c.name} ${c.legal_name ?? ""} ${c.arabic_name ?? ""} ${c.code ?? ""} ${c.vat_number ?? ""}`, 3) : [];
-  let q = db.from("pt_entries").select("company_id,entry_type,gross_halalas,vat_halalas,outstanding_due_halalas,entry_date").eq("is_deleted", false).neq("status", "void").limit(20000);
-  if (b.from) q = q.gte("entry_date", b.from);
-  if (b.to) q = q.lte("entry_date", b.to);
-  if (hit.length) q = q.eq("company_id", hit[0].id);
-  const { data: ents } = await q;
-  const list: any[] = ents ?? [];
+  const list = await loadAll("pt_entries", "company_id,entry_type,gross_halalas,vat_halalas,outstanding_due_halalas,entry_date", (q) => {
+    const x = inRange(q.eq("is_deleted", false).neq("status", "rejected").eq("entry_type", "purchase"), "entry_date", b);
+    return hit.length ? x.eq("company_id", hit[0].id) : x;
+  });
   const gross = list.reduce((s, e) => s + num(e.gross_halalas), 0) / 100;
   const vat = list.reduce((s, e) => s + num(e.vat_halalas), 0) / 100;
   const due = list.reduce((s, e) => s + num(e.outstanding_due_halalas), 0) / 100;
@@ -301,21 +300,13 @@ export async function answerSupplier(text: string, b: Bounds): Promise<AnswerCar
 /* ---------- Wholesale expense / sale ---------- */
 export async function answerWholesale(text: string, b: Bounds): Promise<AnswerCard | null> {
   if (has(text, /expense/)) {
-    let q = db.from("wholesale_expenses").select("amount,category,expense_date").eq("is_deleted", false).limit(20000);
-    if (b.from) q = q.gte("expense_date", b.from);
-    if (b.to) q = q.lte("expense_date", b.to);
-    const { data } = await q;
-    const list: any[] = data ?? [];
+    const list = await loadAll("wholesale_expenses", "amount,category,expense_date", (q) => inRange(q.eq("is_deleted", false), "expense_date", b));
     const byCat = new Map<string, number>();
     list.forEach((e) => byCat.set(e.category || "Other", (byCat.get(e.category || "Other") ?? 0) + num(e.amount)));
     return { title: "Wholesale expense", sub: `${b.from ?? "start"} → ${b.to ?? "today"}`, stats: [{ label: "Total", value: sar(list.reduce((s, e) => s + num(e.amount), 0)) }, { label: "Entries", value: String(list.length) }], rows: [...byCat.entries()].sort((a, c) => c[1] - a[1]).map(([k, v]) => ({ a: k, b: sar(v) })), link: { label: "Open Wholesale Expenses", to: "/store-admin/expenses" } };
   }
   if (has(text, /sale/)) {
-    let q = db.from("shop_sales").select("total,status,txn_date").eq("is_deleted", false).neq("status", "cancelled").limit(20000);
-    if (b.from) q = q.gte("txn_date", b.from);
-    if (b.to) q = q.lte("txn_date", b.to);
-    const { data } = await q;
-    const list: any[] = data ?? [];
+    const list = await loadAll("shop_sales", "total,status,txn_date", (q) => inRange(q.eq("is_deleted", false).neq("status", "cancelled"), "txn_date", b));
     return { title: "Wholesale sale", sub: `${b.from ?? "start"} → ${b.to ?? "today"}`, stats: [{ label: "Total sale", value: sar(list.reduce((s, e) => s + num(e.total), 0)) }, { label: "Invoices", value: String(list.length) }], link: { label: "Open Wholesale", to: "/store-admin" } };
   }
   return null;
@@ -323,12 +314,11 @@ export async function answerWholesale(text: string, b: Bounds): Promise<AnswerCa
 
 /* ---------- Wholesale: who owes money / best sellers ---------- */
 export async function answerReceivables(): Promise<AnswerCard | null> {
-  const cust = await loadAll("pos_customers", "id,name", (q) => q.eq("is_deleted", false).eq("is_active", true), 300);
-  const rows = await Promise.all(cust.map(async (c) => {
-    const { data } = await supabase.rpc("pos_customer_balance", { _customer_id: c.id });
-    const r: any = Array.isArray(data) ? data[0] : data;
-    return { name: c.name as string, due: num(r?.current_due) };
-  }));
+  const [cust, dues] = await Promise.all([
+    loadAll("pos_customers", "id,name", (q) => q.eq("is_deleted", false).eq("is_active", true)),
+    fetchPosDueMap(),
+  ]);
+  const rows = cust.map((c) => ({ name: c.name as string, due: num(dues.get(c.id)) }));
   const owing = rows.filter((r) => r.due > 0.005).sort((a, b) => b.due - a.due);
   const total = owing.reduce((s, r) => s + r.due, 0);
   return {
@@ -340,12 +330,9 @@ export async function answerReceivables(): Promise<AnswerCard | null> {
 }
 
 export async function answerTopProducts(b: Bounds): Promise<AnswerCard | null> {
-  let q = db.from("shop_sales").select("items,txn_date,status").eq("is_deleted", false).neq("status", "cancelled").limit(20000);
-  if (b.from) q = q.gte("txn_date", b.from);
-  if (b.to) q = q.lte("txn_date", b.to);
-  const { data } = await q;
+  const sales = await loadAll("shop_sales", "items,txn_date,status", (q) => inRange(q.eq("is_deleted", false).neq("status", "cancelled"), "txn_date", b));
   const m = new Map<string, { qty: number; amt: number }>();
-  for (const sale of (data ?? []) as any[]) {
+  for (const sale of sales) {
     for (const it of (Array.isArray(sale.items) ? sale.items : []) as any[]) {
       const name = String(it.name ?? "").trim();
       if (!name) continue;
@@ -409,8 +396,7 @@ export async function answerEmployeeList(): Promise<AnswerCard | null> {
 }
 
 export async function answerCompanyTxns(b: Bounds): Promise<AnswerCard | null> {
-  const { data } = await inRange(db.from("company_transactions").select("txn_date,txn_type,category,amount").eq("is_deleted", false).order("txn_date", { ascending: false }).limit(5000), "txn_date", b);
-  const rows = (data ?? []) as any[];
+  const rows = await loadAll("company_transactions", "txn_date,txn_type,category,amount", (q) => inRange(q.eq("is_deleted", false), "txn_date", b).order("txn_date", { ascending: false }));
   const by = new Map<string, number>();
   for (const r of rows) by.set(String(r.txn_type), (by.get(String(r.txn_type)) ?? 0) + num(r.amount));
   return {

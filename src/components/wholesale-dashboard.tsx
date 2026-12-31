@@ -28,7 +28,8 @@ import { SAR } from "@/lib/format";
 import type { PosCustomer } from "@/lib/pos-ledger";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
 import { useWorkingDate } from "@/hooks/use-working-date";
-import { refreshCustomerAccounting } from "@/lib/customer-advances";
+import { countsInCustomerBalance, refreshCustomerAccounting, unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { fetchWholesaleProfit } from "@/lib/wholesale-profit";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const fmt = (n: number) =>
@@ -51,69 +52,35 @@ function useProfit(workingDate: string) {
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const [products, sales, expenses, returns] = await Promise.all([
-        fetchAllRows(() => supabase.from("shop_products_safe").select("id,purchase_price,price")),
-        fetchAllRows(() => supabase.from("shop_sales" as any)
-          .select("items,created_at,discount")
-          .eq("is_deleted", false)
-          .neq("status", "cancelled")),
+      // Same FIFO rule as Reports → WholeSale → Profit (src/lib/wholesale-profit.ts).
+      const [{ costVisible, lines }, expenses] = await Promise.all([
+        fetchWholesaleProfit(),
         fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount,expense_date").eq("is_deleted", false)),
-        fetchAllRows(() => (supabase as any).from("sales_returns")
-          .select("created_at,sales_return_items(product_id,qty,line_value),shop_sales!inner(is_deleted,status)")
-          .eq("shop_sales.is_deleted", false)
-          .neq("shop_sales.status", "cancelled")),
       ]);
-
-      const costMap = new Map<string, number>();
-      (products.data ?? []).forEach((p: any) =>
-        costMap.set(p.id, Number(p.purchase_price ?? 0) || Number(p.price ?? 0))
-      );
-
-      // Anchor "today/month" to the global working date.
-      const startOfDay = new Date(`${workingDate}T00:00:00+03:00`);
-      const endOfDay = new Date(`${workingDate}T23:59:59.999+03:00`);
-      const startOfMonth = new Date(`${workingDate.slice(0, 7)}-01T00:00:00+03:00`);
+      if (expenses.error) throw expenses.error;
 
       const make = (): ProfitBucket => ({ profit: 0, revenue: 0, cost: 0, qty: 0, expense: 0, net: 0 });
       const daily = make(), monthly = make(), all = make();
 
-      const add = (at: string, rev: number, totalCost: number, qty: number) => {
-        const t = new Date(at).getTime();
+      // Anchor "today/month" to the global working date.
+      const monthKey = workingDate.slice(0, 8) + "01";
+      for (const l of lines) {
         const buckets = [all];
-        if (t >= startOfMonth.getTime() && t <= endOfDay.getTime()) buckets.push(monthly);
-        if (t >= startOfDay.getTime() && t <= endOfDay.getTime()) buckets.push(daily);
-        for (const x of buckets) { x.profit += rev - totalCost; x.revenue += rev; x.cost += totalCost; x.qty += qty; }
-      };
-
-      for (const row of (sales.data ?? []) as any[]) {
-        for (const it of (row.items ?? []) as any[]) {
-          const pid = it.product_id ?? it.id;
-          const qty = Number(it.qty ?? 0);
-          if (!pid || qty <= 0) continue;
-          // Free units cost money but earn nothing.
-          const paidQty = Math.max(0, qty - Number(it.free_qty ?? 0));
-          add(row.created_at, Number(it.price ?? 0) * paidQty, (costMap.get(pid) ?? 0) * qty, qty);
-        }
-        add(row.created_at, -Number(row.discount ?? 0), 0, 0);
-      }
-      // Returns count on the day they were made (line_value is already after discount).
-      for (const r of (returns.data ?? []) as any[]) {
-        for (const it of (r.sales_return_items ?? []) as any[]) {
-          const qty = Number(it.qty ?? 0);
-          add(r.created_at, -Number(it.line_value ?? 0), -(costMap.get(it.product_id) ?? 0) * qty, -qty);
-        }
+        if (l.date >= monthKey && l.date <= workingDate) buckets.push(monthly);
+        if (l.date === workingDate) buckets.push(daily);
+        for (const x of buckets) { x.profit += l.revenue - l.cost; x.revenue += l.revenue; x.cost += l.cost; x.qty += l.qty; }
       }
 
       // Wholesale expenses for the same period (by expense date) — never subtracted from revenue.
-      const monthKey = workingDate.slice(0, 8) + "01";
-      for (const e of ((expenses as any).data ?? []) as any[]) {
+      for (const e of (expenses.data ?? []) as any[]) {
         const amt = Number(e.amount ?? 0); const d = String(e.expense_date);
         all.expense += amt;
         if (d >= monthKey && d <= workingDate) monthly.expense += amt;
         if (d === workingDate) daily.expense += amt;
       }
       for (const b of [daily, monthly, all]) b.net = b.profit - b.expense;
-      return { daily, monthly, all };
+      // Without permission to see cost there is no true profit: show "—", not sales as profit.
+      return costVisible ? { daily, monthly, all } : null;
     },
   });
 }
@@ -1089,8 +1056,9 @@ function useReceivableBreakdown(enabled: boolean) {
         fetchAllRows(() => supabase.from("pos_customers").select("*").eq("is_active", true).eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_sales" as any).select("customer_id,due_amount,status,txn_date")
           .not("customer_id", "is", null).eq("is_deleted", false)),
-        fetchAllRows(() => supabase.from("pos_payments" as any).select("customer_id,amount,kind,txn_date")),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date,shop_sales!pos_payments_sale_id_fkey(is_deleted)")),
       ]);
+      for (const res of [custRes, salesRes, payRes]) if (res.error) throw res.error;
       const map = new Map<string, number>();
       const lastPaid = new Map<string, string>();
       const firstDue = new Map<string, string>();
@@ -1104,8 +1072,9 @@ function useReceivableBreakdown(enabled: boolean) {
         }
       }
       for (const p of (payRes.data ?? []) as any[]) {
-        if (!p.customer_id || p.kind !== "payment_in") continue;
-        map.set(p.customer_id, (map.get(p.customer_id) ?? 0) - Number(p.amount ?? 0));
+        if (!p.customer_id || !countsInCustomerBalance(p)) continue;
+        // The allocated part already lowered an invoice due.
+        map.set(p.customer_id, (map.get(p.customer_id) ?? 0) - unallocatedPaymentAmount(p));
         if (p.txn_date) {
           const l = lastPaid.get(p.customer_id);
           if (!l || p.txn_date > l) lastPaid.set(p.customer_id, p.txn_date);
@@ -1137,7 +1106,7 @@ function ReceivableBreakdownDialog({
   onOpenChange: (v: boolean) => void;
   onOpenCustomer: (c: PosCustomer) => void;
 }) {
-  const { data, isLoading } = useReceivableBreakdown(open);
+  const { data, isLoading, isError } = useReceivableBreakdown(open);
   const [q, setQ] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const rows = useMemo(() => {
@@ -1191,6 +1160,8 @@ function ReceivableBreakdownDialog({
         <div className="max-h-[55dvh] overflow-y-auto px-3 pb-4">
           {isLoading ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+          ) : isError ? (
+            <p role="alert" className="py-8 text-center text-sm text-rose-600">Customer dues did not load. Close and open again.</p>
           ) : !rows.length ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No outstanding dues.</p>
           ) : (

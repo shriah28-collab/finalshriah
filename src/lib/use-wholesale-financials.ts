@@ -1,4 +1,4 @@
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchCompanyOpening } from "@/hooks/use-company-opening";
@@ -46,7 +46,7 @@ export function useWholesaleFinancials(enabled = true) {
         fetchAllRows(() => supabase.from("shop_products_safe").select("id,stock,purchase_price,price").eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_sales" as any).select("due_amount").eq("is_deleted", false).neq("status", "cancelled")),
-        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind")),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind,shop_sales!pos_payments_sale_id_fkey(is_deleted)")),
         fetchAllRows(() => supabase.from("wholesale_expenses" as any).select("amount").eq("is_deleted", false)),
       ]);
 
@@ -70,7 +70,7 @@ export function useWholesaleFinancials(enabled = true) {
         0,
       );
       const paidIn = ((payments.data ?? []) as any[])
-        .filter((p) => p.kind === "payment_in")
+        .filter(countsInCustomerBalance)
         .reduce((s: number, r: any) => s + unallocatedPaymentAmount(r), 0);
       const receivable = Math.max(0, openingDue + dueSum - paidIn);
 

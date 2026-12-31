@@ -297,6 +297,7 @@ function ShopPage() {
         if (d.cashSale) setCashSale(d.cashSale);
         if (d.bankSale) setBankSale(d.bankSale);
         if (d.creditSale) setCreditSale(d.creditSale);
+        if (d.dueReceivable) setDueReceivable(d.dueReceivable);
         if (d.purchaseAmt) setPurchaseAmt(d.purchaseAmt);
         if (d.expenseAmt) setExpenseAmt(d.expenseAmt);
         if (d.withdrawAmt) setWithdrawAmt(d.withdrawAmt);
@@ -340,9 +341,9 @@ function ShopPage() {
   // Auto-save draft
   useEffect(() => {
     if (editing) return;
-    const draft = { kind, date, shopId, cashierId, pos, cashSale, bankSale, creditSale, purchaseAmt, expenseAmt, withdrawAmt, notes };
+    const draft = { kind, date, shopId, cashierId, pos, cashSale, bankSale, creditSale, dueReceivable, purchaseAmt, expenseAmt, withdrawAmt, notes };
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch {/* noop */}
-  }, [editing, kind, date, shopId, cashierId, pos, cashSale, bankSale, creditSale, purchaseAmt, expenseAmt, withdrawAmt, notes]);
+  }, [editing, kind, date, shopId, cashierId, pos, cashSale, bankSale, creditSale, dueReceivable, purchaseAmt, expenseAmt, withdrawAmt, notes]);
 
   // Default shop selection
   useEffect(() => {

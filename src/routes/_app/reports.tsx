@@ -163,7 +163,12 @@ function ReportsPage() {
     queryFn: async () => { const { data, error } = await fetchAllRows(() => (supabase as any).from("employee_entries").select("*").eq("is_deleted", false).order("txn_date", { ascending: false })); if (error) throw error; return data ?? []; },
   });
   const employeeEntries = employeeEntriesQuery.data ?? [];
-  const reportQueries = [txnsQuery, shopsQuery, cashiersQuery, partiesQuery, whQuery, shopEntriesQuery, categoriesQuery, employeesQuery, employeeEntriesQuery];
+  const openingBankQuery = useQuery<number>({
+    queryKey: ["app_settings", "report-opening-bank"], enabled: generated,
+    staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    queryFn: async () => { const { data, error } = await (supabase as any).from("app_settings").select("opening_bank_balance").eq("id", 1).maybeSingle(); if (error) throw error; return Number(data?.opening_bank_balance ?? 0); },
+  });
+  const reportQueries = [txnsQuery, shopsQuery, cashiersQuery, partiesQuery, whQuery, shopEntriesQuery, categoriesQuery, employeesQuery, employeeEntriesQuery, openingBankQuery];
   const wholesale = useWholesaleFinancials(generated && gTab === "all");
   const reportError = generated && (reportQueries.some(q => q.isError) || (gTab === "all" && wholesale.isError));
   const isGenerating = generated && (reportQueries.some(q => q.isFetching || q.isPending) || (gTab === "all" && (wholesale.isFetching || wholesale.isPending)));
@@ -309,6 +314,7 @@ function ReportsPage() {
           txns={txns}
           wh={wh}
           wholesale={wholesale.data}
+          openingBank={openingBankQuery.data ?? 0}
           shopEntries={shopEntries}
           shops={shops}
           parties={parties}
@@ -829,7 +835,7 @@ function shareWhatsApp(
 // ──────────────────────────────────────────────────────────
 
 function AllReport(props: any) {
-  const { txns, wh, shopEntries, shops, wholesale, from, to, inRange, shopName, openRecord } = props;
+  const { txns, wh, shopEntries, shops, wholesale, openingBank, from, to, inRange, shopName, openRecord } = props;
 
   const fTxns = txns.filter((t: any) => inRange(t.txn_date));
   const fWh = wh.filter((e: any) => inRange(e.txn_date));
@@ -837,8 +843,12 @@ function AllReport(props: any) {
 
   const sum = (arr: any[], k: string) =>
     arr.reduce((s, x) => s + Number(x[k] || 0), 0);
-  const sumByType = (t: string) =>
-    txns.filter((x: any) => x.type === t).reduce((s: number, x: any) => s + Number(x.amount), 0);
+  const byType = (arr: any[], t: string) =>
+    arr.filter((x: any) => x.type === t).reduce((s: number, x: any) => s + Number(x.amount), 0);
+  // Balances = opening + everything up to the end date. Total Expense = the selected range only.
+  const txnsToDate = txns.filter((t: any) => t.txn_date <= to);
+  const shopToDate = shopEntries.filter((e: any) => e.txn_date <= to);
+  const sumByType = (t: string) => byType(txnsToDate, t);
 
   const totalOpening = shops.reduce((s: number, x: any) => s + Number(x.opening_cash || 0), 0);
   const cashIn = sumByType("cash_in");
@@ -850,13 +860,15 @@ function AllReport(props: any) {
 
   const cashInHand =
     totalOpening + cashIn + bankWithdraw - cashOut - purchases - expenses + adjustments;
-  const bankBalance = -bankWithdraw;
-  const totalExpense = cashOut + purchases + expenses;
+  // Opening Bank Balance + Shop Bank Sale − Bank Withdraw
+  const bankBalance = Number(openingBank || 0) + sum(shopToDate.filter((e: any) => e.entry_type === "sale"), "bank_sale") - bankWithdraw;
+  const totalExpense = ["cash_out", "purchase", "expense", "supervisor_payment"].reduce((s, t) => s + byType(fTxns, t), 0);
 
   // Current balances, not historical stock at the selected end date.
   const dueReceivable = wholesale.receivable;
   const warehouseValue = wholesale.warehouseValue;
-  const netPosition = cashInHand + bankBalance + warehouseValue - totalExpense;
+  // Expenses are already taken out of Cash In Hand, so they are not subtracted again.
+  const netPosition = cashInHand + bankBalance + warehouseValue;
 
   const summary = [
     { label: "Cash In Hand", value: cashInHand },
@@ -886,9 +898,9 @@ function AllReport(props: any) {
       label: `${e.entry_type} · ${shopName(e.shop_id)}`,
       amount:
         e.entry_type === "sale"
-          ? Number(e.cash_sale || 0) + Number(e.bank_sale || 0)
-          : Number(e.purchase_amount || 0) + Number(e.withdraw_amount || 0),
-      sign: e.entry_type === "purchase" ? -1 : 1,
+          ? saleTotal(e)
+          : Number(e.purchase_amount || 0) + Number(e.withdraw_amount || 0) + Number(e.expense_amount || 0),
+      sign: e.entry_type === "purchase" || e.entry_type === "expense" ? -1 : 1,
     })),
     ...fWh.map((e: any) => ({
       id: e.id,
@@ -1318,22 +1330,22 @@ function ShopReport(props: any) {
   // Aggregate withdraw / purchase / expense across ERP shops (for Cash Position when no shop selected)
   const aggregateExtras = useMemo(() => {
     const es = shopEntries.filter(
-      (e: any) => inRange(e.txn_date) && erpShopIds.has(e.shop_id) && inFilter(cashierIds, e.cashier_id),
+      (e: any) => inRange(e.txn_date) && (shopIds.length > 0 ? shopIds.includes(e.shop_id) : erpShopIds.has(e.shop_id)) && inFilter(cashierIds, e.cashier_id),
     );
     const withdraw = es.filter((e: any) => e.entry_type === "withdraw").reduce((a: number, e: any) => a + Number(e.withdraw_amount || 0), 0);
     const purchase = es.filter((e: any) => e.entry_type === "purchase").reduce((a: number, e: any) => a + Number(e.purchase_amount || 0), 0);
     const expense = es.filter((e: any) => e.entry_type === "expense").reduce((a: number, e: any) => a + Number(e.expense_amount || 0), 0);
     return { withdraw, purchase, expense };
-  }, [shopEntries, inRange, erpShopIds, cashierIds]);
+  }, [shopEntries, inRange, shopIds, erpShopIds, cashierIds]);
 
   // Cash Position — MASTER value (single source from useShopPositions).
   // Period filter does NOT affect Cash Position; it is always all-time net cash held.
   const { byId: masterPositions, total: masterPositionsTotal } = useShopPositions({ from, to });
   const erpMasterTotal = useMemo(() => {
     let s = 0;
-    for (const id of erpShopIds) s += masterPositions.get(id as string) ?? 0;
+    for (const id of shopIds.length > 0 ? shopIds : erpShopIds) s += masterPositions.get(id as string) ?? 0;
     return s;
-  }, [masterPositions, erpShopIds]);
+  }, [masterPositions, shopIds, erpShopIds]);
   const cashPositionPerShop = selectedShop ? (masterPositions.get(selectedShop.id) ?? 0) : 0;
   const cashPositionAggregate = selectedShop ? cashPositionPerShop : erpMasterTotal;
   void masterPositionsTotal;

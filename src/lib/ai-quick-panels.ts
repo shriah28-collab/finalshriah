@@ -3,9 +3,15 @@
 
 import { saleTotal } from "@/lib/sale-total";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { addDaysYmd, riyadhToday } from "@/lib/riyadh-time";
 
-function pad(n: number) { return String(n).padStart(2, "0"); }
-function ymd(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+/** Every matching row; a failed load is an error, never 0. */
+async function rowsOf(build: () => any): Promise<any[]> {
+  const { data, error } = await fetchAllRows(build);
+  if (error) throw error;
+  return data ?? [];
+}
 
 export type DailySummary = {
   totalSale: number;
@@ -16,17 +22,16 @@ export type DailySummary = {
   closingDiff: number;
 };
 
-export async function fetchDailySummary(date = new Date()): Promise<DailySummary> {
-  const d = ymd(date);
-  const [{ data: shop }, { data: cls }] = await Promise.all([
-    supabase.from("shop_entries")
+export async function fetchDailySummary(d = riyadhToday()): Promise<DailySummary> {
+  const [shop, cls] = await Promise.all([
+    rowsOf(() => supabase.from("shop_entries")
       .select("entry_type, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, expense_amount, withdraw_amount, purchase_amount")
-      .eq("is_deleted", false).eq("txn_date", d),
-    supabase.from("daily_closings")
-      .select("difference").eq("is_deleted", false).eq("closing_date", d),
+      .eq("is_deleted", false).eq("txn_date", d)),
+    rowsOf(() => supabase.from("daily_closings")
+      .select("difference").eq("is_deleted", false).eq("closing_date", d)),
   ]);
   const s = { cash: 0, pos: 0, bank: 0, credit: 0, due: 0, expense: 0, withdraw: 0, purchase: 0 };
-  for (const r of (shop ?? []) as any[]) {
+  for (const r of shop) {
     if (r.entry_type === "sale") {
       s.cash += +r.cash_sale || 0; s.pos += +r.pos_sale || 0;
       s.bank += +r.bank_sale || 0; s.credit += +r.credit_sale || 0; s.due += +r.due_receivable || 0;
@@ -34,7 +39,7 @@ export async function fetchDailySummary(date = new Date()): Promise<DailySummary
     else if (r.entry_type === "withdraw") s.withdraw += +r.withdraw_amount || 0;
     else if (r.entry_type === "purchase") s.purchase += +r.purchase_amount || 0;
   }
-  const closingDiff = (cls ?? []).reduce((a, r: any) => a + (+r.difference || 0), 0);
+  const closingDiff = cls.reduce((a: number, r: any) => a + (+r.difference || 0), 0);
   return {
     totalSale: s.cash + s.bank + s.credit - s.due,
     cashSale: s.cash, expense: s.expense, withdraw: s.withdraw,
@@ -51,13 +56,12 @@ export type CashHealth = {
 };
 
 export async function fetchCashHealth(days = 30): Promise<CashHealth> {
-  const end = new Date(); const start = new Date(); start.setDate(start.getDate() - days + 1);
-  const from = ymd(start), to = ymd(end);
-  const { data } = await supabase.from("shop_entries")
+  const to = riyadhToday(), from = addDaysYmd(to, 1 - days);
+  const data = await rowsOf(() => supabase.from("shop_entries")
     .select("entry_type, cash_sale, expense_amount, withdraw_amount, purchase_amount")
-    .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to).limit(5000);
+    .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to));
   let inflow = 0, outflow = 0;
-  for (const r of (data ?? []) as any[]) {
+  for (const r of data) {
     if (r.entry_type === "sale") inflow += +r.cash_sale || 0;
     else if (r.entry_type === "withdraw") inflow += +r.withdraw_amount || 0;
     else if (r.entry_type === "expense") outflow += +r.expense_amount || 0;
@@ -75,20 +79,19 @@ export type StabilityScore = {
 };
 
 export async function fetchStabilityScore(): Promise<StabilityScore> {
-  const end = new Date(); const start30 = new Date(); start30.setDate(start30.getDate() - 29);
-  const from = ymd(start30), to = ymd(end);
+  const to = riyadhToday(), from = addDaysYmd(to, -29);
 
-  const [{ data: shop }, { data: cls }] = await Promise.all([
-    supabase.from("shop_entries")
+  const [shop, cls] = await Promise.all([
+    rowsOf(() => supabase.from("shop_entries")
       .select("txn_date, entry_type, cash_sale, pos_sale, bank_sale, credit_sale, due_receivable, expense_amount, withdraw_amount, purchase_amount")
-      .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to).limit(10000),
-    supabase.from("daily_closings")
-      .select("difference, closing_date").eq("is_deleted", false).gte("closing_date", from).lte("closing_date", to),
+      .eq("is_deleted", false).gte("txn_date", from).lte("txn_date", to)),
+    rowsOf(() => supabase.from("daily_closings")
+      .select("difference, closing_date").eq("is_deleted", false).gte("closing_date", from).lte("closing_date", to)),
   ]);
 
   // Daily revenue series
   const perDay = new Map<string, { sale: number; out: number }>();
-  for (const r of (shop ?? []) as any[]) {
+  for (const r of shop) {
     const day = perDay.get(r.txn_date) ?? { sale: 0, out: 0 };
     if (r.entry_type === "sale") {
       day.sale += saleTotal(r);
@@ -111,7 +114,7 @@ export async function fetchStabilityScore(): Promise<StabilityScore> {
   const consistency = Math.max(0, Math.round(30 * (1 - Math.min(cv, 1))));
 
   // 3) Closing accuracy (max 30) — small abs diffs = high score
-  const diffs = (cls ?? []).map((r: any) => Math.abs(+r.difference || 0));
+  const diffs: number[] = cls.map((r: any) => Math.abs(+r.difference || 0));
   const avgDiff = diffs.length ? diffs.reduce((a, x) => a + x, 0) / diffs.length : 0;
   const denom = Math.max(mean * 0.05, 50);
   const accuracy = Math.max(0, Math.round(30 * (1 - Math.min(avgDiff / denom, 1))));

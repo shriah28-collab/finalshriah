@@ -1620,3 +1620,8 @@ Search amount, category, shop, employee, note…	ابحث بالمبلغ أو ا
 Search entries	بحث في القيود	এন্ট্রি খোঁজো
 Clear search	مسح البحث	সার্চ মুছুন
 Pick date	اختر التاريخ	তারিখ বাছুন
+Sales return	مرتجع مبيعات	বিক্রি ফেরত
+Due adjustment	تعديل المستحق	বাকি সমন্বয়
+Some closing data did not load. Retry before saving.	لم يتم تحميل بعض بيانات الإغلاق. أعد المحاولة قبل الحفظ.	ক্লোজিংয়ের কিছু তথ্য লোড হয়নি। সেভ করার আগে আবার চেষ্টা করো।
+Customer dues did not load. Close and open again.	لم يتم تحميل مستحقات العملاء. أغلق وافتح مرة أخرى.	কাস্টমারের বাকি লোড হয়নি। বন্ধ করে আবার খোলো।
+Unable to load complete report data. Refresh Report to retry.	تعذر تحميل بيانات التقرير كاملة. حدّث التقرير لإعادة المحاولة.	রিপোর্টের সব তথ্য লোড হয়নি। Refresh Report চেপে আবার চেষ্টা করো।

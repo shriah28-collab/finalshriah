@@ -12,6 +12,9 @@ export function customerStatementLedger(opening: number, sales: LedgerSale[], pa
     if (s.is_deleted || s.status === 'cancelled') continue;
     items.push({ key: `sale:${s.id}`, ts: s.created_at, date: new Date(s.created_at).toLocaleDateString(), label: `Sale #${s.invoice_number}`, reference: String(s.invoice_number), sub: `Paid ${Number(s.paid_amount).toFixed(2)} · Due ${Number(s.due_amount).toFixed(2)}`, debit: Number(s.total), credit: 0 });
     if (Number(s.paid_amount) > 0) items.push({ key: `sale-payment:${s.id}`, ts: s.created_at, date: new Date(s.created_at).toLocaleDateString(), label: 'Sale payment', reference: String(s.invoice_number), sub: `Via ${s.payment_method}`, debit: 0, credit: Number(s.paid_amount) });
+    // A return (or another correction) lowers the invoice due without a payment; show it, or the balance stays too high.
+    const lowered = cents(s.total) - cents(s.paid_amount) - cents(s.due_amount);
+    if (lowered > 0) items.push({ key: `sale-return:${s.id}`, ts: s.created_at, date: new Date(s.created_at).toLocaleDateString(), label: s.status?.includes('returned') ? 'Sales return' : 'Due adjustment', reference: String(s.invoice_number), sub: `Sale #${s.invoice_number}`, debit: 0, credit: lowered / 100 });
   }
   for (const p of [...payments].sort((a,b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))) {
     if (p.kind === 'sale_partial') continue;

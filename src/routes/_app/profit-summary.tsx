@@ -145,6 +145,7 @@ async function computeReport(opts: {
 
   // 1. Fetch shops + shop_entries + employee data — scoped to the period.
   const shopsRes = await supabase.from("shops").select("id,name,shop_type").eq("is_deleted", false);
+  if (shopsRes.error) throw shopsRes.error;
   const allShops = sortShops((shopsRes.data ?? []) as any[]) as ShopRow[];
   const targetShops: ShopRow[] = opts.scope === "company"
     ? allShops
@@ -171,6 +172,7 @@ async function computeReport(opts: {
     .eq("is_deleted", false)
     .gte("txn_date", from).lte("txn_date", to)
     .order("txn_date", { ascending: false }));
+  if (companyRes.error) throw companyRes.error;
   const companyRows = (companyRes.data ?? []) as any[];
   const incomeBuckets = new Map<string, number>();
   const expenseBuckets = new Map<string, number>();
@@ -228,6 +230,8 @@ async function computeReport(opts: {
       .from("employees").select("id,name,shop_id,monthly_salary")
       .eq("is_deleted", false).eq("status", "active").in("shop_id", targetIds),
   ]);
+  if (entriesRes.error) throw entriesRes.error;
+  if (employeesRes.error) throw employeesRes.error;
 
   const entries = (entriesRes.data ?? []) as any[];
   const employees = (employeesRes.data ?? []) as any[];

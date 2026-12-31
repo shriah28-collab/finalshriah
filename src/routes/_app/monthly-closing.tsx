@@ -205,6 +205,22 @@ function MonthlyClosingPage() {
       const snap = await buildSnapshot();
       const bank = Number(bankBalance || 0);
       const fullSnap: Snapshot = { ...snap, bank_balance: bank };
+
+      // Carry forward Final Business Profit to next month's opening balance. Saved FIRST: if anything
+      // fails, the month is still open and Close can simply be pressed again (both saves are upserts).
+      const next = new Date(monthKey + "T00:00:00");
+      next.setMonth(next.getMonth() + 1);
+      const nextKey = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01`;
+      const { error: obErr } = await (supabase as any)
+        .from("company_opening_balances")
+        .upsert({
+          month: nextKey,
+          amount: snap.final_business_profit,
+          notes: `Auto: carried from ${monthISO}`,
+          created_by: user.id,
+        }, { onConflict: "month" });
+      if (obErr) throw new Error(`Month not closed: next opening balance was not saved (${obErr.message}). Please try again.`);
+
       const { error } = await (supabase as any).from("monthly_closings").upsert({
         month: monthKey,
         status: "closed",
@@ -223,24 +239,6 @@ function MonthlyClosingPage() {
         snapshot: fullSnap,
       }, { onConflict: "month" });
       if (error) throw error;
-
-      // Carry forward Final Business Profit to next month's opening balance.
-      const next = new Date(monthKey + "T00:00:00");
-      next.setMonth(next.getMonth() + 1);
-      const nextKey = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01`;
-      const { error: obErr } = await (supabase as any)
-        .from("company_opening_balances")
-        .upsert({
-          month: nextKey,
-          amount: snap.final_business_profit,
-          notes: `Auto: carried from ${monthISO}`,
-          created_by: user.id,
-        }, { onConflict: "month" });
-      if (obErr) {
-        setConfirmClose(false);
-        void loadHistory();
-        throw new Error(`Month closed but next opening balance was not saved: ${obErr.message}. Administrator reconciliation required.`);
-      }
 
       toast.success(`${monthLabel(monthISO)} closed`);
       setConfirmClose(false);
