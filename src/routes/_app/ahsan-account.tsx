@@ -139,7 +139,7 @@ function AhsanAccountPage() {
   const [fCategory, setFCategory] = useState("");
   const [fShop, setFShop] = useState("");
   const [fEmployee, setFEmployee] = useState("");
-  const [shops, setShops] = useState<{ id: string; name: string }[]>([]);
+  const [shops, setShops] = useState<{ id: string; name: string; status?: string | null }[]>([]);
   const [employees, setEmployees] = useState<
     { id: string; name: string; shop_id: string | null }[]
   >([]);
@@ -183,9 +183,8 @@ function AhsanAccountPage() {
     const [sh, em] = await Promise.all([
       (supabase as any)
         .from("shops")
-        .select("id, name")
+        .select("id, name, status")
         .eq("is_deleted", false)
-        .neq("status", "archived")
         .order("name"),
       (supabase as any)
         .from("employees")
@@ -209,6 +208,12 @@ function AhsanAccountPage() {
 
   const num = (n: number) =>
     n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  // New entries pick from active shops only; an archived shop already chosen on an old entry stays visible.
+  const formShops = useMemo(
+    () => shops.filter((x) => x.status !== "archived" || x.id === fShop),
+    [shops, fShop],
+  );
 
   const pickerEmployees = useMemo(
     () =>
@@ -956,7 +961,7 @@ function AhsanAccountPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none">None</SelectItem>
-                    {shops.map((x) => (
+                    {formShops.map((x) => (
                       <SelectItem key={x.id} value={x.id}>
                         {x.name}
                       </SelectItem>
