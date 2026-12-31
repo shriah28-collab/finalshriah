@@ -1,5 +1,5 @@
--- Fourth round of review fixes for the 31 Dec 2026 audit. Only two functions: no data, policy or permission changes.
--- Apply after 20261231100000_employee_figures_complete.sql.
+-- Fourth round of review fixes for the 31 Dec 2026 audit. Only three functions: no data, policy or permission changes.
+-- Apply after 20261231100000_employee_figures_complete.sql. A missing anchor stops the whole migration.
 
 -- 1. Editing, deleting or restoring a sale that already had a return.
 --    Before: the returned units were taken out of FIFO, the whole sale was charged again, then the return was replayed.
@@ -99,7 +99,7 @@ BEGIN
           (sale_table, sale_id, line_key, product_id, qty,
            selling_price, fifo_cost, profit, layers_used)
         VALUES ('shop_sales', NEW.id, lk, pid, q - v_back,
-                price, cost, price * (q - v_back - COALESCE((item->>'free_qty')::numeric, 0)) - cost,
+                price, cost, price * GREATEST(0, q - v_back - COALESCE((item->>'free_qty')::numeric, 0)) - cost,
                 COALESCE(res->'layers','[]'::jsonb))
         ON CONFLICT (sale_table, sale_id, line_key) DO UPDATE
           SET qty = EXCLUDED.qty,
@@ -141,3 +141,15 @@ AS $function$
            AND x.created_by IS DISTINCT FROM auth.uid())
     END)
 $function$;
+
+-- 3. Returning free units: they earned nothing, so the revenue left on the line never goes below zero.
+--    (profit + fifo_cost is the line's revenue; this is the same figure as in function 1 above.)
+CREATE OR REPLACE FUNCTION pg_temp.patch(_fn text, _old text, _new text) RETURNS void LANGUAGE plpgsql AS $p$
+DECLARE d text := pg_get_functiondef(_fn::regprocedure);
+BEGIN
+  IF strpos(d, _old) = 0 THEN RAISE EXCEPTION 'anchor not found in %: %', _fn, _old; END IF;
+  EXECUTE replace(d, _old, _new);
+END $p$;
+SELECT pg_temp.patch('public.fifo_restore_return(text,uuid,uuid,text,numeric,text,uuid)',
+  'profit = snap.profit - (v_before - v_remaining) * snap.selling_price + (snap.fifo_cost - v_cost)',
+  'profit = GREATEST(0, snap.profit + snap.fifo_cost - (v_before - v_remaining) * snap.selling_price) - v_cost');

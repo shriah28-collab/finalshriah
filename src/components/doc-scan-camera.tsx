@@ -204,7 +204,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
         </div>
         {preview !== null && pages[preview] && (
           <div className="absolute inset-0 z-20 flex flex-col bg-black">
-            <div className="flex items-center justify-between p-3 text-white">
+            <div className="flex items-center justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
               <button type="button" aria-label="Close preview" onClick={() => setPreview(null)} className="grid h-10 w-10 place-items-center rounded-full bg-white/10"><X className="h-5 w-5" /></button>
               <span className="text-sm font-semibold">Page {preview + 1} of {pages.length}</span>
               <span className="w-10" />
@@ -212,7 +212,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
             <div className="flex-1 overflow-auto p-2">
               <img src={pages[preview].toDataURL("image/jpeg", 0.85)} alt="" className="mx-auto w-full max-w-none rounded-md bg-white" />
             </div>
-            <div className="grid grid-cols-3 gap-2 p-3">
+            <div className="grid grid-cols-3 gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <Button type="button" variant="outline" className="h-11 rounded-xl px-2 text-xs" onClick={() => { setPages((ps) => ps.filter((_, j) => j !== preview)); setPreview(null); armed.current = true; }}>
                 Rescan
               </Button>
@@ -225,7 +225,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
             </div>
           </div>
         )}
-        <div className="flex items-center justify-center gap-2 bg-black pb-3 text-[11px] text-white/70">
+        <div className="flex items-center justify-center gap-2 bg-black pb-[max(0.75rem,env(safe-area-inset-bottom))] text-[11px] text-white/70">
           <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Auto scan</label>
           <span>· {pages.length}/{maxPages} pages</span>
         </div>

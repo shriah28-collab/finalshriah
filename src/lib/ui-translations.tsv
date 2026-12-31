@@ -1625,7 +1625,10 @@ Pick date	اختر التاريخ	তারিখ বাছুন
 Sales return	مرتجع مبيعات	বিক্রি ফেরত
 Due adjustment	تعديل المستحق	বাকি সমন্বয়
 Some closing data did not load. Retry before saving.	لم يتم تحميل بعض بيانات الإغلاق. أعد المحاولة قبل الحفظ.	ক্লোজিংয়ের কিছু তথ্য লোড হয়নি। সেভ করার আগে আবার চেষ্টা করো।
-Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to check.	بعض مدفوعات الموظفين مخفية عنك، لذلك قد يكون النقد المتوقع غير صحيح. اطلب من المسؤول التحقق.	কর্মচারীর কিছু লেনদেন তুমি দেখতে পাও না, তাই Expected Cash ভুল হতে পারে। অ্যাডমিনকে দেখতে বলো।
+Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to save this closing.	بعض مدفوعات الموظفين مخفية عنك، لذلك قد يكون النقد المتوقع غير صحيح. اطلب من المسؤول حفظ هذا الإغلاق.	কর্মচারীর কিছু লেনদেন তুমি দেখতে পাও না, তাই Expected Cash ভুল হতে পারে। এই ক্লোজিং অ্যাডমিনকে সেভ করতে বলো।
+Employee salaries are hidden from you. Ask an admin for access.	رواتب الموظفين مخفية عنك. اطلب الصلاحية من المسؤول.	কর্মচারীর বেতন তুমি দেখতে পাও না। অ্যাডমিনের কাছে অনুমতি চাও।
+Enter a quantity for every product in the cart.	أدخل الكمية لكل منتج في السلة.	কার্টের সব পণ্যের পরিমাণ লেখো।
+Still saving. Please wait.	ما زال الحفظ جارياً. يرجى الانتظار.	এখনো সেভ হচ্ছে। একটু অপেক্ষা করো।
 You cannot see sales returns, so profit cannot be calculated. Ask an admin for the Sales Return view permission.	لا يمكنك رؤية مرتجعات المبيعات، لذلك لا يمكن حساب الربح. اطلب من المسؤول صلاحية عرض المرتجعات.	তুমি বিক্রি ফেরত দেখতে পাও না, তাই লাভ হিসাব করা যাচ্ছে না। অ্যাডমিনের কাছে Sales Return দেখার অনুমতি চাও।
 Profit did not load. Refresh and try again.	لم يتم تحميل الربح. حدّث الصفحة وحاول مرة أخرى.	লাভের হিসাব লোড হয়নি। রিফ্রেশ করে আবার চেষ্টা করো।
 Customer dues did not load. Close and open again.	لم يتم تحميل مستحقات العملاء. أغلق وافتح مرة أخرى.	কাস্টমারের বাকি লোড হয়নি। বন্ধ করে আবার খোলো।

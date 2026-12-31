@@ -94,6 +94,7 @@ export function TransactionDialog({
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [memoDate, setMemoDate] = useState<string>("");
   const linesRef = useRef<Line[]>(initial?.items ?? []);
+  const badQtyIds = useRef(new Set<string>());
   const confirm = useConfirm();
   /** What the form looked like when it opened; anything different = entered by the user. */
   const baselineRef = useRef("");
@@ -703,6 +704,7 @@ export function TransactionDialog({
   // In 'block' mode: show confirm dialog (legacy behavior) so admin can cancel.
   function tryComplete(action: "save" | "share" | "print") {
     if (lines.length === 0 || save.isPending) return;
+    if (badQtyIds.current.size > 0) { toast.error("Enter a quantity for every product in the cart."); return; }
     if (kind === "sale") {
       const offenders = lines
         .filter(l => typeof l.stock === "number" && (l.stock as number) - l.qty < 0)
@@ -1073,6 +1075,7 @@ export function TransactionDialog({
                   <CartItem
                     key={l.product_id}
                     line={l}
+                    badQtyIds={badQtyIds.current}
                     showCost={kind === "sale" && sd.can("view_purchase_rate")}
                     priceLocked={kind === "sale" && !sd.can("allow_price_change")}
                     onQty={(q) => setQty(l.product_id, q)}
@@ -1460,8 +1463,10 @@ function LowStockWarningDialog({
 
 
 function CartItem({
-  line, showCost, priceLocked, onQty, onPrice, onRemove, showFree, onFree,
+  line, showCost, priceLocked, onQty, onPrice, onRemove, showFree, onFree, badQtyIds,
 }: {
+  /** Products whose quantity box is empty or 0 right now. */
+  badQtyIds: Set<string>;
   showFree?: boolean;
   onFree?: (f: number) => void;
   line: Line;
@@ -1473,7 +1478,15 @@ function CartItem({
 }) {
   const free = line.free_qty ?? 0;
   // While typing, the box may be empty or 0; the line keeps its last quantity and is only removed with − or the bin.
+  // Saving is blocked while the box is empty or 0, so the bill never uses a quantity the box does not show.
   const [qtyText, setQtyText] = useState<string | null>(null);
+  const badQty = qtyText !== null && !(Number(qtyText) > 0);
+  useEffect(() => {
+    if (badQty) badQtyIds.add(line.product_id); else badQtyIds.delete(line.product_id);
+    return () => { badQtyIds.delete(line.product_id); };
+  }, [badQty, badQtyIds, line.product_id]);
+  // The quantity changed elsewhere (scan, product list): show the new one.
+  useEffect(() => { setQtyText((t) => (t !== null && Number(t) !== line.qty ? null : t)); }, [line.qty]);
   const amount = (line.qty - free) * line.price;
   const profit = showCost ? amount - (line.cost ?? 0) * line.qty : 0;
   return (
@@ -1537,8 +1550,9 @@ function CartItem({
               const n = Number(e.target.value);
               if (n > 0) onQty(n);
             }}
-            onBlur={() => setQtyText(null)}
-            className="h-8 w-12 border-0 px-0 text-center text-sm font-semibold focus-visible:ring-0"
+            onBlur={() => { if (!badQty) setQtyText(null); }}
+            aria-invalid={badQty}
+            className={cn("h-8 w-12 border-0 px-0 text-center text-sm font-semibold focus-visible:ring-0", badQty && "bg-rose-500/15 text-rose-600")}
           />
           <button
             type="button"

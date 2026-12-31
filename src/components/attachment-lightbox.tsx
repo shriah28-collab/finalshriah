@@ -39,6 +39,8 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
   if (!open || !url) return null;
 
   // On <body>: inside a popup "fixed" only covers that popup, so the viewer was cut off.
+  // Render it inside the popup's <DialogContent>: React sends portal events through that parent, so Radix counts a tap
+  // here as inside the popup (onPointerDownCapture) and keeps it open. Beside <DialogContent> it would count as outside.
   return createPortal(
     <SwipeClosePanel
       onClose={onClose}

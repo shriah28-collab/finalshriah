@@ -567,8 +567,11 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit, onSaved }: {
   useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // ✕, Back, swipe or a tap outside must not throw away a scanned / typed invoice without asking. Saving never asks.
   const dirtyRef = useRef(false);
+  // While it saves and uploads the form stays open, so a failed save or upload is seen and nothing typed is lost.
+  const savingRef = useRef(false);
   const confirm = useConfirm();
   const askClose = async () => {
+    if (savingRef.current) { toast.info("Still saving. Please wait."); return; }
     if (dirtyRef.current && !(await confirm({ title: "Close without saving?", description: "What you entered here will be lost.", confirmText: "Discard", cancelText: "Keep editing", tone: "warning" }))) return;
     onClose();
   };
@@ -579,7 +582,7 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit, onSaved }: {
         {locked && !edit ? (
           <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} onSaved={onSaved} dirtyRef={dirtyRef} top={!edit && canCashIn && (
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} onSaved={onSaved} dirtyRef={dirtyRef} savingRef={savingRef} top={!edit && canCashIn && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
               {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
@@ -685,7 +688,7 @@ function VatModePicker({ value, onChange }: { value: string; onChange: (v: strin
 }
 
 type PayMode = "cash" | "bank" | "due" | "split";
-function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved, dirtyRef }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode; onSaved?: (day: string) => void; dirtyRef: { current: boolean } }) {
+function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved, dirtyRef, savingRef }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode; onSaved?: (day: string) => void; dirtyRef: { current: boolean }; savingRef: { current: boolean } }) {
   const qc = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const reveal = (id: string) => { const el = scrollRef.current?.querySelector<HTMLElement>(`#${id}`); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.querySelector<HTMLElement>("input,button")?.focus({ preventScroll: true }); };
@@ -868,8 +871,12 @@ function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved, dirtyRef }
   // Tell the sheet whether something was entered since the form opened (it asks before closing).
   const formNow = JSON.stringify([f, payMode]);
   const formAtOpen = useRef(formNow);
-  useEffect(() => { dirtyRef.current = !m.isPending && (formNow !== formAtOpen.current || atts.length > 0); }, [dirtyRef, formNow, atts.length, m.isPending]);
-  useEffect(() => () => { dirtyRef.current = false; }, [dirtyRef]);
+  const saving = m.isPending && !m.isPaused; // paused = no internet: closing must stay possible
+  useEffect(() => {
+    savingRef.current = saving;
+    dirtyRef.current = !saving && (formNow !== formAtOpen.current || atts.length > 0);
+  }, [dirtyRef, savingRef, formNow, atts.length, saving]);
+  useEffect(() => () => { dirtyRef.current = false; savingRef.current = false; }, [dirtyRef, savingRef]);
   return (
     <>
     <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 sm:px-6">

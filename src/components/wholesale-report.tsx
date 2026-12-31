@@ -573,6 +573,7 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
   const costVisible = data?.costVisible ?? false;
   const { data: expRows, isError: expError } = useQuery({
     queryKey: ["ws-profit-exp", from, to, sk],
+    enabled: !!sk,
     staleTime: 60_000,
     queryFn: async () => loaded<{ amount: number }>(await fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount")
       .gte("expense_date", from).lte("expense_date", to).eq("is_deleted", false))),
@@ -639,7 +640,8 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
         shown={shown}
         total={total}
       />
-      <Card className="overflow-hidden">
+      {/* The order alone would give the hidden profit away, so the list needs the cost permission too. */}
+      {costVisible && <Card className="overflow-hidden">
         <div className="border-b bg-muted/30 px-4 py-2.5">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top Profit Products</p>
         </div>
@@ -647,12 +649,12 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
           {products.slice(0, 10).map((p, i) => (
             <li key={i} className="flex items-center justify-between px-4 py-2 text-sm">
               <span className="truncate">{p.name} <span className="text-xs text-muted-foreground">×{p.qty}</span></span>
-              <span className="font-semibold tabular-nums text-success">{costVisible ? SAR(p.profit) : "—"}</span>
+              <span className="font-semibold tabular-nums text-success">{SAR(p.profit)}</span>
             </li>
           ))}
           {products.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No data</li>}
         </ul>
-      </Card>
+      </Card>}
     </div>
   );
 }

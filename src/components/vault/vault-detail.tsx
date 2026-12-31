@@ -95,7 +95,7 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, onDetails
           ))}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 sm:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-5">
         {can("download") && <Button variant="outline" className="rounded-[16px]" onClick={() => downloadVersion(doc, sel)}><Download className="mr-1 h-4 w-4" />Download</Button>}
         {can("share") && <Button variant="outline" className="rounded-[16px]" onClick={() => shareVersion(doc, sel)}><Share2 className="mr-1 h-4 w-4" />Share</Button>}
         <Button variant="outline" className="rounded-[16px]" onClick={onDetails}><Eye className="mr-1 h-4 w-4" />Details</Button>

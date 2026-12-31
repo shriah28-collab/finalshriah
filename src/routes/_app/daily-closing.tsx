@@ -57,6 +57,7 @@ type DistRow = { name: string; amount: number };
 
 // One shared empty list: a new [] on every render would re-run the form effects without end.
 const NO_ROWS: any[] = [];
+const EMP_HIDDEN = "Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to save this closing.";
 /** Rows of a query; a failed load must never look like "no entries" (0). */
 async function loadRows(q: PromiseLike<{ data: any; error: any }>): Promise<any[]> {
   const { data, error } = await q;
@@ -410,6 +411,8 @@ function DailyClosingPage() {
   // ---- save ----
   const saveClosing = async () => {
     if (loadFailed || loadPending) return toast.error("Some closing data did not load. Retry before saving.");
+    // Same rule as Home: a figure known to be incomplete is never saved.
+    if (empCompleteQ.data === false) return toast.error(EMP_HIDDEN);
     if (totalCounted <= 0 && !anyHolderEntered) {
       return toast.error("Enter the actual cash in hand");
     }
@@ -558,7 +561,7 @@ function DailyClosingPage() {
       {empCompleteQ.data === false && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span className="flex-1">Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to check.</span>
+          <span className="flex-1">{EMP_HIDDEN}</span>
         </div>
       )}
       {existingClosing && (
@@ -1011,7 +1014,7 @@ function DailyClosingPage() {
 
       {/* ACTIONS */}
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <Button onClick={saveClosing} disabled={saving || loadFailed || loadPending} className="h-12 text-base">
+        <Button onClick={saveClosing} disabled={saving || loadFailed || loadPending || empCompleteQ.data === false} className="h-12 text-base">
           {saving ? "Saving…" : existingClosing ? "Update Closing" : "Confirm Closing"}
         </Button>
         <Button
