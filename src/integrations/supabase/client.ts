@@ -43,6 +43,18 @@ export function getSupabasePublicConfig() {
   };
 }
 
+/**
+ * Same signed-in user, but without the offline queue: a failed request really fails.
+ * For callers that keep their own copy until the server accepts it (wallet outbox).
+ */
+export function createDirectClient() {
+  const { url, key } = getSupabasePublicConfig();
+  return createClient<Database>(url, key, {
+    global: { fetch: createSupabaseFetch(key) },
+    accessToken: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
+  });
+}
+
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
   // Fall back to process.env for SSR (server-side rendering)

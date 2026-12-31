@@ -8,7 +8,7 @@ const BUCKET = "shop-product-images";
 const MAX_DIM = 1280;
 const QUALITY = 0.85;
 
-export async function compressImage(file: File): Promise<Blob> {
+export async function compressImage(file: File, maxDim = MAX_DIM, quality = QUALITY): Promise<Blob> {
   if (!file.type.startsWith("image/")) return file;
 
   const url = URL.createObjectURL(file);
@@ -21,8 +21,8 @@ export async function compressImage(file: File): Promise<Blob> {
     });
 
     let { width, height } = img;
-    if (width > MAX_DIM || height > MAX_DIM) {
-      const scale = MAX_DIM / Math.max(width, height);
+    if (width > maxDim || height > maxDim) {
+      const scale = maxDim / Math.max(width, height);
       width = Math.round(width * scale);
       height = Math.round(height * scale);
     }
@@ -33,7 +33,7 @@ export async function compressImage(file: File): Promise<Blob> {
     ctx.drawImage(img, 0, 0, width, height);
 
     const blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Compression failed")), "image/jpeg", QUALITY),
+      canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Compression failed")), "image/jpeg", quality),
     );
     return blob;
   } finally {
