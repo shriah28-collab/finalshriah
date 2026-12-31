@@ -33,6 +33,8 @@ export type UserAccess = {
   canAccessShop: (shopId: string | null | undefined) => boolean;
   loading: boolean;
   hasPage: (key: PageKey) => boolean;
+  /** The signed-in user's own landing page; null follows the global default. */
+  myLandingPage: string | null;
   primaryRoute: string;
   /** True when Rules By Ahsan controls this user. */
   rbaActive: boolean;
@@ -192,5 +194,6 @@ export function useUserAccess(): UserAccess {
       !rbaActive || scopedCan(rba!.assignments, key, shopId ?? null, cashierId),
     canShopEntry: (verb, e) => !rbaActive || (!!e && entryCan(rba!.assignments, user?.id, String(e.entry_type), verb, e)),
     primaryRoute,
+    myLandingPage: landingPage,
   };
 }
