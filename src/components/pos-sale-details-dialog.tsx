@@ -1,4 +1,5 @@
 import { sumSar, diffSar } from "@/lib/money";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useUserAccess } from "@/hooks/use-user-access";
@@ -19,12 +20,13 @@ import type { InvoiceV2Data } from "@/lib/invoice-v2/types";
 import { MessageCircle } from "lucide-react";
 import { ZatcaInvoiceDialog } from "@/components/zatca-invoice-dialog";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
+import { fetchReturnedQtyMap } from "@/lib/sales-returns";
 import { PosCustomerPicker } from "@/components/pos-customer-picker";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
 import { POS_CUSTOMER_COLS, POS_CUSTOMER_QUERY_KEY } from "@/lib/pos-customers";
 import { cn } from "@/lib/utils";
 
-type SaleItem = { product_id?: string; name: string; qty: number; price: number; cost?: number; image_url?: string | null };
+type SaleItem = { product_id?: string; name: string; qty: number; price: number; free_qty?: number; cost?: number; image_url?: string | null };
 
 type Sale = {
   id: string; invoice_number: number; created_at: string; txn_date: string;
@@ -38,7 +40,7 @@ type Sale = {
 
 type Product = {
   id: string; name: string; price: number; purchase_price: number;
-  stock: number; image_url: string | null; barcode: string | null;
+  stock: number; image_url: string | null; barcode: string | null; item_code: string | null;
 };
 
 type Props = {
@@ -49,6 +51,22 @@ type Props = {
 
 function normStr(s: string) {
   return (s || "").toString().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+/** Due already removed from this invoice by earlier Sales Returns (return value minus what went to credit/cash). */
+async function fetchReturnedDue(saleId: string): Promise<number> {
+  const [saleRes, returnRes] = await Promise.all([
+    supabase.from("shop_sales").select("total,paid_amount,due_amount,status").eq("id", saleId).single(),
+    supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", saleId),
+  ]);
+  if (saleRes.error) throw saleRes.error;
+  if (returnRes.error) throw returnRes.error;
+  const rows = returnRes.data ?? [];
+  const s = saleRes.data as any;
+  // Without the Sales Return view permission the list is empty, not an error: read it from the invoice itself.
+  if (rows.length === 0 && String(s.status ?? "").includes("returned"))
+    return Math.max(0, diffSar(diffSar(s.total, s.paid_amount), s.due_amount));
+  return sumSar(rows.map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
 }
 
 export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
@@ -73,15 +91,10 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     },
   });
 
-  // Due already removed from this invoice by earlier Sales Returns (return value minus what went to credit/cash).
   const returnedDue = useQuery({
     queryKey: ["pos-sale-returned-due", saleId],
     enabled: open && !!saleId,
-    queryFn: async (): Promise<number> => {
-      const { data, error } = await supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", saleId!);
-      if (error) throw error;
-      return sumSar((data ?? []).map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
-    },
+    queryFn: () => fetchReturnedDue(saleId!),
   });
 
   const enteredBy = useEnteredBy((sale.data as any)?.created_by);
@@ -106,10 +119,12 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     enabled: open && editing,
     staleTime: 60_000,
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("shop_products_safe")
-        .select("id,name,price,purchase_price,stock,image_url,barcode")
-        .order("name");
+        .select("id,name,price,purchase_price,stock,image_url,barcode,item_code")
+        .eq("is_deleted", false)
+        .neq("is_active", false)
+        .order("name"));
       if (error) throw error;
       return (data ?? []) as Product[];
     },
@@ -163,7 +178,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     const tokens = q.split(/\s+/).filter(Boolean);
     return list
       .map(p => {
-        const hay = normStr(p.name) + " " + normStr(p.barcode ?? "");
+        const hay = normStr(p.name) + " " + normStr(p.barcode ?? "") + " " + normStr(p.item_code ?? "");
         let score = 0;
         for (const t of tokens) {
           if (!hay.includes(t)) return { p, score: -1 };
@@ -210,6 +225,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const save = useMutation({
     mutationFn: async () => {
       if (!draft || !sale.data) return;
+      if (draft.items.length === 0) throw new Error("Add at least one product");
+      if (draft.items.some((i) => !(Number(i.qty) > 0))) throw new Error("Enter a quantity for every product in the cart.");
       const orig = sale.data;
       const diff: Record<string, { from: any; to: any }> = {};
       const fields = ["customer_id", "customer_name", "customer_mobile", "payment_method", "paid_amount", "due_amount", "notes", "discount"];
@@ -235,19 +252,20 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
 
       if ((Number(draft.paid_amount) || 0) - totals.total > 0.009)
         throw new Error("Paid is more than the invoice total. Enter the invoice total and record the extra as a customer advance payment.");
-      // Keep the due that earlier returns already removed from this invoice.
-      let returnedAlready = returnedDue.data;
-      if (returnedAlready === undefined) {
-        const { data: rr, error: rrErr } = await supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", draft.id);
-        if (rrErr) throw rrErr;
-        returnedAlready = sumSar((rr ?? []).map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
-      }
-      const newDue = Math.max(0, diffSar(diffSar(totals.total, draft.paid_amount), returnedAlready));
+      // Keep the due that earlier returns already removed from this invoice. Always read fresh: a return may be newer than the cache.
+      const returnedAlready = await fetchReturnedDue(draft.id);
+      const rest = diffSar(diffSar(totals.total, draft.paid_amount), returnedAlready);
+      // Below zero the customer's extra money would vanish from the ledger. Old rows stay editable when no amount changed.
+      const amountsChanged = Math.abs(totals.total - Number(orig.total)) > 0.009 || Math.abs((Number(draft.paid_amount) || 0) - Number(orig.paid_amount)) > 0.009;
+      if (rest < -0.009 && amountsChanged)
+        throw new Error("Part of this sale was returned. The total cannot be lower than the paid amount plus the returned amount.");
+      const newDue = Math.max(0, rest);
       const payload = {
         customer_id: draft.customer_id,
         customer_name: draft.customer_name,
         customer_mobile: draft.customer_mobile,
-        items: draft.items,
+        // Free units are part of the quantity, so they can never be more than it.
+        items: draft.items.map((i) => (Number(i.free_qty) || 0) > i.qty ? { ...i, free_qty: i.qty } : i),
         subtotal: totals.subtotal,
         tax: totals.tax,
         total: totals.total,
@@ -271,8 +289,12 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     onSuccess: (res) => {
       toast.success("Sale updated");
       qc.invalidateQueries({ queryKey: ["pos-sale-detail", saleId] });
+      qc.invalidateQueries({ queryKey: ["pos-sale-returned-due", saleId] });
       qc.invalidateQueries({ queryKey: ["pos-sale-audit", saleId] });
       qc.invalidateQueries({ queryKey: ["admin-sales"] });
+      for (const k of ["admin-products", "store-products", "txn-products-browse", "low-stock-products", "pos-edit-products"]) {
+        qc.invalidateQueries({ queryKey: [k] });
+      }
       qc.invalidateQueries({ queryKey: ["pos-balance"] });
       qc.invalidateQueries({ queryKey: ["pos-customer-due-map"] });
       qc.invalidateQueries({ queryKey: POS_CUSTOMER_QUERY_KEY });
@@ -325,6 +347,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   async function buildAm80Data(): Promise<InvoiceV2Data | null> {
     const payload = await buildInvoicePayload();
     if (!payload) return null;
+    const returnedQty = await fetchReturnedQtyMap(saleId!).catch(() => new Map<string, { qty: number; value: number }>());
     return {
       invoiceNumber: payload.invoiceNumber,
       date: payload.date,
@@ -338,6 +361,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         qty: Number(it.qty) || 0,
         price: Number(it.price) || 0,
         freeQty: Number(it.free_qty) || 0,
+        returnedQty: returnedQty.get(String(it.product_id ?? it.name))?.qty || undefined,
         productId: it.product_id ?? null,
       })),
       saleId: saleId ?? undefined,
@@ -374,8 +398,14 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     return Math.max(0, totals.total - (Number(live.paid_amount) || 0) - (returnedDue.data ?? 0));
   }, [live, totals.total, returnedDue.data]);
 
+  // Closing clears the edit, so stay open until the save is done (paused = no internet: closing must stay possible).
+  function handleOpenChange(v: boolean) {
+    if (!v && save.isPending && !save.isPaused) { toast.info("Still saving. Please wait."); return; }
+    onOpenChange(v);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className="entry-popup flex max-h-[92dvh] max-w-lg flex-col gap-0 overflow-hidden p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -506,22 +536,23 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               <p className="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Items</p>
               {(live.items ?? []).map((it, i) => {
                 return (
-                <div key={i} className="flex items-center gap-2 border-b border-border px-3 py-2 last:border-b-0">
-                  <div className="min-w-0 flex-1">
+                <div key={i} className={cn("flex items-center gap-2 border-b border-border px-3 py-2 last:border-b-0", editing && "flex-wrap")}>
+                  <div className={cn("min-w-0", editing ? "w-full" : "flex-1")}>
                     <p className="truncate text-sm font-medium">{it.name}</p>
+                    {editing && Number(it.free_qty) > 0 && <p className="text-[11px] font-semibold text-emerald-600">Free {Math.min(Number(it.free_qty), it.qty)}</p>}
                     {!editing && <p className="text-[11px] text-muted-foreground">{Number((it as any).free_qty) > 0
                       ? <>Qty {it.qty} · <span className="font-semibold text-emerald-600">Free {(it as any).free_qty}</span> · Chargeable {it.qty - Number((it as any).free_qty)} × SAR {Number(it.price).toFixed(2)}</>
                       : <>{it.qty} × SAR {Number(it.price).toFixed(2)}</>}</p>}
                   </div>
                   {editing ? (
                     <>
-                      <div className="flex items-center rounded-md border">
-                        <button type="button" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Math.max(0, x.qty - 1) } : x).filter(x => x.qty > 0) })} className="px-2 py-1"><Minus className="h-3 w-3" /></button>
-                        <Input type="number" value={it.qty} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) || 0 } : x) })} className="h-7 w-12 border-0 text-center" />
-                        <button type="button" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: x.qty + 1 } : x) })} className="px-2 py-1"><Plus className="h-3 w-3" /></button>
+                      <div className="flex shrink-0 items-center rounded-md border">
+                        <button type="button" aria-label="Decrease" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Math.max(0, x.qty - 1) } : x).filter(x => x.qty > 0) })} className="grid h-11 w-11 place-items-center"><Minus className="h-4 w-4" /></button>
+                        <Input type="number" value={it.qty} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) || 0 } : x) })} className="h-11 w-16 border-0 px-1 text-center" />
+                        <button type="button" aria-label="Increase" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: x.qty + 1 } : x) })} className="grid h-11 w-11 place-items-center"><Plus className="h-4 w-4" /></button>
                       </div>
-                      <Input type="number" step="0.01" value={it.price} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, price: Number(e.target.value) || 0 } : x) })} className="h-7 w-20 text-right" />
-                      <button type="button" onClick={() => setDraft({ ...draft!, items: draft!.items.filter((_, idx) => idx !== i) })} className="rounded p-1 text-rose-600 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <Input type="number" step="0.01" value={it.price} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, price: Number(e.target.value) || 0 } : x) })} className="h-11 min-w-0 flex-1 px-2 text-right" />
+                      <button type="button" aria-label="Remove" onClick={() => setDraft({ ...draft!, items: draft!.items.filter((_, idx) => idx !== i) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-rose-600 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /></button>
                     </>
                   ) : (
                     <p className="text-sm font-semibold">SAR {((it.qty - (Number((it as any).free_qty) || 0)) * it.price).toFixed(2)}</p>
@@ -546,11 +577,11 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[11px] text-muted-foreground">Discount</label>
-                  <Input type="number" step="0.01" value={draft?.discount ?? 0} onChange={(e) => setDraft({ ...draft!, discount: Number(e.target.value) || 0 })} />
+                  <Input type="number" step="0.01" value={draft?.discount ?? 0} onChange={(e) => setDraft({ ...draft!, discount: Math.max(0, Number(e.target.value) || 0) })} />
                 </div>
                 <div>
                   <label className="text-[11px] text-muted-foreground">Paid amount</label>
-                  <Input type="number" step="0.01" value={draft?.paid_amount ?? 0} onChange={(e) => setDraft({ ...draft!, paid_amount: Number(e.target.value) || 0 })} />
+                  <Input type="number" step="0.01" value={draft?.paid_amount ?? 0} onChange={(e) => setDraft({ ...draft!, paid_amount: Math.max(0, Number(e.target.value) || 0) })} />
                 </div>
                 <div className="col-span-2">
                   <label className="text-[11px] text-muted-foreground">Method</label>
@@ -609,7 +640,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         <div className="flex flex-wrap gap-2 border-t border-border bg-muted/20 px-4 py-3">
           {editing ? (
             <>
-              <Button variant="outline" className="flex-1" onClick={() => setEditing(false)}><X className="mr-1 h-4 w-4" /> Cancel</Button>
+              <Button variant="outline" className="flex-1" disabled={save.isPending} onClick={() => setEditing(false)}><X className="mr-1 h-4 w-4" /> Cancel</Button>
               <Button className="flex-1" disabled={save.isPending} onClick={() => save.mutate()}><Save className="mr-1 h-4 w-4" /> Save changes</Button>
             </>
           ) : (
@@ -628,7 +659,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         </div>
         {shareReady && (
           <div className="border-t border-border bg-card px-4 py-3 text-sm">
-            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · {shareReady.phone ? `+${shareReady.phone}` : "choose recipient in WhatsApp"} · {shareReady.files.length} image(s) ready</div>
+            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · {shareReady.phone ? `+${shareReady.phone}` : "choose recipient in WhatsApp"} · {shareReady.files.length} file(s) ready</div>
             <div className="flex gap-2">
               <Button size="sm" variant="ghost" className="flex-1" onClick={() => setShareReady(null)}>Cancel</Button>
               <Button size="sm" className="flex-1" onClick={() => { const p = shareReady; setShareReady(null); void sharePrepared(p); }}><MessageCircle className="mr-1 h-4 w-4" /> Share now</Button>

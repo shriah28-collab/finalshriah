@@ -130,13 +130,14 @@ function AiCamera({ companies, product, invoiceNoOnly, knownVat, onClose, onResu
   const busy = status === "busy";
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-black p-0 text-white sm:h-[90dvh] sm:max-w-md sm:rounded-2xl [&>button]:hidden" onOpenAutoFocus={(e) => e.preventDefault()} data-no-swipe="">
+      {/* top-0 keeps the "popup becomes a bottom sheet" phone style (styles.css) away from the camera */}
+      <DialogContent hideClose className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black p-0 text-white before:hidden sm:left-1/2 sm:top-1/2 sm:h-[90dvh] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl [&>button]:hidden" onOpenAutoFocus={(e) => e.preventDefault()} data-no-swipe="">
         <DialogTitle className="sr-only">AI Scan</DialogTitle>
         <div className="relative flex-1 overflow-hidden">
           <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
           {shot && <img src={shot} alt="" className="absolute inset-0 h-full w-full bg-black object-contain" />}
           {!shot && <div className="pointer-events-none absolute inset-[8%_5%_32%] rounded-2xl border-2 border-white/70" />}
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <button type="button" disabled={busy} onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-black/50 disabled:opacity-40" aria-label="Close"><X className="h-6 w-6" /></button>
             {torch !== null && !busy && <button type="button" onClick={toggleTorch} className="grid h-11 w-11 place-items-center rounded-full bg-black/50" aria-label="Flash">{torch ? <FlashlightOff className="h-5 w-5" /> : <Flashlight className="h-5 w-5" />}</button>}
           </div>

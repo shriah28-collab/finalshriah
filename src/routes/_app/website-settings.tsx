@@ -203,7 +203,7 @@ function WebsiteSettingsPage() {
       </header>
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <div className="sticky top-0 z-20 -mx-4 border-b border-border/50 bg-background/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
+        <div className="sticky top-[var(--mobile-topbar-height)] z-10 -mx-4 md:top-14 border-b border-border/50 bg-background/95 px-4 py-2 backdrop-blur sm:mx-0 sm:px-0">
           <TabsList className="flex h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden snap-x">
             {tabs.map((t) => (
               <TabsTrigger key={t.value} value={t.value}

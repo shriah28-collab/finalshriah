@@ -1,6 +1,6 @@
 // Standalone Sales Return module — Wholesale.
 // Recent returns, filters, analytics, and the "New Sales Return" wizard.
-import { riyadhToday, monthStartYmd } from "@/lib/riyadh-time";
+import { riyadhDateOf, riyadhToday, monthStartYmd } from "@/lib/riyadh-time";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -154,7 +154,7 @@ function SalesReturnPage() {
   const byDate = useMemo(() => {
     const m = new Map<string, { date: string; value: number; count: number }>();
     for (const r of filtered) {
-      const d = r.created_at.slice(0, 10);
+      const d = riyadhDateOf(r.created_at);
       const cur = m.get(d) ?? { date: d, value: 0, count: 0 };
       cur.value += Number(r.return_value);
       cur.count += 1;

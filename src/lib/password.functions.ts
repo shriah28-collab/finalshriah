@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -32,6 +33,10 @@ export const changeMyPassword = createServerFn({ method: "POST" })
     const { data: match } = await d.rpc("verify_erp_login", { _identifier: prof.email, _password: data.current });
     if (!Array.isArray(match) || !match[0]?.email) throw new Error("Current password is wrong");
     await setPassword(context.userId, data.password);
+    // Sign out every other device; the one in use stays signed in.
+    const token = (getRequest()?.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+    const { error } = await d.auth.admin.signOut(token, "others");
+    if (error) throw new Error("Saved, but old devices could not be signed out");
     return { ok: true as const };
   });
 
@@ -42,6 +47,10 @@ export const adminSetPassword = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     if (!(await isSuper(context.userId))) throw new Error("Only a Super Admin can do this");
     await setPassword(data.userId, data.password, context.userId);
+    if (data.userId !== context.userId) {
+      const { error } = await (await db()).rpc("erp_revoke_sessions", { _user_id: data.userId });
+      if (error) throw new Error("Saved, but old devices could not be signed out");
+    }
     return { ok: true as const };
   });
 

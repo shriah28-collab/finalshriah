@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -55,6 +55,16 @@ type CardKey =
 const WAREHOUSE_TARGET = "Wholesale";
 type DistRow = { name: string; amount: number };
 
+// One shared empty list: a new [] on every render would re-run the form effects without end.
+const NO_ROWS: any[] = [];
+const EMP_HIDDEN = "Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to save this closing.";
+/** Rows of a query; a failed load must never look like "no entries" (0). */
+async function loadRows(q: PromiseLike<{ data: any; error: any }>): Promise<any[]> {
+  const { data, error } = await q;
+  if (error) throw error;
+  return data ?? [];
+}
+
 function fmt(n: number) {
   return new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(n || 0);
 }
@@ -103,45 +113,62 @@ function DailyClosingPage() {
   }, [date]);
 
   // ---- today's activity (source tables — guarantees no duplicate counting) ----
-  const { data: shopEntries = [] } = useQuery<any[]>({
+  const shopEntriesQ = useQuery<any[]>({
     queryKey: ["shop_entries_for_day", date],
-    queryFn: async () => (await supabase
+    queryFn: () => loadRows(supabase
       .from("shop_entries").select("*").eq("is_deleted", false)
-      .eq("txn_date", date)).data ?? [],
+      .eq("txn_date", date)),
   });
-  const { data: whEntries = [] } = useQuery<any[]>({
+  const shopEntries = shopEntriesQ.data ?? NO_ROWS;
+  const whEntriesQ = useQuery<any[]>({
     queryKey: ["wh_ledger_for_day", date],
-    queryFn: async () => (await supabase
+    queryFn: () => loadRows(supabase
       .from("warehouse_ledger").select("*").eq("is_deleted", false)
-      .eq("txn_date", date)).data ?? [],
+      .eq("txn_date", date)),
   });
-  const { data: empEntries = [] } = useQuery<any[]>({
+  const whEntries = whEntriesQ.data ?? NO_ROWS;
+  const empEntriesQ = useQuery<any[]>({
     queryKey: ["employee_entries_for_day", date],
-    queryFn: async () => (((await (supabase as any)
+    queryFn: () => loadRows((supabase as any)
       .from("employee_entries").select("*").eq("is_deleted", false)
-      .eq("txn_date", date)).data) ?? []) as any[],
+      .eq("txn_date", date)),
+  });
+  const empEntries = empEntriesQ.data ?? NO_ROWS;
+  // Payments of office staff and of other shops' employees are hidden from some logins: say so, or Expected Cash is silently wrong.
+  const empCompleteQ = useQuery<boolean>({
+    queryKey: ["employee_entries_for_day", date, "complete", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("employee_figures_complete", { _day: date });
+      if (error?.code === "PGRST202") return true; // function not in the database yet
+      if (error) throw error;
+      return data === true;
+    },
   });
 
   // Tomorrow's shop purchase entries (for auto distribution)
-  const { data: tomorrowPurchases = [] } = useQuery<any[]>({
+  const tomorrowPurchasesQ = useQuery<any[]>({
     queryKey: ["shop_entries_for_day", nextDate, "purchase"],
-    queryFn: async () => (await supabase
+    queryFn: () => loadRows(supabase
       .from("shop_entries").select("*").eq("is_deleted", false)
-      .eq("txn_date", nextDate).eq("entry_type", "purchase")).data ?? [],
+      .eq("txn_date", nextDate).eq("entry_type", "purchase")),
   });
+  const tomorrowPurchases = tomorrowPurchasesQ.data ?? NO_ROWS;
 
   // legacy: transactions for "Other cash in" (overview / manual cash entries not synced from sources above)
-  const { data: txns = [] } = useQuery<any[]>({
+  const txnsQ = useQuery<any[]>({
     queryKey: ["txns_for_day", date],
-    queryFn: async () => (await supabase
+    queryFn: () => loadRows(supabase
       .from("transactions").select("*").eq("is_deleted", false)
-      .eq("txn_date", date)).data ?? [],
+      .eq("txn_date", date)),
   });
+  const txns = txnsQ.data ?? NO_ROWS;
 
-  const { data: shopList = [] } = useQuery<any[]>({
+  const shopListQ = useQuery<any[]>({
     queryKey: ["shops_for_closing"],
-    queryFn: async () => (await supabase.from("shops").select("id,name,status").eq("is_deleted", false)).data ?? [],
+    queryFn: () => loadRows(supabase.from("shops").select("id,name,status").eq("is_deleted", false)),
   });
+  const shopList = shopListQ.data ?? NO_ROWS;
   // Active shops from Shop Management (archived shops can't receive new distribution) + Wholesale.
   const distTargets = useMemo<string[]>(
     () => [
@@ -154,28 +181,37 @@ function DailyClosingPage() {
     (shopList.find((s) => s.id === id) as any)?.name ?? "—";
 
   // ---- previous closing → suggested opening ----
-  const { data: prevClosing } = useQuery<any | null>({
+  const prevClosingQ = useQuery<any | null>({
     queryKey: ["daily_closings_prev", date],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("daily_closings").select("*").eq("is_deleted", false)
         .lt("closing_date", date)
         .order("closing_date", { ascending: false })
         .limit(1).maybeSingle();
+      if (error) throw error;
       return data ?? null;
     },
   });
+  const prevClosing = prevClosingQ.data;
 
   // ---- existing closing for selected date ----
-  const { data: existingClosing } = useQuery<any | null>({
+  const existingClosingQ = useQuery<any | null>({
     queryKey: ["daily_closings_on", date],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("daily_closings").select("*").eq("is_deleted", false)
         .eq("closing_date", date).maybeSingle();
+      if (error) throw error;
       return data ?? null;
     },
   });
+  const existingClosing = existingClosingQ.data;
+
+  // Every figure on this page needs all of these; saving waits until they are loaded.
+  const requiredQueries = [shopEntriesQ, whEntriesQ, empEntriesQ, empCompleteQ, tomorrowPurchasesQ, txnsQ, shopListQ, prevClosingQ, existingClosingQ];
+  const loadFailed = requiredQueries.some((q) => q.isError);
+  const loadPending = requiredQueries.some((q) => q.isPending);
 
   // ---- closing history ----
   const { data: closings = [] } = useQuery<any[]>({
@@ -200,7 +236,8 @@ function DailyClosingPage() {
     }));
   }, [tomorrowPurchases, shopList, distTargets]);
 
-  // hydrate form from existing / suggested opening
+  // hydrate form from existing / suggested opening — only when the date or its closing changes,
+  // so a background refresh does not wipe what is being typed.
   useEffect(() => {
     if (existingClosing) {
       const savedHolders = Array.isArray(existingClosing.holders) ? existingClosing.holders : [];
@@ -217,6 +254,22 @@ function DailyClosingPage() {
       setOpeningLocked(true);
       setDistLocked(true);
       setNotes(existingClosing.notes ?? "");
+    } else {
+      setHolders([{ id: newHolderId(), name: "Main Drawer", amount: 0 }]);
+      setOpeningOverride("");
+      setOpeningLocked(true);
+      setDistLocked(true);
+      setNotes("");
+    }
+  }, [date, existingClosing?.id]);
+
+  // Distribution follows tomorrow's purchases until it is unlocked for editing.
+  const distKeyRef = useRef("");
+  useEffect(() => {
+    const key = `${date}|${existingClosing?.id ?? ""}`;
+    if (!distLocked && distKeyRef.current === key) return;
+    distKeyRef.current = key;
+    if (existingClosing) {
       const saved = Array.isArray(existingClosing.distribution) ? existingClosing.distribution : [];
       const rows = distTargets.map((n) => {
         const lc = n.toLowerCase();
@@ -231,22 +284,15 @@ function DailyClosingPage() {
       }
       setDistribution(rows);
     } else {
-      setHolders([{ id: newHolderId(), name: "Main Drawer", amount: 0 }]);
-      setOpeningOverride("");
-      setOpeningLocked(true);
-      setDistLocked(true);
-      setNotes("");
       setDistribution(autoDistribution);
     }
-  }, [existingClosing?.id, prevClosing?.id, autoDistribution, distTargets]);
+  }, [date, existingClosing?.id, autoDistribution, distTargets]);
 
   // ---- derived ----
   const suggestedOpening = Number(prevClosing?.counted_cash ?? 0);
-  // Locked → always use auto (suggested). Unlocked → use the override field.
-  const openingCash = openingLocked
-    ? suggestedOpening
-    : (openingOverride === "" ? suggestedOpening : Number(openingOverride) || 0);
-  const openingOverridden = !openingLocked && Math.abs(openingCash - suggestedOpening) > 0.01;
+  // Empty → auto (suggested). Otherwise the typed value, or the opening saved with this closing.
+  const openingCash = openingOverride === "" ? suggestedOpening : Number(openingOverride) || 0;
+  const openingOverridden = Math.abs(openingCash - suggestedOpening) > 0.01;
   const autoDistTotal = useMemo(
     () => autoDistribution.reduce((s, r) => s + (Number(r.amount) || 0), 0),
     [autoDistribution],
@@ -271,8 +317,10 @@ function DailyClosingPage() {
       .reduce((s, t) => s + Number(t.amount || 0), 0),
     [txns],
   );
+  // Cash only: salary deductions and expense reimbursements bring no money into the drawer.
   const employeeReceived = useMemo(
-    () => empEntries.filter((e) => e.entry_type === "received")
+    () => empEntries.filter((e) => e.entry_type === "received" && (e.kind ?? "cash") === "cash"
+      && !String(e.notes ?? "").startsWith("Salary deduction "))
       .reduce((s, e) => s + Number(e.amount || 0), 0),
     [empEntries],
   );
@@ -362,6 +410,9 @@ function DailyClosingPage() {
 
   // ---- save ----
   const saveClosing = async () => {
+    if (loadFailed || loadPending) return toast.error("Some closing data did not load. Retry before saving.");
+    // Same rule as Home: a figure known to be incomplete is never saved.
+    if (empCompleteQ.data === false) return toast.error(EMP_HIDDEN);
     if (totalCounted <= 0 && !anyHolderEntered) {
       return toast.error("Enter the actual cash in hand");
     }
@@ -500,6 +551,19 @@ function DailyClosingPage() {
         </div>
       </div>
 
+      {loadFailed && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Some closing data did not load. Retry before saving.</span>
+          <Button variant="outline" className="h-11" onClick={() => requiredQueries.forEach((q) => { if (q.isError) void q.refetch(); })}>Retry</Button>
+        </div>
+      )}
+      {empCompleteQ.data === false && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="flex-1">{EMP_HIDDEN}</span>
+        </div>
+      )}
       {existingClosing && (
         <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
           <Lock className="h-3 w-3" />
@@ -551,7 +615,7 @@ function DailyClosingPage() {
           </div>
           {openingLocked ? (
             <div className="flex items-center gap-2">
-              <span className="font-display text-base font-semibold tabular-nums">{fmt(suggestedOpening)}</span>
+              <span className="font-display text-base font-semibold tabular-nums">{fmt(openingCash)}</span>
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setOpeningEditWarn(true); }}
@@ -950,7 +1014,7 @@ function DailyClosingPage() {
 
       {/* ACTIONS */}
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <Button onClick={saveClosing} disabled={saving} className="h-12 text-base">
+        <Button onClick={saveClosing} disabled={saving || loadFailed || loadPending || empCompleteQ.data === false} className="h-12 text-base">
           {saving ? "Saving…" : existingClosing ? "Update Closing" : "Confirm Closing"}
         </Button>
         <Button

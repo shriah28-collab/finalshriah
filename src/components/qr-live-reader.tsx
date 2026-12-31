@@ -123,7 +123,8 @@ function QrLiveReader({ companies, onClose, onFound }: { companies: MemoScanComp
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen flex-col max-w-none gap-0 rounded-none border-0 bg-black p-0 text-white sm:h-[90dvh] sm:max-w-md sm:rounded-2xl [&>button]:hidden" onOpenAutoFocus={(e) => e.preventDefault()} data-no-swipe="">
+      {/* top-0 keeps the "popup becomes a bottom sheet" phone style (styles.css) away from the camera */}
+      <DialogContent hideClose className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black p-0 text-white before:hidden sm:left-1/2 sm:top-1/2 sm:h-[90dvh] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl [&>button]:hidden" onOpenAutoFocus={(e) => e.preventDefault()} data-no-swipe="">
         <DialogTitle className="sr-only">QR Reader</DialogTitle>
         <div className="relative flex-1 overflow-hidden">
           <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
@@ -131,7 +132,7 @@ function QrLiveReader({ companies, onClose, onFound }: { companies: MemoScanComp
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
             <div className="aspect-square w-[78%] max-w-[420px] rounded-3xl border-4 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
           </div>
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <button type="button" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-black/50" aria-label="Close"><X className="h-6 w-6" /></button>
             {torch !== null && <button type="button" onClick={toggleTorch} className="grid h-11 w-11 place-items-center rounded-full bg-black/50" aria-label="Flash">{torch ? <FlashlightOff className="h-5 w-5" /> : <Flashlight className="h-5 w-5" />}</button>}
           </div>

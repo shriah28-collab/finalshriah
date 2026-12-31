@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { FullscreenViewer, PdfView } from "@/components/fullscreen-viewer";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, Plus, X, Pencil, Trash2, Share2, Maximize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -45,8 +46,8 @@ export function useDeliveries() {
   return useQuery<DeliveryRow[]>({
     queryKey: ["shop_deliveries"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from("shop_deliveries")
-        .select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+      const { data, error } = await fetchAllRows(() => (supabase as any).from("shop_deliveries")
+        .select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }));
       if (error) throw error;
       return ((data ?? []) as any[]).map((r) => ({ ...r, total_amount: Number(r.total_amount) || 0 }));
     },
@@ -320,7 +321,7 @@ export function DeliveryDetail({
                 <button onClick={() => setFull(true)} className="text-xs text-primary hover:underline"><Maximize2 className="mr-1 inline h-3 w-3" /> Fullscreen</button>
               </div>
               {isImg ? <img loading="lazy" src={url} alt="" className="max-h-64 w-full rounded-md object-contain" />
-                : isPdf ? <iframe src={url} className="h-64 w-full rounded-md border border-border" />
+                : isPdf ? <PdfView url={url} className="h-64 w-full rounded-md border border-border" />
                 : <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">Open attachment</a>}
             </div>
           )}
@@ -333,10 +334,7 @@ export function DeliveryDetail({
           <Button className="h-12 w-full text-base font-semibold" onClick={share}><Share2 className="mr-2 h-5 w-5" /> Share as Image</Button>
         </DialogFooter>
         {full && url && (
-          <SwipeClosePanel onClose={() => setFull(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-            <button onClick={() => setFull(false)} className="absolute right-4 top-4 text-white"><X className="h-6 w-6" /></button>
-            {isImg ? <img src={url} className="max-h-full max-w-full object-contain" alt="" /> : <iframe src={url} className="h-full w-full bg-white" />}
-          </SwipeClosePanel>
+          <FullscreenViewer url={url} pdf={!isImg} onClose={() => setFull(false)} />
         )}
       </DialogContent>
     </Dialog>

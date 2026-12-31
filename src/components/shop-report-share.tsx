@@ -69,7 +69,10 @@ export async function buildShopReportImage(input: ShopReportInput): Promise<Blob
     { label: "Purchase", value: t.purchase, tone: "muted" },
     { label: "Expense", value: t.expense, tone: "muted" },
     { label: "Withdraw", value: t.withdraw, tone: "muted" },
+    { label: "Plus / Minus", value: t.diff, tone: "muted" },
   ];
+  // Same formula as the Cash Position card on the Shop page.
+  const cashPosition = (t.cash + t.withdraw) - (t.purchase + t.expense);
   const statsH = stats.length * statRowH + 40;
   const cashPosH = 130;
 
@@ -155,7 +158,7 @@ export async function buildShopReportImage(input: ShopReportInput): Promise<Blob
   }
   y += stats.length * statRowH;
 
-  // ===== CASH POSITION (Plus / Minus) =====
+  // ===== CASH POSITION =====
   const cpY = y + 24;
   ctx.strokeStyle = "#0a0a0a";
   ctx.lineWidth = 2;
@@ -166,12 +169,12 @@ export async function buildShopReportImage(input: ShopReportInput): Promise<Blob
   ctx.fillText("CASH POSITION", PAD + 24, cpY + 22);
   ctx.fillStyle = "#0a0a0a";
   ctx.font = "500 14px Inter, system-ui, sans-serif";
-  ctx.fillText(t.diff >= 0 ? "Surplus" : "Shortage", PAD + 24, cpY + 50);
+  ctx.fillText("Cash + Withdraw − Purchase − Expense", PAD + 24, cpY + 50);
 
   ctx.textAlign = "right";
-  ctx.fillStyle = t.diff >= 0 ? "#047857" : "#b91c1c";
+  ctx.fillStyle = cashPosition >= 0 ? "#047857" : "#b91c1c";
   ctx.font = "800 40px Inter, system-ui, sans-serif";
-  ctx.fillText(`${t.diff >= 0 ? "+" : "−"} SAR ${fmt(Math.abs(t.diff))}`, W - PAD - 24, cpY + 30);
+  ctx.fillText(`${cashPosition >= 0 ? "+" : "−"} SAR ${fmt(Math.abs(cashPosition))}`, W - PAD - 24, cpY + 30);
 
   y = cpY + cashPosH;
 

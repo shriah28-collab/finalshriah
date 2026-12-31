@@ -1,5 +1,6 @@
 import { FeatureHint } from "@/components/feature-hint";
 import { riyadhToday } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,11 +14,9 @@ export function WholesaleReturnsMiniCard() {
   const q = useQuery({
     queryKey: ["wholesale-returns-mini"],
     queryFn: async (): Promise<Row[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("sales_returns" as any)
-        .select("created_at,return_value")
-        .order("created_at", { ascending: false })
-        .limit(1000);
+        .select("created_at,return_value"));
       if (error) throw error;
       return (data ?? []) as any;
     },

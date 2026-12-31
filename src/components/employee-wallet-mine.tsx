@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useUserAccess } from "@/hooks/use-user-access";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SARAmount } from "@/components/sar-amount";
@@ -27,6 +28,7 @@ type FilterKey = "today" | "week" | "month" | "custom" | "all";
 
 export function MyWalletPage() {
   const { user } = useAuth();
+  const { isAdmin, isManager } = useUserAccess();
   const qc = useQueryClient();
   const [filter, setFilter] = useState<FilterKey>("month");
   const [customFrom, setCustomFrom] = useState<string>(() => riyadhToday());
@@ -115,6 +117,8 @@ export function MyWalletPage() {
 
   const canEdit = (e: WalletRow) => {
     if (!e.created_at) return false;
+    // Same rule as the database: once an admin verified a deposit, staff can no longer change or delete it.
+    if (e.kind === "deposit" && e.status === "verified" && !isAdmin && !isManager) return false;
     const age = Date.now() - new Date(e.created_at).getTime();
     return age < 24 * 60 * 60 * 1000 && e.created_by === user?.id;
   };
@@ -247,6 +251,7 @@ export function MyWalletPage() {
         employeeId={employee.id}
         expense={editing}
         initialKind={dialogKind}
+        isAdmin={isAdmin || isManager}
       />
 
       <AlertDialog open={!!delTarget} onOpenChange={(v) => { if (!v) setDelTarget(null); }}>

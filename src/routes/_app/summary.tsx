@@ -131,6 +131,20 @@ function SummaryPage() {
   // so Home always matches the Employees page "Outstanding" tile.
   const employeeQuery = useEmployeeBalances();
   const employeeOutstanding = sumEmployeeOutstanding(employeeQuery.data ?? []);
+  // The database returns an empty or partial list, not an error, to a user who may not read (all) employees or cost prices.
+  // Those amounts are then unknown (not 0), and so is Total Cash In App.
+  const { data: employeesVisible = false, isSuccess: accessReady, isError: accessError } = useQuery<boolean>({
+    queryKey: ["home-employees-visible", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("employee_figures_complete");
+      if (error?.code === "PGRST202") return true; // function not in the database yet: the old rule shows them
+      if (error) throw error;
+      return data === true;
+    },
+  });
+  const costVisible = whFin?.costVisible ?? false;
+  const cashKnown = employeesVisible && costVisible;
 
   // ---- Current Company Balance (same as Company Transactions page card) ----
   // = Opening Balance (for month) + Company Income − Company Expense (this month).
@@ -197,10 +211,10 @@ function SummaryPage() {
         .limit(60)).data ?? []) as any[],
   });
 
-  const financeReady = openingQuery.isSuccess && shopsReady && whReady && positionsReady && employeeQuery.isSuccess && txnsReady && monthReady;
-  const financeError = openingQuery.isError || shopsError || whError || positionsError || employeeQuery.isError || txnsError || monthError;
+  const financeReady = openingQuery.isSuccess && shopsReady && whReady && positionsReady && employeeQuery.isSuccess && accessReady && txnsReady && monthReady;
+  const financeError = openingQuery.isError || shopsError || whError || positionsError || employeeQuery.isError || accessError || txnsError || monthError;
   const saveSnapshot = async () => {
-    if (!financeReady || financeError) { toast.error("Financial data unavailable"); return; }
+    if (!financeReady || financeError || !cashKnown) { toast.error("Financial data unavailable"); return; }
     if (!user) { toast.error("Please sign in"); return; }
     setSaving(true);
     const payload = {
@@ -272,10 +286,10 @@ function SummaryPage() {
               </span>
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-700/80 dark:text-teal-300/80">Total Cash In App</p>
-                <SARAmount value={totalCashInApp} size="2xl" className="text-teal-900 transition-all dark:text-teal-100" />
+                {cashKnown ? <SARAmount value={totalCashInApp} size="2xl" className="text-teal-900 transition-all dark:text-teal-100" /> : <p className="text-2xl font-bold">—</p>}
               </div>
             </div>
-            <InfoPop
+            {cashKnown && <InfoPop
               content={
                 <InfoBlock
                   title="Total Cash In App"
@@ -285,7 +299,7 @@ function SummaryPage() {
 
                 />
               }
-            />
+            />}
 
           </div>
         </Card>
@@ -364,9 +378,9 @@ function SummaryPage() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <StatCard
           label="Wholesale Current Value"
-          value={wholesaleValue}
+          value={costVisible ? wholesaleValue : null}
           icon={Package}
-          onClick={() => setDrill("warehouse")}
+          onClick={costVisible ? () => setDrill("warehouse") : undefined}
           info={
             <InfoBlock
               title="Wholesale Current Value"
@@ -377,7 +391,7 @@ function SummaryPage() {
         />
         <StatCard
           label="Employee Outstanding"
-          value={employeeOutstanding}
+          value={employeesVisible ? employeeOutstanding : null}
           icon={Coins}
           info={
             <InfoBlock
@@ -468,7 +482,7 @@ function SummaryPage() {
 
         <Button
           onClick={saveSnapshot}
-          disabled={saving}
+          disabled={saving || !cashKnown}
           className="mt-3 w-full gap-1.5"
           size="sm"
         >
@@ -524,7 +538,8 @@ function SummaryPage() {
         )}
       </Card>
 
-      {/* SECTION 5: DIFFERENCE */}
+      {/* SECTION 5: DIFFERENCE (only when Cash In App is known) */}
+      {cashKnown && <>
       <SectionLabel index="05" title="Verification" />
       <Card className={cn("rounded-2xl border p-5", statusMeta.bg, statusMeta.border)}>
         <div className="flex items-start justify-between gap-3">
@@ -559,6 +574,7 @@ function SummaryPage() {
           />
         </div>
       </Card>
+      </>}
 
       {/* Drill sheets */}
       <Sheet open={!!drill} onOpenChange={(o) => !o && setDrill(null)}>
@@ -677,7 +693,8 @@ function StatCard({
   label, value, icon: Icon, info, accent, locked, fullWidth, onClick,
 }: {
   label: string;
-  value: number;
+  /** null = this user may not see it */
+  value: number | null;
   icon: any;
   info?: React.ReactNode;
   accent?: boolean;
@@ -714,11 +731,11 @@ function StatCard({
               Fixed
             </span>
           )}
-          {info && <InfoPop content={info} />}
+          {info && value !== null && <InfoPop content={info} />}
         </div>
       </div>
       <div className="mt-3 flex items-end justify-between gap-2">
-        <SARAmount value={value} size={fullWidth ? "2xl" : "xl"} />
+        {value === null ? <span className="text-xl font-bold">—</span> : <SARAmount value={value} size={fullWidth ? "2xl" : "xl"} />}
         {clickable && <ChevronRight className="h-4 w-4 text-muted-foreground/60" />}
       </div>
     </Card>

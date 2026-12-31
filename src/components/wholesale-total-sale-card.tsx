@@ -4,7 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { riyadhToday } from "@/lib/riyadh-time";
+import { addDaysYmd, monthStartYmd, riyadhToday } from "@/lib/riyadh-time";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 type RangeMode = "daily" | "weekly" | "monthly" | "custom";
 
@@ -13,30 +14,16 @@ function computeRange(
   anchor: string,
   from: string,
   to: string,
-): { start: Date; end: Date } {
-  if (mode === "custom") {
-    const s = new Date(`${from}T00:00:00`);
-    const e = new Date(`${to}T00:00:00`);
-    e.setDate(e.getDate() + 1);
-    return { start: s, end: e };
-  }
-  const base = new Date(`${anchor}T00:00:00`);
-  if (mode === "daily") {
-    const end = new Date(base);
-    end.setDate(end.getDate() + 1);
-    return { start: base, end };
-  }
+): { start: string; end: string } {
+  // Invoice dates (YYYY-MM-DD), both ends included — no phone time zone involved.
+  if (mode === "custom") return { start: from, end: to };
+  if (mode === "daily") return { start: anchor, end: anchor };
   if (mode === "weekly") {
-    const start = new Date(base);
-    const dow = start.getDay();
-    start.setDate(start.getDate() - dow);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 7);
-    return { start, end };
+    const start = addDaysYmd(anchor, -new Date(`${anchor}T00:00:00Z`).getUTCDay());
+    return { start, end: addDaysYmd(start, 6) };
   }
-  const start = new Date(base.getFullYear(), base.getMonth(), 1);
-  const end = new Date(base.getFullYear(), base.getMonth() + 1, 1);
-  return { start, end };
+  const start = monthStartYmd(anchor);
+  return { start, end: addDaysYmd(monthStartYmd(addDaysYmd(start, 31)), -1) };
 }
 
 const fmtSAR = (n: number) =>
@@ -54,16 +41,17 @@ export function WholesaleTotalSaleCard() {
     [mode, anchor, from, to],
   );
 
-  const { data, isFetching } = useQuery({
-    queryKey: ["wh-total-sale", mode, start.toISOString(), end.toISOString()],
+  const { data, isFetching, isError } = useQuery({
+    queryKey: ["wh-total-sale", mode, start, end],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("shop_sales" as any)
         .select("total")
         .eq("is_deleted", false)
-        .gte("created_at", start.toISOString())
-        .lt("created_at", end.toISOString());
+        .neq("status", "cancelled")
+        .gte("txn_date", start)
+        .lte("txn_date", end));
       if (error) throw error;
       return (data ?? []).reduce(
         (s: number, r: any) => s + Number(r.total ?? 0),
@@ -88,7 +76,7 @@ export function WholesaleTotalSaleCard() {
             Total Sale <FeatureHint id="wh.totalSale" />
           </p>
           <p className="mt-1 text-2xl font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400">
-            {isFetching ? "…" : fmtSAR(total)}
+            {isFetching ? "…" : isError ? "—" : fmtSAR(total)}
           </p>
         </div>
       </div>

@@ -150,7 +150,8 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { stopCam(); onClose(); } }}>
-      <DialogContent data-no-swipe className="flex h-[100dvh] max-h-[100dvh] w-full max-w-md flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 sm:h-[92dvh] sm:rounded-2xl"
+      {/* top-0 keeps the "popup becomes a bottom sheet" phone style (styles.css) away from the camera */}
+      <DialogContent hideClose data-no-swipe className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 before:hidden sm:left-1/2 sm:top-1/2 sm:h-[92dvh] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
         onInteractOutside={(e) => e.preventDefault()}>
         <DialogTitle className="sr-only">Scan invoice</DialogTitle>
         <div ref={box} className="relative flex flex-1 items-center justify-center overflow-hidden">
@@ -165,7 +166,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
           {flash && <div className="absolute inset-0 bg-white/70" />}
           {status === "start" && <div className="absolute inset-0 grid place-items-center text-white"><Loader2 className="h-7 w-7 animate-spin" /></div>}
           {status === "error" && <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-white">{err}</div>}
-          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
+          <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <button type="button" aria-label="Close" onClick={() => { stopCam(); onClose(); }} className="grid h-10 w-10 place-items-center rounded-full bg-black/50 text-white"><X className="h-5 w-5" /></button>
             <div className="rounded-full bg-black/60 px-3 py-1.5 text-sm font-semibold text-white">
               {label}{hold > 0.05 && !busy && <span className="ml-2 inline-block h-1.5 w-12 overflow-hidden rounded-full bg-white/30 align-middle"><span className="block h-full bg-green-400" style={{ width: `${hold * 100}%` }} /></span>}
@@ -203,7 +204,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
         </div>
         {preview !== null && pages[preview] && (
           <div className="absolute inset-0 z-20 flex flex-col bg-black">
-            <div className="flex items-center justify-between p-3 text-white">
+            <div className="flex items-center justify-between p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
               <button type="button" aria-label="Close preview" onClick={() => setPreview(null)} className="grid h-10 w-10 place-items-center rounded-full bg-white/10"><X className="h-5 w-5" /></button>
               <span className="text-sm font-semibold">Page {preview + 1} of {pages.length}</span>
               <span className="w-10" />
@@ -211,7 +212,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
             <div className="flex-1 overflow-auto p-2">
               <img src={pages[preview].toDataURL("image/jpeg", 0.85)} alt="" className="mx-auto w-full max-w-none rounded-md bg-white" />
             </div>
-            <div className="grid grid-cols-3 gap-2 p-3">
+            <div className="grid grid-cols-3 gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <Button type="button" variant="outline" className="h-11 rounded-xl px-2 text-xs" onClick={() => { setPages((ps) => ps.filter((_, j) => j !== preview)); setPreview(null); armed.current = true; }}>
                 Rescan
               </Button>
@@ -224,7 +225,7 @@ export function DocScanCamera({ open, onClose, onDone, maxPages = 6 }: {
             </div>
           </div>
         )}
-        <div className="flex items-center justify-center gap-2 bg-black pb-3 text-[11px] text-white/70">
+        <div className="flex items-center justify-center gap-2 bg-black pb-[max(0.75rem,env(safe-area-inset-bottom))] text-[11px] text-white/70">
           <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Auto scan</label>
           <span>· {pages.length}/{maxPages} pages</span>
         </div>

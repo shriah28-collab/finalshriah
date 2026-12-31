@@ -3,6 +3,7 @@
 // Pure helpers are exported so they can be tested offline; numbers always come from the database.
 import { saleTotal } from "@/lib/sale-total";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { riyadhToday, addDaysYmd, monthStartYmd } from "@/lib/riyadh-time";
 import type { AnswerCard, Bounds } from "@/lib/ai-answers";
 import type { CompareIntent } from "@/lib/ai-compare";
@@ -157,9 +158,9 @@ export function ageDays(from: string, today = riyadhToday()): number {
 const NAME: Record<Metric, string> = { sale: "Sale", expense: "Expense", purchase: "Purchase", withdraw: "Withdraw", difference: "Plus/Minus" };
 
 async function shopRows(b: { from: string; to: string }): Promise<EntryRow[]> {
-  const { data, error } = await db.from("shop_entries")
+  const { data, error } = await fetchAllRows(() => db.from("shop_entries")
     .select("shop_id,txn_date,entry_type,cash_sale,pos_sale,bank_sale,credit_sale,due_receivable,purchase_amount,expense_amount,withdraw_amount,difference,shops(name)")
-    .eq("is_deleted", false).gte("txn_date", b.from).lte("txn_date", b.to).limit(20000);
+    .eq("is_deleted", false).gte("txn_date", b.from).lte("txn_date", b.to));
   if (error) throw error;
   return ((data ?? []) as any[]).map((r) => ({ ...r, shop_name: r.shops?.name ?? undefined }));
 }
@@ -168,14 +169,15 @@ export async function answerVatByMonth(b: Bounds): Promise<AnswerCard> {
   const today = riyadhToday();
   const from = b.from ?? `${today.slice(0, 4)}-01-01`;
   const to = b.to ?? today;
-  const { data, error } = await db.from("pt_entries").select("entry_date,gross_halalas,vat_halalas")
-    .eq("is_deleted", false).neq("status", "void").gte("entry_date", from).lte("entry_date", to).limit(20000);
+  const { data, error } = await fetchAllRows(() => db.from("pt_entries").select("entry_date,gross_halalas,vat_halalas")
+    // Verified only, like the Tax Ledger, so both show the same VAT.
+    .eq("is_deleted", false).eq("status", "verified").eq("entry_type", "purchase").gte("entry_date", from).lte("entry_date", to));
   if (error) throw error;
   const months = groupVatByMonth((data ?? []) as any[]);
   const vat = months.reduce((s, [, x]) => s + x.vat, 0), gross = months.reduce((s, [, x]) => s + x.gross, 0);
   return {
     title: "VAT by month · Purchase Tax",
-    sub: `${from} → ${to}`,
+    sub: `${from} → ${to} · verified invoices`,
     stats: [{ label: "Total VAT", value: sar(vat) }, { label: "Gross", value: sar(gross) }, { label: "Months", value: String(months.length) }],
     rows: months.map(([k, x]) => ({ a: k, b: sar(x.vat), c: `${x.n} inv · gross ${sar(x.gross)}` })),
     link: { label: "Open Purchase Tax", to: "/purchase-tax" },
@@ -184,9 +186,9 @@ export async function answerVatByMonth(b: Bounds): Promise<AnswerCard> {
 
 export async function answerOverdue(days: number): Promise<AnswerCard> {
   const today = riyadhToday();
-  const { data, error } = await db.from("pt_entries")
+  const { data, error } = await fetchAllRows(() => db.from("pt_entries")
     .select("company_id,invoice_no,invoice_date,entry_date,outstanding_due_halalas")
-    .eq("is_deleted", false).neq("status", "void").gt("outstanding_due_halalas", 0).limit(20000);
+    .eq("is_deleted", false).neq("status", "rejected").eq("entry_type", "purchase").gt("outstanding_due_halalas", 0));
   if (error) throw error;
   const late = ((data ?? []) as any[])
     .map((e) => ({ ...e, age: ageDays(e.invoice_date || e.entry_date, today) }))

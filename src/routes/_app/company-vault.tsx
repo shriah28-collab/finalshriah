@@ -254,7 +254,7 @@ function CompanyVaultPage() {
       {perm.isAdmin && <ModuleSettingsSheet open={permissionsOpen} onOpenChange={setPermissionsOpen} title="Company Vault permissions"><VaultPermissionsPanel /></ModuleSettingsSheet>}
       <h1 className="mb-2 px-1 font-display text-2xl font-semibold tracking-tight">Company Vault</h1>
 
-      <div className="sticky top-0 z-10 -mx-3 space-y-2 bg-background/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
+      <div className="sticky top-[var(--mobile-topbar-height)] z-10 -mx-3 md:top-14 space-y-2 bg-background/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
         <div className="flex gap-1 rounded-full bg-muted p-1">
           {tabs.map(([k, l]) => (
             <button key={k} type="button" onClick={() => { setTab(k); setChip("all"); setQ(""); }}

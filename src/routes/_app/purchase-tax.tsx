@@ -1,7 +1,8 @@
 import { companyMatches } from "@/lib/company-directory";
 import { createFileRoute } from "@tanstack/react-router";
 import { handleEntryRuleError, useEntryRules } from "@/lib/entry-rules";
-import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { FullscreenViewer } from "@/components/fullscreen-viewer";
+import { useConfirm } from "@/hooks/use-confirm";
 import { prepareUpload } from "@/lib/compress-upload";
 import { useEffect, useMemo, useRef, useState, type ReactNode, lazy, Suspense } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -564,14 +565,24 @@ function NewEntrySheet({ open, onClose, shopId, date, locked, edit, onSaved }: {
   const erRules = useEntryRules().rules;
   const canCashIn = erRules.modules.purchase_tax.can_cash_in !== false;
   useEffect(() => { if (open) setTab(edit?.entry_type === "cash_in" ? "cash_in" : "purchase"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ✕, Back, swipe or a tap outside must not throw away a scanned / typed invoice without asking. Saving never asks.
+  const dirtyRef = useRef(false);
+  // While it saves and uploads the form stays open, so a failed save or upload is seen and nothing typed is lost.
+  const savingRef = useRef(false);
+  const confirm = useConfirm();
+  const askClose = async () => {
+    if (savingRef.current) { toast.info("Still saving. Please wait."); return; }
+    if (dirtyRef.current && !(await confirm({ title: "Close without saving?", description: "What you entered here will be lost.", confirmText: "Discard", cancelText: "Keep editing", tone: "warning" }))) return;
+    onClose();
+  };
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
+    <Dialog open={open} onOpenChange={(o) => { if (!o) void askClose(); }}>
+      <DialogContent asksOnClose className="flex max-h-[92dvh] max-w-md flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 px-6 pb-2 pt-6"><DialogTitle>{edit ? "Edit Entry" : "New Entry"}<FeatureHint id={edit ? "pt.entry.edit" : "pt.new"} /></DialogTitle></DialogHeader>
         {locked && !edit ? (
           <p className="m-6 mt-2 flex items-start gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />This day is closed and locked. Reopen it from Daily Closing to add entries.</p>
         ) : (
-          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} onSaved={onSaved} top={!edit && canCashIn && (
+          open && <EntryForm key={edit?.id ?? tab} kind={edit?.entry_type ?? tab} shopId={shopId} date={date} onClose={onClose} edit={edit} onSaved={onSaved} dirtyRef={dirtyRef} savingRef={savingRef} top={!edit && canCashIn && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1">
               {([["purchase", "Purchase", PackagePlus], ["cash_in", "Cash Received", ArrowDownCircle]] as const).map(([k, l, I]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} className={cn("flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}><I className="h-3.5 w-3.5" />{l}<FeatureHint id={k === "purchase" ? "pt.new.purchase" : "pt.new.cash"} /></button>
@@ -677,7 +688,7 @@ function VatModePicker({ value, onChange }: { value: string; onChange: (v: strin
 }
 
 type PayMode = "cash" | "bank" | "due" | "split";
-function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode; onSaved?: (day: string) => void }) {
+function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved, dirtyRef, savingRef }: { kind: "purchase" | "cash_in"; shopId: string; date: string; onClose: () => void; edit?: TaxEntry | null; top?: ReactNode; onSaved?: (day: string) => void; dirtyRef: { current: boolean }; savingRef: { current: boolean } }) {
   const qc = useQueryClient();
   const scrollRef = useRef<HTMLDivElement>(null);
   const reveal = (id: string) => { const el = scrollRef.current?.querySelector<HTMLElement>(`#${id}`); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.querySelector<HTMLElement>("input,button")?.focus({ preventScroll: true }); };
@@ -857,6 +868,15 @@ function EntryForm({ kind, shopId, date, onClose, edit, top, onSaved }: { kind: 
     },
     onError: (e: any) => { if (edit && handleEntryRuleError(e, () => m.mutateAsync())) return; err(e); },
   });
+  // Tell the sheet whether something was entered since the form opened (it asks before closing).
+  const formNow = JSON.stringify([f, payMode]);
+  const formAtOpen = useRef(formNow);
+  const saving = m.isPending && !m.isPaused; // paused = no internet: closing must stay possible
+  useEffect(() => {
+    savingRef.current = saving;
+    dirtyRef.current = !saving && (formNow !== formAtOpen.current || atts.length > 0);
+  }, [dirtyRef, savingRef, formNow, atts.length, saving]);
+  useEffect(() => () => { dirtyRef.current = false; savingRef.current = false; }, [dirtyRef, savingRef]);
   return (
     <>
     <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 sm:px-6">
@@ -963,6 +983,12 @@ function usePtShare() {
     try { await (navigator as any).share({ files, title: base }); setReady(null); }
     catch (e: any) { if (e?.name === "AbortError") { setReady(null); return; } throw e; }
   };
+  const shareOne = (f: File) => {
+    // An old APK without the share plugin has no navigator.share at all.
+    if (typeof navigator.share !== "function") { toast.error("Update the app to share files."); return; }
+    navigator.share({ files: [f], title: f.name }).catch((e: any) => { if (e?.name !== "AbortError") toast.error(`Could not share: ${e?.message ?? e}`); });
+  };
+  const inApp = typeof window !== "undefined" && !!(window as any).Capacitor?.isNativePlatform?.();
   const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
     setPickFmt(null); setSharing(true);
     try {
@@ -991,9 +1017,11 @@ function usePtShare() {
       <DialogContent className="max-w-xs">
         <DialogHeader><DialogTitle>{ready?.base}</DialogTitle></DialogHeader>
         {ready?.unsupported ? <>
-          <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
+          <p className="text-sm text-muted-foreground">{inApp ? "Share the files one by one." : "Direct file sharing is not supported by this browser."}</p>
           <div className="grid gap-2">
-            <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>
+            {/* The Android app cannot download: it sends the pictures one by one instead. */}
+            {inApp ? ready.files.map((f, i) => <Button key={f.name} onClick={() => shareOne(f)}><Share2 className="h-4 w-4" /><span>Share</span> {i + 1}/{ready.files.length}</Button>) :
+            <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>}
             <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
           </div>
         </> : ready && <Button onClick={() => shareFiles(ready.files, ready.base).catch((e) => toast.error(`Could not share: ${e?.message ?? e}`))}><Share2 className="h-4 w-4" />Share now</Button>}
@@ -1321,7 +1349,7 @@ function PtDayFinalVerification({ shop, shopName, date, locked }: { shop: string
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {img && <SwipeClosePanel onClose={() => setImg("")} className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4" onClick={() => setImg("")}><img src={img} alt="Final verification evidence" className="max-h-full max-w-full rounded-xl" /></SwipeClosePanel>}
+      {img && <FullscreenViewer url={img} onClose={() => setImg("")} />}
     </section>
   );
 }

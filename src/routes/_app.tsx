@@ -157,17 +157,34 @@ function AppLayout() {
     if (typeof window === "undefined") return;
     let start: { x: number; y: number; t: number; close?: boolean } | null = null;
     const EDGE = 56;
+    const isRtl = () => document.documentElement.dir === "rtl";
+    // A popup owns its own touches, and a chip / tab / table row that scrolls sideways keeps its swipe.
+    const busy = (el: Element | null) => {
+      if (document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"],[data-vaul-drawer][data-state="open"],[data-fullscreen-viewer]')) return true;
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (n.scrollWidth <= n.clientWidth + 2) continue;
+        const ox = getComputedStyle(n).overflowX;
+        if (ox === "auto" || ox === "scroll") return true;
+      }
+      return false;
+    };
     const onStart = (e: TouchEvent) => {
       const p = e.touches[0];
-      if (drawerOpenRef.current && e.touches.length === 1 && p && window.innerWidth < 768) { start = { x: p.clientX, y: p.clientY, t: Date.now(), close: true }; return; }
-      start = e.touches.length === 1 && p && p.clientX <= EDGE && window.innerWidth < 768 && document.documentElement.dir !== "rtl" ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
+      start = null;
+      if (e.touches.length !== 1 || !p || window.innerWidth >= 768) return;
+      if (drawerOpenRef.current) { start = { x: p.clientX, y: p.clientY, t: Date.now(), close: true }; return; }
+      const fromEdge = isRtl() ? window.innerWidth - p.clientX : p.clientX;
+      if (fromEdge <= EDGE && !busy(e.target as Element | null)) start = { x: p.clientX, y: p.clientY, t: Date.now() };
     };
     const onEnd = (e: TouchEvent) => {
       const s0 = start; start = null;
       const p = e.changedTouches[0];
       if (!s0 || !p) return;
-      if (s0.close) { if (s0.x - p.clientX >= 60 && Math.abs(p.clientY - s0.y) <= 45 && Date.now() - s0.t <= 800) setDrawerOpen(false); return; }
-      if (p.clientX - s0.x >= 60 && Math.abs(p.clientY - s0.y) <= 45 && Date.now() - s0.t <= 800) setDrawerOpen(true);
+      // Distance moved away from the edge the drawer sits on (Arabic: the right edge).
+      const inward = (p.clientX - s0.x) * (isRtl() ? -1 : 1);
+      if (Math.abs(p.clientY - s0.y) > 45 || Date.now() - s0.t > 800) return;
+      if (s0.close) { if (inward <= -60) setDrawerOpen(false); return; }
+      if (inward >= 60) setDrawerOpen(true);
     };
     document.addEventListener("touchstart", onStart, { passive: true });
     document.addEventListener("touchend", onEnd, { passive: true });
@@ -519,7 +536,7 @@ function AppLayout() {
 
       {/* Mobile top bar — sticky; hamburger + compact Magic Search */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-background shadow-[0_1px_8px_-2px_rgba(0,0,0,0.06)] md:hidden">
-        <div className="grid min-h-[var(--mobile-topbar-height)] grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2">
+        <div className="grid min-h-[var(--mobile-topbar-height)] grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
           <div className="flex items-center gap-1.5">
             <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
               <SheetTrigger asChild>
@@ -532,7 +549,7 @@ function AppLayout() {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="w-[86vw] max-w-[360px] border-e [&>button.absolute]:hidden border-border/60 bg-background p-0 rtl:border-e-0 rtl:border-s"
+                className="w-[86vw] max-w-[360px] border-e [&>button.absolute]:hidden border-border/60 bg-background p-0 rtl:left-auto rtl:right-0 rtl:border-l rtl:border-r-0"
               >
                 {SideDrawerContent}
               </SheetContent>

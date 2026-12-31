@@ -125,7 +125,11 @@ export function useUserAccess(): UserAccess {
   // Rules By Ahsan users: a page opens only when its "View page" permission is granted (default deny).
   const legacyAllowed = computeAllowedPages(roles, grants);
   const allowedBase: PageKey[] = rbaActive
-    ? ALL_PAGES.map((p) => p.key).filter((k) => { const vk = PAGE_VIEW_KEY[k]; return !!vk && rba!.keys.has(vk); })
+    ? ALL_PAGES.map((p) => p.key).filter((k) => {
+        const vk = PAGE_VIEW_KEY[k];
+        // Wholesale → Sale Return opens the same page, so its own view key is enough.
+        return (!!vk && rba!.keys.has(vk)) || (k === "sales-return" && rba!.keys.has("wholesale.sale_return.view"));
+      })
     : legacyAllowed;
   const allowed: PageKey[] = allowedBase;
   const isManager = roles.includes("manager");

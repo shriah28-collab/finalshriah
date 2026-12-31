@@ -1,11 +1,11 @@
-import {customerStatementLedger,type CustomerLedgerActivity} from './customer-statement-ledger';
+import {customerStatementLedger,type CustomerLedgerActivity,type LedgerReturn} from './customer-statement-ledger';
 import {unallocatedPaymentAmount} from './customer-advances';
 import {wholesaleCustomerOption,type WholesaleSnapshot} from './google-sheets-wholesale';
 import {sheetColumn,type StatementRow} from './google-sheets-customer-statements';
 export const LEDGER_MARKER='CUSTOMER STATEMENTS · ACTIVITY LEDGER v2';
 export const LEDGER_HEADERS=['Customer Name','Date','Activity','Reference / Invoice Number','Description / Payment Details','Debit / Amount Added','Credit / Amount Received','Running Balance'];
 export type AllocationEvidence={id:string;customer_id:string;payment_id:string;sale_id:string;amount:number;created_at:string;note:string;reversed_at:string|null;reversal_note:string|null};
-export type LedgerSnapshot=WholesaleSnapshot & {allocations?:AllocationEvidence[]};
+export type LedgerSnapshot=WholesaleSnapshot & {allocations?:AllocationEvidence[];returns?:LedgerReturn[]};
 const cents=(n:unknown)=>Math.round(Number(n??0)*100);
 const daySerial=(ts:string,zone:string)=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ts));const part=(type:string)=>parts.find(p=>p.type===type)?.value;return Date.parse(`${part('year')}-${part('month')}-${part('day')}T00:00:00Z`)/86400000+25569;};
 
@@ -16,7 +16,7 @@ export function customerLedgerReport(snapshot:LedgerSnapshot,timeZone='Asia/Riya
   const sales=snapshot.invoices.filter(s=>s.customer_id===c.id&&!s.is_deleted&&s.status!=='cancelled');
   const payments=(snapshot.payments??[]).filter(p=>p.customer_id===c.id);
   if(sales.some(s=>!s.created_at)||payments.some(p=>!p.created_at))throw new Error(`Customer ${c.id}: statement timestamps are missing; synchronization stopped.`);
-  const rows=customerStatementLedger(Number(c.opening_due??0),sales.map(s=>({...s,created_at:s.created_at??''})),payments.map(p=>({...p,created_at:p.created_at??''})));
+  const rows=customerStatementLedger(Number(c.opening_due??0),sales.map(s=>({...s,created_at:s.created_at??''})),payments.map(p=>({...p,created_at:p.created_at??''})),snapshot.returns);
   const last=rows.at(-1)?.balance??Number(c.opening_due??0);
   if(c.erp_current_due===undefined||cents(last)!==cents(c.erp_current_due))throw new Error(`Customer ${c.id}: activity ledger does not match ERP Current Due; synchronization stopped.`);
   const paid=sales.reduce((n,s)=>n+cents(s.paid_amount),0)+payments.filter(p=>p.kind==='payment_in').reduce((n,p)=>n+cents(unallocatedPaymentAmount(p)),0);

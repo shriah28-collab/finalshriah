@@ -100,6 +100,8 @@ type ReportData = {
   };
   company: CompanyTotals;
   final_business_profit: number;
+  /** This login cannot read employees: the salary figures are unknown, not 0. */
+  salary_hidden?: boolean;
 };
 
 
@@ -145,6 +147,7 @@ async function computeReport(opts: {
 
   // 1. Fetch shops + shop_entries + employee data — scoped to the period.
   const shopsRes = await supabase.from("shops").select("id,name,shop_type").eq("is_deleted", false);
+  if (shopsRes.error) throw shopsRes.error;
   const allShops = sortShops((shopsRes.data ?? []) as any[]) as ShopRow[];
   const targetShops: ShopRow[] = opts.scope === "company"
     ? allShops
@@ -171,6 +174,7 @@ async function computeReport(opts: {
     .eq("is_deleted", false)
     .gte("txn_date", from).lte("txn_date", to)
     .order("txn_date", { ascending: false }));
+  if (companyRes.error) throw companyRes.error;
   const companyRows = (companyRes.data ?? []) as any[];
   const incomeBuckets = new Map<string, number>();
   const expenseBuckets = new Map<string, number>();
@@ -219,7 +223,7 @@ async function computeReport(opts: {
 
   const targetIds = targetShops.map((s) => s.id);
 
-  const [entriesRes, employeesRes] = await Promise.all([
+  const [entriesRes, employeesRes, canReadRes] = await Promise.all([
     fetchAllRows(() => supabase
       .from("shop_entries").select("shop_id,entry_type,cash_sale,withdraw_amount,purchase_amount,expense_amount,difference,notes,txn_date")
       .eq("is_deleted", false).in("shop_id", targetIds)
@@ -227,7 +231,13 @@ async function computeReport(opts: {
     supabase
       .from("employees").select("id,name,shop_id,monthly_salary")
       .eq("is_deleted", false).eq("status", "active").in("shop_id", targetIds),
+    // Without this permission the employee list is empty, not an error.
+    (supabase as any).rpc("can_read_employees"),
   ]);
+  if (entriesRes.error) throw entriesRes.error;
+  if (employeesRes.error) throw employeesRes.error;
+  // PGRST202: function not in the database yet
+  if (canReadRes.error && canReadRes.error.code !== "PGRST202") throw canReadRes.error;
 
   const entries = (entriesRes.data ?? []) as any[];
   const employees = (employeesRes.data ?? []) as any[];
@@ -324,6 +334,7 @@ async function computeReport(opts: {
     shops: shopProfits, totals,
     company,
     final_business_profit: totals.net_profit + company.net,
+    salary_hidden: canReadRes.data === false,
   };
 }
 
@@ -709,7 +720,9 @@ function ReportBody({ data }: { data: ReportData }) {
         profit={data.totals.net_profit}
       />
 
-      {isCompany ? (
+      {data.salary_hidden ? (
+        <Card className="rounded-2xl px-4 py-3 text-xs text-muted-foreground">Employee salaries are hidden from you. Ask an admin for access.</Card>
+      ) : isCompany ? (
         <SalarySection
           rows={data.shops.flatMap((s) => s.salary_rows)}
           total={data.totals.salary_total}

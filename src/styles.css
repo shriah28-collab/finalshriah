@@ -60,7 +60,8 @@
 
 :root {
   --radius: 1.5rem; /* 24px premium */
-  --mobile-topbar-height: 3.8125rem;
+  /* Includes the iPhone notch / status bar; the header adds the same inset as top padding. */
+  --mobile-topbar-height: calc(3.8125rem + env(safe-area-inset-top, 0px));
   --mobile-bottom-nav-height: 5.875rem;
   --mobile-fab-gap: 0.875rem;
 
@@ -559,7 +560,8 @@ html[data-ui="v2"] [role="dialog"], html[data-ui="v2"] [data-radix-popper-conten
   border-color: color-mix(in oklab, var(--primary) 14%, var(--border));
   box-shadow: var(--shadow-elegant);
 }
-html[data-ui="v2"] [role="dialog"] { border-radius: 1.5rem; background: var(--popover); }
+/* Fullscreen viewers and cameras (rounded-none) keep their own black background and square corners */
+html[data-ui="v2"] [role="dialog"]:where(:not(.rounded-none)) { border-radius: 1.5rem; background: var(--popover); }
 html[data-ui="v2"] [data-state="open"][data-radix-popper-content-wrapper] > *, html[data-ui="v2"] [role="menu"], html[data-ui="v2"] [role="listbox"] {
   border-radius: 1rem; background: var(--popover);
 }
@@ -764,6 +766,9 @@ html[data-ui="v2"] [role="dialog"] label, html[data-ui="v2"] [role="dialog"] [da
 html[data-ui="v2"] [role="dialog"] form button[type="button"][class*="rounded-xl"][class*="py-2.5"] {
   flex-direction: column; gap: 0.3rem; padding: 0.7rem 0.4rem; font-size: 0.78rem; font-weight: 600;
   border-radius: 1rem; border: 1px solid var(--border); background: var(--muted); color: var(--muted-foreground);
+}
+@media (max-width: 639px) {
+  html[data-ui="v2"] [role="dialog"] form button[type="button"].kind-tab[class*="rounded-xl"][class*="py-2.5"] { padding-inline: 0.125rem; font-size: 0.68rem; }
 }
 html[data-ui="v2"] [role="dialog"] form button[type="button"][class*="rounded-xl"][class*="py-2.5"] svg { width: 1.25rem; height: 1.25rem; }
 html[data-ui="v2"] [role="dialog"] form button[type="button"][class*="rounded-xl"][class*="py-2.5"][class*="bg-primary"] {
@@ -987,4 +992,8 @@ input, textarea, select { scroll-margin-block: 96px; }
 @media (max-width: 767px) {
   html.kbd-open [data-bottom-nav] { display: none; }
   html.kbd-open .pb-bottom-nav { padding-bottom: 1rem; }
+  /* Stock Count: give the small space above the keyboard to the product list. */
+  html.kbd-open .stock-page { height: calc(100dvh - var(--mobile-topbar-height) - 2.5rem); }
+  html.kbd-open .stock-kbd-hide { display: none; }
+  html.kbd-open .stock-page:has([data-item-id]:focus) .stock-scan { display: none; }
 }

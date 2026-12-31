@@ -1,4 +1,4 @@
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
 // Wholesale Report PDF — combined Customer Due + Product Stock report.
 // A4 portrait, two sections with a forced page break between them.
 
@@ -45,7 +45,7 @@ async function fetchCustomerDues(
     return q;
   };
   const payQ = () => {
-    let q: any = supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date");
+    let q: any = supabase.from("pos_payments" as any).select("customer_id,amount,allocated_amount,kind,txn_date,shop_sales!pos_payments_sale_id_fkey(is_deleted)");
     if (filter?.from) q = q.gte("txn_date", filter.from);
     if (filter?.to) q = q.lte("txn_date", filter.to);
     return q;
@@ -76,7 +76,7 @@ async function fetchCustomerDues(
     dueMap.set(s.customer_id, (dueMap.get(s.customer_id) ?? 0) + Number(s.due_amount ?? 0));
   }
   for (const p of (payRes.data as any[]) ?? []) {
-    if (!p.customer_id || p.kind !== "payment_in") continue;
+    if (!p.customer_id || !countsInCustomerBalance(p)) continue;
     dueMap.set(p.customer_id, (dueMap.get(p.customer_id) ?? 0) - unallocatedPaymentAmount(p));
   }
 
@@ -94,13 +94,17 @@ async function fetchCustomerDues(
 }
 
 async function fetchProductStock(): Promise<
-  { name: string; purchase: number; sale: number; stock: number }[]
+  { costVisible: boolean; rows: { name: string; purchase: number; sale: number; stock: number }[] }
 > {
-  const { data, error } = await supabase
-    .from("shop_products_safe")
-    .select("name,purchase_price,price,stock")
-    .eq("is_deleted", false)
-    .gt("stock", 0);
+  const [visible, { data, error }] = await Promise.all([
+    (supabase as any).rpc("can_view_cost"),
+    fetchAllRows(() => supabase
+      .from("shop_products_safe")
+      .select("name,purchase_price,price,stock")
+      .eq("is_deleted", false)
+      .gt("stock", 0)),
+  ]);
+  if (visible.error) throw visible.error;
   if (error) throw error;
   const rows = (data ?? []).map((p: any) => ({
     name: p.name ?? "—",
@@ -109,7 +113,7 @@ async function fetchProductStock(): Promise<
     stock: Number(p.stock ?? 0),
   }));
   rows.sort((a, b) => a.name.localeCompare(b.name));
-  return rows;
+  return { costVisible: visible.data === true, rows };
 }
 
 function drawHeader(doc: jsPDF, title: string, generatedAt: string) {
@@ -145,7 +149,7 @@ function drawFooter(doc: jsPDF) {
 export async function buildWholesaleReportPdf(
   filter?: WholesaleDateFilter,
 ): Promise<WholesaleReportResult> {
-  const [customers, products] = await Promise.all([fetchCustomerDues(filter), fetchProductStock()]);
+  const [customers, { costVisible, rows: products }] = await Promise.all([fetchCustomerDues(filter), fetchProductStock()]);
   const generatedAt = new Date().toLocaleString();
 
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
@@ -196,11 +200,11 @@ export async function buildWholesaleReportPdf(
       body: products.map((p, i) => [
         String(i + 1),
         p.name,
-        money(p.purchase),
+        costVisible ? money(p.purchase) : "-",
         money(p.sale),
         String(p.stock),
       ]),
-      foot: [["", "Total Stock Value", "", "", money(totalStockValue)]],
+      foot: [["", "Total Stock Value", "", "", costVisible ? money(totalStockValue) : "-"]],
       styles: { fontSize: 10, cellPadding: 5 },
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: "bold" },
       footStyles: { fillColor: [240, 240, 240], textColor: 0, fontStyle: "bold" },

@@ -114,6 +114,24 @@ async function a4Images(html: string, invNo: string): Promise<Blob[]> {
 
 /* --------------------------- WhatsApp share --------------------------- */
 
+const isNativeApp = () => !!(window as any).Capacitor?.isNativePlatform?.();
+
+/** One PDF page per image, each page exactly as big as its image. */
+async function imagesToPdf(blobs: Blob[]): Promise<Blob> {
+  const { jsPDF } = await import("jspdf");
+  let doc: InstanceType<typeof jsPDF> | null = null;
+  for (const b of blobs) {
+    const url = URL.createObjectURL(b);
+    const img = await loadImg(url).finally(() => URL.revokeObjectURL(url));
+    const w = img.naturalWidth / 3, h = img.naturalHeight / 3;
+    const side = w > h ? "landscape" : "portrait";
+    if (doc) doc.addPage([w, h], side);
+    else doc = new jsPDF({ unit: "pt", format: [w, h], orientation: side });
+    doc.addImage(new Uint8Array(await b.arrayBuffer()), "PNG", 0, 0, w, h, undefined, "FAST");
+  }
+  return doc!.output("blob");
+}
+
 export type PreparedShare = { files: File[]; text: string; phone: string | null; invoiceNo: string };
 
 /**
@@ -141,7 +159,11 @@ export async function prepareInvoiceShare(saleId: string | null | undefined, mob
     invNo = String(data.invoiceNumber); total = data.total;
     blobs = await am80Images(data);
   }
-  const files = blobs.map((b, i) => new File([b], `${String(invNo).replace(/[^\w-]+/g, "-")}-${String(i + 1).padStart(2, "0")}.png`, { type: "image/png" }));
+  const name = String(invNo).replace(/[^\w-]+/g, "-");
+  // The Android app attaches one file at a time, so a long invoice goes as one PDF with all its pages.
+  const files = isNativeApp() && blobs.length > 1
+    ? [new File([await imagesToPdf(blobs)], `${name}.pdf`, { type: "application/pdf" })]
+    : blobs.map((b, i) => new File([b], `${name}-${String(i + 1).padStart(2, "0")}.png`, { type: "image/png" }));
   const text = `Invoice #${invNo}\nTotal: SAR ${total.toFixed(2)}\nPlease find your invoice attached.`;
   return { files, text, phone, invoiceNo: invNo };
 }
@@ -154,12 +176,16 @@ export async function prepareInvoiceShare(saleId: string | null | undefined, mob
 export async function sharePrepared(p: PreparedShare, allowFallback = true): Promise<"opened" | "cancelled" | "needs-tap" | "fallback"> {
   const nav = navigator as any;
   if (typeof nav.share === "function" && typeof nav.canShare === "function" && nav.canShare({ files: p.files })) {
-    try { await nav.share({ files: p.files, text: p.text }); return "opened"; }
+    // phone: used only by the Android app (opens this customer's chat); browsers ignore it.
+    try { await nav.share({ files: p.files, text: p.text, phone: p.phone ?? "" }); return "opened"; }
     catch (e: any) {
       if (e?.name === "AbortError") return "cancelled";
       if (e?.name === "NotAllowedError" && !allowFallback) return "needs-tap";
+      if (isNativeApp()) { toast.error(e?.message || "Share failed"); return "fallback"; }
     }
   }
+  // The app cannot download files, so never say "saved" there.
+  if (isNativeApp()) { toast.error("Update the app to share files."); return "fallback"; }
   if (!allowFallback) return "needs-tap";
   // Fallback (no file sharing on this device): save the images, then open WhatsApp —
   // the customer's chat when a number is saved, otherwise WhatsApp's recipient picker.

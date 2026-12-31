@@ -1,4 +1,4 @@
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { FeatureHint } from "@/components/feature-hint";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
@@ -48,7 +48,6 @@ const ProductExportDialog = lazy(() => import("@/components/product-export-dialo
 import { ProductImageUpload } from "@/components/product-image-upload";
 import { ProductGalleryUpload } from "@/components/product-gallery-upload";
 import { TransactionDialog } from "@/components/transaction-dialog";
-import { openInvoiceShare } from "@/lib/invoice-formats";
 import { useConfirm } from "@/hooks/use-confirm";
 import { PosSaleDetailsDialog } from "@/components/pos-sale-details-dialog";
 import { PurchaseDetailsDialog } from "@/components/purchase-details-dialog";
@@ -65,7 +64,7 @@ import { PartyManager } from "@/components/party-manager";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { ScanLine } from "lucide-react";
 
-import { WholesaleDashboard } from "@/components/wholesale-dashboard";
+import { SaleWhatsAppButton, WholesaleDashboard } from "@/components/wholesale-dashboard";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { MoreVertical, Trash, Database, FileSpreadsheet as FileSheet, Activity, Settings as SettingsIcon, BarChart3, Sparkles } from "lucide-react";
@@ -450,7 +449,7 @@ function BusinessOverview() {
         fetchAllRows(() => supabase.from("shop_sales" as any).select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_purchases").select("total,created_at").gte("created_at", iso).lte("created_at", isoEnd).eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("pos_customers").select("opening_due").eq("is_active", true).eq("is_deleted", false)),
-        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind")),
+        fetchAllRows(() => supabase.from("pos_payments" as any).select("amount,allocated_amount,kind,shop_sales!pos_payments_sale_id_fkey(is_deleted)")),
       ]);
       const pendingOrders = orders.count ?? 0;
       // Vyapar parity: clamp negative stock to 0 in valuation (still visible elsewhere).
@@ -473,7 +472,7 @@ function BusinessOverview() {
       const opening = (customers.data ?? []).reduce((s: number, r: any) => s + Number(r.opening_due ?? 0), 0);
       const allSalesQ = await fetchAllRows(() => supabase.from("shop_sales" as any).select("total,due_amount,customer_id").eq("is_deleted", false).neq("status", "cancelled"));
       const dueSum = (allSalesQ.data ?? []).reduce((s: number, r: any) => s + Number(r.due_amount ?? 0), 0);
-      const paidIn = (payments.data ?? []).filter((p: any) => p.kind === "payment_in").reduce((s: number, r: any) => s + unallocatedPaymentAmount(r), 0);
+      const paidIn = (payments.data ?? []).filter(countsInCustomerBalance).reduce((s: number, r: any) => s + unallocatedPaymentAmount(r), 0);
       const customerDue = Math.max(0, opening + dueSum - paidIn);
 
       return { pendingOrders, stockValue, lowStock, negativeStock, todaySales, todayPurchases, customerDue };
@@ -728,17 +727,26 @@ function TxnList({ kind, onNew }: { kind: "sale" | "purchase"; onNew: () => void
   const [detailId, setDetailId] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const table = kind === "sale" ? "shop_sales" : "shop_purchases";
+  const limitRef = useRef(200); // "Load more" adds 200
 
   const rows = useQuery({
     queryKey: [`admin-${kind}s`],
     queryFn: async (): Promise<TxnRow[]> => {
-      const { data, error } = await supabase.from(table)
-        .select("*")
-        .eq("is_deleted", false)
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return (data ?? []) as any;
+      const out: any[] = [];
+      // One request returns at most 1000 rows.
+      while (out.length < limitRef.current) {
+        const size = Math.min(1000, limitRef.current - out.length);
+        const { data, error } = await supabase.from(table)
+          .select("*")
+          .eq("is_deleted", false)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(out.length, out.length + size - 1);
+        if (error) throw error;
+        out.push(...(data ?? []));
+        if ((data ?? []).length < size) break;
+      }
+      return out;
     },
   });
 
@@ -771,32 +779,11 @@ function TxnList({ kind, onNew }: { kind: "sale" | "purchase"; onNew: () => void
     },
   });
 
-  const share = async (r: TxnRow) => {
-    let partyTaxNo: string | undefined;
-    if (kind === "sale") {
-      const { fetchCustomerVatForSale } = await import("@/lib/pos-ledger");
-      const vat = await fetchCustomerVatForSale({
-        customer_id: (r as any).customer_id,
-        customer_mobile: (r as any).customer_mobile,
-      });
-      partyTaxNo = vat ?? undefined;
-    }
-    openInvoiceShare({
-      kind,
-      invoiceNumber: r.invoice_number,
-      date: new Date(r.txn_date ?? r.created_at).toLocaleDateString(),
-      timestamp: r.created_at ?? r.txn_date,
-      partyLabel: kind === "sale" ? "Customer" : "Supplier",
-      partyName: (kind === "sale" ? r.customer_name : r.supplier_name) ?? "",
-      partyMobile: (kind === "sale" ? r.customer_mobile : r.supplier_mobile) ?? undefined,
-      partyTaxNo,
-      items: r.items as any,
-      subtotal: Number(r.subtotal),
-      discount: Number(r.discount ?? 0),
-      tax: Number(r.tax),
-      total: Number(r.total),
-      notes: r.notes ?? undefined,
-    });
+  // Same message as "Save & Share" on a new purchase (a purchase has no invoice picture).
+  const sharePurchase = (r: TxnRow) => {
+    const mobile = String(r.supplier_mobile ?? "").trim();
+    if (!mobile) { toast.error("Supplier mobile number not found."); return; }
+    window.open(whatsappLink(mobile, `🧾 Purchase Invoice #${r.invoice_number}\nTotal: SAR ${Number(r.total).toFixed(2)}`), "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -844,9 +831,11 @@ function TxnList({ kind, onNew }: { kind: "sale" | "purchase"; onNew: () => void
                   <div className="text-right">
                     <p className="text-base font-bold">SAR {Number(r.total).toFixed(2)}</p>
                     <div className="mt-1 flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                      <Button size="icon" variant="ghost" className="h-7 w-7" title="Share to WhatsApp" onClick={() => share(r)}>
-                        <MessageCircle className="h-4 w-4 text-emerald-600" />
-                      </Button>
+                      {kind === "sale" ? <SaleWhatsAppButton saleId={r.id} /> : (
+                        <Button size="icon" variant="ghost" className="h-7 w-7" title="Share to WhatsApp" onClick={() => sharePurchase(r)}>
+                          <MessageCircle className="h-4 w-4 text-emerald-600" />
+                        </Button>
+                      )}
                       <Button size="icon" variant="ghost" className="h-7 w-7" title="Move to Recycle Bin"
                         onClick={() => confirm(`Delete this ${kind}? Stock will be restored. You can recover it from Recycle Bin.`) && cancel.mutate(r.id)}>
                         <Trash2 className="h-4 w-4 text-rose-500" />
@@ -857,6 +846,12 @@ function TxnList({ kind, onNew }: { kind: "sale" | "purchase"; onNew: () => void
               </Card>
             );
           })}
+          {(rows.data?.length ?? 0) >= limitRef.current && (
+            <Button variant="outline" className="h-11 w-full rounded-xl" disabled={rows.isFetching}
+              onClick={() => { limitRef.current += 200; void rows.refetch(); }}>
+              Load more
+            </Button>
+          )}
         </div>
        )}
 

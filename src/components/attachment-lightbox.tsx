@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { X, ZoomIn, ZoomOut, RotateCw, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,37 +19,42 @@ type Props = {
 export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: Props) {
   const [scale, setScale] = useState(1);
   const [rotate, setRotate] = useState(0);
-  useBackClose(open, (o) => { if (!o) onClose(); });
+  useBackClose(open && !!url, (o) => { if (!o) onClose(); });
 
   useEffect(() => {
     if (!open) return;
     setScale(1);
     setRotate(0);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") { e.stopPropagation(); onClose(); }
       if (e.key === "+" || e.key === "=") setScale((s) => Math.min(s + 0.25, 4));
       if (e.key === "-") setScale((s) => Math.max(s - 0.25, 0.5));
       if (e.key === "r") setRotate((r) => (r + 90) % 360);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture on window: runs before the popup underneath sees Escape, so only the viewer closes.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
   if (!open || !url) return null;
 
-  return (
+  // On <body>: inside a popup "fixed" only covers that popup, so the viewer was cut off.
+  // Render it inside the popup's <DialogContent>: React sends portal events through that parent, so Radix counts a tap
+  // here as inside the popup (onPointerDownCapture) and keeps it open. Beside <DialogContent> it would count as outside.
+  return createPortal(
     <SwipeClosePanel
       onClose={onClose}
-      onClick={onClose}
-      className="fixed inset-0 z-[100] flex flex-col bg-black/95 animate-in fade-in duration-150"
+      onClick={(e) => { e.stopPropagation(); onClose(); }}
+      data-fullscreen-viewer=""
+      className="pointer-events-auto fixed inset-0 z-[100] flex flex-col pt-[env(safe-area-inset-top)] bg-black/95 animate-in fade-in duration-150"
     >
       {/* Top bar */}
       <div
         className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="text-xs text-white/60">Attachment viewer</span>
-        <div className="flex items-center gap-1">
+        <span className="min-w-0 truncate text-xs text-white/60">Attachment viewer</span>
+        <div className="flex shrink-0 items-center">
           <IconBtn onClick={() => setScale((s) => Math.max(s - 0.25, 0.5))} title="Zoom out">
             <ZoomOut className="h-4 w-4" />
           </IconBtn>
@@ -66,7 +72,7 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
             download
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
             title="Download"
           >
             <Download className="h-4 w-4" />
@@ -88,7 +94,8 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
           draggable={false}
         />
       </div>
-    </SwipeClosePanel>
+    </SwipeClosePanel>,
+    document.body,
   );
 }
 
@@ -106,7 +113,7 @@ function IconBtn({
       type="button"
       title={title}
       onClick={onClick}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
     >
       {children}
     </button>

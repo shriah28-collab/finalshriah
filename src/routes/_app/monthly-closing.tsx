@@ -205,42 +205,11 @@ function MonthlyClosingPage() {
       const snap = await buildSnapshot();
       const bank = Number(bankBalance || 0);
       const fullSnap: Snapshot = { ...snap, bank_balance: bank };
-      const { error } = await (supabase as any).from("monthly_closings").upsert({
-        month: monthKey,
-        status: "closed",
-        closed_at: new Date().toISOString(),
-        closed_by: user.id,
-        reopened_at: null,
-        reopened_by: null,
-        bank_balance: bank,
-        total_shop_income: snap.total_shop_income,
-        total_shop_expense: snap.total_shop_expense,
-        total_shop_profit: snap.total_shop_profit,
-        company_income: snap.company_income,
-        company_expense: snap.company_expense,
-        final_business_profit: snap.final_business_profit,
-        total_shop_cash_position: snap.total_shop_cash_position,
-        snapshot: fullSnap,
-      }, { onConflict: "month" });
-      if (error) throw error;
 
-      // Carry forward Final Business Profit to next month's opening balance.
-      const next = new Date(monthKey + "T00:00:00");
-      next.setMonth(next.getMonth() + 1);
-      const nextKey = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01`;
-      const { error: obErr } = await (supabase as any)
-        .from("company_opening_balances")
-        .upsert({
-          month: nextKey,
-          amount: snap.final_business_profit,
-          notes: `Auto: carried from ${monthISO}`,
-          created_by: user.id,
-        }, { onConflict: "month" });
-      if (obErr) {
-        setConfirmClose(false);
-        void loadHistory();
-        throw new Error(`Month closed but next opening balance was not saved: ${obErr.message}. Administrator reconciliation required.`);
-      }
+      // Closes the month and carries Final Business Profit to next month's opening balance in one database
+      // step: either both are saved or neither, so a failed close never changes the next opening balance.
+      const { error } = await (supabase as any).rpc("close_month", { _month: monthKey, _snapshot: fullSnap });
+      if (error) throw error;
 
       toast.success(`${monthLabel(monthISO)} closed`);
       setConfirmClose(false);

@@ -1,6 +1,6 @@
 import { saleTotal } from "@/lib/sale-total";
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
-import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { FullscreenViewer, PdfView } from "@/components/fullscreen-viewer";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
@@ -157,6 +157,7 @@ function shareShopEntryAsImage(entry: any, shopName?: string, cashierName?: stri
     rows.push({ label: "Bank Sale",   value: SAR(bank) });
     rows.push({ label: "POS Sale",    value: SAR(pos) });
     rows.push({ label: "Credit Sale", value: SAR(credit) });
+    if (dueReceivable) rows.push({ label: "Due Receivable", value: `− ${SAR(dueReceivable)}` });
     const diff = totalSale - pos;
     const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
     highlight = {
@@ -252,6 +253,7 @@ export function EntryDetail({
               <Row k="Cash Sale" v={<SARAmount value={entry?.cash_sale ?? 0} size="sm" />} />
               <Row k="Bank Sale" v={<SARAmount value={entry?.bank_sale ?? 0} size="sm" />} />
               <Row k="Credit Sale" v={<SARAmount value={entry?.credit_sale ?? 0} size="sm" />} />
+              {Number(entry?.due_receivable ?? 0) !== 0 && <Row k="Due Receivable" v={<SARAmount value={-Number(entry.due_receivable)} size="sm" />} />}
               <Row k="Plus / Minus" v={<SARAmount value={entry?.difference ?? 0} size="sm" showSign />} />
             </>
           )}
@@ -294,7 +296,7 @@ export function EntryDetail({
               {isImg ? (
                 <img loading="lazy" decoding="async" src={url} alt="" className="max-h-64 w-full rounded-md object-contain" />
               ) : isPdf ? (
-                <iframe src={url} className="h-64 w-full rounded-md border border-border" />
+                <PdfView url={url} className="h-64 w-full rounded-md border border-border" />
               ) : (
                 <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">
                   Open attachment
@@ -324,16 +326,7 @@ export function EntryDetail({
         </DialogFooter>
 
         {fullscreen && url && (
-          <SwipeClosePanel onClose={() => setFullscreen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-            <button onClick={() => setFullscreen(false)} className="absolute right-4 top-4 text-white">
-              <X className="h-6 w-6" />
-            </button>
-            {isImg ? (
-              <img loading="lazy" decoding="async" src={url} className="max-h-full max-w-full object-contain" alt="" />
-            ) : (
-              <iframe src={url} className="h-full w-full bg-white" />
-            )}
-          </SwipeClosePanel>
+          <FullscreenViewer url={url} pdf={!isImg} onClose={() => setFullscreen(false)} />
         )}
       </DialogContent>
     </Dialog>

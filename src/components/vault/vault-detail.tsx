@@ -1,6 +1,8 @@
 // Company Vault — document detail sheet + in-app file preview.
 import { useEffect, useState } from "react";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { PdfView } from "@/components/fullscreen-viewer";
+import { useBackClose } from "@/hooks/use-back-close";
 import { toast } from "sonner";
 import {
   Download, Share2, Pencil, RefreshCcw, FileUp, Plus, Bell, Archive, ArchiveRestore, Trash2, Eye,
@@ -54,7 +56,7 @@ export function FilePreview({ version, className }: { version?: VaultVersion; cl
   if (err) return <div className={cn("grid place-items-center rounded-[20px] bg-muted/50 text-sm text-muted-foreground", className)}>Preview unavailable</div>;
   if (!url) return <div className={cn("grid place-items-center rounded-[20px] bg-muted/50", className)}><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   if (isImageMime(version.mime, version.file_path)) return <img src={url} alt={version.file_name ?? ""} className={cn("w-full rounded-[20px] bg-muted/40 object-contain", className)} />;
-  if (isPdfMime(version.mime, version.file_path)) return <iframe src={url} title="preview" className={cn("w-full rounded-[20px] border border-border/60 bg-background", className)} />;
+  if (isPdfMime(version.mime, version.file_path)) return <PdfView url={url} className={cn("w-full rounded-[20px] border border-border/60 bg-background", className)} />;
   return <div className={cn("grid place-items-center gap-2 rounded-[20px] bg-muted/50 text-sm text-muted-foreground", className)}><FileText className="h-8 w-8" />{version.file_name}<span className="text-xs">Preview not supported — use Download</span></div>;
 }
 
@@ -66,10 +68,11 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, onDetails
   const [showVers, setShowVers] = useState(false);
   useEffect(() => { setSel(version); setShowVers(false); }, [version, doc?.id]);
   useEffect(() => { if (doc) logVaultEvent(doc.id, "preview").catch(() => {}); }, [doc?.id]);
+  useBackClose(!!doc, (o) => { if (!o) onClose(); });
   if (!doc) return null;
   const pages = versionFiles(sel);
   return (
-    <SwipeClosePanel onClose={onClose} className="fixed inset-0 z-[60] flex flex-col bg-background/95 backdrop-blur-sm animate-in fade-in-0">
+    <SwipeClosePanel onClose={onClose} data-fullscreen-viewer="" className="fixed inset-0 z-[60] flex flex-col pt-[env(safe-area-inset-top)] bg-background/95 backdrop-blur-sm animate-in fade-in-0">
       <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-sm font-bold">{doc.name}</p>
@@ -92,7 +95,7 @@ export function PreviewOverlay({ doc, version, versions, onClose, can, onDetails
           ))}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 sm:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-5">
         {can("download") && <Button variant="outline" className="rounded-[16px]" onClick={() => downloadVersion(doc, sel)}><Download className="mr-1 h-4 w-4" />Download</Button>}
         {can("share") && <Button variant="outline" className="rounded-[16px]" onClick={() => shareVersion(doc, sel)}><Share2 className="mr-1 h-4 w-4" />Share</Button>}
         <Button variant="outline" className="rounded-[16px]" onClick={onDetails}><Eye className="mr-1 h-4 w-4" />Details</Button>

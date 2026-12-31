@@ -112,7 +112,8 @@ export async function shareAm80ImageToCustomer(data: InvoiceV2Data, mobile: stri
 
     if (canNativeShare) {
       try {
-        await nav.share({ files: [file], text: cap, title: cap });
+        // phone: used only by the Android app (opens this customer's chat); browsers ignore it.
+        await nav.share({ files: [file], text: cap, title: cap, phone: digits });
         return;
       } catch (err: any) {
         if (err?.name === "AbortError") return;

@@ -169,57 +169,58 @@ function SessionPage() {
 
   const stats = liveStats;
 
-  // Save mutation — debounced batched by item
-  const saveTimers = useRef<Map<string, any>>(new Map());
-  const saveMut = useMutation({
-    mutationFn: async ({ id, qty }: { id: string; qty: number | null }) => {
-      await updateItemQty(id, qty);
-    },
-    onSuccess: (_d, vars) => {
-      // Patch cache
-      qc.setQueriesData({ queryKey: ["sc-items", sessionId] }, (prev: any) => {
-        if (!prev?.pages) return prev;
-        return {
-          ...prev,
-          pages: prev.pages.map((page: any) => ({
-            ...page,
-            items: page.items.map((x: StockCountItem) =>
-              x.id === vars.id ? { ...x, physical_qty: vars.qty } : x
-            ),
-          })),
-        };
-      });
-      qc.invalidateQueries({ queryKey: ["sc-summary", sessionId] });
-      qc.invalidateQueries({ queryKey: ["sc-session", sessionId] });
-      setEdits((e) => {
-        const n = { ...e };
-        delete n[vars.id];
-        return n;
-      });
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Save failed"),
-  });
+  // Counts not saved yet. The ref always holds the newest values; the state only redraws the page.
+  const editsRef = useRef<Record<string, number | null>>({});
+  const saveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const saveQueue = useRef<Map<string, Promise<void>>>(new Map());
 
-  const scheduleSave = useCallback(
-    (id: string, qty: number | null) => {
-      const timers = saveTimers.current;
-      const t = timers.get(id);
-      if (t) clearTimeout(t);
-      const handle = setTimeout(() => {
-        saveMut.mutate({ id, qty });
-        timers.delete(id);
-      }, 500);
-      timers.set(id, handle);
+  // Saves of one product run one after another, so an older number can never land after a newer one.
+  const saveItem = useCallback(
+    (id: string, qty: number | null): Promise<void> => {
+      const run = (saveQueue.current.get(id) ?? Promise.resolve())
+        .catch(() => {})
+        .then(async () => {
+          const systemQty = await updateItemQty(id, qty);
+          // Patch cache
+          qc.setQueriesData({ queryKey: ["sc-items", sessionId] }, (prev: any) => {
+            if (!prev?.pages) return prev;
+            return {
+              ...prev,
+              pages: prev.pages.map((page: any) => ({
+                ...page,
+                items: page.items.map((x: StockCountItem) =>
+                  x.id === id ? { ...x, physical_qty: qty, frozen_qty: systemQty } : x
+                ),
+              })),
+            };
+          });
+          // Keep the edit when a newer number was typed while this one was saving.
+          if (id in editsRef.current && editsRef.current[id] === qty) {
+            const { [id]: _saved, ...rest } = editsRef.current;
+            editsRef.current = rest;
+            setEdits(rest);
+          }
+          qc.invalidateQueries({ queryKey: ["sc-summary", sessionId] });
+          qc.invalidateQueries({ queryKey: ["sc-session", sessionId] });
+        });
+      saveQueue.current.set(id, run);
+      return run;
     },
-    [saveMut]
+    [qc, sessionId]
   );
 
   const setQty = useCallback(
     (it: StockCountItem, qty: number | null) => {
-      setEdits((e) => ({ ...e, [it.id]: qty }));
-      scheduleSave(it.id, qty);
+      editsRef.current = { ...editsRef.current, [it.id]: qty };
+      setEdits(editsRef.current);
+      const timers = saveTimers.current;
+      clearTimeout(timers.get(it.id));
+      timers.set(it.id, setTimeout(() => {
+        timers.delete(it.id);
+        saveItem(it.id, qty).catch((e: any) => toast.error(e?.message ?? "Save failed"));
+      }, 500));
     },
-    [scheduleSave]
+    [saveItem]
   );
 
   // Flush all pending debounced saves to DB and wait for them to complete.
@@ -227,15 +228,13 @@ function SessionPage() {
   // (Review, Approve) to prevent a race where the UI shows counted via
   // optimistic edits but the DB still has physical_qty = NULL.
   const flushPendingEdits = useCallback(async () => {
-    const timers = saveTimers.current;
-    const pending: Array<Promise<void>> = [];
+    saveTimers.current.forEach((t) => clearTimeout(t));
+    saveTimers.current.clear();
     let failed = 0;
-    timers.forEach((t, id) => {
-      clearTimeout(t);
-      if (!(id in edits)) { timers.delete(id); return; }
-      // A count that could not be saved stays on screen and is retried on the next save.
-      pending.push(updateItemQty(id, edits[id]).then(() => { timers.delete(id); }).catch(() => { failed += 1; }));
-    });
+    // Every unsaved count, also one whose earlier save failed: it stays on screen until it is saved.
+    const pending = Object.entries(editsRef.current).map(([id, qty]) =>
+      saveItem(id, qty).catch(() => { failed += 1; })
+    );
     if (pending.length === 0) return;
     await Promise.all(pending);
     if (failed) {
@@ -243,31 +242,33 @@ function SessionPage() {
       toast.error(message);
       throw new Error(message);
     }
-    setEdits({});
     await qc.invalidateQueries({ queryKey: ["sc-items", sessionId] });
     await qc.invalidateQueries({ queryKey: ["sc-summary", sessionId] });
     await qc.invalidateQueries({ queryKey: ["sc-session", sessionId] });
-  }, [edits, qc, sessionId]);
+  }, [qc, saveItem, sessionId]);
   const [flushing, setFlushing] = useState(false);
 
-  // Flush pending saves before leaving
+  // Save what is still waiting when the page is left or the phone app goes to the background.
   useEffect(() => {
-    const handler = () => {
-      saveTimers.current.forEach((t, id) => {
-        clearTimeout(t);
-        const qty = edits[id];
-        if (qty !== undefined) {
-          // fire-and-forget
-          updateItemQty(id, qty).catch(() => {});
-        }
+    const flush = () => {
+      saveTimers.current.forEach((t) => clearTimeout(t));
+      saveTimers.current.clear();
+      // Every count not saved yet, also one whose earlier save failed.
+      Object.entries(editsRef.current).forEach(([id, qty]) => {
+        saveItem(id, qty).catch((e: any) => toast.error(e?.message ?? "Save failed"));
       });
     };
-    window.addEventListener("beforeunload", handler);
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("online", flush); // internet is back: send the counts that failed
+    document.addEventListener("visibilitychange", onHide);
     return () => {
-      window.removeEventListener("beforeunload", handler);
-      handler();
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
     };
-  }, [edits]);
+  }, [saveItem]);
 
   // Periodically refresh progress totals
   useEffect(() => {
@@ -336,6 +337,9 @@ function SessionPage() {
     mutationFn: () => resetStockCountSession(sessionId),
     onSuccess: (n) => {
       toast.success(`Reset done. ${n} products re-snapshotted.`);
+      saveTimers.current.forEach((t) => clearTimeout(t));
+      saveTimers.current.clear();
+      editsRef.current = {};
       setEdits({});
       qc.invalidateQueries({ queryKey: ["sc-items", sessionId] });
       qc.invalidateQueries({ queryKey: ["sc-summary", sessionId] });
@@ -346,7 +350,7 @@ function SessionPage() {
   });
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem-var(--mobile-bottom-nav-height,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-3xl flex-col overflow-hidden md:h-[calc(100dvh-3.5rem-2rem)]">
+    <div className="stock-page mx-auto flex h-[calc(100dvh-var(--mobile-topbar-height)-1.5rem-var(--mobile-bottom-nav-height,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-3xl flex-col overflow-hidden md:h-[calc(100dvh-3.5rem-2rem)]">
 
 
 
@@ -395,6 +399,7 @@ function SessionPage() {
         </div>
 
         {/* Stock Count Summary Card */}
+        <div className="stock-kbd-hide">
         <SummaryCard
           stats={stats}
           total={totalProducts}
@@ -402,8 +407,10 @@ function SessionPage() {
           open={summaryOpen}
           onToggle={() => setSummaryOpen((v) => !v)}
         />
+        </div>
 
         {/* Scan + search */}
+        <div className="stock-scan">
         {!readonly && (
           <ScanBar
             ref={scanInputRef}
@@ -434,9 +441,10 @@ function SessionPage() {
             />
           </div>
         </div>
+        </div>
 
         {/* Filters */}
-        <div className="-mx-1 mt-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="stock-kbd-hide -mx-1 mt-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 
           {(
             [
@@ -553,7 +561,7 @@ function SessionPage() {
         </DialogContent>
       </Dialog>
 
-      <div className="px-3 pb-2 pt-1">
+      <div className="stock-kbd-hide px-3 pb-2 pt-1">
         <Link to="/stock-count" className="text-[11px] text-muted-foreground underline">← Sessions</Link>
       </div>
     </div>
@@ -693,9 +701,10 @@ function ProductRow({
             if (v === "") onChange(null);
             else {
               const n = Number(v);
-              if (Number.isFinite(n)) onChange(n);
+              if (Number.isFinite(n) && n >= 0) onChange(n); // a count can never be negative
             }
           }}
+          min={0}
           className="h-8 w-[4rem] text-center text-sm font-semibold tabular-nums"
           placeholder="qty"
         />

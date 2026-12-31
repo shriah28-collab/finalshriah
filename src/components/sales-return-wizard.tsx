@@ -25,6 +25,7 @@ import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { openSalesReturnInvoice } from "@/lib/sales-return-invoice/share";
 import { cn } from "@/lib/utils";
 import { sumSar, diffSar } from "@/lib/money";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
 
 type SaleItem = { product_id?: string; name: string; qty: number; price: number; free_qty?: number };
@@ -96,13 +97,14 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
     queryKey: ["sr-wizard-sales", customer?.id],
     enabled: open && step === 2 && !!customer?.id,
     queryFn: async (): Promise<SaleRow[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("shop_sales")
         .select("id,invoice_number,created_at,total,paid_amount,due_amount,status,items,subtotal,discount")
         .eq("customer_id", customer!.id)
+        .eq("is_deleted", false)
+        .neq("status", "cancelled")
         .neq("status", "fully_returned")
-        .order("created_at", { ascending: false })
-        .limit(200);
+        .order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []) as any;
     },
@@ -185,6 +187,8 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
       toast.success("Sales return recorded");
       qc.invalidateQueries({ queryKey: ["sales-returns"] });
       qc.invalidateQueries({ queryKey: ["admin-sales"] });
+      qc.invalidateQueries({ queryKey: ["pos-sale-detail"] });
+      qc.invalidateQueries({ queryKey: ["pos-sale-returned-due"] });
       qc.invalidateQueries({ queryKey: ["shop_products"] });
       qc.invalidateQueries({ queryKey: ["pos-balance"] });
       qc.invalidateQueries({ queryKey: ["pos-customer-due-map"] });

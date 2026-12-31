@@ -23,6 +23,7 @@ import { sortShops } from "@/lib/shop-order";
 import { CalendarRange, FileBarChart, Plus, Printer, Trash2, ShieldAlert, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { saleTotal } from "@/lib/sale-total";
 
 export const Route = createFileRoute("/_app/monthly-snapshot")({
   component: MonthlySnapshotPage,
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/_app/monthly-snapshot")({
 type ShopSummary = {
   shop_id: string;
   shop_name: string;
-  total_sale: number;     // pos_sale (Z-report total) when full_erp, else cash_sale for simple_cash
+  total_sale: number;     // cash + bank + credit − due receivable when full_erp, else cash_sale for simple_cash
   cash_sale: number;
   bank_sale: number;
   credit_sale: number;
@@ -120,6 +121,9 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
       // Supplier opening payables — best lightweight signal we have without scanning all transactions.
       (supabase as any).from("parties").select("party_type,opening_payable").eq("is_deleted", false),
     ]);
+  // A snapshot is permanent: never save one built from data that failed to load.
+  const loadError = shopsRes.error ?? entriesRes.error ?? empRes.error ?? partiesRes.error;
+  if (loadError) throw loadError;
 
   const shops = sortShops((shopsRes.data ?? []) as any[]);
   const entries = (entriesRes.data ?? []) as any[];
@@ -127,10 +131,10 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
   // --- shop totals ---
   const shopSummaries: ShopSummary[] = shops.map((s: any) => {
     const rows = entries.filter((e) => e.shop_id === s.id);
-    let pos = 0, cash = 0, bank = 0, credit = 0, purchase = 0, expense = 0, withdraw = 0;
+    let sale = 0, cash = 0, bank = 0, credit = 0, purchase = 0, expense = 0, withdraw = 0;
     let simpleCashIn = 0, simpleExpense = 0;
     for (const e of rows) {
-      pos += Number(e.pos_sale || 0);
+      sale += saleTotal(e);
       cash += Number(e.cash_sale || 0);
       bank += Number(e.bank_sale || 0);
       credit += Number(e.credit_sale || 0);
@@ -147,7 +151,7 @@ export async function computeSnapshot(year: number, month0: number): Promise<Sna
       ? simpleCashIn - simpleExpense
       : (cash + withdraw) - (purchase + expense);
     const expected_balance = isSimple ? 0 : (bank - withdraw);
-    const total_sale = isSimple ? simpleCashIn : pos;
+    const total_sale = isSimple ? simpleCashIn : sale;
     return {
       shop_id: s.id,
       shop_name: s.name,

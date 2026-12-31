@@ -47,9 +47,8 @@ function StockCountPage() {
 
   const { isAdmin } = useUserAccess();
   const active = useMemo(
-    () => (sessionsQ.data ?? []).find(
-      (s) => s.status === "draft" || s.status === "in_progress"
-    ) ?? null,
+    // "completed" = everything counted but not approved yet, so it is still open.
+    () => (sessionsQ.data ?? []).find((s) => s.status !== "approved") ?? null,
     [sessionsQ.data]
   );
   const history = useMemo(

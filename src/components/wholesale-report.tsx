@@ -1,6 +1,8 @@
 import { csvSafe } from "@/lib/csv";
 import { escHtml } from "@/lib/html-escape";
-import { unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
+import { fetchPosDueMap } from "@/hooks/use-pos-due-map";
+import { fetchWholesaleProfit, RETURNS_HIDDEN } from "@/lib/wholesale-profit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -110,7 +112,19 @@ function ExportBar({ onCSV, onPDF, onShare }: { onCSV: () => void; onPDF: () => 
   );
 }
 
-function KCard({ label, value, tone = "default" }: { label: string; value: number; tone?: "default" | "success" | "danger" | "warning" | "info" }) {
+/** Rows of a finished load. A failed one must show an error, never a 0. */
+function loaded<T>(res: { data: T[] | null; error: any }): T[] {
+  if (res.error) throw new Error(res.error.message ?? "Could not load complete wholesale data");
+  return res.data ?? [];
+}
+
+function LoadError({ error }: { error?: Error | null }) {
+  if (error?.message === RETURNS_HIDDEN) return <Card role="alert" className="p-4">{RETURNS_HIDDEN}</Card>;
+  return <Card role="alert" className="p-4">Unable to load complete report data. Refresh Report to retry.</Card>;
+}
+
+/** value null = the user may not see cost prices */
+function KCard({ label, value, tone = "default" }: { label: string; value: number | null; tone?: "default" | "success" | "danger" | "warning" | "info" }) {
   const t =
     tone === "success" ? "text-success"
     : tone === "danger" ? "text-destructive"
@@ -120,7 +134,7 @@ function KCard({ label, value, tone = "default" }: { label: string; value: numbe
   return (
     <Card className="p-3.5">
       <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
-      <div className={cn("mt-1.5", t)}><SARAmount value={value} size="lg" /></div>
+      <div className={cn("mt-1.5", t)}>{value === null ? "—" : <SARAmount value={value} size="lg" />}</div>
     </Card>
   );
 }
@@ -191,18 +205,19 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "paid" | "unpaid" | "high">("all");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-cust-sales", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const [c, s, p] = await Promise.all([
-        fetchAllRows(() => supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false)),
+      const [dueNow, c, s, p] = await Promise.all([
+        fetchPosDueMap(),
+        fetchAllRows(() => supabase.from("pos_customers").select("id,name,phone").eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_sales").select("id,customer_id,customer_name,txn_date,total,paid_amount,due_amount,payment_method,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
-        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,txn_date").gte("txn_date", from).lte("txn_date", to)),
+        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,txn_date,shop_sales!pos_payments_sale_id_fkey(is_deleted)").gte("txn_date", from).lte("txn_date", to)),
       ]);
-      return { customers: c.data ?? [], sales: s.data ?? [], payments: p.data ?? [] };
+      return { dueNow, customers: loaded(c), sales: loaded(s), payments: loaded(p) };
     },
   });
 
@@ -227,7 +242,8 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
       }
       return byId.get(key);
     };
-    for (const c of data.customers) ensure(c.id, c.name, c.phone ?? "").due += Number(c.opening_due ?? 0);
+    // Sales and Paid are for the selected dates; Due is what the customer owes now.
+    for (const c of data.customers) ensure(c.id, c.name, c.phone ?? "");
     for (const s of data.sales) {
       if (s.status === "cancelled") continue;
       const r = ensure(s.customer_id, s.customer_name);
@@ -243,12 +259,12 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
       if (!r.lastDate || s.txn_date > r.lastDate) r.lastDate = s.txn_date;
     }
     for (const p of data.payments) {
-      if (p.kind !== "payment_in") continue;
-      const r = ensure(p.customer_id, "");
-      r.paid += unallocatedPaymentAmount(p);
-      r.due -= unallocatedPaymentAmount(p);
+      if (!countsInCustomerBalance(p)) continue;
+      ensure(p.customer_id, "").paid += unallocatedPaymentAmount(p);
     }
-    let arr = [...byId.values()].filter((r) => r.invoices > 0 || r.due !== 0);
+    // Walk-in has no balance of its own, so it keeps the due of the selected dates.
+    for (const r of byId.values()) if (r.id !== "__walkin__") r.due = data.dueNow.get(r.id) ?? 0;
+    let arr = [...byId.values()].filter((r) => r.invoices > 0 || r.due !== 0 || r.paid !== 0);
     if (search) {
       const q = search.toLowerCase();
       arr = arr.filter((r) => r.name.toLowerCase().includes(q) || (r.phone ?? "").includes(q));
@@ -272,6 +288,7 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
   const meta = `${from} → ${to}`;
   const headers = ["Customer", "Phone", "Invoices", "Total Sales", "Paid", "Due"];
   const tableRows = rows.map((r) => [r.name, r.phone || "—", r.invoices, r.totalSales, r.paid, Math.max(0, r.due)]);
+  if (isError) return <LoadError />;
 
   return (
     <div className="space-y-4">
@@ -322,17 +339,16 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
 }
 
 function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-supplier", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data } = await fetchAllRows(() => supabase
+      return loaded(await fetchAllRows(() => supabase
         .from("shop_purchases")
         .select("id,supplier_name,supplier_mobile,txn_date,total,status")
-        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false));
-      return data ?? [];
+        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)));
     },
   });
   const rows = useMemo(() => {
@@ -359,6 +375,7 @@ function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: stri
   const meta = `${from} → ${to}`;
   const headers = ["Supplier", "Phone", "Invoices", "Total Purchase", "Paid", "Payable"];
   const tableRows = rows.map((r) => [r.name, r.phone || "—", r.invoices, r.total, r.paid, r.payable]);
+  if (isError) return <LoadError />;
 
   return (
     <div className="space-y-4">
@@ -367,7 +384,7 @@ function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: stri
         onPDF={() => openPDF("Supplier Purchase Report", meta, summary.slice(0, 2), { headers, rows: tableRows })}
         onShare={() => shareWA("Supplier Purchase", meta, summary.slice(0, 2))}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Total Purchase" value={summary[0].value} tone="info" />
         <KCard label="Paid" value={summary[1].value} tone="success" />
         <Card className="p-3.5">
@@ -389,64 +406,48 @@ function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: stri
 }
 
 function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["ws-product-sales", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const [s, prod] = await Promise.all([
-        fetchAllRows(() => supabase.from("shop_sales").select("items,status,txn_date").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
-        fetchAllRows(() => supabase.from("shop_products_safe").select("id,name,stock,purchase_price,price").eq("is_deleted", false)),
+      const [profit, prod] = await Promise.all([
+        fetchWholesaleProfit({ from, to }),
+        fetchAllRows(() => supabase.from("shop_products_safe").select("id,name,stock").eq("is_deleted", false)),
       ]);
-      return { sales: s.data ?? [], products: prod.data ?? [] };
+      return { ...profit, products: loaded<any>(prod) };
     },
   });
+  const costVisible = data?.costVisible ?? false;
 
   const rows = useMemo(() => {
     if (!data) return [];
-    const m = new Map<string, any>();
-    for (const p of data.products) {
-      m.set(p.id as string, {
-        id: p.id,
-        name: p.name,
-        qty: 0,
-        sale: 0,
-        purchaseVal: 0,
-        profit: 0,
-        stock: Number(p.stock ?? 0),
-        ppRef: Number(p.purchase_price ?? 0),
-      });
+    const products = new Map<string, any>(data.products.map((p) => [String(p.id), p]));
+    const m = new Map<string, { name: string; qty: number; sale: number; purchaseVal: number; profit: number; stock: number }>();
+    for (const l of data.lines) {
+      const p = products.get(l.key);
+      const r = m.get(l.key) ?? { name: p?.name ?? l.name, qty: 0, sale: 0, purchaseVal: 0, profit: 0, stock: Number(p?.stock ?? 0) };
+      r.qty += l.qty;
+      r.sale += l.revenue;
+      r.purchaseVal += l.cost;
+      r.profit += l.revenue - l.cost;
+      m.set(l.key, r);
     }
-    for (const s of data.sales) {
-      if (s.status === "cancelled") continue;
-      const items = Array.isArray(s.items) ? s.items : [];
-      for (const it of items as any[]) {
-        const pid = it.product_id || it.id;
-        if (!pid) continue;
-        const r = m.get(pid);
-        if (!r) continue;
-        const qty = Number(it.qty ?? 0);
-        const price = Number(it.price ?? 0);
-        const pp = Number(it.purchase_price ?? r.ppRef ?? 0);
-        r.qty += qty;
-        r.sale += qty * price;
-        r.purchaseVal += qty * pp;
-        r.profit += qty * (price - pp);
-      }
-    }
-    return [...m.values()].filter((r) => r.qty > 0).sort((a, b) => b.sale - a.sale);
+    return [...m.values()].filter((r) => r.qty !== 0 || Math.abs(r.sale) > 0.004).sort((a, b) => b.sale - a.sale);
   }, [data]);
 
   const { visible, more, loadMore, shown, total } = useLoadMore(rows);
+  const saleValue = rows.reduce((s, r) => s + r.sale, 0);
+  const costValue = rows.reduce((s, r) => s + r.purchaseVal, 0);
   const summary = [
-    { label: "Sale Value", value: rows.reduce((s, r) => s + r.sale, 0) },
-    { label: "Cost Value", value: rows.reduce((s, r) => s + r.purchaseVal, 0) },
-    { label: "Profit", value: rows.reduce((s, r) => s + r.profit, 0) },
+    { label: "Sale Value", value: saleValue },
+    ...(costVisible ? [{ label: "Cost Value", value: costValue }, { label: "Profit", value: saleValue - costValue }] : []),
   ];
   const meta = `${from} → ${to}`;
   const headers = ["Product", "Qty Sold", "Sale Value", "Cost Value", "Profit", "Stock Left"];
-  const tableRows = rows.map((r) => [r.name, r.qty, r.sale, r.purchaseVal, r.profit, r.stock]);
+  const tableRows = rows.map((r) => [r.name, r.qty, r.sale, costVisible ? r.purchaseVal : "—", costVisible ? r.profit : "—", r.stock]);
+  if (isError) return <LoadError error={error} />;
 
   return (
     <div className="space-y-4">
@@ -455,15 +456,15 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
         onPDF={() => openPDF("Product Sales Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Product Sales", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
-        <KCard label="Sale Value" value={summary[0].value} tone="info" />
-        <KCard label="Cost Value" value={summary[1].value} tone="warning" />
-        <KCard label="Profit" value={summary[2].value} tone="success" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <KCard label="Sale Value" value={saleValue} tone="info" />
+        <KCard label="Cost Value" value={costVisible ? costValue : null} tone="warning" />
+        <KCard label="Profit" value={costVisible ? saleValue - costValue : null} tone="success" />
       </div>
       <DataTable
         loading={isLoading}
         headers={headers}
-        rows={visible.map((r) => [r.name, String(r.qty), SAR(r.sale), SAR(r.purchaseVal), SAR(r.profit), String(r.stock)])}
+        rows={visible.map((r) => [r.name, String(r.qty), SAR(r.sale), costVisible ? SAR(r.purchaseVal) : "—", costVisible ? SAR(r.profit) : "—", String(r.stock)])}
         more={more}
         loadMore={loadMore}
         shown={shown}
@@ -474,23 +475,28 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
 }
 
 function StockValue({ sk }: { sk: string }) {
-  const { data = [], isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-stock", sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      const { data } = await fetchAllRows(() => supabase
-        .from("shop_products_safe")
-        .select("id,name,stock,min_stock,purchase_price,price")
-        .eq("is_deleted", false));
-      return data ?? [];
+      const [visible, products] = await Promise.all([
+        (supabase as any).rpc("can_view_cost"),
+        fetchAllRows(() => supabase
+          .from("shop_products_safe")
+          .select("id,name,stock,min_stock,purchase_price,price")
+          .eq("is_deleted", false)),
+      ]);
+      if (visible.error) throw new Error(visible.error.message);
+      return { costVisible: visible.data === true, products: loaded<any>(products) };
     },
   });
+  const costVisible = data?.costVisible ?? false;
 
   const rows = useMemo(
     () =>
-      (data as any[])
+      (data?.products ?? [])
         .map((p) => ({
           name: p.name,
           stock: Number(p.stock ?? 0),
@@ -506,13 +512,17 @@ function StockValue({ sk }: { sk: string }) {
   const outStock = rows.filter((r) => r.stock <= 0).length;
   const { visible, more, loadMore, shown, total } = useLoadMore(rows);
 
+  const purchaseValue = rows.reduce((s, r) => s + r.purchaseVal, 0);
+  const saleValue = rows.reduce((s, r) => s + r.saleVal, 0);
+  // Without the cost price there is no purchase value and no profit to show (never 0 and "all profit").
   const summary = [
-    { label: "Purchase Value", value: rows.reduce((s, r) => s + r.purchaseVal, 0) },
-    { label: "Sale Value", value: rows.reduce((s, r) => s + r.saleVal, 0) },
-    { label: "Est. Profit", value: rows.reduce((s, r) => s + (r.saleVal - r.purchaseVal), 0) },
+    ...(costVisible ? [{ label: "Purchase Value", value: purchaseValue }] : []),
+    { label: "Sale Value", value: saleValue },
+    ...(costVisible ? [{ label: "Est. Profit", value: saleValue - purchaseValue }] : []),
   ];
   const headers = ["Product", "Stock", "Min", "Purchase Value", "Sale Value"];
-  const tableRows = rows.map((r) => [r.name, r.stock, r.min, r.purchaseVal, r.saleVal]);
+  const tableRows = rows.map((r) => [r.name, r.stock, r.min, costVisible ? r.purchaseVal : "—", r.saleVal]);
+  if (isError) return <LoadError />;
 
   return (
     <div className="space-y-4">
@@ -522,8 +532,8 @@ function StockValue({ sk }: { sk: string }) {
         onShare={() => shareWA("Stock Value", new Date().toLocaleDateString(), summary)}
       />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KCard label="Purchase Value" value={summary[0].value} tone="info" />
-        <KCard label="Sale Value" value={summary[1].value} tone="success" />
+        <KCard label="Purchase Value" value={costVisible ? purchaseValue : null} tone="info" />
+        <KCard label="Sale Value" value={saleValue} tone="success" />
         <Card className="p-3.5">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Low Stock</p>
           <p className="mt-1.5 text-lg font-bold text-warning">{lowStock}</p>
@@ -540,7 +550,7 @@ function StockValue({ sk }: { sk: string }) {
           r.name,
           r.stock <= 0 ? <Badge variant="destructive" key="o">Out</Badge> : r.stock <= r.min ? <Badge className="bg-warning text-warning-foreground" key="l">{r.stock}</Badge> : String(r.stock),
           String(r.min),
-          SAR(r.purchaseVal),
+          costVisible ? SAR(r.purchaseVal) : "—",
           SAR(r.saleVal),
         ])}
         more={more}
@@ -553,52 +563,36 @@ function StockValue({ sk }: { sk: string }) {
 }
 
 function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["ws-profit", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    queryFn: async () => {
-      const { data } = await fetchAllRows(() => supabase
-        .from("shop_sales")
-        .select("items,status,txn_date")
-        .gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false));
-      return data ?? [];
-    },
+    queryFn: () => fetchWholesaleProfit({ from, to }),
   });
-  const { data: expRows } = useQuery({
-    queryKey: ["ws-profit-exp", from, to],
+  const costVisible = data?.costVisible ?? false;
+  const { data: expRows, isError: expError } = useQuery({
+    queryKey: ["ws-profit-exp", from, to, sk],
+    enabled: !!sk,
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data } = await fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount")
-        .gte("expense_date", from).lte("expense_date", to).eq("is_deleted", false));
-      return (data ?? []) as { amount: number }[];
-    },
+    queryFn: async () => loaded<{ amount: number }>(await fetchAllRows(() => (supabase as any).from("wholesale_expenses").select("amount")
+      .gte("expense_date", from).lte("expense_date", to).eq("is_deleted", false))),
   });
   const totalExpense = (expRows ?? []).reduce((s, r) => s + Number(r.amount ?? 0), 0);
 
   const { daily, products } = useMemo(() => {
     const byDay = new Map<string, { date: string; sale: number; cost: number; profit: number }>();
     const byProd = new Map<string, { name: string; qty: number; profit: number }>();
-    for (const s of (data ?? []) as any[]) {
-      if (s.status === "cancelled") continue;
-      const d = byDay.get(s.txn_date) ?? { date: s.txn_date, sale: 0, cost: 0, profit: 0 };
-      for (const it of (s.items as any[]) ?? []) {
-        const qty = Number(it.qty ?? 0);
-        const price = Number(it.price ?? 0);
-        const pp = Number(it.purchase_price ?? 0);
-        const sale = qty * price;
-        const cost = qty * pp;
-        d.sale += sale;
-        d.cost += cost;
-        d.profit += sale - cost;
-        const pid = it.product_id || it.id || it.name;
-        const pr = byProd.get(pid) ?? { name: it.name ?? "—", qty: 0, profit: 0 };
-        pr.qty += qty;
-        pr.profit += sale - cost;
-        byProd.set(pid, pr);
-      }
-      byDay.set(s.txn_date, d);
+    for (const l of data?.lines ?? []) {
+      const d = byDay.get(l.date) ?? { date: l.date, sale: 0, cost: 0, profit: 0 };
+      d.sale += l.revenue;
+      d.cost += l.cost;
+      d.profit += l.revenue - l.cost;
+      byDay.set(l.date, d);
+      const pr = byProd.get(l.key) ?? { name: l.name, qty: 0, profit: 0 };
+      pr.qty += l.qty;
+      pr.profit += l.revenue - l.cost;
+      byProd.set(l.key, pr);
     }
     return {
       daily: [...byDay.values()].sort((a, b) => (a.date < b.date ? 1 : -1)),
@@ -611,15 +605,15 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
   const totalCost = daily.reduce((s, d) => s + d.cost, 0);
   const summary = [
     { label: "Total Sale", value: totalSale },
-    { label: "Total Cost", value: totalCost },
-    { label: "Gross Profit", value: totalProfit },
+    ...(costVisible ? [{ label: "Total Cost", value: totalCost }, { label: "Gross Profit", value: totalProfit }] : []),
     { label: "Wholesale Expense", value: totalExpense },
-    { label: "Net Profit", value: totalProfit - totalExpense },
+    ...(costVisible ? [{ label: "Net Profit", value: totalProfit - totalExpense }] : []),
   ];
   const { visible, more, loadMore, shown, total } = useLoadMore(daily);
   const meta = `${from} → ${to}`;
   const headers = ["Date", "Sale", "Cost", "Profit"];
-  const tableRows = daily.map((d) => [d.date, d.sale, d.cost, d.profit]);
+  const tableRows = daily.map((d) => [d.date, d.sale, costVisible ? d.cost : "—", costVisible ? d.profit : "—"]);
+  if (isError || expError) return <LoadError error={error} />;
 
   return (
     <div className="space-y-4">
@@ -628,25 +622,26 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
         onPDF={() => openPDF("Profit Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Profit", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Sale" value={totalSale} tone="info" />
-        <KCard label="Cost" value={totalCost} tone="warning" />
-        <KCard label="Gross Profit" value={totalProfit} tone="success" />
+        <KCard label="Cost" value={costVisible ? totalCost : null} tone="warning" />
+        <KCard label="Gross Profit" value={costVisible ? totalProfit : null} tone="success" />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <KCard label="W. Expense" value={totalExpense} tone="warning" />
-        <KCard label="Net Profit" value={totalProfit - totalExpense} tone="success" />
+        <KCard label="Net Profit" value={costVisible ? totalProfit - totalExpense : null} tone="success" />
       </div>
       <DataTable
         loading={isLoading}
         headers={headers}
-        rows={visible.map((d) => [d.date, SAR(d.sale), SAR(d.cost), SAR(d.profit)])}
+        rows={visible.map((d) => [d.date, SAR(d.sale), costVisible ? SAR(d.cost) : "—", costVisible ? SAR(d.profit) : "—"])}
         more={more}
         loadMore={loadMore}
         shown={shown}
         total={total}
       />
-      <Card className="overflow-hidden">
+      {/* The order alone would give the hidden profit away, so the list needs the cost permission too. */}
+      {costVisible && <Card className="overflow-hidden">
         <div className="border-b bg-muted/30 px-4 py-2.5">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top Profit Products</p>
         </div>
@@ -659,23 +654,24 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
           ))}
           {products.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No data</li>}
         </ul>
-      </Card>
+      </Card>}
     </div>
   );
 }
 
 function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-payments", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [pay, sales] = await Promise.all([
-        fetchAllRows(() => supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes").gte("txn_date", from).lte("txn_date", to)),
+        fetchAllRows(() => supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes,shop_sales!pos_payments_sale_id_fkey(is_deleted)").gte("txn_date", from).lte("txn_date", to)),
         fetchAllRows(() => supabase.from("shop_sales").select("id,customer_name,paid_amount,due_amount,txn_date,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
       ]);
-      return { payments: pay.data ?? [], sales: sales.data ?? [] };
+      // Payments of a deleted invoice are left out, as in every other wholesale total.
+      return { payments: loaded<any>(pay).filter((p) => p.shop_sales?.is_deleted !== true), sales: loaded(sales) };
     },
   });
 
@@ -704,6 +700,7 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
   const meta = `${from} → ${to}`;
   const headers = ["Date", "Kind", "Method", "Amount", "Notes"];
   const tableRows = (rows as any[]).map((p) => [p.txn_date, p.kind, p.method, Number(p.amount), p.notes ?? ""]);
+  if (isError) return <LoadError />;
 
   return (
     <div className="space-y-4">
@@ -712,7 +709,7 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
         onPDF={() => openPDF("Payment Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Payment Report", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Payment In" value={stats.pIn} tone="success" />
         <KCard label="Payment Out" value={stats.pOut} tone="danger" />
         <KCard label="New Dues" value={stats.dueAdded} tone="warning" />
@@ -731,7 +728,7 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
 }
 
 function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-dues", sk],
     enabled: !!sk,
     staleTime: Infinity,
@@ -740,9 +737,9 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
       const [c, s, p] = await Promise.all([
         fetchAllRows(() => supabase.from("pos_customers").select("id,name,phone,opening_due").eq("is_deleted", false)),
         fetchAllRows(() => supabase.from("shop_sales").select("customer_id,due_amount,txn_date,status").eq("is_deleted", false)),
-        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind")),
+        fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,shop_sales!pos_payments_sale_id_fkey(is_deleted)")),
       ]);
-      return { customers: c.data ?? [], sales: s.data ?? [], payments: p.data ?? [] };
+      return { customers: loaded(c), sales: loaded(s), payments: loaded(p) };
     },
   });
 
@@ -763,7 +760,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
       }
     }
     for (const p of data.payments) {
-      if (p.kind !== "payment_in") continue;
+      if (!countsInCustomerBalance(p)) continue;
       const r = m.get(p.customer_id);
       if (!r) continue;
       r.due -= unallocatedPaymentAmount(p);
@@ -784,6 +781,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
   const meta = `as of ${new Date().toLocaleDateString()}`;
   const headers = ["Customer", "Phone", "Due", "Oldest", "Days", "Aging"];
   const tableRows = rows.map((r) => [r.name, r.phone || "—", r.due, r.oldest || "—", r.days, r.bucket]);
+  if (isError) return <LoadError />;
 
   return (
     <div className="space-y-4">
@@ -792,7 +790,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
         onPDF={() => openPDF("Credit / Due Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Credit / Due", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Total Due" value={summary[0].value} tone="warning" />
         <KCard label="Overdue 30d+" value={summary[1].value} tone="danger" />
         <KCard label="Overdue 90d+" value={summary[2].value} tone="danger" />
@@ -811,7 +809,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
 }
 
 function ActivityReport({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-activity", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
@@ -822,7 +820,7 @@ function ActivityReport({ from, to, sk }: { from: string; to: string; sk: string
         fetchAllRows(() => supabase.from("shop_purchases").select("id,invoice_number,supplier_name,total,status,is_deleted,txn_date,created_at").gte("txn_date", from).lte("txn_date", to)),
         fetchAllRows(() => supabase.from("pos_payments").select("id,amount,kind,txn_date,created_at").gte("txn_date", from).lte("txn_date", to)),
       ]);
-      return { sales: s.data ?? [], purchases: p.data ?? [], payments: pay.data ?? [] };
+      return { sales: loaded(s), purchases: loaded(p), payments: loaded(pay) };
     },
   });
 
@@ -851,6 +849,7 @@ function ActivityReport({ from, to, sk }: { from: string; to: string; sk: string
   const meta = `${from} → ${to}`;
   const headers = ["Date", "Action", "Ref", "Detail", "Amount"];
   const tableRows = rows.map((r) => [r.date, r.kind, r.ref, r.detail, r.amount]);
+  if (isError) return <LoadError />;
 
   return (
     <div className="space-y-4">
@@ -859,7 +858,7 @@ function ActivityReport({ from, to, sk }: { from: string; to: string; sk: string
         onPDF={() => openPDF("Activity Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Activity", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-3.5"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Sales</p><p className="mt-1.5 text-lg font-bold">{summary[0].value}</p></Card>
         <Card className="p-3.5"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Purchases</p><p className="mt-1.5 text-lg font-bold">{summary[1].value}</p></Card>
         <Card className="p-3.5"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Deleted</p><p className="mt-1.5 text-lg font-bold text-destructive">{summary[2].value}</p></Card>

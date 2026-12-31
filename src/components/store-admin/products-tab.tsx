@@ -43,6 +43,7 @@ import { ProductGalleryUpload } from "@/components/product-gallery-upload";
 import { TransactionDialog } from "@/components/transaction-dialog";
 import { openInvoiceShare } from "@/lib/invoice-formats";
 import { useConfirm } from "@/hooks/use-confirm";
+import { thumbUrl, thumbFallback } from "@/lib/thumb";
 import { PosSaleDetailsDialog } from "@/components/pos-sale-details-dialog";
 import { PurchaseDetailsDialog } from "@/components/purchase-details-dialog";
 import { WholesaleTotalSaleCard } from "@/components/wholesale-total-sale-card";
@@ -84,6 +85,8 @@ import { Field, ToggleRow, SectionHeader, StatCard, ActionBtn, type Product, typ
 
 
 const Route = getRouteApi("/_app/store-admin");
+const NOT_ALLOWED = "Not saved. You do not have permission to change this product.";
+const STOCK_NOT_SAVED = "Not saved. The stock changed meanwhile, or you do not have permission. Open the product again.";
 const ProductExportDialog = lazy(() => import("@/components/product-export-dialog").then((m) => ({ default: m.ProductExportDialog })));
 
 export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?: () => void }) {
@@ -92,6 +95,12 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   const activeCategoryId = search.category ?? null;
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
+  // The product exactly as it was when the form opened, to see what was really changed.
+  const openedRef = useRef<Partial<Product> | null>(null);
+  useEffect(() => {
+    openedRef.current = editing;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerDup, setScannerDup] = useState<{ id: string; name: string; barcode: string } | null>(null);
 
@@ -354,8 +363,17 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       };
       if (!payload.name) throw new Error("Name required");
       if (p.id) {
-        const { error } = await supabase.from("shop_products").update(payload).eq("id", p.id);
+        const opened = openedRef.current?.id === p.id ? openedRef.current : null;
+        // Cost was hidden from this user: never write it back as 0.
+        if (opened && opened.purchase_price == null && p.purchase_price == null) delete payload.purchase_price;
+        // Stock is written only when it was changed here, and only if nothing was sold or bought meanwhile.
+        const stockChanged = !!opened && p.stock != null && Number(opened.stock ?? 0) !== payload.stock;
+        if (!stockChanged) delete payload.stock;
+        let q = supabase.from("shop_products").update(payload).eq("id", p.id);
+        if (stockChanged) q = q.eq("stock", Number(opened?.stock ?? 0));
+        const { data, error } = await q.select("id");
         if (error) throw error;
+        if (!data?.length) throw new Error(stockChanged ? STOCK_NOT_SAVED : NOT_ALLOWED);
       } else {
         const { error } = await supabase.from("shop_products").insert(payload);
         if (error) throw error;
@@ -367,7 +385,11 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       setEditing(null);
       toast.success("Saved");
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => {
+      // Load the current stock, or opening the product again shows the old number and fails again.
+      if (e?.message === STOCK_NOT_SAVED) qc.invalidateQueries({ queryKey: ["admin-products"] });
+      toast.error(e?.message ?? "Failed");
+    },
   });
 
   const invalidateProductLists = useCallback(() => {
@@ -489,7 +511,8 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   return (
     <div>
       {/* Compact sticky toolbar: search + 3-dot actions */}
-      <div className="sticky top-0 z-30 -mx-1 mb-2 bg-background/95 px-1 pb-2 pt-1 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      {/* Phones: below the fixed top bar and the sticky Wholesale tab row (about 3rem high) */}
+      <div className="sticky top-[calc(var(--mobile-topbar-height)+3rem)] z-[9] -mx-1 md:top-14 mb-2 bg-background/95 px-1 pb-2 pt-1 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-3.5-3.5"/></svg>
@@ -752,7 +775,7 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
                         >
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
                             {p.image_url
-                              ? <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
+                              ? <img src={thumbUrl(p.image_url)} onError={thumbFallback(p.image_url)} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
                               : <span className="text-[10px] text-muted-foreground">No img</span>}
                           </div>
                           <div className="min-w-0 flex-1">
@@ -972,7 +995,7 @@ const ProductCard = memo(function ProductCard({
           </div>
         )}
         <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-          {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+          {p.image_url && <img src={thumbUrl(p.image_url)} onError={thumbFallback(p.image_url)} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold leading-tight text-foreground">{p.name}</p>
@@ -1049,7 +1072,7 @@ function DeleteProductDialog({
 
             <div className="mt-4 flex items-center gap-3 rounded-xl border border-border/50 bg-muted/30 p-3">
               <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
-                {product.image_url && <img src={product.image_url} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+                {product.image_url && <img src={thumbUrl(product.image_url)} onError={thumbFallback(product.image_url)} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
               </div>
               <div className="min-w-0 flex-1 text-left">
                 <p className="truncate text-[13px] font-semibold leading-tight">{product.name}</p>

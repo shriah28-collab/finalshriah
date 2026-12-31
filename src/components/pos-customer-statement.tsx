@@ -1,5 +1,6 @@
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { customerStatementLedger } from "@/lib/customer-statement-ledger";
+import { countsInCustomerBalance } from "@/lib/customer-advances";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -117,9 +118,25 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
       if (!customer) throw new Error("Select a customer");
       const { data, error } = await fetchAllRows<any>(() => supabase
         .from("pos_payments")
-        .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id")
+        .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id,shop_sales!pos_payments_sale_id_fkey(is_deleted)")
         .eq("customer_id", customer.id)
         .order("created_at", { ascending: true }).order("id", { ascending: true }));
+      if (error) throw error;
+      // A receipt of a deleted invoice is not in Current Due either.
+      return (data ?? []).filter((p) => p.kind !== "payment_in" || countsInCustomerBalance(p));
+    },
+  });
+
+  // Key starts like the sales query, so both refresh together.
+  const returns = useQuery({
+    queryKey: ["pos-cust-sales", customer?.id, "returns"],
+    enabled: open && !!customer?.id,
+    queryFn: async () => {
+      if (!customer) throw new Error("Select a customer");
+      const { data, error } = await fetchAllRows<any>(() => (supabase as any)
+        .from("sales_returns")
+        .select("id,sale_id,created_at,return_value,refund_amount,shop_sales!inner(customer_id)")
+        .eq("shop_sales.customer_id", customer.id));
       if (error) throw error;
       return data ?? [];
     },
@@ -127,11 +144,12 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
 
   const rows: StatementRow[] = useMemo(() => {
     if (!customer) return [];
-    return customerStatementLedger(customer.opening_due, sales.data ?? [], payments.data ?? []);
-  }, [customer, sales.data, payments.data]);
+    return customerStatementLedger(customer.opening_due, sales.data ?? [], payments.data ?? [], returns.data ?? []);
+  }, [customer, sales.data, payments.data, returns.data]);
 
   async function handleShare() {
     if (!customer || !balance.data) return;
+    if (!sales.data || !payments.data || !returns.data) { toast.error("Statement is not fully loaded yet. Try again."); return; }
     await shareStatement({
       customerName: customer.name,
       customerMobile: customer.phone ?? undefined,
