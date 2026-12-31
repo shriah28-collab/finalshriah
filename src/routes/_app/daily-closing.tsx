@@ -133,7 +133,7 @@ function DailyClosingPage() {
       .eq("txn_date", date)),
   });
   const empEntries = empEntriesQ.data ?? NO_ROWS;
-  // Payments of employees without a shop are hidden from some logins: say so, or Expected Cash is silently wrong.
+  // Payments of office staff and of other shops' employees are hidden from some logins: say so, or Expected Cash is silently wrong.
   const empCompleteQ = useQuery<boolean>({
     queryKey: ["employee_entries_for_day", date, "complete", user?.id],
     enabled: !!user,

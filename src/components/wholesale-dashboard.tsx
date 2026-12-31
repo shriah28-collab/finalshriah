@@ -29,7 +29,7 @@ import type { PosCustomer } from "@/lib/pos-ledger";
 import { useWholesaleFinancials } from "@/lib/use-wholesale-financials";
 import { useWorkingDate } from "@/hooks/use-working-date";
 import { countsInCustomerBalance, refreshCustomerAccounting, unallocatedPaymentAmount } from "@/lib/customer-advances";
-import { fetchWholesaleProfit } from "@/lib/wholesale-profit";
+import { fetchWholesaleProfit, RETURNS_HIDDEN } from "@/lib/wholesale-profit";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const fmt = (n: number) =>
@@ -296,7 +296,7 @@ const PERIOD_LABEL: Record<ProfitPeriod, string> = {
 
 function ProfitCard() {
   const { workingDate } = useWorkingDate();
-  const { data, isFetching } = useProfit(workingDate);
+  const { data, isFetching, error } = useProfit(workingDate);
   const [period, setPeriod] = useState<ProfitPeriod>("monthly");
   const [open, setOpen] = useState(false);
   const b = data ? data[period] : null;
@@ -327,11 +327,16 @@ function ProfitCard() {
           </div>
         </div>
         <div className="mt-2 flex items-center justify-between border-t border-border/40 pt-2 text-[11px] text-muted-foreground">
-          <span>Sold: <b className="text-foreground tabular-nums">{b?.qty ?? 0}</b></span>
+          <span>Sold: <b className="text-foreground tabular-nums">{b ? b.qty : "—"}</b></span>
           <span>Gross: <b className="text-foreground tabular-nums">{b ? fmt(b.profit) : "—"}</b></span>
           <span>W. Exp: <b className="text-foreground tabular-nums">{b ? fmt(b.expense) : "—"}</b></span>
           {isFetching && <RefreshCw className="h-3 w-3 animate-spin text-primary" />}
         </div>
+        {error && !data && (
+          <p role="alert" className="mt-2 text-[11px] text-rose-600 dark:text-rose-400">
+            {error.message === RETURNS_HIDDEN ? RETURNS_HIDDEN : "Profit did not load. Refresh and try again."}
+          </p>
+        )}
       </Card>
 
       <ProfitDetailsDialog
@@ -390,7 +395,7 @@ function ProfitDetailsDialog({
           </div>
 
           <dl className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
-            <DetailRow label="Total sold items">{b?.qty ?? 0}</DetailRow>
+            <DetailRow label="Total sold items">{b ? b.qty : "—"}</DetailRow>
             <DetailRow label="Total sales">{b ? fmt(b.revenue) : "—"}</DetailRow>
             <DetailRow label="Total purchase cost">{b ? fmt(b.cost) : "—"}</DetailRow>
             <DetailRow label="Gross profit">{b ? fmt(b.profit) : "—"}</DetailRow>

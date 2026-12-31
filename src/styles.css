@@ -560,7 +560,8 @@ html[data-ui="v2"] [role="dialog"], html[data-ui="v2"] [data-radix-popper-conten
   border-color: color-mix(in oklab, var(--primary) 14%, var(--border));
   box-shadow: var(--shadow-elegant);
 }
-html[data-ui="v2"] [role="dialog"] { border-radius: 1.5rem; background: var(--popover); }
+/* Fullscreen viewers and cameras (rounded-none) keep their own black background and square corners */
+html[data-ui="v2"] [role="dialog"]:where(:not(.rounded-none)) { border-radius: 1.5rem; background: var(--popover); }
 html[data-ui="v2"] [data-state="open"][data-radix-popper-content-wrapper] > *, html[data-ui="v2"] [role="menu"], html[data-ui="v2"] [role="listbox"] {
   border-radius: 1rem; background: var(--popover);
 }

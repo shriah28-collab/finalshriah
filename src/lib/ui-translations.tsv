@@ -1627,7 +1627,8 @@ Due adjustment	تعديل المستحق	বাকি সমন্বয়
 Some closing data did not load. Retry before saving.	لم يتم تحميل بعض بيانات الإغلاق. أعد المحاولة قبل الحفظ.	ক্লোজিংয়ের কিছু তথ্য লোড হয়নি। সেভ করার আগে আবার চেষ্টা করো।
 Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to check.	بعض مدفوعات الموظفين مخفية عنك، لذلك قد يكون النقد المتوقع غير صحيح. اطلب من المسؤول التحقق.	কর্মচারীর কিছু লেনদেন তুমি দেখতে পাও না, তাই Expected Cash ভুল হতে পারে। অ্যাডমিনকে দেখতে বলো।
 You cannot see sales returns, so profit cannot be calculated. Ask an admin for the Sales Return view permission.	لا يمكنك رؤية مرتجعات المبيعات، لذلك لا يمكن حساب الربح. اطلب من المسؤول صلاحية عرض المرتجعات.	তুমি বিক্রি ফেরত দেখতে পাও না, তাই লাভ হিসাব করা যাচ্ছে না। অ্যাডমিনের কাছে Sales Return দেখার অনুমতি চাও।
-Customer dues did not load. Close and open again.لم يتم تحميل مستحقات العملاء. أغلق وافتح مرة أخرى.	কাস্টমারের বাকি লোড হয়নি। বন্ধ করে আবার খোলো।
+Profit did not load. Refresh and try again.	لم يتم تحميل الربح. حدّث الصفحة وحاول مرة أخرى.	লাভের হিসাব লোড হয়নি। রিফ্রেশ করে আবার চেষ্টা করো।
+Customer dues did not load. Close and open again.	لم يتم تحميل مستحقات العملاء. أغلق وافتح مرة أخرى.	কাস্টমারের বাকি লোড হয়নি। বন্ধ করে আবার খোলো।
 Statement is not fully loaded yet. Try again.	لم يتم تحميل كشف الحساب بالكامل بعد. حاول مرة أخرى.	স্টেটমেন্ট এখনো পুরো লোড হয়নি। আবার চেষ্টা করো।
 Saved, but old devices could not be signed out	تم الحفظ، لكن تعذر تسجيل الخروج من الأجهزة القديمة	সেভ হয়েছে, কিন্তু পুরোনো ডিভাইস থেকে লগআউট করা যায়নি
 Only a Super Admin can change a Manager or Super Admin account	يمكن للمشرف العام فقط تعديل حساب مدير أو مشرف عام	শুধু Super Admin কোনো Manager বা Super Admin-এর অ্যাকাউন্ট বদলাতে পারে

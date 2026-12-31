@@ -26,13 +26,14 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
     setScale(1);
     setRotate(0);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") { e.stopPropagation(); onClose(); }
       if (e.key === "+" || e.key === "=") setScale((s) => Math.min(s + 0.25, 4));
       if (e.key === "-") setScale((s) => Math.max(s - 0.25, 0.5));
       if (e.key === "r") setRotate((r) => (r + 90) % 360);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture on window: runs before the popup underneath sees Escape, so only the viewer closes.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
   if (!open || !url) return null;
