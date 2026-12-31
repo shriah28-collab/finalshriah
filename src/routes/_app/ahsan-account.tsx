@@ -63,6 +63,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef } from "react";
+import { EmployeePicker, employeePickerBusy } from "@/components/employee-picker";
 
 export const Route = createFileRoute("/_app/ahsan-account")({
   component: AhsanAccountPage,
@@ -139,7 +140,9 @@ function AhsanAccountPage() {
   const [fShop, setFShop] = useState("");
   const [fEmployee, setFEmployee] = useState("");
   const [shops, setShops] = useState<{ id: string; name: string }[]>([]);
-  const [employees, setEmployees] = useState<{ id: string; name: string }[]>([]);
+  const [employees, setEmployees] = useState<
+    { id: string; name: string; shop_id: string | null }[]
+  >([]);
   const [fNotes, setFNotes] = useState("");
   const [fAttachment, setFAttachment] = useState("");
   const [fFile, setFFile] = useState<File | null>(null);
@@ -184,7 +187,11 @@ function AhsanAccountPage() {
         .eq("is_deleted", false)
         .neq("status", "archived")
         .order("name"),
-      (supabase as any).from("employees").select("id, name").eq("is_deleted", false).order("name"),
+      (supabase as any)
+        .from("employees")
+        .select("id, name, shop_id")
+        .eq("is_deleted", false)
+        .order("name"),
     ]);
     if (sh.error || em.error) {
       showActionError(sh.error ?? em.error, "Could not load shops or employees");
@@ -202,6 +209,16 @@ function AhsanAccountPage() {
 
   const num = (n: number) =>
     n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const pickerEmployees = useMemo(
+    () =>
+      employees.map((e) => ({
+        id: e.id,
+        name: e.name,
+        shopName: e.shop_id ? (shops.find((x) => x.id === e.shop_id)?.name ?? null) : null,
+      })),
+    [employees, shops],
+  );
 
   const shopName = (id: string) => shops.find((x) => x.id === id)?.name ?? "Shop";
   const empName = (id: string) => employees.find((x) => x.id === id)?.name ?? "Employee";
@@ -695,19 +712,14 @@ function AhsanAccountPage() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={fltEmp} onValueChange={setFltEmp}>
-            <SelectTrigger className="h-8 text-[11px]" aria-label="Filter by employee">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All employees</SelectItem>
-              {employees.map((x) => (
-                <SelectItem key={x.id} value={x.id}>
-                  {x.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <EmployeePicker
+            employees={pickerEmployees}
+            value={fltEmp === "all" ? "" : fltEmp}
+            noneLabel="All employees"
+            ariaLabel="Filter by employee"
+            className="h-8 text-[11px]"
+            onChange={(id) => setFltEmp(id || "all")}
+          />
         </div>
         {filterActive && (
           <button
@@ -856,6 +868,7 @@ function AhsanAccountPage() {
       <Dialog
         open={formOpen}
         onOpenChange={(o) => {
+          if (!o && employeePickerBusy()) return;
           setFormOpen(o);
           if (!o) setEditing(null);
         }}
@@ -953,25 +966,15 @@ function AhsanAccountPage() {
               </div>
               <div>
                 <Label>Employee (optional)</Label>
-                <Select
-                  value={fEmployee || "__none"}
-                  onValueChange={(v) => {
-                    setFEmployee(v === "__none" ? "" : v);
-                    if (v !== "__none") setFShop("");
+                <EmployeePicker
+                  employees={pickerEmployees}
+                  value={fEmployee}
+                  ariaLabel="Employee"
+                  onChange={(id) => {
+                    setFEmployee(id);
+                    if (id) setFShop("");
                   }}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none">None</SelectItem>
-                    {employees.map((x) => (
-                      <SelectItem key={x.id} value={x.id}>
-                        {x.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
               </div>
             </div>
             <div>
