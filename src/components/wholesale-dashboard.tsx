@@ -456,7 +456,7 @@ const EntryRow = memo(function EntryRow({ e, onOpen }: { e: Entry; onOpen: (e: E
   );
 });
 
-function SaleWhatsAppButton({ saleId }: { saleId: string }) {
+export function SaleWhatsAppButton({ saleId }: { saleId: string }) {
   const [busy, setBusy] = useState(false);
   const send = useCallback(async (kind: "image" | "pdf") => {
     if (busy) return;

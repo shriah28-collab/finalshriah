@@ -216,9 +216,10 @@ export function ShopImportDialog({
     if (f) processFile(f);
   };
 
-  const validRows = useMemo(() => rows.filter((r) => r.errors.length === 0), [rows]);
+  // A sale that is already in the app is never imported again (it would double the day's sale).
+  const validRows = useMemo(() => rows.filter((r) => r.errors.length === 0 && !r.duplicate), [rows]);
   const invalidRows = useMemo(() => rows.filter((r) => r.errors.length > 0), [rows]);
-  const dupRows = useMemo(() => validRows.filter((r) => r.duplicate), [validRows]);
+  const dupRows = useMemo(() => rows.filter((r) => r.errors.length === 0 && r.duplicate), [rows]);
 
   const doImport = async () => {
     if (!user) return toast.error("Not signed in");
@@ -387,6 +388,8 @@ export function ShopImportDialog({
                   </tbody>
                 </table>
               </div>
+
+              {dupRows.length > 0 && <p className="text-xs text-muted-foreground">Duplicates are already saved and will be skipped.</p>}
 
               {invalidRows.length > 0 && (
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs">

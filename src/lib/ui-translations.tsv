@@ -1651,3 +1651,5 @@ This month is already closed	هذا الشهر مغلق بالفعل	এই ম�
 Add at least one product	أضف منتجًا واحدًا على الأقل	অন্তত একটা পণ্য যোগ করো
 Verified invoices	الفواتير الموثقة	যাচাই করা ইনভয়েস
 Not verified yet	لم يتم التحقق بعد	এখনো যাচাই হয়নি
+Duplicates are already saved and will be skipped.	المكررات محفوظة بالفعل وسيتم تخطيها.	ডুপ্লিকেটগুলো আগেই সেভ আছে, তাই বাদ যাবে।
+Part of this sale was returned. The total cannot be lower than the paid amount plus the returned amount.	تم إرجاع جزء من هذا البيع. لا يمكن أن يكون الإجمالي أقل من المبلغ المدفوع مع المبلغ المرتجع.	এই সেলের কিছু মাল ফেরত হয়েছে। মোট টাকা, পাওয়া টাকা আর ফেরতের টাকার যোগফলের কম হতে পারে না।

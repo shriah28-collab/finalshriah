@@ -157,6 +157,7 @@ function shareShopEntryAsImage(entry: any, shopName?: string, cashierName?: stri
     rows.push({ label: "Bank Sale",   value: SAR(bank) });
     rows.push({ label: "POS Sale",    value: SAR(pos) });
     rows.push({ label: "Credit Sale", value: SAR(credit) });
+    if (dueReceivable) rows.push({ label: "Due Receivable", value: `− ${SAR(dueReceivable)}` });
     const diff = totalSale - pos;
     const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
     highlight = {
@@ -252,6 +253,7 @@ export function EntryDetail({
               <Row k="Cash Sale" v={<SARAmount value={entry?.cash_sale ?? 0} size="sm" />} />
               <Row k="Bank Sale" v={<SARAmount value={entry?.bank_sale ?? 0} size="sm" />} />
               <Row k="Credit Sale" v={<SARAmount value={entry?.credit_sale ?? 0} size="sm" />} />
+              {Number(entry?.due_receivable ?? 0) !== 0 && <Row k="Due Receivable" v={<SARAmount value={-Number(entry.due_receivable)} size="sm" />} />}
               <Row k="Plus / Minus" v={<SARAmount value={entry?.difference ?? 0} size="sm" showSign />} />
             </>
           )}

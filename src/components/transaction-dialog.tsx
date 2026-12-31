@@ -886,9 +886,10 @@ export function TransactionDialog({
                 <Input
                   placeholder="Discount (SAR)"
                   type="number"
+                  min={0}
                   step="0.01"
                   value={discount || ""}
-                  onChange={(e) => setDiscount(Number(e.target.value) || 0)}
+                  onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
                   className="h-9"
                 />
               )}

@@ -4,6 +4,7 @@ import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bike, Plus, X, Pencil, Trash2, Share2, Maximize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -45,8 +46,8 @@ export function useDeliveries() {
   return useQuery<DeliveryRow[]>({
     queryKey: ["shop_deliveries"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from("shop_deliveries")
-        .select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+      const { data, error } = await fetchAllRows(() => (supabase as any).from("shop_deliveries")
+        .select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }));
       if (error) throw error;
       return ((data ?? []) as any[]).map((r) => ({ ...r, total_amount: Number(r.total_amount) || 0 }));
     },

@@ -20,12 +20,13 @@ import type { InvoiceV2Data } from "@/lib/invoice-v2/types";
 import { MessageCircle } from "lucide-react";
 import { ZatcaInvoiceDialog } from "@/components/zatca-invoice-dialog";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
+import { fetchReturnedQtyMap } from "@/lib/sales-returns";
 import { PosCustomerPicker } from "@/components/pos-customer-picker";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
 import { POS_CUSTOMER_COLS, POS_CUSTOMER_QUERY_KEY } from "@/lib/pos-customers";
 import { cn } from "@/lib/utils";
 
-type SaleItem = { product_id?: string; name: string; qty: number; price: number; cost?: number; image_url?: string | null };
+type SaleItem = { product_id?: string; name: string; qty: number; price: number; free_qty?: number; cost?: number; image_url?: string | null };
 
 type Sale = {
   id: string; invoice_number: number; created_at: string; txn_date: string;
@@ -253,12 +254,18 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         throw new Error("Paid is more than the invoice total. Enter the invoice total and record the extra as a customer advance payment.");
       // Keep the due that earlier returns already removed from this invoice. Always read fresh: a return may be newer than the cache.
       const returnedAlready = await fetchReturnedDue(draft.id);
-      const newDue = Math.max(0, diffSar(diffSar(totals.total, draft.paid_amount), returnedAlready));
+      const rest = diffSar(diffSar(totals.total, draft.paid_amount), returnedAlready);
+      // Below zero the customer's extra money would vanish from the ledger. Old rows stay editable when no amount changed.
+      const amountsChanged = Math.abs(totals.total - Number(orig.total)) > 0.009 || Math.abs((Number(draft.paid_amount) || 0) - Number(orig.paid_amount)) > 0.009;
+      if (rest < -0.009 && amountsChanged)
+        throw new Error("Part of this sale was returned. The total cannot be lower than the paid amount plus the returned amount.");
+      const newDue = Math.max(0, rest);
       const payload = {
         customer_id: draft.customer_id,
         customer_name: draft.customer_name,
         customer_mobile: draft.customer_mobile,
-        items: draft.items,
+        // Free units are part of the quantity, so they can never be more than it.
+        items: draft.items.map((i) => (Number(i.free_qty) || 0) > i.qty ? { ...i, free_qty: i.qty } : i),
         subtotal: totals.subtotal,
         tax: totals.tax,
         total: totals.total,
@@ -340,6 +347,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   async function buildAm80Data(): Promise<InvoiceV2Data | null> {
     const payload = await buildInvoicePayload();
     if (!payload) return null;
+    const returnedQty = await fetchReturnedQtyMap(saleId!).catch(() => new Map<string, { qty: number; value: number }>());
     return {
       invoiceNumber: payload.invoiceNumber,
       date: payload.date,
@@ -353,6 +361,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         qty: Number(it.qty) || 0,
         price: Number(it.price) || 0,
         freeQty: Number(it.free_qty) || 0,
+        returnedQty: returnedQty.get(String(it.product_id ?? it.name))?.qty || undefined,
         productId: it.product_id ?? null,
       })),
       saleId: saleId ?? undefined,
@@ -530,6 +539,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
                 <div key={i} className={cn("flex items-center gap-2 border-b border-border px-3 py-2 last:border-b-0", editing && "flex-wrap")}>
                   <div className={cn("min-w-0", editing ? "w-full" : "flex-1")}>
                     <p className="truncate text-sm font-medium">{it.name}</p>
+                    {editing && Number(it.free_qty) > 0 && <p className="text-[11px] font-semibold text-emerald-600">Free {Math.min(Number(it.free_qty), it.qty)}</p>}
                     {!editing && <p className="text-[11px] text-muted-foreground">{Number((it as any).free_qty) > 0
                       ? <>Qty {it.qty} · <span className="font-semibold text-emerald-600">Free {(it as any).free_qty}</span> · Chargeable {it.qty - Number((it as any).free_qty)} × SAR {Number(it.price).toFixed(2)}</>
                       : <>{it.qty} × SAR {Number(it.price).toFixed(2)}</>}</p>}
@@ -567,11 +577,11 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[11px] text-muted-foreground">Discount</label>
-                  <Input type="number" step="0.01" value={draft?.discount ?? 0} onChange={(e) => setDraft({ ...draft!, discount: Number(e.target.value) || 0 })} />
+                  <Input type="number" step="0.01" value={draft?.discount ?? 0} onChange={(e) => setDraft({ ...draft!, discount: Math.max(0, Number(e.target.value) || 0) })} />
                 </div>
                 <div>
                   <label className="text-[11px] text-muted-foreground">Paid amount</label>
-                  <Input type="number" step="0.01" value={draft?.paid_amount ?? 0} onChange={(e) => setDraft({ ...draft!, paid_amount: Number(e.target.value) || 0 })} />
+                  <Input type="number" step="0.01" value={draft?.paid_amount ?? 0} onChange={(e) => setDraft({ ...draft!, paid_amount: Math.max(0, Number(e.target.value) || 0) })} />
                 </div>
                 <div className="col-span-2">
                   <label className="text-[11px] text-muted-foreground">Method</label>
