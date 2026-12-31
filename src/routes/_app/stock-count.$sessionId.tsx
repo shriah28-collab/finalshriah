@@ -350,7 +350,7 @@ function SessionPage() {
   });
 
   return (
-    <div className="stock-page mx-auto flex h-[calc(100dvh-3.5rem-var(--mobile-bottom-nav-height,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-3xl flex-col overflow-hidden md:h-[calc(100dvh-3.5rem-2rem)]">
+    <div className="stock-page mx-auto flex h-[calc(100dvh-var(--mobile-topbar-height)-1.5rem-var(--mobile-bottom-nav-height,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-3xl flex-col overflow-hidden md:h-[calc(100dvh-3.5rem-2rem)]">
 
 
 

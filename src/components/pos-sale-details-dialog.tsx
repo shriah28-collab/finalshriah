@@ -224,6 +224,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const save = useMutation({
     mutationFn: async () => {
       if (!draft || !sale.data) return;
+      if (draft.items.length === 0) throw new Error("Add at least one product");
+      if (draft.items.some((i) => !(Number(i.qty) > 0))) throw new Error("Enter a quantity for every product in the cart.");
       const orig = sale.data;
       const diff: Record<string, { from: any; to: any }> = {};
       const fields = ["customer_id", "customer_name", "customer_mobile", "payment_method", "paid_amount", "due_amount", "notes", "discount"];
@@ -647,7 +649,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         </div>
         {shareReady && (
           <div className="border-t border-border bg-card px-4 py-3 text-sm">
-            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · {shareReady.phone ? `+${shareReady.phone}` : "choose recipient in WhatsApp"} · {shareReady.files.length} image(s) ready</div>
+            <div className="mb-2 text-xs text-muted-foreground">Invoice #{shareReady.invoiceNo} · {shareReady.phone ? `+${shareReady.phone}` : "choose recipient in WhatsApp"} · {shareReady.files.length} file(s) ready</div>
             <div className="flex gap-2">
               <Button size="sm" variant="ghost" className="flex-1" onClick={() => setShareReady(null)}>Cancel</Button>
               <Button size="sm" className="flex-1" onClick={() => { const p = shareReady; setShareReady(null); void sharePrepared(p); }}><MessageCircle className="mr-1 h-4 w-4" /> Share now</Button>

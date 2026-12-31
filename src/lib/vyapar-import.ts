@@ -343,7 +343,7 @@ export type ImportSummary = {
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
-const NUMBER_FIELDS = ["price", "purchase_price", "tax_rate", "min_stock", "stock"] as const;
+const NUMBER_FIELDS = ["price", "compare_price", "purchase_price", "tax_rate", "min_stock", "stock"] as const;
 
 /** Updates one existing product. The database changes 0 rows, without an error, when the user may not edit it. */
 async function updateProduct(id: string, patch: Record<string, unknown>) {

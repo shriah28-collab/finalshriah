@@ -280,19 +280,23 @@ export async function answerSupplier(text: string, b: Bounds): Promise<AnswerCar
   const comps = await loadAll("purchaser_companies", "id,name,legal_name,arabic_name,code,vat_number,phone,mobile_number,city,supplier_type,is_active");
   const sub = subject(text);
   const hit = sub ? rankFuzzy(sub, comps, (c) => `${c.name} ${c.legal_name ?? ""} ${c.arabic_name ?? ""} ${c.code ?? ""} ${c.vat_number ?? ""}`, 3) : [];
-  const list = await loadAll("pt_entries", "company_id,entry_type,gross_halalas,vat_halalas,outstanding_due_halalas,entry_date", (q) => {
+  const list = await loadAll("pt_entries", "company_id,entry_type,status,gross_halalas,vat_halalas,outstanding_due_halalas,entry_date", (q) => {
     const x = inRange(q.eq("is_deleted", false).neq("status", "rejected").eq("entry_type", "purchase"), "entry_date", b);
     return hit.length ? x.eq("company_id", hit[0].id) : x;
   });
-  const gross = list.reduce((s, e) => s + num(e.gross_halalas), 0) / 100;
-  const vat = list.reduce((s, e) => s + num(e.vat_halalas), 0) / 100;
+  // Gross and VAT count verified invoices only, like the Tax Ledger. The due counts every unpaid invoice.
+  const verified = list.filter((e) => e.status === "verified");
+  const waiting = list.length - verified.length;
+  const gross = verified.reduce((s, e) => s + num(e.gross_halalas), 0) / 100;
+  const vat = verified.reduce((s, e) => s + num(e.vat_halalas), 0) / 100;
   const due = list.reduce((s, e) => s + num(e.outstanding_due_halalas), 0) / 100;
   if (!hit.length && !has(text, /\b(supplier|suppliers|vat|invoice|invoices|purchase tax|tax|zatca|gross)\b/)) return null;
   const c = hit[0];
   return {
     title: c ? `${c.name}` : "Purchase Tax · all suppliers",
     sub: c ? [c.vat_number && `VAT ${c.vat_number}`, c.city, c.phone || c.mobile_number].filter(Boolean).join(" · ") || "Supplier" : `${comps.length} suppliers`,
-    stats: [{ label: "Invoices", value: String(list.length) }, { label: "Gross total", value: sar(gross) }, { label: "VAT", value: sar(vat) }, { label: "Outstanding due", value: sar(due) }],
+    stats: [{ label: "Verified invoices", value: String(verified.length) }, { label: "Gross total", value: sar(gross) }, { label: "VAT", value: sar(vat) }, { label: "Outstanding due", value: sar(due) },
+      ...(waiting ? [{ label: "Not verified yet", value: String(waiting) }] : [])],
     link: { label: "Open Purchase Tax", to: "/purchase-tax" },
   };
 }

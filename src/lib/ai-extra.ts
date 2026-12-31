@@ -170,13 +170,14 @@ export async function answerVatByMonth(b: Bounds): Promise<AnswerCard> {
   const from = b.from ?? `${today.slice(0, 4)}-01-01`;
   const to = b.to ?? today;
   const { data, error } = await fetchAllRows(() => db.from("pt_entries").select("entry_date,gross_halalas,vat_halalas")
-    .eq("is_deleted", false).neq("status", "rejected").eq("entry_type", "purchase").gte("entry_date", from).lte("entry_date", to));
+    // Verified only, like the Tax Ledger, so both show the same VAT.
+    .eq("is_deleted", false).eq("status", "verified").eq("entry_type", "purchase").gte("entry_date", from).lte("entry_date", to));
   if (error) throw error;
   const months = groupVatByMonth((data ?? []) as any[]);
   const vat = months.reduce((s, [, x]) => s + x.vat, 0), gross = months.reduce((s, [, x]) => s + x.gross, 0);
   return {
     title: "VAT by month · Purchase Tax",
-    sub: `${from} → ${to}`,
+    sub: `${from} → ${to} · verified invoices`,
     stats: [{ label: "Total VAT", value: sar(vat) }, { label: "Gross", value: sar(gross) }, { label: "Months", value: String(months.length) }],
     rows: months.map(([k, x]) => ({ a: k, b: sar(x.vat), c: `${x.n} inv · gross ${sar(x.gross)}` })),
     link: { label: "Open Purchase Tax", to: "/purchase-tax" },
