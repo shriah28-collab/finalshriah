@@ -2,7 +2,7 @@ import { csvSafe } from "@/lib/csv";
 import { escHtml } from "@/lib/html-escape";
 import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
 import { fetchPosDueMap } from "@/hooks/use-pos-due-map";
-import { fetchWholesaleProfit } from "@/lib/wholesale-profit";
+import { fetchWholesaleProfit, RETURNS_HIDDEN } from "@/lib/wholesale-profit";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -118,7 +118,8 @@ function loaded<T>(res: { data: T[] | null; error: any }): T[] {
   return res.data ?? [];
 }
 
-function LoadError() {
+function LoadError({ error }: { error?: Error | null }) {
+  if (error?.message === RETURNS_HIDDEN) return <Card role="alert" className="p-4">{RETURNS_HIDDEN}</Card>;
   return <Card role="alert" className="p-4">Unable to load complete report data. Refresh Report to retry.</Card>;
 }
 
@@ -405,7 +406,7 @@ function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: stri
 }
 
 function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["ws-product-sales", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
@@ -446,7 +447,7 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
   const meta = `${from} → ${to}`;
   const headers = ["Product", "Qty Sold", "Sale Value", "Cost Value", "Profit", "Stock Left"];
   const tableRows = rows.map((r) => [r.name, r.qty, r.sale, costVisible ? r.purchaseVal : "—", costVisible ? r.profit : "—", r.stock]);
-  if (isError) return <LoadError />;
+  if (isError) return <LoadError error={error} />;
 
   return (
     <div className="space-y-4">
@@ -562,7 +563,7 @@ function StockValue({ sk }: { sk: string }) {
 }
 
 function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }) {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["ws-profit", from, to, sk],
     enabled: !!sk,
     staleTime: Infinity,
@@ -611,7 +612,7 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
   const meta = `${from} → ${to}`;
   const headers = ["Date", "Sale", "Cost", "Profit"];
   const tableRows = daily.map((d) => [d.date, d.sale, costVisible ? d.cost : "—", costVisible ? d.profit : "—"]);
-  if (isError || expError) return <LoadError />;
+  if (isError || expError) return <LoadError error={error} />;
 
   return (
     <div className="space-y-4">

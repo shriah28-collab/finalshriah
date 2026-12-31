@@ -133,6 +133,17 @@ function DailyClosingPage() {
       .eq("txn_date", date)),
   });
   const empEntries = empEntriesQ.data ?? NO_ROWS;
+  // Payments of employees without a shop are hidden from some logins: say so, or Expected Cash is silently wrong.
+  const empCompleteQ = useQuery<boolean>({
+    queryKey: ["employee_entries_for_day", date, "complete", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("employee_figures_complete", { _day: date });
+      if (error?.code === "PGRST202") return true; // function not in the database yet
+      if (error) throw error;
+      return data === true;
+    },
+  });
 
   // Tomorrow's shop purchase entries (for auto distribution)
   const tomorrowPurchasesQ = useQuery<any[]>({
@@ -197,7 +208,7 @@ function DailyClosingPage() {
   const existingClosing = existingClosingQ.data;
 
   // Every figure on this page needs all of these; saving waits until they are loaded.
-  const requiredQueries = [shopEntriesQ, whEntriesQ, empEntriesQ, tomorrowPurchasesQ, txnsQ, shopListQ, prevClosingQ, existingClosingQ];
+  const requiredQueries = [shopEntriesQ, whEntriesQ, empEntriesQ, empCompleteQ, tomorrowPurchasesQ, txnsQ, shopListQ, prevClosingQ, existingClosingQ];
   const loadFailed = requiredQueries.some((q) => q.isError);
   const loadPending = requiredQueries.some((q) => q.isPending);
 
@@ -542,6 +553,12 @@ function DailyClosingPage() {
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span className="flex-1">Some closing data did not load. Retry before saving.</span>
           <Button variant="outline" className="h-11" onClick={() => requiredQueries.forEach((q) => { if (q.isError) void q.refetch(); })}>Retry</Button>
+        </div>
+      )}
+      {empCompleteQ.data === false && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Some employee payments are hidden from you, so Expected Cash may be wrong. Ask an admin to check.</span>
         </div>
       )}
       {existingClosing && (

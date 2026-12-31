@@ -19,7 +19,7 @@ type Props = {
 export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: Props) {
   const [scale, setScale] = useState(1);
   const [rotate, setRotate] = useState(0);
-  useBackClose(open, (o) => { if (!o) onClose(); });
+  useBackClose(open && !!url, (o) => { if (!o) onClose(); });
 
   useEffect(() => {
     if (!open) return;
@@ -50,8 +50,8 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
         className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="text-xs text-white/60">Attachment viewer</span>
-        <div className="flex items-center gap-1">
+        <span className="min-w-0 truncate text-xs text-white/60">Attachment viewer</span>
+        <div className="flex shrink-0 items-center">
           <IconBtn onClick={() => setScale((s) => Math.max(s - 0.25, 0.5))} title="Zoom out">
             <ZoomOut className="h-4 w-4" />
           </IconBtn>
@@ -69,7 +69,7 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
             download
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
             title="Download"
           >
             <Download className="h-4 w-4" />
@@ -110,7 +110,7 @@ function IconBtn({
       type="button"
       title={title}
       onClick={onClick}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
     >
       {children}
     </button>

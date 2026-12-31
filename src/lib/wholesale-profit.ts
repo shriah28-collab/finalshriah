@@ -95,10 +95,14 @@ function rowsOf<T>(res: { data: T[] | null; error: any }): T[] {
   return res.data ?? [];
 }
 
+export const RETURNS_HIDDEN = "You cannot see sales returns, so profit cannot be calculated. Ask an admin for the Sales Return view permission.";
+
 /** Profit lines of a date range (or all time). Throws if anything did not load, so a gap never looks like profit. */
 export async function fetchWholesaleProfit(range?: { from: string; to: string }): Promise<{ costVisible: boolean; lines: ProfitLine[] }> {
-  const [visible, productRes, saleRes, returnRes] = await Promise.all([
+  const [visible, returnsVisible, productRes, saleRes, returnRes] = await Promise.all([
     (supabase as any).rpc("can_view_cost"),
+    // Same check as the sales_returns read policy: without it the list is empty, not an error.
+    (supabase as any).rpc("selected_module_read", { _page: "store-admin", _keys: ["wholesale.sale_return.view"] }),
     fetchAllRows(() => supabase.from("shop_products_safe").select("id,purchase_price")),
     fetchAllRows<SaleRow>(() => {
       const q = (supabase as any).from("shop_sales").select("id,txn_date,items,discount").eq("is_deleted", false).neq("status", "cancelled");
@@ -110,6 +114,8 @@ export async function fetchWholesaleProfit(range?: { from: string; to: string })
       .eq("shop_sales.is_deleted", false).neq("shop_sales.status", "cancelled")),
   ]);
   if (visible.error) throw new Error(visible.error.message);
+  if (returnsVisible.error) throw new Error(returnsVisible.error.message);
+  if (returnsVisible.data !== true) throw new Error(RETURNS_HIDDEN);
   const products = rowsOf<any>(productRes);
   const sales = rowsOf(saleRes);
   const returns = rowsOf(returnRes);

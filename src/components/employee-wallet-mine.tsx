@@ -251,6 +251,7 @@ export function MyWalletPage() {
         employeeId={employee.id}
         expense={editing}
         initialKind={dialogKind}
+        isAdmin={isAdmin || isManager}
       />
 
       <AlertDialog open={!!delTarget} onOpenChange={(v) => { if (!v) setDelTarget(null); }}>

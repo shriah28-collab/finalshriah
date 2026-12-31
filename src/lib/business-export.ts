@@ -47,7 +47,9 @@ function num(v: any): number {
   return isFinite(n) ? n : 0;
 }
 
-function money(n: number) {
+/** null = hidden from this user: "-" (the PDF font has no long dash), never 0.00 */
+function money(n: number | null) {
+  if (n === null) return "-";
   return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 }
 
@@ -95,31 +97,32 @@ type Summary = {
   shops: { name: string; cash: number; bank: number; credit: number; pos: number; expense: number; total: number }[];
   wholesale: { totalSales: number; totalPurchases: number; totalPaid: number; totalDue: number };
   retail: { totalSales: number; cash: number; bank: number };
-  products: { total: number; lowStock: { name: string; qty: number }[]; outOfStock: { name: string; qty: number }[]; totalStockValue: number };
+  products: { total: number; lowStock: { name: string; qty: number }[]; outOfStock: { name: string; qty: number }[]; totalStockValue: number | null };
   customers: { total: number; totalDue: number; top: { name: string; due: number }[] };
   suppliers: { total: number; totalPayable: number; top: { name: string; payable: number }[] };
   employees: { total: number; totalSalary: number; list: { name: string; salary: number; shop: string }[] };
   cashLedger: { openingCash: number; expected: number; counted: number; difference: number };
   overview: { income: number; expense: number };
-  warehouse: { itemCount: number; totalQty: number; totalValue: number };
+  warehouse: { itemCount: number; totalQty: number; totalValue: number | null }; // null = cost prices are hidden from this user
   branches: { name: string; type: string }[];
   counts: Record<string, number>;
 };
 
-type WholesaleRows = { sales: any[]; purchases: any[]; products: any[]; payments: any[]; dueNow: Map<string, number> };
+type WholesaleRows = { sales: any[]; purchases: any[]; products: any[]; payments: any[]; dueNow: Map<string, number>; costVisible: boolean };
 
 /** Wholesale invoices and products are not in BACKUP_TABLES, so the summary reads them itself. */
 async function fetchWholesaleRows(): Promise<WholesaleRows> {
-  const [sales, purchases, products, payments, dueNow] = await Promise.all([
+  const [sales, purchases, products, payments, dueNow, cost] = await Promise.all([
     fetchAllRows(() => supabase.from("shop_sales").select("customer_id,total,paid_amount,due_amount").eq("is_deleted", false).neq("status", "cancelled")),
     fetchAllRows(() => supabase.from("shop_purchases").select("total").eq("is_deleted", false).neq("status", "cancelled")),
     fetchAllRows(() => supabase.from("shop_products_safe").select("name,stock,purchase_price").eq("is_deleted", false)),
     fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,shop_sales!pos_payments_sale_id_fkey(is_deleted)")),
     fetchPosDueMap(),
+    (supabase as any).rpc("can_view_cost"),
   ]);
-  const error = sales.error ?? purchases.error ?? products.error ?? payments.error;
+  const error = sales.error ?? purchases.error ?? products.error ?? payments.error ?? cost.error;
   if (error) throw new Error(`Wholesale data did not load: ${error.message}`);
-  return { sales: sales.data ?? [], purchases: purchases.data ?? [], products: products.data ?? [], payments: payments.data ?? [], dueNow };
+  return { sales: sales.data ?? [], purchases: purchases.data ?? [], products: products.data ?? [], payments: payments.data ?? [], dueNow, costVisible: cost.data === true };
 }
 
 function buildSummary(data: Record<string, any[]>, company: Record<string, any>, wholesale: WholesaleRows): Summary {
@@ -164,7 +167,9 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>,
     .map((i: any) => ({ name: i.product_name, qty: num(i.quantity) }))
     .slice(0, 25);
   // Same rule as everywhere: negative stock or cost counts as zero.
-  const totalStockValue = activeItems.reduce((s: number, i: any) => s + Math.max(0, i.quantity) * Math.max(0, i.purchase_price), 0);
+  const totalStockValue = wholesale.costVisible
+    ? activeItems.reduce((s: number, i: any) => s + Math.max(0, i.quantity) * Math.max(0, i.purchase_price), 0)
+    : null;
 
   // Customers / suppliers
   const customers = parties.filter((p: any) => !p.is_deleted && (p.party_type ?? "").toLowerCase().includes("cust"));

@@ -131,13 +131,13 @@ function SummaryPage() {
   // so Home always matches the Employees page "Outstanding" tile.
   const employeeQuery = useEmployeeBalances();
   const employeeOutstanding = sumEmployeeOutstanding(employeeQuery.data ?? []);
-  // The database returns an empty list, not an error, to a user who may not read employees or cost prices.
+  // The database returns an empty or partial list, not an error, to a user who may not read (all) employees or cost prices.
   // Those amounts are then unknown (not 0), and so is Total Cash In App.
   const { data: employeesVisible = false, isSuccess: accessReady, isError: accessError } = useQuery<boolean>({
     queryKey: ["home-employees-visible", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("can_read_employees");
+      const { data, error } = await (supabase as any).rpc("employee_figures_complete");
       if (error?.code === "PGRST202") return true; // function not in the database yet: the old rule shows them
       if (error) throw error;
       return data === true;
