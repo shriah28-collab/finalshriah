@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { addToOutbox } from "@/lib/wallet-outbox";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +37,6 @@ export function EmployeeExpenseDialog({
   open, onOpenChange, employeeId, expense, initialKind = "expense", isAdmin = false,
 }: Props) {
   const { user } = useAuth();
-  const qc = useQueryClient();
   const editing = !!expense;
 
   const [kind, setKind] = useState<WalletKind>(initialKind);
@@ -76,8 +76,21 @@ export function EmployeeExpenseDialog({
     }
   }, [open, expense, initialKind]);
 
+  // Shrink the receipt as soon as it is picked, so Save does not wait for it.
+  const shrunk = useRef<{ file: File; blob: Promise<Blob> } | null>(null);
+  const shrink = (f: File) => {
+    if (shrunk.current?.file !== f) {
+      const blob = compressImage(f, 1100, 0.78);
+      blob.catch(() => {});
+      shrunk.current = { file: f, blob };
+    }
+    return shrunk.current.blob;
+  };
+  const saving = useRef(false);
+
   useEffect(() => {
     if (!file) { setPreviewUrl(null); return; }
+    void shrink(file);
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
@@ -97,17 +110,10 @@ export function EmployeeExpenseDialog({
       if (kind === "expense" && !category) throw new Error("Select a category");
       if (!file && !keepUrl) throw new Error("Receipt photo is required");
 
-      let url = keepUrl;
+      let photo: Blob | undefined;
       if (file) {
         if (!file.type.startsWith("image/")) throw new Error("Only images are allowed");
-        const blob = await compressImage(file);
-        const path = `${user.id}/employee-expenses/${Date.now()}.jpg`;
-        const up = await supabase.storage.from("attachments").upload(path, blob, {
-          contentType: "image/jpeg",
-          upsert: false,
-        });
-        if (up.error) throw up.error;
-        url = supabase.storage.from("attachments").getPublicUrl(path).data.publicUrl;
+        photo = await shrink(file).catch(() => { shrunk.current = null; throw new Error("This photo could not be opened"); });
       }
 
       // Deposits made by non-admin employees are pending; admin-created rows are verified.
@@ -121,38 +127,22 @@ export function EmployeeExpenseDialog({
         category: kind === "expense" ? category : null,
         note: note.trim(),
         txn_date: date,
-        attachment_url: url,
+        attachment_url: keepUrl,
       };
-      const oldValues = editing && expense ? {
-        kind: expense.kind, amount: expense.amount, category: expense.category,
-        note: expense.note, txn_date: expense.txn_date, attachment_url: expense.attachment_url,
-      } : null;
-      if (editing && expense) {
-        const { error } = await (supabase as any).from("employee_expenses").update(payload).eq("id", expense.id);
-        if (error) throw error;
-      } else {
-        const { data: ins, error } = await (supabase as any).from("employee_expenses").insert({
-          ...payload, created_by: user.id, user_id: user.id,
-        }).select("id").single();
-        if (error) throw error;
-      }
-      return { kind, status };
+      // Upload and save continue in the background while the app is open.
+      await addToOutbox({
+        id: crypto.randomUUID(),
+        ownerId: user.id,
+        createdAt: Date.now(),
+        editing,
+        rowId: expense?.id,
+        payload,
+        photo,
+        status: "pending",
+      });
     },
-    onSuccess: (r) => {
-      toast.success(
-        editing
-          ? "Wallet entry updated"
-          : r.status === "pending"
-            ? "Deposit submitted — pending admin verification"
-            : r.kind === "deposit"
-              ? "Deposit saved"
-              : "Expense saved",
-      );
-      qc.invalidateQueries({ queryKey: ["employee-expenses"] });
-      qc.invalidateQueries({ queryKey: ["employee-wallet"] });
-      qc.invalidateQueries({ queryKey: ["employees"] });
-      onOpenChange(false);
-    },
+    onSuccess: () => onOpenChange(false),
+    onSettled: () => { saving.current = false; },
     onError: (e: any) => toast.error(e.message || "Failed to save"),
   });
 
@@ -286,7 +276,7 @@ export function EmployeeExpenseDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+          <Button onClick={() => { if (saving.current) return; saving.current = true; save.mutate(); }} disabled={save.isPending}>
             {save.isPending ? "Saving…" : editing ? "Save changes" : "Save"}
           </Button>
         </DialogFooter>
