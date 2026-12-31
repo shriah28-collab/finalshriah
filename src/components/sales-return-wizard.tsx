@@ -185,6 +185,8 @@ export function SalesReturnWizard({ open, onOpenChange }: Props) {
       toast.success("Sales return recorded");
       qc.invalidateQueries({ queryKey: ["sales-returns"] });
       qc.invalidateQueries({ queryKey: ["admin-sales"] });
+      qc.invalidateQueries({ queryKey: ["pos-sale-detail"] });
+      qc.invalidateQueries({ queryKey: ["pos-sale-returned-due"] });
       qc.invalidateQueries({ queryKey: ["shop_products"] });
       qc.invalidateQueries({ queryKey: ["pos-balance"] });
       qc.invalidateQueries({ queryKey: ["pos-customer-due-map"] });

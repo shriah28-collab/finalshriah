@@ -52,6 +52,22 @@ function normStr(s: string) {
   return (s || "").toString().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
+/** Due already removed from this invoice by earlier Sales Returns (return value minus what went to credit/cash). */
+async function fetchReturnedDue(saleId: string): Promise<number> {
+  const [saleRes, returnRes] = await Promise.all([
+    supabase.from("shop_sales").select("total,paid_amount,due_amount,status").eq("id", saleId).single(),
+    supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", saleId),
+  ]);
+  if (saleRes.error) throw saleRes.error;
+  if (returnRes.error) throw returnRes.error;
+  const rows = returnRes.data ?? [];
+  const s = saleRes.data as any;
+  // Without the Sales Return view permission the list is empty, not an error: read it from the invoice itself.
+  if (rows.length === 0 && String(s.status ?? "").includes("returned"))
+    return Math.max(0, diffSar(diffSar(s.total, s.paid_amount), s.due_amount));
+  return sumSar(rows.map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
+}
+
 export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
   const qc = useQueryClient();
   const sd = useSalesDeliveryPermissions();
@@ -74,15 +90,10 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     },
   });
 
-  // Due already removed from this invoice by earlier Sales Returns (return value minus what went to credit/cash).
   const returnedDue = useQuery({
     queryKey: ["pos-sale-returned-due", saleId],
     enabled: open && !!saleId,
-    queryFn: async (): Promise<number> => {
-      const { data, error } = await supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", saleId!);
-      if (error) throw error;
-      return sumSar((data ?? []).map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
-    },
+    queryFn: () => fetchReturnedDue(saleId!),
   });
 
   const enteredBy = useEnteredBy((sale.data as any)?.created_by);
@@ -238,13 +249,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
 
       if ((Number(draft.paid_amount) || 0) - totals.total > 0.009)
         throw new Error("Paid is more than the invoice total. Enter the invoice total and record the extra as a customer advance payment.");
-      // Keep the due that earlier returns already removed from this invoice.
-      let returnedAlready = returnedDue.data;
-      if (returnedAlready === undefined) {
-        const { data: rr, error: rrErr } = await supabase.from("sales_returns").select("return_value,refund_amount").eq("sale_id", draft.id);
-        if (rrErr) throw rrErr;
-        returnedAlready = sumSar((rr ?? []).map((r: any) => Math.max(0, diffSar(r.return_value, r.refund_amount))));
-      }
+      // Keep the due that earlier returns already removed from this invoice. Always read fresh: a return may be newer than the cache.
+      const returnedAlready = await fetchReturnedDue(draft.id);
       const newDue = Math.max(0, diffSar(diffSar(totals.total, draft.paid_amount), returnedAlready));
       const payload = {
         customer_id: draft.customer_id,
@@ -274,6 +280,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     onSuccess: (res) => {
       toast.success("Sale updated");
       qc.invalidateQueries({ queryKey: ["pos-sale-detail", saleId] });
+      qc.invalidateQueries({ queryKey: ["pos-sale-returned-due", saleId] });
       qc.invalidateQueries({ queryKey: ["pos-sale-audit", saleId] });
       qc.invalidateQueries({ queryKey: ["admin-sales"] });
       for (const k of ["admin-products", "store-products", "txn-products-browse", "low-stock-products", "pos-edit-products"]) {
@@ -380,8 +387,14 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     return Math.max(0, totals.total - (Number(live.paid_amount) || 0) - (returnedDue.data ?? 0));
   }, [live, totals.total, returnedDue.data]);
 
+  // Closing clears the edit, so stay open until the save is done (paused = no internet: closing must stay possible).
+  function handleOpenChange(v: boolean) {
+    if (!v && save.isPending && !save.isPaused) { toast.info("Still saving. Please wait."); return; }
+    onOpenChange(v);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className="entry-popup flex max-h-[92dvh] max-w-lg flex-col gap-0 overflow-hidden p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -615,7 +628,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
         <div className="flex flex-wrap gap-2 border-t border-border bg-muted/20 px-4 py-3">
           {editing ? (
             <>
-              <Button variant="outline" className="flex-1" onClick={() => setEditing(false)}><X className="mr-1 h-4 w-4" /> Cancel</Button>
+              <Button variant="outline" className="flex-1" disabled={save.isPending} onClick={() => setEditing(false)}><X className="mr-1 h-4 w-4" /> Cancel</Button>
               <Button className="flex-1" disabled={save.isPending} onClick={() => save.mutate()}><Save className="mr-1 h-4 w-4" /> Save changes</Button>
             </>
           ) : (

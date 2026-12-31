@@ -531,7 +531,10 @@ export function TransactionDialog({
     return found as PosCustomer;
   }
 
+  // True only until the entry is saved or refused (save.isPending also covers the share / print step after it).
+  const savingRef = useRef(false);
   const save = useMutation({
+    onMutate: () => { savingRef.current = true; },
     mutationFn: async (action: "save" | "share" | "print") => {
       let activeCustomer = customer;
       if (kind === "sale") {
@@ -599,6 +602,7 @@ export function TransactionDialog({
     },
 
     onSuccess: async ({ row, action }) => {
+      savingRef.current = false;
       traceWholesaleFlow("mutation success", { type: kind, id: (row as any)?.id, action });
       // No invoice number = the sale is only saved on this phone (offline); the server numbers it when it syncs.
       const queuedOffline = kind === "sale" && (row as any).invoice_number == null;
@@ -680,6 +684,7 @@ export function TransactionDialog({
       }
     },
     onError: (e: any) => {
+      savingRef.current = false;
       traceWholesaleFlow("mutation failed", { type: kind, message: e?.message });
       setArmedAction(null);
       if (isMonthClosedError(e)) {
@@ -740,7 +745,9 @@ export function TransactionDialog({
   // (Saving closes through the onOpenChange prop directly and never asks.)
   async function handleDialogOpenChange(v: boolean) {
     if (!v && scannerOpenRef.current) return;
-    if (!v && !save.isPending) {
+    // Closing clears the cart, so stay open until the save is done (paused = no internet: closing must stay possible).
+    if (!v && savingRef.current && !save.isPaused) { toast.info("Still saving. Please wait."); return; }
+    if (!v && !save.isPaused) {
       const now = formSignature(kind, linesRef.current, notes, partyName, partyMobile, paidStr, discount, memoDate, attachmentUrl);
       if (now !== baselineRef.current) {
         const ok = await confirm({
