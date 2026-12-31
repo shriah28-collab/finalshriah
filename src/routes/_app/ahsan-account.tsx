@@ -875,7 +875,7 @@ function AhsanAccountPage() {
     : "";
 
   return (
-    <div className="mobile-page-stack animate-fade-in pb-28">
+    <div className="mobile-page-stack animate-fade-in pb-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+5.5rem)] md:pb-28">
       {/* One card: balance, cash in hand, income / expense */}
       <Card className="rounded-[20px] border-0 bg-gradient-to-br from-primary to-primary/80 p-3 text-primary-foreground shadow-lg">
         <div className="flex items-center justify-between gap-2">
@@ -897,26 +897,26 @@ function AhsanAccountPage() {
 
         <div className="rounded-2xl bg-black/15 p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <button
-                type="button"
-                onClick={openCountHistory}
-                className="inline-flex min-h-6 items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-90"
-                aria-label="Cash count history"
-              >
+            <button
+              type="button"
+              onClick={openCountHistory}
+              className="-m-1 min-w-0 flex-1 rounded-xl p-1 text-left active:bg-white/10"
+              aria-label="Cash count history"
+            >
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-90">
                 Cash in hand <History className="h-3 w-3" />
-              </button>
+              </span>
               {lastCount ? (
                 <>
-                  <p className="font-display text-lg font-bold leading-tight tabular-nums">
+                  <span className="block font-display text-lg font-bold leading-tight tabular-nums">
                     {SAR(lastCount.amount)}
-                  </p>
-                  <p className="text-[10px] opacity-80">Counted {countedAt}</p>
+                  </span>
+                  <span className="block text-[10px] opacity-80">Counted {countedAt}</span>
                 </>
               ) : (
-                <p className="text-[11px] opacity-85">Count your cash and compare</p>
+                <span className="block text-[11px] opacity-85">Count your cash and compare</span>
               )}
-            </div>
+            </button>
             <Button
               type="button"
               onClick={openCount}
@@ -1156,7 +1156,7 @@ function AhsanAccountPage() {
       </div>
 
       {/* Bottom bar: Income / Expense */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-6">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+var(--mobile-bottom-nav-height)+0.5rem)] z-10 px-4 md:bottom-4 [.kbd-open_&]:bottom-3">
         <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-2 gap-2.5">
           <Button
             type="button"
