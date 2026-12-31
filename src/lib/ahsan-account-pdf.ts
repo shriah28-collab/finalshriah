@@ -4,7 +4,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { riyadhToday } from "@/lib/riyadh-time";
-import { savePdfBlob } from "@/lib/company-transactions-pdf";
+import { savePdfBlob, sharePdfBlob } from "@/lib/company-transactions-pdf";
 
 export type AhsanPdfRow = {
   txn_date: string;
@@ -18,7 +18,7 @@ export type AhsanPdfRow = {
 const money = (n: number) =>
   (Number(n) || 0).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function exportAhsanAccountPdf(opts: {
+export async function exportAhsanAccountPdf(opts: {
   rows: AhsanPdfRow[];
   from: string;
   to: string;
@@ -97,5 +97,11 @@ export function exportAhsanAccountPdf(opts: {
   }
 
   const name = `ahsan-account-${from}-to-${to}.pdf`;
-  savePdfBlob(doc.output("blob"), name);
+  const blob = doc.output("blob");
+  // The Android app's WebView cannot download files: there the PDF goes to the share sheet
+  // (WhatsApp / Files / any app). In a normal browser it downloads as before.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const inApp = !!(window as any).Capacitor?.isNativePlatform?.();
+  if (inApp) await sharePdfBlob(blob, name, "Ahsan Account");
+  else savePdfBlob(blob, name);
 }

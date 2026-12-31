@@ -471,9 +471,10 @@ function AhsanAccountPage() {
     loadCategories();
   };
 
-  const onExportPdf = () => {
+  const onExportPdf = async () => {
+    toast.message("Creating PDF…");
     try {
-      exportAhsanAccountPdf({
+      await exportAhsanAccountPdf({
         rows: fRows.map((r) => ({
           txn_date: r.txn_date,
           txn_type: r.txn_type,
