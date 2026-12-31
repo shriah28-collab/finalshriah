@@ -1705,3 +1705,10 @@ Expense categories	فئات المصروف	খরচের ক্যাটাগ
 Shop / Employee	المتجر / الموظف	দোকান / কর্মচারী
 Change date	تغيير التاريخ	তারিখ বদলান
 No entries for this filter. Use the buttons below to add one.	لا توجد قيود لهذا الفلتر. استخدم الأزرار أدناه للإضافة.	এই ফিল্টারে কোনো এন্ট্রি নেই। নিচের বাটন দিয়ে যোগ করুন।
+Cash in hand history	سجل النقد في اليد	হাতে নগদের ইতিহাস
+Cash count	عدّ النقد	ক্যাশ গোনা
+Cash count history	سجل عدّ النقد	ক্যাশ গোনার ইতিহাস
+No cash counts yet.	لا يوجد عدّ نقد بعد.	এখনো ক্যাশ গোনা হয়নি।
+Typed total	الإجمالي المكتوب	হাতে লেখা মোট
+No details saved.	لا توجد تفاصيل محفوظة.	কোনো বিস্তারিত সেভ নেই।
+Could not load cash counts	تعذر تحميل عدّ النقد	ক্যাশ গোনা লোড করা যায়নি

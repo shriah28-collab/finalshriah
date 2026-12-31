@@ -50,6 +50,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  History,
   FileText,
   Image as ImageIcon,
   Minus,
@@ -86,6 +87,7 @@ type Entry = {
 };
 type Category = { id: string; kind: TxType; name: string };
 type Bundle = { value: string; per: string; qty: string };
+type CountRow = { id: string; amount: number; counted_at: string; breakdown: any };
 
 const ATTACH_BUCKET = "ahsan-account-files";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -210,6 +212,39 @@ function Stepper({
   );
 }
 
+const countTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Riyadh",
+  });
+
+/** Lines like "500 × 10 = 5,000.00" for one saved count. */
+function countLines(b: any): { text: string; value: number }[] {
+  const out: { text: string; value: number }[] = [];
+  if (!b) return out;
+  if (b.mode === "total") {
+    out.push({ text: "Typed total", value: toNum(String(b.typed ?? "0")) });
+    return out;
+  }
+  for (const d of DENOMS) {
+    const n = Math.floor(toNum(String(b.notes?.[d] ?? "0")));
+    if (n > 0) out.push({ text: `${d} × ${n}`, value: d * n });
+  }
+  for (const x of (b.bundles ?? []) as Bundle[]) {
+    const v = toNum(x.value);
+    const per = toNum(x.per);
+    const q = Math.floor(toNum(x.qty));
+    if (v > 0 && per > 0 && q > 0) {
+      out.push({ text: `${v} × ${per} notes × ${q} bundles`, value: v * per * q });
+    }
+  }
+  return out;
+}
+
 function AhsanAccountPage() {
   const { user } = useAuth();
   const { isAdmin } = useUserAccess();
@@ -268,6 +303,9 @@ function AhsanAccountPage() {
   const [bundles, setBundles] = useState<Bundle[]>([]);
   const [typedTotal, setTypedTotal] = useState("");
   const [countSaving, setCountSaving] = useState(false);
+  const [histOpen, setHistOpen] = useState(false);
+  const [counts, setCounts] = useState<CountRow[] | null>(null);
+  const [pickedCount, setPickedCount] = useState<CountRow | null>(null);
 
   const period = useMemo(
     () => resolvePeriod(mode, anchor, customFrom, customTo),
@@ -335,6 +373,23 @@ function AhsanAccountPage() {
           }
         : null,
     );
+  };
+
+  const openCountHistory = async () => {
+    setPickedCount(null);
+    setCounts(null);
+    setHistOpen(true);
+    const { data, error } = await (supabase as any)
+      .from("ahsan_cash_counts")
+      .select("id, amount, counted_at, breakdown")
+      .order("counted_at", { ascending: false })
+      .limit(200);
+    if (error) {
+      showActionError(error, "Could not load cash counts");
+      setCounts([]);
+      return;
+    }
+    setCounts(((data ?? []) as CountRow[]).map((r) => ({ ...r, amount: Number(r.amount) })));
   };
 
   const loadParties = async () => {
@@ -791,6 +846,7 @@ function AhsanAccountPage() {
     toast.success("Cash count saved");
     setCountOpen(false);
     loadLastCount();
+    setCounts(null);
   };
 
   if (!isAdmin) {
@@ -842,9 +898,14 @@ function AhsanAccountPage() {
         <div className="rounded-2xl bg-black/15 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider opacity-85">
-                Cash in hand
-              </p>
+              <button
+                type="button"
+                onClick={openCountHistory}
+                className="inline-flex min-h-6 items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-90"
+                aria-label="Cash count history"
+              >
+                Cash in hand <History className="h-3 w-3" />
+              </button>
               {lastCount ? (
                 <>
                   <p className="font-display text-lg font-bold leading-tight tabular-nums">
@@ -1725,6 +1786,76 @@ function AhsanAccountPage() {
               {countSaving ? "Saving…" : "Save cash count"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cash count history: date and time with total, tap for the note breakdown */}
+      <Dialog
+        open={histOpen}
+        onOpenChange={(o) => {
+          setHistOpen(o);
+          if (!o) setPickedCount(null);
+        }}
+      >
+        <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{pickedCount ? "Cash count" : "Cash in hand history"}</DialogTitle>
+          </DialogHeader>
+          {pickedCount ? (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setPickedCount(null)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary"
+              >
+                <ChevronLeft className="h-4 w-4" /> Back
+              </button>
+              <p className="text-sm text-muted-foreground">{countTime(pickedCount.counted_at)}</p>
+              <ul className="divide-y divide-border rounded-2xl border border-border">
+                {countLines(pickedCount.breakdown).map((l, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm"
+                  >
+                    <span className="min-w-0 break-words">{l.text}</span>
+                    <span className="shrink-0 font-bold tabular-nums">= {money(l.value)}</span>
+                  </li>
+                ))}
+                {countLines(pickedCount.breakdown).length === 0 && (
+                  <li className="px-3 py-3 text-sm text-muted-foreground">No details saved.</li>
+                )}
+              </ul>
+              <div className="flex items-center justify-between rounded-2xl bg-primary/10 px-4 py-3">
+                <span className="text-sm font-bold">Total</span>
+                <span className="font-display text-xl font-bold tabular-nums">
+                  {SAR(pickedCount.amount)}
+                </span>
+              </div>
+            </div>
+          ) : counts === null ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+          ) : counts.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No cash counts yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {counts.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => setPickedCount(c)}
+                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border px-3.5 py-3 text-left hover:bg-muted/40"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{countTime(c.counted_at)}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 font-bold tabular-nums">
+                      {SAR(c.amount)} <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </DialogContent>
       </Dialog>
 
