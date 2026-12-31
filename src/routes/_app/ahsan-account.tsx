@@ -1461,8 +1461,8 @@ function AhsanAccountPage() {
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-[1.25fr_1fr] items-end gap-2.5">
-              <div className="flex min-w-0 items-center gap-2 border-b-2 border-border pb-1">
+            <div className="grid grid-cols-2 items-center gap-2">
+              <div className="flex h-11 min-w-0 items-center gap-1.5 rounded-xl border border-input px-3">
                 <span className="text-sm font-bold text-muted-foreground">SAR</span>
                 <input
                   ref={amountRef}
@@ -1474,7 +1474,7 @@ function AhsanAccountPage() {
                   aria-label="Amount (SAR)"
                   value={fAmount}
                   onChange={(e) => setFAmount(e.target.value)}
-                  className="min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none"
+                  className="h-full min-w-0 flex-1 !border-0 !bg-transparent !p-0 !shadow-none text-xl font-bold tabular-nums outline-none"
                 />
               </div>
               <Input
@@ -1482,7 +1482,7 @@ function AhsanAccountPage() {
                 aria-label="Date"
                 value={fDate}
                 onChange={(e) => setFDate(e.target.value)}
-                className="h-11 min-w-0 rounded-xl px-2 text-sm"
+                className="h-11 w-full min-w-0 max-w-full rounded-xl px-2 text-[13px]"
               />
             </div>
             <div className="grid grid-cols-3 gap-1.5">
