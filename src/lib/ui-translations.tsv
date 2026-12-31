@@ -1662,3 +1662,9 @@ The employee is moved to the Recycle Bin. Money entries and cash records stay. A
 Update available	يتوفر تحديث	নতুন আপডেট এসেছে
 What's new	ما الجديد	নতুন কী আছে
 Remind Me Later	ذكّرني لاحقًا	পরে মনে করিয়ে দিও
+Default landing page for everyone	الصفحة الافتتاحية الافتراضية للجميع	সবার জন্য ডিফল্ট পেজ
+My landing page (only me)	صفحتي الافتتاحية (لي فقط)	আমার ল্যান্ডিং পেজ (শুধু আমার)
+Same as everyone	مثل الجميع	সবার মতোই
+My landing page saved	تم حفظ صفحتك الافتتاحية	আমার ল্যান্ডিং পেজ সেভ হয়েছে
+Business dates, invoice values and stored currency remain unchanged.	تبقى تواريخ العمل وقيم الفواتير والعملة المحفوظة دون تغيير.	ব্যবসার তারিখ, ইনভয়েসের টাকা আর সেভ করা কারেন্সি বদলাবে না।
+My landing page takes precedence over the everyone default.	صفحتي الافتتاحية لها الأولوية على الصفحة الافتراضية للجميع.	সবার ডিফল্ট পেজের চেয়ে আমার ল্যান্ডিং পেজ আগে কাজ করবে।
