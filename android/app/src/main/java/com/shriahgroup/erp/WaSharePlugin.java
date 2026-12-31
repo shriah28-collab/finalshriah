@@ -32,15 +32,17 @@ public class WaSharePlugin extends Plugin {
       try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(data, Base64.DEFAULT)); }
       Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
 
+      // chooser = true: skip WhatsApp and let the user pick any app (Drive, Files, ...).
+      boolean chooserOnly = Boolean.TRUE.equals(call.getBoolean("chooser", false));
       String used = null;
-      for (String pkg : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) {
+      for (String pkg : chooserOnly ? new String[0] : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) {
         Intent i = base(uri, mime, text);
         i.setPackage(pkg);
         if (phone != null && !phone.isEmpty()) i.putExtra("jid", phone + "@s.whatsapp.net");
         try { getActivity().startActivity(i); used = pkg; break; } catch (ActivityNotFoundException ignored) { }
       }
       if (used == null) {
-        Intent chooser = Intent.createChooser(base(uri, mime, text), "Share invoice");
+        Intent chooser = Intent.createChooser(base(uri, mime, text), chooserOnly ? "Share file" : "Share invoice");
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getActivity().startActivity(chooser);
         used = "chooser";
