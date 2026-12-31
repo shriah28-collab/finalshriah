@@ -8,6 +8,10 @@ import { SARAmount } from "@/components/sar-amount";
 import {
   discardOutbox, flushOutbox, getOutbox, retryOutbox, setOnSent, setOutboxOwner, subscribeOutbox,
 } from "@/lib/wallet-outbox";
+import { friendlyPermissionError, showActionError } from "@/lib/permission-warning";
+
+const errorText = (e: unknown): string =>
+  friendlyPermissionError(e)?.message ?? (e as { message?: string } | null)?.message ?? "Wallet entry not saved";
 
 /** Sends waiting wallet entries and shows them until the server has them. */
 export function WalletOutboxBar() {
@@ -22,9 +26,10 @@ export function WalletOutboxBar() {
         for (const key of ["employee-expenses", "employee-wallet", "employee-wallet-card", "employees"]) {
           void qc.invalidateQueries({ queryKey: [key] });
         }
-        toast.success("Wallet entry saved");
+        // Without internet the offline queue took it and shows its own message.
+        if (navigator.onLine !== false) toast.success("Wallet entry saved");
       }
-      if (failed.length) toast.error("Wallet entry not saved");
+      for (const i of failed) showActionError(i.error, "Wallet entry not saved");
     });
     setOutboxOwner(user?.id ?? null);
     const run = () => { if (document.visibilityState === "visible") void flushOutbox(); };
@@ -64,7 +69,7 @@ export function WalletOutboxBar() {
               </div>
               {i.status === "failed" && (
                 <div className="mt-1 flex items-center gap-2">
-                  <p className="min-w-0 flex-1 truncate text-destructive">{i.error}</p>
+                  <p className="min-w-0 flex-1 truncate text-destructive">{errorText(i.error)}</p>
                   <Button size="sm" variant="outline" onClick={() => void retryOutbox(i.id)}>Retry</Button>
                   <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Discard this entry?")) void discardOutbox(i.id); }}>Discard</Button>
                 </div>

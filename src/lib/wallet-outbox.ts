@@ -1,6 +1,7 @@
-// Employee Wallet outbox: an entry and its receipt photo are saved on this phone first,
-// then sent in the background. It is removed from the phone only after the server accepts it.
-import { createDirectClient } from "@/integrations/supabase/client";
+// Employee Wallet outbox: Save closes the form at once and the entry is sent in the background.
+// Waiting entries live in memory only: private wallet data must not get another copy on the device.
+// Without internet the normal Supabase client hands the request to the app's existing offline queue.
+import { supabase } from "@/integrations/supabase/client";
 import { isNetworkError } from "@/lib/offline-queue";
 
 export type OutboxItem = {
@@ -14,7 +15,8 @@ export type OutboxItem = {
   payload: Record<string, unknown> & { amount: number; kind: string; txn_date: string };
   photo?: Blob;
   status: "pending" | "failed";
-  error?: string;
+  /** What the server answered, kept whole so permission errors can be explained. */
+  error?: unknown;
 };
 
 export type OutboxStore = {
@@ -24,56 +26,53 @@ export type OutboxStore = {
 };
 
 export type OutboxSender = {
+  /** The account signed in right now; requests are sent with this account's token. */
+  currentUser(): Promise<string | null>;
   /** Uploads the photo and returns its URL. An already uploaded photo counts as success. */
   upload(item: OutboxItem): Promise<string>;
   save(item: OutboxItem, attachmentUrl: string | null): Promise<void>;
 };
 
-const req = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-
 export function createOutboxStore(): OutboxStore {
-  let db: Promise<IDBDatabase> | null = null;
-  const open = () => db ??= new Promise<IDBDatabase>((ok, no) => {
-    const r = indexedDB.open("shriah-wallet-outbox", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("items", { keyPath: "id" }); };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => { db = null; no(r.error); };
-  });
-  // Writes resolve on commit, so "saved on this phone" is true before the form closes.
-  const write = async (fn: (s: IDBObjectStore) => void) => {
-    const tx = (await open()).transaction("items", "readwrite");
-    fn(tx.objectStore("items"));
-    await new Promise<void>((ok, no) => { tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error); });
+  const rows = new Map<string, OutboxItem>();
+  // Closing the page would lose entries that are still waiting, so the browser asks first.
+  const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+  const guard = () => {
+    if (typeof window === "undefined") return;
+    if (rows.size) window.addEventListener("beforeunload", warn);
+    else window.removeEventListener("beforeunload", warn);
   };
   return {
-    put: (item) => write((s) => { s.put(item); }),
-    async all() {
-      const rows = await req((await open()).transaction("items").objectStore("items").getAll()) as OutboxItem[];
-      return rows.sort((a, b) => a.createdAt - b.createdAt);
-    },
-    remove: (id) => write((s) => { s.delete(id); }),
+    async put(item) { rows.set(item.id, item); guard(); },
+    async all() { return [...rows.values()].sort((a, b) => a.createdAt - b.createdAt); },
+    async remove(id) { rows.delete(id); guard(); },
   };
 }
 
-let direct: ReturnType<typeof createDirectClient> | null = null;
-const server = () => (direct ??= createDirectClient());
-
 export const supabaseSender: OutboxSender = {
+  async currentUser() {
+    return (await supabase.auth.getSession()).data.session?.user.id ?? null;
+  },
   async upload(item) {
     const path = `${item.ownerId}/employee-expenses/${item.id}.jpg`;
-    const bucket = server().storage.from("attachments");
+    const bucket = supabase.storage.from("attachments");
     const up = await bucket.upload(path, item.photo!, { contentType: "image/jpeg", upsert: false });
     if (up.error && !/already exists|duplicate/i.test(up.error.message)) throw up.error;
     return bucket.getPublicUrl(path).data.publicUrl;
   },
   async save(item, url) {
-    const table = (server() as any).from("employee_expenses");
+    const table = (supabase as any).from("employee_expenses");
     const payload = url ? { ...item.payload, attachment_url: url } : item.payload;
-    const { error } = item.editing
-      ? await table.update(payload).eq("id", item.rowId)
-      : await table.insert({ ...payload, id: item.id, created_by: item.ownerId, user_id: item.ownerId });
+    if (item.editing) {
+      const { data, error } = await table.update(payload).eq("id", item.rowId).select("id");
+      if (error) throw error;
+      // RLS hides a row instead of failing, so "no row changed" means the edit was refused.
+      if (!data?.length) throw new Error("Permission denied: this entry could not be changed");
+      return;
+    }
+    const { error } = await table.insert({ ...payload, id: item.id, created_by: item.ownerId, user_id: item.ownerId });
     // 23505 on a new row: an earlier try already reached the server.
-    if (error && !(!item.editing && error.code === "23505")) throw error;
+    if (error && error.code !== "23505") throw error;
   },
 };
 
@@ -94,13 +93,16 @@ export async function sendPending(store: OutboxStore, sender: OutboxSender, owne
   for (const item of await store.all()) {
     if (item.ownerId !== ownerId || item.status !== "pending") continue;
     try {
+      // The account can change while the queue runs: check before every request.
+      if (await sender.currentUser() !== ownerId) break;
       const url = item.photo ? await sender.upload(item) : null;
+      if (url && await sender.currentUser() !== ownerId) break;
       await sender.save(item, url);
       await store.remove(item.id);
       result.sent.push(item);
     } catch (e: any) {
       if (isTemporary(e)) break;
-      const failed: OutboxItem = { ...item, status: "failed", error: e?.message ?? "Failed to save" };
+      const failed: OutboxItem = { ...item, status: "failed", error: e };
       await store.put(failed);
       result.failed.push(failed);
     }
@@ -125,7 +127,7 @@ export const setOnSent = (fn: typeof onSent) => { onSent = fn; };
 
 async function refresh() {
   const id = owner;
-  const all = id && typeof indexedDB !== "undefined" ? await getStore().all() : [];
+  const all = id ? await getStore().all() : [];
   if (id !== owner) return;
   items = all.filter((i) => i.ownerId === id);
   listeners.forEach((l) => l());
@@ -149,13 +151,13 @@ export function flushOutbox(): Promise<void> {
       if (!id || !items.some((i) => i.status === "pending")) continue;
       const result = await sendPending(getStore(), supabaseSender, id);
       await refresh();
-      if (result.sent.length || result.failed.length) onSent?.(result);
+      if (id === owner && (result.sent.length || result.failed.length)) onSent?.(result);
     } while (again);
   })().catch(() => {}).finally(() => { running = null; });
   return running;
 }
 
-/** Resolves once the entry is stored on the phone; sending continues in the background. */
+/** Resolves at once; sending continues in the background while the app is open. */
 export async function addToOutbox(item: OutboxItem): Promise<void> {
   await getStore().put(item);
   await refresh().catch(() => {});

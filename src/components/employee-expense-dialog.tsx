@@ -129,7 +129,7 @@ export function EmployeeExpenseDialog({
         txn_date: date,
         attachment_url: keepUrl,
       };
-      // Stored on this phone first; upload and save continue in the background.
+      // Upload and save continue in the background while the app is open.
       await addToOutbox({
         id: crypto.randomUUID(),
         ownerId: user.id,
