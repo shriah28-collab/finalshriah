@@ -512,8 +512,8 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
               <p className="border-b border-border px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Items</p>
               {(live.items ?? []).map((it, i) => {
                 return (
-                <div key={i} className="flex items-center gap-2 border-b border-border px-3 py-2 last:border-b-0">
-                  <div className="min-w-0 flex-1">
+                <div key={i} className={cn("flex items-center gap-2 border-b border-border px-3 py-2 last:border-b-0", editing && "flex-wrap")}>
+                  <div className={cn("min-w-0", editing ? "w-full" : "flex-1")}>
                     <p className="truncate text-sm font-medium">{it.name}</p>
                     {!editing && <p className="text-[11px] text-muted-foreground">{Number((it as any).free_qty) > 0
                       ? <>Qty {it.qty} · <span className="font-semibold text-emerald-600">Free {(it as any).free_qty}</span> · Chargeable {it.qty - Number((it as any).free_qty)} × SAR {Number(it.price).toFixed(2)}</>
@@ -521,13 +521,13 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
                   </div>
                   {editing ? (
                     <>
-                      <div className="flex items-center rounded-md border">
-                        <button type="button" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Math.max(0, x.qty - 1) } : x).filter(x => x.qty > 0) })} className="px-2 py-1"><Minus className="h-3 w-3" /></button>
-                        <Input type="number" value={it.qty} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) || 0 } : x) })} className="h-7 w-12 border-0 text-center" />
-                        <button type="button" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: x.qty + 1 } : x) })} className="px-2 py-1"><Plus className="h-3 w-3" /></button>
+                      <div className="flex shrink-0 items-center rounded-md border">
+                        <button type="button" aria-label="Decrease" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Math.max(0, x.qty - 1) } : x).filter(x => x.qty > 0) })} className="grid h-11 w-11 place-items-center"><Minus className="h-4 w-4" /></button>
+                        <Input type="number" value={it.qty} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) || 0 } : x) })} className="h-11 w-16 border-0 px-1 text-center" />
+                        <button type="button" aria-label="Increase" onClick={() => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, qty: x.qty + 1 } : x) })} className="grid h-11 w-11 place-items-center"><Plus className="h-4 w-4" /></button>
                       </div>
-                      <Input type="number" step="0.01" value={it.price} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, price: Number(e.target.value) || 0 } : x) })} className="h-7 w-20 text-right" />
-                      <button type="button" onClick={() => setDraft({ ...draft!, items: draft!.items.filter((_, idx) => idx !== i) })} className="rounded p-1 text-rose-600 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <Input type="number" step="0.01" value={it.price} onChange={(e) => setDraft({ ...draft!, items: draft!.items.map((x, idx) => idx === i ? { ...x, price: Number(e.target.value) || 0 } : x) })} className="h-11 min-w-0 flex-1 px-2 text-right" />
+                      <button type="button" aria-label="Remove" onClick={() => setDraft({ ...draft!, items: draft!.items.filter((_, idx) => idx !== i) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-rose-600 hover:bg-rose-500/10"><Trash2 className="h-4 w-4" /></button>
                     </>
                   ) : (
                     <p className="text-sm font-semibold">SAR {((it.qty - (Number((it as any).free_qty) || 0)) * it.price).toFixed(2)}</p>

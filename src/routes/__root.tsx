@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { isChunkLoadError, reloadOnceForNewVersion } from "@/lib/chunk-reload";
+import { installNativeShare } from "@/lib/native-share";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -125,6 +126,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useEffect(() => { installNativeShare(); }, []);
 
   useEffect(() => {
     const onPreloadError = (e: Event) => { if (reloadOnceForNewVersion()) e.preventDefault(); };

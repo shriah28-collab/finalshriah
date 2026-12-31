@@ -1,6 +1,5 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { SwipeClosePanel } from "@/components/swipe-close-panel";
-import { createPortal } from "react-dom";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -69,10 +68,10 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
 
   useEffect(() => {
     if (!open) return;
+    setScrollTop(0);
     const node = scrollRef.current;
     if (!node) return;
     setViewportHeight(node.clientHeight || 440);
-    setScrollTop(0);
     node.scrollTop = 0;
   }, [open, deferredQ]);
 
@@ -159,23 +158,25 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
         </button>
       )}
 
-      {open && typeof document !== "undefined" && createPortal(
-        <div className="pointer-events-auto fixed inset-0 z-[100] flex items-stretch justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={handleClose}>
-          <SwipeClosePanel
-            onClose={handleClose}
-            className="pointer-events-auto flex h-[100dvh] w-full flex-col overflow-hidden border border-border/70 bg-background shadow-2xl sm:h-[90dvh] sm:max-w-lg sm:rounded-[1.75rem]"
-            onClick={(e) => e.stopPropagation()}
+      {/* The shared Dialog (not a raw portal): inside another popup only a real Dialog may take keyboard focus,
+          and it makes the phone's Back button close just this list. */}
+      <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent
+            hideClose
+            aria-describedby={undefined}
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 before:hidden sm:h-[90dvh] sm:max-w-lg sm:rounded-[1.75rem] md:max-w-lg"
           >
-            <div className="sticky top-0 z-10 border-b border-border/70 bg-background/95 px-4 pb-3 pt-4 shadow-sm backdrop-blur">
+            <div className="z-10 shrink-0 border-b border-border/70 bg-background/95 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] shadow-sm backdrop-blur">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-base font-bold leading-none">Pick Customer</p>
+                  <DialogTitle className="text-base font-bold leading-none">Pick Customer</DialogTitle>
                   <p className="mt-1 text-[11px] font-medium text-muted-foreground">
                     {customers.isLoading ? "Loading customers…" : `${filtered.length} of ${totalCustomers} customers`}
                   </p>
                 </div>
-                <button onClick={handleClose} className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted" aria-label="Close customer picker">
-                  <X className="h-4 w-4" />
+                <button type="button" onClick={handleClose} className="-me-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted" aria-label="Close customer picker">
+                  <X className="h-5 w-5" />
                 </button>
               </div>
               <div className="relative">
@@ -188,14 +189,15 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
                   inputMode="text"
                   className="h-11 rounded-2xl border-border/70 bg-muted/30 pl-9 pr-3 text-sm shadow-inner focus-visible:ring-2"
                   autoComplete="off"
+                  data-no-dirty=""
                 />
               </div>
             </div>
 
             <div
               ref={scrollRef}
-              className="flex-1 overflow-y-auto bg-muted/20 px-2 py-2 overscroll-contain"
-              onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+              className="min-h-0 flex-1 overflow-y-auto bg-muted/20 px-2 py-2 overscroll-contain"
+              onScroll={(e) => { setScrollTop(e.currentTarget.scrollTop); setViewportHeight(e.currentTarget.clientHeight || 440); }}
             >
               {creating ? (
                 <div className="space-y-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
@@ -287,10 +289,8 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
                 </>
               )}
             </div>
-          </SwipeClosePanel>
-        </div>,
-        document.body,
-      )}
+          </DialogContent>
+      </Dialog>
     </div>
   );
 }

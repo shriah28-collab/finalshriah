@@ -1,6 +1,6 @@
 import { saleTotal } from "@/lib/sale-total";
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
-import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { FullscreenViewer, PdfView } from "@/components/fullscreen-viewer";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { prepareUpload } from "@/lib/compress-upload";
 import { createFileRoute } from "@tanstack/react-router";
@@ -294,7 +294,7 @@ export function EntryDetail({
               {isImg ? (
                 <img loading="lazy" decoding="async" src={url} alt="" className="max-h-64 w-full rounded-md object-contain" />
               ) : isPdf ? (
-                <iframe src={url} className="h-64 w-full rounded-md border border-border" />
+                <PdfView url={url} className="h-64 w-full rounded-md border border-border" />
               ) : (
                 <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">
                   Open attachment
@@ -324,16 +324,7 @@ export function EntryDetail({
         </DialogFooter>
 
         {fullscreen && url && (
-          <SwipeClosePanel onClose={() => setFullscreen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-            <button onClick={() => setFullscreen(false)} className="absolute right-4 top-4 text-white">
-              <X className="h-6 w-6" />
-            </button>
-            {isImg ? (
-              <img loading="lazy" decoding="async" src={url} className="max-h-full max-w-full object-contain" alt="" />
-            ) : (
-              <iframe src={url} className="h-full w-full bg-white" />
-            )}
-          </SwipeClosePanel>
+          <FullscreenViewer url={url} pdf={!isImg} onClose={() => setFullscreen(false)} />
         )}
       </DialogContent>
     </Dialog>

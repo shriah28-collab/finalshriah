@@ -7,6 +7,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { riyadhDateOf, riyadhTimeOf } from "@/lib/riyadh-time";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { fetchPosDueMap } from "@/hooks/use-pos-due-map";
+import { countsInCustomerBalance, unallocatedPaymentAmount } from "@/lib/customer-advances";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { jsPDF } from "jspdf";
@@ -104,18 +106,20 @@ type Summary = {
   counts: Record<string, number>;
 };
 
-type WholesaleRows = { sales: any[]; purchases: any[]; products: any[] };
+type WholesaleRows = { sales: any[]; purchases: any[]; products: any[]; payments: any[]; dueNow: Map<string, number> };
 
 /** Wholesale invoices and products are not in BACKUP_TABLES, so the summary reads them itself. */
 async function fetchWholesaleRows(): Promise<WholesaleRows> {
-  const [sales, purchases, products] = await Promise.all([
-    fetchAllRows(() => supabase.from("shop_sales").select("total,paid_amount,due_amount").eq("is_deleted", false).neq("status", "cancelled")),
+  const [sales, purchases, products, payments, dueNow] = await Promise.all([
+    fetchAllRows(() => supabase.from("shop_sales").select("customer_id,total,paid_amount,due_amount").eq("is_deleted", false).neq("status", "cancelled")),
     fetchAllRows(() => supabase.from("shop_purchases").select("total").eq("is_deleted", false).neq("status", "cancelled")),
     fetchAllRows(() => supabase.from("shop_products_safe").select("name,stock,purchase_price").eq("is_deleted", false)),
+    fetchAllRows(() => supabase.from("pos_payments").select("customer_id,amount,allocated_amount,kind,shop_sales!pos_payments_sale_id_fkey(is_deleted)")),
+    fetchPosDueMap(),
   ]);
-  const error = sales.error ?? purchases.error ?? products.error;
+  const error = sales.error ?? purchases.error ?? products.error ?? payments.error;
   if (error) throw new Error(`Wholesale data did not load: ${error.message}`);
-  return { sales: sales.data ?? [], purchases: purchases.data ?? [], products: products.data ?? [] };
+  return { sales: sales.data ?? [], purchases: purchases.data ?? [], products: products.data ?? [], payments: payments.data ?? [], dueNow };
 }
 
 function buildSummary(data: Record<string, any[]>, company: Record<string, any>, wholesale: WholesaleRows): Summary {
@@ -142,7 +146,10 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>,
 
   // Wholesale
   let wSales = 0, wPurch = 0, wPaid = 0, wDue = 0;
-  for (const r of wholesale.sales) { wSales += num(r.total); wPaid += num(r.paid_amount); wDue += num(r.due_amount); }
+  for (const r of wholesale.sales) { wSales += num(r.total); wPaid += num(r.paid_amount); if (!r.customer_id) wDue += num(r.due_amount); }
+  // Same rule as the Wholesale report: later payments count as received, and due is what each customer owes now.
+  for (const p of wholesale.payments) if (countsInCustomerBalance(p)) wPaid += unallocatedPaymentAmount(p);
+  for (const due of wholesale.dueNow.values()) wDue += Math.max(0, due);
   for (const r of wholesale.purchases) wPurch += num(r.total);
 
   // Products

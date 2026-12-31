@@ -263,7 +263,7 @@ function CustomerSales({ from, to, sk }: { from: string; to: string; sk: string 
     }
     // Walk-in has no balance of its own, so it keeps the due of the selected dates.
     for (const r of byId.values()) if (r.id !== "__walkin__") r.due = data.dueNow.get(r.id) ?? 0;
-    let arr = [...byId.values()].filter((r) => r.invoices > 0 || r.due !== 0);
+    let arr = [...byId.values()].filter((r) => r.invoices > 0 || r.due !== 0 || r.paid !== 0);
     if (search) {
       const q = search.toLowerCase();
       arr = arr.filter((r) => r.name.toLowerCase().includes(q) || (r.phone ?? "").includes(q));

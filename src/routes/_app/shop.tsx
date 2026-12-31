@@ -1573,7 +1573,7 @@ function ShopPage() {
               {canDelivery && !editing && <KindTab active={delivery} onClick={() => setDelivery(true)} icon={Bike} label="Delivery" />}
             </div>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(0,1fr))] grid-flow-col gap-2">
+            <div className="grid grid-flow-col auto-cols-fr gap-1.5 sm:gap-2">
               {canKind("sale", shopId) && <KindTab active={!delivery && kind === "sale"} onClick={() => { setDelivery(false); setKind("sale"); }} icon={ShoppingCart} label="Sale" />}
               {canKind("purchase", shopId) && <KindTab active={!delivery && kind === "purchase"} onClick={() => { setDelivery(false); setKind("purchase"); }} icon={Package} label="Purchase" />}
               {canKind("expense", shopId) && <KindTab active={!delivery && kind === "expense"} onClick={() => { setDelivery(false); setKind("expense"); }} icon={FileText} label="Expense" />}
@@ -1756,13 +1756,14 @@ function KindTab({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all",
+        // Phones: icon above a small label, so five tabs fit on a 360px screen.
+        "kind-tab flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-0.5 py-2.5 text-center text-[11px] font-medium leading-tight transition-all sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
         active
           ? "border-primary bg-primary text-primary-foreground shadow-[var(--shadow-soft)]"
           : "border-border bg-background hover:bg-muted/60",
       )}
     >
-      <Icon className="h-4 w-4" /> {label}
+      <Icon className="h-4 w-4 shrink-0" /> {label}
     </button>
   );
 }

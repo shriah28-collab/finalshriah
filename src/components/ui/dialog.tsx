@@ -41,9 +41,13 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { hideClose?: boolean }
->(({ className, children, hideClose, ...props }, ref) => {
-  const swipeRef = useSwipeDismiss();
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    hideClose?: boolean;
+    /** The dialog's own onOpenChange already asks before losing typed data: do not ask twice on swipe. */
+    asksOnClose?: boolean;
+  }
+>(({ className, children, hideClose, asksOnClose, ...props }, ref) => {
+  const swipeRef = useSwipeDismiss({ confirmDirty: !asksOnClose });
   const merged = React.useMemo(() => mergeRefs(ref, swipeRef), [ref, swipeRef]);
   return (
   <DialogPortal>

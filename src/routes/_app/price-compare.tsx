@@ -2,7 +2,7 @@ import { MemoThumbnail, useMemoUrl } from "@/lib/price-compare/memos";
 import { thumbUrl, thumbFallback } from "@/lib/thumb";
 import { usePricePermissions } from "@/lib/price-compare/permissions";
 import { handleEntryRuleError } from "@/lib/entry-rules";
-import { SwipeClosePanel } from "@/components/swipe-close-panel";
+import { FullscreenViewer } from "@/components/fullscreen-viewer";
 import { useBackClose } from "@/hooks/use-back-close";
 import { useSalesDeliveryPermissions } from "@/hooks/use-sales-delivery-permissions";
 import { SD_MESSAGES } from "@/lib/sales-delivery-permissions";
@@ -381,7 +381,7 @@ function PriceCompareInner() {
     <div className="min-h-screen bg-gradient-to-b from-muted/30 to-background print:bg-white pb-28">
       {addCompanyOpen && <SupplierFormDialog value="new" onClose={() => setAddCompanyOpen(false)} />}
       {/* Top bar */}
-      <div className={cn("sticky top-0 z-30 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
+      <div className={cn("sticky top-[var(--mobile-topbar-height)] md:top-14 z-20 backdrop-blur bg-background/85 border-b print:hidden", !product && "hidden")}>
         <div className="max-w-3xl -mx-1.5 sm:mx-auto flex items-center gap-2 sm:px-4 py-2.5">
           <Button variant="ghost" size="icon" className="h-10 w-9 shrink-0 rounded-full" aria-label="Back to products" onClick={() => setProduct(null)}><ArrowLeft className="h-5 w-5" /></Button>
           <div className="h-10 w-10 shrink-0 rounded-[13px] bg-primary/10 text-primary grid place-items-center">
@@ -556,14 +556,7 @@ function PriceCompareInner() {
 
       {/* Attachment lightbox */}
       {lightbox && (
-        <SwipeClosePanel onClose={() => setLightbox(null)} className="fixed inset-0 z-[60] bg-black/90 grid place-items-center p-4" onClick={() => setLightbox(null)}>
-          <button className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 grid place-items-center text-white" onClick={() => setLightbox(null)}>
-            <X className="h-5 w-5" />
-          </button>
-          {/\.pdf($|\?)/i.test(lightbox)
-            ? <iframe src={lightboxUrl} className="w-full h-full max-w-3xl bg-white rounded-lg" />
-            : <img src={lightboxUrl} alt="" className="max-h-full max-w-full rounded-lg" />}
-        </SwipeClosePanel>
+        <FullscreenViewer url={lightboxUrl} pdf={/\.pdf($|\?)/i.test(lightbox)} onClose={() => setLightbox(null)} />
       )}
 
       <ProductPickerDialog

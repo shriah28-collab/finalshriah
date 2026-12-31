@@ -251,19 +251,20 @@ function SessionPage() {
   // Save what is still waiting when the page is left or the phone app goes to the background.
   useEffect(() => {
     const flush = () => {
-      saveTimers.current.forEach((t, id) => {
-        clearTimeout(t);
-        if (id in editsRef.current) {
-          saveItem(id, editsRef.current[id]).catch((e: any) => toast.error(e?.message ?? "Save failed"));
-        }
-      });
+      saveTimers.current.forEach((t) => clearTimeout(t));
       saveTimers.current.clear();
+      // Every count not saved yet, also one whose earlier save failed.
+      Object.entries(editsRef.current).forEach(([id, qty]) => {
+        saveItem(id, qty).catch((e: any) => toast.error(e?.message ?? "Save failed"));
+      });
     };
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("online", flush); // internet is back: send the counts that failed
     document.addEventListener("visibilitychange", onHide);
     return () => {
       window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("online", flush);
       document.removeEventListener("visibilitychange", onHide);
       flush();
     };
@@ -349,7 +350,7 @@ function SessionPage() {
   });
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem-var(--mobile-bottom-nav-height,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-3xl flex-col overflow-hidden md:h-[calc(100dvh-3.5rem-2rem)]">
+    <div className="stock-page mx-auto flex h-[calc(100dvh-3.5rem-var(--mobile-bottom-nav-height,0px)-env(safe-area-inset-bottom,0px))] w-full max-w-3xl flex-col overflow-hidden md:h-[calc(100dvh-3.5rem-2rem)]">
 
 
 
@@ -398,6 +399,7 @@ function SessionPage() {
         </div>
 
         {/* Stock Count Summary Card */}
+        <div className="stock-kbd-hide">
         <SummaryCard
           stats={stats}
           total={totalProducts}
@@ -405,8 +407,10 @@ function SessionPage() {
           open={summaryOpen}
           onToggle={() => setSummaryOpen((v) => !v)}
         />
+        </div>
 
         {/* Scan + search */}
+        <div className="stock-scan">
         {!readonly && (
           <ScanBar
             ref={scanInputRef}
@@ -437,9 +441,10 @@ function SessionPage() {
             />
           </div>
         </div>
+        </div>
 
         {/* Filters */}
-        <div className="-mx-1 mt-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="stock-kbd-hide -mx-1 mt-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 
           {(
             [
@@ -556,7 +561,7 @@ function SessionPage() {
         </DialogContent>
       </Dialog>
 
-      <div className="px-3 pb-2 pt-1">
+      <div className="stock-kbd-hide px-3 pb-2 pt-1">
         <Link to="/stock-count" className="text-[11px] text-muted-foreground underline">← Sessions</Link>
       </div>
     </div>
@@ -696,9 +701,10 @@ function ProductRow({
             if (v === "") onChange(null);
             else {
               const n = Number(v);
-              if (Number.isFinite(n)) onChange(n);
+              if (Number.isFinite(n) && n >= 0) onChange(n); // a count can never be negative
             }
           }}
+          min={0}
           className="h-8 w-[4rem] text-center text-sm font-semibold tabular-nums"
           placeholder="qty"
         />

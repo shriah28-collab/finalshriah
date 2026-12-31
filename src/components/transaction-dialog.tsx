@@ -20,6 +20,8 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { openInvoiceShare } from "@/lib/invoice-formats";
 import { cn } from "@/lib/utils";
 import { PosCustomerAutosuggest } from "./pos-customer-autosuggest";
+import { useConfirm } from "@/hooks/use-confirm";
+import { thumbUrl, thumbFallback } from "@/lib/thumb";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { fetchCustomerBalance, type PosCustomer } from "@/lib/pos-ledger";
 import { usePosDueMap } from "@/hooks/use-pos-due-map";
@@ -61,6 +63,14 @@ function norm(s: string) {
   return (s || "").toString().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
+/** Everything the user can enter, as one string. Picking only a customer for a sale does not count as entered data. */
+function formSignature(kind: Kind, lines: Line[], notes: string, name: string, mobile: string, paid: string, discount: number, memoDate: string, attachment: string | null) {
+  return JSON.stringify([
+    lines.map((l) => [l.product_id, l.qty, l.price, l.free_qty ?? 0]),
+    notes, kind === "sale" ? "" : name, kind === "sale" ? "" : mobile, paid, discount, memoDate, attachment,
+  ]);
+}
+
 export function TransactionDialog({
   open, onOpenChange, kind, initial, editId,
 }: { open: boolean; onOpenChange: (v: boolean) => void; kind: Kind; initial?: Initial; editId?: string | null }) {
@@ -84,6 +94,9 @@ export function TransactionDialog({
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [memoDate, setMemoDate] = useState<string>("");
   const linesRef = useRef<Line[]>(initial?.items ?? []);
+  const confirm = useConfirm();
+  /** What the form looked like when it opened; anything different = entered by the user. */
+  const baselineRef = useRef("");
   const searchRef = useRef<HTMLInputElement | null>(null);
   const armTimerRef = useRef<number | null>(null);
   const [lockedOpen, setLockedOpen] = useState(false);
@@ -271,6 +284,7 @@ export function TransactionDialog({
       setAttachmentUrl(null);
       setAttachmentUploading(false);
       setMemoDate("");
+      baselineRef.current = formSignature(kind, initialLines, initial?.notes ?? "", initial?.partyName ?? "", initial?.partyMobile ?? "", "", 0, "", null);
       // Do not auto-focus the search input — that pops the mobile keyboard.
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -297,6 +311,7 @@ export function TransactionDialog({
       stock: typeof it.stock === "number" ? it.stock : undefined,
     })).filter((l: Line) => l.product_id);
     updateLines(editLines);
+    baselineRef.current = formSignature(kind, editLines, String(r.notes ?? ""), String(r.supplier_name ?? ""), String(r.supplier_mobile ?? ""), "", 0, r.memo_date ? String(r.memo_date).slice(0, 10) : "", r.attachment_url ?? null);
   }, [isEdit, open, editingRow.data]);
 
 
@@ -719,6 +734,26 @@ export function TransactionDialog({
 
 
 
+  // ✕, Back, swipe or a tap outside: ask first when something was entered, so the cart is never lost by accident.
+  // (Saving closes through the onOpenChange prop directly and never asks.)
+  async function handleDialogOpenChange(v: boolean) {
+    if (!v && scannerOpenRef.current) return;
+    if (!v && !save.isPending) {
+      const now = formSignature(kind, linesRef.current, notes, partyName, partyMobile, paidStr, discount, memoDate, attachmentUrl);
+      if (now !== baselineRef.current) {
+        const ok = await confirm({
+          title: "Close without saving?",
+          description: "What you entered here will be lost.",
+          confirmText: "Discard",
+          cancelText: "Keep editing",
+          tone: "warning",
+        });
+        if (!ok) return;
+      }
+    }
+    onOpenChange(v);
+  }
+
   const title = kind === "sale"
     ? (initial?.orderId ? "Convert order to sale" : "New sale")
     : (isEdit
@@ -730,8 +765,9 @@ export function TransactionDialog({
 
   return (
     <>
-    <Dialog open={open} onOpenChange={(v) => { if (!v && scannerOpenRef.current) return; onOpenChange(v); }}>
+    <Dialog open={open} onOpenChange={(v) => void handleDialogOpenChange(v)}>
       <DialogContent
+        asksOnClose
         className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[92dvh] sm:max-w-2xl sm:rounded-2xl"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onInteractOutside={(e) => { if (scannerOpenRef.current) e.preventDefault(); }}
@@ -1436,6 +1472,8 @@ function CartItem({
   onRemove: () => void;
 }) {
   const free = line.free_qty ?? 0;
+  // While typing, the box may be empty or 0; the line keeps its last quantity and is only removed with − or the bin.
+  const [qtyText, setQtyText] = useState<string | null>(null);
   const amount = (line.qty - free) * line.price;
   const profit = showCost ? amount - (line.cost ?? 0) * line.qty : 0;
   return (
@@ -1443,7 +1481,7 @@ function CartItem({
       <div className="flex items-start gap-2 p-2">
         <div className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
           {line.image_url ? (
-            <img src={line.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+            <img src={thumbUrl(line.image_url)} onError={thumbFallback(line.image_url)} alt="" className="h-full w-full object-cover" loading="lazy" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted-foreground/50">
               <Package className="h-4 w-4" />
@@ -1483,7 +1521,7 @@ function CartItem({
         <div className="flex items-center rounded-lg border border-border bg-background">
           <button
             type="button"
-            onClick={() => onQty(Math.max(0, line.qty - 1))}
+            onClick={() => { setQtyText(null); onQty(Math.max(0, line.qty - 1)); }}
             className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground active:scale-95"
             aria-label="Decrease"
           >
@@ -1492,14 +1530,19 @@ function CartItem({
           <Input
             type="number"
             inputMode="decimal"
-            value={line.qty || ""}
+            value={qtyText ?? (line.qty || "")}
             placeholder="0"
-            onChange={(e) => onQty(Math.max(0, Number(e.target.value) || 0))}
+            onChange={(e) => {
+              setQtyText(e.target.value);
+              const n = Number(e.target.value);
+              if (n > 0) onQty(n);
+            }}
+            onBlur={() => setQtyText(null)}
             className="h-8 w-12 border-0 px-0 text-center text-sm font-semibold focus-visible:ring-0"
           />
           <button
             type="button"
-            onClick={() => onQty(line.qty + 1)}
+            onClick={() => { setQtyText(null); onQty(line.qty + 1); }}
             className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground active:scale-95"
             aria-label="Increase"
           >
@@ -1553,6 +1596,7 @@ const ProductPickRow = memo(function ProductPickRow({
   const [editing, setEditing] = useState(false);
 
   function commit(raw: string) {
+    if (!raw.trim()) { setEditing(false); return; } // left empty = keep the old quantity
     const n = Math.max(0, Math.floor(Number(raw) || 0));
     if (n !== currentQty) onSetQty(n);
     setEditing(false);
@@ -1573,7 +1617,7 @@ const ProductPickRow = memo(function ProductPickRow({
     >
       <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
         {product.image_url ? (
-          <img src={product.image_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+          <img src={thumbUrl(product.image_url)} onError={thumbFallback(product.image_url)} alt="" className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground/50">
             <Package className="h-4 w-4" />

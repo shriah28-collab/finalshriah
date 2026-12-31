@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { SwipeClosePanel } from "@/components/swipe-close-panel";
 import { X, ZoomIn, ZoomOut, RotateCw, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -36,11 +37,13 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
 
   if (!open || !url) return null;
 
-  return (
+  // On <body>: inside a popup "fixed" only covers that popup, so the viewer was cut off.
+  return createPortal(
     <SwipeClosePanel
       onClose={onClose}
-      onClick={onClose}
-      className="fixed inset-0 z-[100] flex flex-col bg-black/95 animate-in fade-in duration-150"
+      onClick={(e) => { e.stopPropagation(); onClose(); }}
+      data-fullscreen-viewer=""
+      className="pointer-events-auto fixed inset-0 z-[100] flex flex-col pt-[env(safe-area-inset-top)] bg-black/95 animate-in fade-in duration-150"
     >
       {/* Top bar */}
       <div
@@ -88,7 +91,8 @@ export function AttachmentLightbox({ open, url, onClose, alt = "attachment" }: P
           draggable={false}
         />
       </div>
-    </SwipeClosePanel>
+    </SwipeClosePanel>,
+    document.body,
   );
 }
 

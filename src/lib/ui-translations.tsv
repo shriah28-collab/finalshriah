@@ -1632,3 +1632,8 @@ Only a Super Admin can change a Manager or Super Admin account	يمكن للمش
 A deposit must be verified by an admin	يجب أن يتحقق المسؤول من الإيداع	জমা অ্যাডমিনকে যাচাই করতে হবে
 This entry cannot be moved to another employee	لا يمكن نقل هذا القيد إلى موظف آخر	এই এন্ট্রি অন্য কর্মচারীর নামে নেওয়া যাবে না
 Unable to load complete report data. Refresh Report to retry.	تعذر تحميل بيانات التقرير كاملة. حدّث التقرير لإعادة المحاولة.	রিপোর্টের সব তথ্য লোড হয়নি। Refresh Report চেপে আবার চেষ্টা করো।
+Close without saving?	إغلاق بدون حفظ؟	সেভ না করে বন্ধ করবে?
+What you entered here will be lost.	سيتم فقدان ما أدخلته هنا.	এখানে যা লিখেছ তা হারিয়ে যাবে।
+Keep editing	متابعة التعديل	লেখা চালিয়ে যাও
+Open PDF	فتح PDF	PDF খোলো
+Quantity cannot be negative	لا يمكن أن تكون الكمية سالبة	পরিমাণ শূন্যের কম হতে পারে না

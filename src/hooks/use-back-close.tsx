@@ -26,6 +26,29 @@ let suppressNextPop = false;
 // Sentinel entries whose overlay was closed programmatically while newer history
 // entries sat above them. They cannot be removed, so Back auto-skips over them.
 const dead = new Set<number>();
+// Overlays whose Back step was used but which may have refused to close (e.g. "Close without
+// saving?" → Keep editing). They get a new sentinel, so the next Back does not leave the page.
+const unsettled: Entry[] = [];
+
+function restoreRefused() {
+  if (!unsettled.length) return;
+  window.setTimeout(() => {
+    // Closed overlays removed themselves from the list. While something newer (the question itself)
+    // is open, wait: this runs again after that one closes.
+    if (!unsettled.length || suppressNextPop) return;
+    const oldest = Math.min(...unsettled.map((e) => e.id));
+    if (stack.some((e) => e.id > oldest)) return;
+    for (const entry of unsettled.splice(0).sort((a, b) => a.id - b.id)) {
+      entry.fromPop = false;
+      stack.push(entry);
+      try {
+        window.history.pushState({ __overlayId: entry.id }, "");
+      } catch {
+        /* ignore */
+      }
+    }
+  }, 30);
+}
 
 function ensureInit() {
   if (initialized || typeof window === "undefined") return;
@@ -47,11 +70,13 @@ function ensureInit() {
     if (suppressNextPop) {
       suppressNextPop = false;
       skipDead();
+      restoreRefused();
       return;
     }
     const top = stack.pop();
     if (top) {
       top.fromPop = true;
+      unsettled.push(top);
       try {
         top.close();
       } catch {
@@ -59,6 +84,7 @@ function ensureInit() {
       }
     }
     skipDead();
+    restoreRefused();
   });
 }
 
@@ -91,6 +117,8 @@ export function useBackClose(open?: boolean, onOpenChange?: (o: boolean) => void
     return () => {
       const idx = stack.indexOf(entry);
       if (idx >= 0) stack.splice(idx, 1);
+      const un = unsettled.indexOf(entry);
+      if (un >= 0) unsettled.splice(un, 1);
 
       // Programmatic close: rewind the sentinel we pushed so the history
       // stack doesn't accumulate phantom entries. Defer to a microtask so
@@ -110,6 +138,7 @@ export function useBackClose(open?: boolean, onOpenChange?: (o: boolean) => void
             }
           } else {
             dead.add(id);
+            restoreRefused();
           }
         }, 0);
       }

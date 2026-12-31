@@ -15,17 +15,16 @@ public class MainActivity extends BridgeActivity {
     getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
       @Override
       public void handleOnBackPressed() {
-        if (getBridge() == null || getBridge().getWebView() == null) { exitApp(this); return; }
-        final OnBackPressedCallback self = this;
+        if (getBridge() == null || getBridge().getWebView() == null) { exitApp(); return; }
         getBridge().getWebView().evaluateJavascript(
           "(function(){try{return window.__erpBack?window.__erpBack():'exit'}catch(e){return 'exit'}})()",
-          value -> { if (value != null && value.contains("handled")) return; exitApp(self); });
+          value -> { if (value != null && value.contains("handled")) return; exitApp(); });
       }
     });
   }
 
-  private void exitApp(OnBackPressedCallback cb) {
-    cb.setEnabled(false);
-    getOnBackPressedDispatcher().onBackPressed();
+  // Send the app to the background. The Back handler stays on, so Back still works when the app is opened again.
+  private void exitApp() {
+    moveTaskToBack(true);
   }
 }
