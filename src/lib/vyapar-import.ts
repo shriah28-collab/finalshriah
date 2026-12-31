@@ -297,7 +297,8 @@ export async function parseVyaparFile(file: File): Promise<ParseResult> {
     if (stock <= 0 && fieldIdx.stock === undefined) missingStock++;
 
     const row: ImportRow = {
-      filled: FIELD_ORDER.filter((f) => toText(get(f)) !== ""),
+      // A number cell with only "-" or "N/A" counts as empty, so it never overwrites a real price or stock with 0.
+      filled: FIELD_ORDER.filter((f) => ((NUMBER_FIELDS as readonly string[]).includes(f) ? /\d/ : /\S/).test(toText(get(f)))),
       name,
       item_code: code,
       barcode: toText(get("barcode")) || null,

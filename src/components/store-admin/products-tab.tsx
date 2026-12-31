@@ -385,7 +385,11 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       setEditing(null);
       toast.success("Saved");
     },
-    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+    onError: (e: any) => {
+      // Load the current stock, or opening the product again shows the old number and fails again.
+      if (e?.message === STOCK_NOT_SAVED) qc.invalidateQueries({ queryKey: ["admin-products"] });
+      toast.error(e?.message ?? "Failed");
+    },
   });
 
   const invalidateProductLists = useCallback(() => {

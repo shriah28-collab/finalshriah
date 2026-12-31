@@ -869,14 +869,16 @@ function AllReport(props: any) {
   const warehouseValue = wholesale.warehouseValue;
   // Expenses are already taken out of Cash In Hand, so they are not subtracted again.
   const netPosition = cashInHand + bankBalance + warehouseValue;
+  // Without the cost price the stock value is unknown, so both totals built on it are left out.
+  const costVisible: boolean = wholesale.costVisible;
 
   const summary = [
     { label: "Cash In Hand", value: cashInHand },
     { label: "Bank Balance", value: bankBalance },
-    { label: "Current Warehouse Value", value: warehouseValue },
+    ...(costVisible ? [{ label: "Current Warehouse Value", value: warehouseValue }] : []),
     { label: "Total Expense", value: totalExpense },
     { label: "Current Due Receivable", value: dueReceivable },
-    { label: "Net Position", value: netPosition },
+    ...(costVisible ? [{ label: "Net Position", value: netPosition }] : []),
   ];
 
   // Recent activity timeline (combined)
@@ -937,10 +939,10 @@ function AllReport(props: any) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <SummaryCard infoKey="cash_in_hand" label="Cash In Hand" value={cashInHand} tone="success" />
         <SummaryCard infoKey="bank_balance" label="Bank Balance" value={bankBalance} tone="info" />
-        <SummaryCard label="Current Warehouse Value" value={warehouseValue} tone="default" />
+        {costVisible && <SummaryCard label="Current Warehouse Value" value={warehouseValue} tone="default" />}
         <SummaryCard infoKey="total_expense" label="Total Expense" value={totalExpense} tone="danger" />
         <SummaryCard label="Current Due Receivable" value={dueReceivable} tone="warning" />
-        <SummaryCard infoKey="net_position" label="Net Position" value={netPosition} tone="success" />
+        {costVisible && <SummaryCard infoKey="net_position" label="Net Position" value={netPosition} tone="success" />}
       </div>
 
 

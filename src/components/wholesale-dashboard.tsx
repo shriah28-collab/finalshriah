@@ -207,7 +207,7 @@ function FinancialSummaryCard({
             <InfoChip onClick={() => onMetric("warehouse")} />
           </div>
           <p className="mt-0.5 truncate text-[22px] font-bold leading-none tabular-nums">
-            {d ? fmt(d.warehouseValue) : "—"}
+            {d?.costVisible ? fmt(d.warehouseValue) : "—"}
           </p>
           <p className="mt-1 text-[10px] text-muted-foreground">Stock + Receivable</p>
         </div>
@@ -222,19 +222,19 @@ function FinancialSummaryCard({
       </div>
 
       <div className="grid grid-cols-3 gap-2 px-3 py-3">
-        <Metric icon={Boxes} label="Stock" value={d ? fmt(d.currentStock) : "—"}
+        <Metric icon={Boxes} label="Stock" value={d?.costVisible ? fmt(d.currentStock) : "—"}
           onClick={() => onMetric("stock")} onInfo={() => onMetric("stock")} />
         <Metric icon={ArrowDownLeft} label="Receivable" value={d ? fmt(d.receivable) : "—"}
           tone={d && d.receivable > 0 ? "danger" : "muted"}
           onClick={() => onMetric("receivable")} onInfo={() => onMetric("receivable")} />
-        <Metric icon={Coins} label="Converted" value={d ? fmt(d.convertedToCash) : "—"}
-          tone={d && d.convertedToCash >= 0 ? "success" : "danger"}
+        <Metric icon={Coins} label="Converted" value={d?.costVisible ? fmt(d.convertedToCash) : "—"}
+          tone={!d?.costVisible ? "muted" : d.convertedToCash >= 0 ? "success" : "danger"}
           onInfo={() => onMetric("converted")} />
       </div>
       {d && d.wholesaleExpenses > 0 && (
         <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2 text-[11px]">
           <span className="text-muted-foreground"><FeatureHint id="wh.expenses" className="mr-1" />Wholesale expenses <b className="tabular-nums text-foreground">{fmt(d.wholesaleExpenses)}</b></span>
-          <span className="text-muted-foreground">Net after expense <b className={d.netAfterExpenses >= 0 ? "tabular-nums text-emerald-600" : "tabular-nums text-rose-600"}>{fmt(d.netAfterExpenses)}</b></span>
+          {d.costVisible && <span className="text-muted-foreground">Net after expense <b className={d.netAfterExpenses >= 0 ? "tabular-nums text-emerald-600" : "tabular-nums text-rose-600"}>{fmt(d.netAfterExpenses)}</b></span>}
         </div>
       )}
     </Card>
@@ -907,6 +907,7 @@ export function WholesaleDashboard() {
       setReceivableOpen(true);
       return;
     }
+    if (fin && !fin.costVisible) return; // built on the hidden cost price
     setInfoKey(k);
   };
 

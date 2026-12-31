@@ -383,7 +383,7 @@ function SupplierPurchase({ from, to, sk }: { from: string; to: string; sk: stri
         onPDF={() => openPDF("Supplier Purchase Report", meta, summary.slice(0, 2), { headers, rows: tableRows })}
         onShare={() => shareWA("Supplier Purchase", meta, summary.slice(0, 2))}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Total Purchase" value={summary[0].value} tone="info" />
         <KCard label="Paid" value={summary[1].value} tone="success" />
         <Card className="p-3.5">
@@ -455,7 +455,7 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
         onPDF={() => openPDF("Product Sales Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Product Sales", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Sale Value" value={saleValue} tone="info" />
         <KCard label="Cost Value" value={costVisible ? costValue : null} tone="warning" />
         <KCard label="Profit" value={costVisible ? saleValue - costValue : null} tone="success" />
@@ -474,22 +474,28 @@ function ProductSales({ from, to, sk }: { from: string; to: string; sk: string }
 }
 
 function StockValue({ sk }: { sk: string }) {
-  const { data = [], isLoading, isError } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["ws-stock", sk],
     enabled: !!sk,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
     queryFn: async () => {
-      return loaded(await fetchAllRows(() => supabase
-        .from("shop_products_safe")
-        .select("id,name,stock,min_stock,purchase_price,price")
-        .eq("is_deleted", false)));
+      const [visible, products] = await Promise.all([
+        (supabase as any).rpc("can_view_cost"),
+        fetchAllRows(() => supabase
+          .from("shop_products_safe")
+          .select("id,name,stock,min_stock,purchase_price,price")
+          .eq("is_deleted", false)),
+      ]);
+      if (visible.error) throw new Error(visible.error.message);
+      return { costVisible: visible.data === true, products: loaded<any>(products) };
     },
   });
+  const costVisible = data?.costVisible ?? false;
 
   const rows = useMemo(
     () =>
-      (data as any[])
+      (data?.products ?? [])
         .map((p) => ({
           name: p.name,
           stock: Number(p.stock ?? 0),
@@ -505,13 +511,16 @@ function StockValue({ sk }: { sk: string }) {
   const outStock = rows.filter((r) => r.stock <= 0).length;
   const { visible, more, loadMore, shown, total } = useLoadMore(rows);
 
+  const purchaseValue = rows.reduce((s, r) => s + r.purchaseVal, 0);
+  const saleValue = rows.reduce((s, r) => s + r.saleVal, 0);
+  // Without the cost price there is no purchase value and no profit to show (never 0 and "all profit").
   const summary = [
-    { label: "Purchase Value", value: rows.reduce((s, r) => s + r.purchaseVal, 0) },
-    { label: "Sale Value", value: rows.reduce((s, r) => s + r.saleVal, 0) },
-    { label: "Est. Profit", value: rows.reduce((s, r) => s + (r.saleVal - r.purchaseVal), 0) },
+    ...(costVisible ? [{ label: "Purchase Value", value: purchaseValue }] : []),
+    { label: "Sale Value", value: saleValue },
+    ...(costVisible ? [{ label: "Est. Profit", value: saleValue - purchaseValue }] : []),
   ];
   const headers = ["Product", "Stock", "Min", "Purchase Value", "Sale Value"];
-  const tableRows = rows.map((r) => [r.name, r.stock, r.min, r.purchaseVal, r.saleVal]);
+  const tableRows = rows.map((r) => [r.name, r.stock, r.min, costVisible ? r.purchaseVal : "—", r.saleVal]);
   if (isError) return <LoadError />;
 
   return (
@@ -522,8 +531,8 @@ function StockValue({ sk }: { sk: string }) {
         onShare={() => shareWA("Stock Value", new Date().toLocaleDateString(), summary)}
       />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KCard label="Purchase Value" value={summary[0].value} tone="info" />
-        <KCard label="Sale Value" value={summary[1].value} tone="success" />
+        <KCard label="Purchase Value" value={costVisible ? purchaseValue : null} tone="info" />
+        <KCard label="Sale Value" value={saleValue} tone="success" />
         <Card className="p-3.5">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Low Stock</p>
           <p className="mt-1.5 text-lg font-bold text-warning">{lowStock}</p>
@@ -540,7 +549,7 @@ function StockValue({ sk }: { sk: string }) {
           r.name,
           r.stock <= 0 ? <Badge variant="destructive" key="o">Out</Badge> : r.stock <= r.min ? <Badge className="bg-warning text-warning-foreground" key="l">{r.stock}</Badge> : String(r.stock),
           String(r.min),
-          SAR(r.purchaseVal),
+          costVisible ? SAR(r.purchaseVal) : "—",
           SAR(r.saleVal),
         ])}
         more={more}
@@ -611,7 +620,7 @@ function ProfitReport({ from, to, sk }: { from: string; to: string; sk: string }
         onPDF={() => openPDF("Profit Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Profit", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Sale" value={totalSale} tone="info" />
         <KCard label="Cost" value={costVisible ? totalCost : null} tone="warning" />
         <KCard label="Gross Profit" value={costVisible ? totalProfit : null} tone="success" />
@@ -655,10 +664,11 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const [pay, sales] = await Promise.all([
-        fetchAllRows(() => supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes").gte("txn_date", from).lte("txn_date", to)),
+        fetchAllRows(() => supabase.from("pos_payments").select("id,customer_id,amount,allocated_amount,kind,method,txn_date,notes,shop_sales!pos_payments_sale_id_fkey(is_deleted)").gte("txn_date", from).lte("txn_date", to)),
         fetchAllRows(() => supabase.from("shop_sales").select("id,customer_name,paid_amount,due_amount,txn_date,status").gte("txn_date", from).lte("txn_date", to).eq("is_deleted", false)),
       ]);
-      return { payments: loaded(pay), sales: loaded(sales) };
+      // Payments of a deleted invoice are left out, as in every other wholesale total.
+      return { payments: loaded<any>(pay).filter((p) => p.shop_sales?.is_deleted !== true), sales: loaded(sales) };
     },
   });
 
@@ -696,7 +706,7 @@ function PaymentReport({ from, to, sk }: { from: string; to: string; sk: string 
         onPDF={() => openPDF("Payment Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Payment Report", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Payment In" value={stats.pIn} tone="success" />
         <KCard label="Payment Out" value={stats.pOut} tone="danger" />
         <KCard label="New Dues" value={stats.dueAdded} tone="warning" />
@@ -777,7 +787,7 @@ function DueReport({ from, to, sk }: { from: string; to: string; sk: string }) {
         onPDF={() => openPDF("Credit / Due Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Credit / Due", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <KCard label="Total Due" value={summary[0].value} tone="warning" />
         <KCard label="Overdue 30d+" value={summary[1].value} tone="danger" />
         <KCard label="Overdue 90d+" value={summary[2].value} tone="danger" />
@@ -845,7 +855,7 @@ function ActivityReport({ from, to, sk }: { from: string; to: string; sk: string
         onPDF={() => openPDF("Activity Report", meta, summary, { headers, rows: tableRows })}
         onShare={() => shareWA("Activity", meta, summary)}
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-3.5"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Sales</p><p className="mt-1.5 text-lg font-bold">{summary[0].value}</p></Card>
         <Card className="p-3.5"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Purchases</p><p className="mt-1.5 text-lg font-bold">{summary[1].value}</p></Card>
         <Card className="p-3.5"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Deleted</p><p className="mt-1.5 text-lg font-bold text-destructive">{summary[2].value}</p></Card>

@@ -1,5 +1,6 @@
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { customerStatementLedger } from "@/lib/customer-statement-ledger";
+import { countsInCustomerBalance } from "@/lib/customer-advances";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -117,11 +118,12 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
       if (!customer) throw new Error("Select a customer");
       const { data, error } = await fetchAllRows<any>(() => supabase
         .from("pos_payments")
-        .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id")
+        .select("id,amount,allocated_amount,method,txn_date,created_at,kind,notes,sale_id,shop_sales!pos_payments_sale_id_fkey(is_deleted)")
         .eq("customer_id", customer.id)
         .order("created_at", { ascending: true }).order("id", { ascending: true }));
       if (error) throw error;
-      return data ?? [];
+      // A receipt of a deleted invoice is not in Current Due either.
+      return (data ?? []).filter((p) => p.kind !== "payment_in" || countsInCustomerBalance(p));
     },
   });
 

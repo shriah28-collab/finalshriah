@@ -94,13 +94,17 @@ async function fetchCustomerDues(
 }
 
 async function fetchProductStock(): Promise<
-  { name: string; purchase: number; sale: number; stock: number }[]
+  { costVisible: boolean; rows: { name: string; purchase: number; sale: number; stock: number }[] }
 > {
-  const { data, error } = await fetchAllRows(() => supabase
-    .from("shop_products_safe")
-    .select("name,purchase_price,price,stock")
-    .eq("is_deleted", false)
-    .gt("stock", 0));
+  const [visible, { data, error }] = await Promise.all([
+    (supabase as any).rpc("can_view_cost"),
+    fetchAllRows(() => supabase
+      .from("shop_products_safe")
+      .select("name,purchase_price,price,stock")
+      .eq("is_deleted", false)
+      .gt("stock", 0)),
+  ]);
+  if (visible.error) throw visible.error;
   if (error) throw error;
   const rows = (data ?? []).map((p: any) => ({
     name: p.name ?? "—",
@@ -109,7 +113,7 @@ async function fetchProductStock(): Promise<
     stock: Number(p.stock ?? 0),
   }));
   rows.sort((a, b) => a.name.localeCompare(b.name));
-  return rows;
+  return { costVisible: visible.data === true, rows };
 }
 
 function drawHeader(doc: jsPDF, title: string, generatedAt: string) {
@@ -145,7 +149,7 @@ function drawFooter(doc: jsPDF) {
 export async function buildWholesaleReportPdf(
   filter?: WholesaleDateFilter,
 ): Promise<WholesaleReportResult> {
-  const [customers, products] = await Promise.all([fetchCustomerDues(filter), fetchProductStock()]);
+  const [customers, { costVisible, rows: products }] = await Promise.all([fetchCustomerDues(filter), fetchProductStock()]);
   const generatedAt = new Date().toLocaleString();
 
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
@@ -196,11 +200,11 @@ export async function buildWholesaleReportPdf(
       body: products.map((p, i) => [
         String(i + 1),
         p.name,
-        money(p.purchase),
+        costVisible ? money(p.purchase) : "-",
         money(p.sale),
         String(p.stock),
       ]),
-      foot: [["", "Total Stock Value", "", "", money(totalStockValue)]],
+      foot: [["", "Total Stock Value", "", "", costVisible ? money(totalStockValue) : "-"]],
       styles: { fontSize: 10, cellPadding: 5 },
       headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: "bold" },
       footStyles: { fillColor: [240, 240, 240], textColor: 0, fontStyle: "bold" },

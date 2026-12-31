@@ -1,6 +1,6 @@
 import { useHighlightRecord } from "@/hooks/use-highlight-record";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useWorkingDate } from "@/hooks/use-working-date";
@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { useUserAccess } from "@/hooks/use-user-access";
 import { softDelete } from "@/lib/soft-delete";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { riyadhToday } from "@/lib/riyadh-time";
 
 export const Route = createFileRoute("/_app/company-transactions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -85,10 +86,10 @@ function CompanyTransactionsPage() {
   const { workingDate } = useWorkingDate();
   const { isAdmin } = useUserAccess();
 
-  // From the 1st of the month (needed for the balance) up to the end of the period.
+  // The period, and from the 1st of the balance month when that is earlier.
   const [monthRows, setMonthRows] = useState<CompanyTxn[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [openingBalance, setOpeningBalance] = useState<number>(0);
+  const [openingBalance, setOpeningBalance] = useState<number | null>(null);
   const [openingDialog, setOpeningDialog] = useState(false);
   const [openingInput, setOpeningInput] = useState<string>("");
 
@@ -113,11 +114,14 @@ function CompanyTransactionsPage() {
     [periodMode, anchor, customFrom, customTo],
   );
 
-  // Opening balance is per-month, keyed by the first day of the period's starting month.
+  // Opening balance is per-month. A period over two months uses the later one, whose opening already holds the
+  // earlier month; a month that has not started yet has no opening, so it stops at today.
   const monthKey = useMemo(() => {
-    const d = new Date(period.from + "T00:00:00");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
-  }, [period.from]);
+    const today = riyadhToday();
+    const asOf = period.to <= today ? period.to : period.from > today ? period.from : today;
+    return `${asOf.slice(0, 7)}-01`;
+  }, [period.from, period.to]);
+  const loadFrom = monthKey < period.from ? monthKey : period.from;
 
   // The list and the Income / Expense / Net cards show the selected period only.
   const rows = useMemo(
@@ -125,30 +129,40 @@ function CompanyTransactionsPage() {
     [monthRows, period.from, period.to],
   );
 
+  const loadNo = useRef(0); // a slow answer for an earlier period must not replace the newer one
   const load = async () => {
+    const no = ++loadNo.current;
     setLoading(true);
     const { data, error } = await fetchAllRows(() => (supabase as any)
       .from("company_transactions").select("*")
       .eq("is_deleted", false)
-      .gte("txn_date", monthKey).lte("txn_date", period.to)
+      .gte("txn_date", loadFrom).lte("txn_date", period.to)
       .order("txn_date", { ascending: false })
       .order("created_at", { ascending: false }));
+    if (no !== loadNo.current) return;
     setLoading(false);
     if (error) { toast.error(error.message); return; }
     setMonthRows((data ?? []) as CompanyTxn[]);
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [period.from, period.to]);
+  // Cleared first: the old period's rows must not be added to the new month's opening balance.
+  useEffect(() => { setMonthRows(null); load(); /* eslint-disable-next-line */ }, [period.from, period.to, loadFrom]);
 
   useEffect(() => {
+    let current = true;
+    setOpeningBalance(null);
     (async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("company_opening_balances")
         .select("amount")
         .eq("month", monthKey)
         .maybeSingle();
+      if (!current) return;
+      // Not loaded stays "—": a 0 here would show a wrong balance.
+      if (error) { toast.error(error.message); return; }
       setOpeningBalance(Number(data?.amount ?? 0));
     })();
+    return () => { current = false; };
   }, [monthKey]);
 
   const totals = useMemo(() => {
@@ -237,7 +251,7 @@ function CompanyTransactionsPage() {
           </div>
           {isAdmin && (
             <Button
-              size="icon" variant="ghost" className="h-6 w-6 -mr-1 -mt-1"
+              size="icon" variant="ghost" className="h-6 w-6 -mr-1 -mt-1" disabled={openingBalance === null}
               onClick={() => { setOpeningInput(String(openingBalance || "")); setOpeningDialog(true); }}
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -245,7 +259,7 @@ function CompanyTransactionsPage() {
           )}
         </div>
         <p className="mt-1 font-display text-3xl font-bold tabular-nums tracking-tight text-amber-700 dark:text-amber-500">
-          {SAR(openingBalance)}
+          {openingBalance === null ? "—" : SAR(openingBalance)}
         </p>
         <p className="mt-1 text-[10px] text-muted-foreground">
           Carried forward · Month of {monthKey.slice(0, 7)}
@@ -277,8 +291,8 @@ function CompanyTransactionsPage() {
 
       {/* Current Company Balance (Opening + Income − Expense; excludes shops) */}
       {(() => {
-        // Opening is for the 1st of the month, so every entry since then counts, not only the period's.
-        const current = openingBalance + (monthRows ?? []).reduce((s, r) => s + (r.txn_type === "income" ? 1 : -1) * Number(r.amount || 0), 0);
+        // Opening is for the 1st of the month, so every entry of that month counts, not only the period's.
+        const current = openingBalance === null || monthRows === null ? null : openingBalance + monthRows.filter((r) => r.txn_date.slice(0, 7) === monthKey.slice(0, 7)).reduce((s, r) => s + (r.txn_type === "income" ? 1 : -1) * Number(r.amount || 0), 0);
         return (
           <Card className="rounded-2xl p-4 bg-gradient-to-br from-emerald-500/10 via-card to-card border-emerald-500/20">
             <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -286,9 +300,9 @@ function CompanyTransactionsPage() {
             </div>
             <p className={cn(
               "mt-1 font-display text-3xl font-bold tabular-nums tracking-tight",
-              current >= 0 ? "text-emerald-600" : "text-destructive",
+              (current ?? 0) >= 0 ? "text-emerald-600" : "text-destructive",
             )}>
-              {SAR(current)}
+              {current === null ? "—" : SAR(current)}
             </p>
             <p className="mt-1 text-[10px] text-muted-foreground">
               Opening + Company Income − Company Expense

@@ -976,7 +976,12 @@ function usePtShare() {
     try { await (navigator as any).share({ files, title: base }); setReady(null); }
     catch (e: any) { if (e?.name === "AbortError") { setReady(null); return; } throw e; }
   };
-  const shareOne = (f: File) => { navigator.share({ files: [f], title: f.name }).catch((e: any) => { if (e?.name !== "AbortError") toast.error(`Could not share: ${e?.message ?? e}`); }); };
+  const shareOne = (f: File) => {
+    // An old APK without the share plugin has no navigator.share at all.
+    if (typeof navigator.share !== "function") { toast.error("Update the app to share files."); return; }
+    navigator.share({ files: [f], title: f.name }).catch((e: any) => { if (e?.name !== "AbortError") toast.error(`Could not share: ${e?.message ?? e}`); });
+  };
+  const inApp = typeof window !== "undefined" && !!(window as any).Capacitor?.isNativePlatform?.();
   const runShare = async (job: { inp: PdfInput; base: string }, fmt: "pdf" | "images") => {
     setPickFmt(null); setSharing(true);
     try {
@@ -1005,10 +1010,10 @@ function usePtShare() {
       <DialogContent className="max-w-xs">
         <DialogHeader><DialogTitle>{ready?.base}</DialogTitle></DialogHeader>
         {ready?.unsupported ? <>
-          <p className="text-sm text-muted-foreground">Direct file sharing is not supported by this browser.</p>
+          <p className="text-sm text-muted-foreground">{inApp ? "Share the files one by one." : "Direct file sharing is not supported by this browser."}</p>
           <div className="grid gap-2">
             {/* The Android app cannot download: it sends the pictures one by one instead. */}
-            {(window as any).Capacitor?.isNativePlatform?.() ? ready.files.map((f, i) => <Button key={f.name} onClick={() => shareOne(f)}><Share2 className="h-4 w-4" /><span>Share</span> {i + 1}/{ready.files.length}</Button>) :
+            {inApp ? ready.files.map((f, i) => <Button key={f.name} onClick={() => shareOne(f)}><Share2 className="h-4 w-4" /><span>Share</span> {i + 1}/{ready.files.length}</Button>) :
             <Button onClick={() => { for (const f of ready.files) { const u = URL.createObjectURL(f); const a = document.createElement("a"); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); } setReady(null); }}><Download className="h-4 w-4" />Download {ready.files.length > 1 ? `${ready.files.length} files` : ready.files[0]?.name.endsWith(".pdf") ? "PDF" : "Image"}</Button>}
             <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(ready.summary); toast.success("Summary copied"); } catch { toast.error("Could not copy"); } }}>Copy Summary</Button>
           </div>

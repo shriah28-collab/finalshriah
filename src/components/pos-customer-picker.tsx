@@ -165,7 +165,7 @@ function PosCustomerPickerImpl({ value, onChange, showDue, dueByCustomer }: Prop
             hideClose
             aria-describedby={undefined}
             onOpenAutoFocus={(e) => e.preventDefault()}
-            className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 before:hidden sm:h-[90dvh] sm:max-w-lg sm:rounded-[1.75rem] md:max-w-lg"
+            className="left-0 top-0 flex h-[100dvh] max-h-[100dvh] w-screen max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 before:hidden sm:left-1/2 sm:top-1/2 sm:h-[90dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-lg sm:rounded-[1.75rem] md:max-w-lg"
           >
             <div className="z-10 shrink-0 border-b border-border/70 bg-background/95 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] shadow-sm backdrop-blur">
               <div className="mb-3 flex items-start justify-between gap-3">
