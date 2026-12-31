@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { History } from "lucide-react";
@@ -12,6 +16,8 @@ type Props = {
   entityId: string;
   label?: string;
   variant?: "ghost" | "outline" | "secondary";
+  /** Optional: turn a stored value (e.g. an id) into readable text for a field. */
+  formatValue?: (field: string, value: unknown) => string;
 };
 
 const FIELD_LABEL: Record<string, string> = {
@@ -49,6 +55,8 @@ const FIELD_LABEL: Record<string, string> = {
   purchase_price: "Purchase price",
   status: "Status",
   is_deleted: "Deleted",
+  txn_type: "Type",
+  employee_id: "Employee",
 };
 
 function fmt(v: any) {
@@ -57,7 +65,13 @@ function fmt(v: any) {
   return String(v);
 }
 
-export function EditHistoryButton({ entityType, entityId, label = "View Edit History", variant = "ghost" }: Props) {
+export function EditHistoryButton({
+  entityType,
+  entityId,
+  label = "View Edit History",
+  variant = "ghost",
+  formatValue,
+}: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -70,13 +84,23 @@ export function EditHistoryButton({ entityType, entityId, label = "View Edit His
         <DialogHeader>
           <DialogTitle>Edit history</DialogTitle>
         </DialogHeader>
-        {open && <HistoryTimeline entityType={entityType} entityId={entityId} />}
+        {open && (
+          <HistoryTimeline entityType={entityType} entityId={entityId} formatValue={formatValue} />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function HistoryTimeline({ entityType, entityId }: { entityType: string; entityId: string }) {
+function HistoryTimeline({
+  entityType,
+  entityId,
+  formatValue,
+}: {
+  entityType: string;
+  entityId: string;
+  formatValue?: (field: string, value: unknown) => string;
+}) {
   const { data: rows = [], isLoading } = useQuery<any[]>({
     queryKey: ["entity_history", entityType, entityId],
     queryFn: async () => {
@@ -109,9 +133,13 @@ function HistoryTimeline({ entityType, entityId }: { entityType: string; entityI
         const changes = (r.changes ?? {}) as Record<string, { from: any; to: any }>;
         const fields = Object.keys(changes);
         const tag =
-          r.action === "soft_delete" ? "Moved to Recycle Bin"
-          : r.action === "restore" ? "Restored"
-          : "Edited";
+          r.action === "soft_delete"
+            ? "Moved to Recycle Bin"
+            : r.action === "restore"
+              ? "Restored"
+              : r.action === "create"
+                ? "Created"
+                : "Edited";
         return (
           <li key={r.id} className="relative">
             <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
@@ -130,11 +158,11 @@ function HistoryTimeline({ entityType, entityId }: { entityType: string; entityI
                   <li key={f} className="text-xs">
                     <span className="font-medium">{FIELD_LABEL[f] ?? f}: </span>
                     <span className="rounded bg-destructive/10 px-1 text-destructive line-through">
-                      {fmt(changes[f].from)}
+                      {formatValue ? formatValue(f, changes[f].from) : fmt(changes[f].from)}
                     </span>
                     <span className="mx-1 text-muted-foreground">→</span>
                     <span className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-400">
-                      {fmt(changes[f].to)}
+                      {formatValue ? formatValue(f, changes[f].to) : fmt(changes[f].to)}
                     </span>
                   </li>
                 ))}
