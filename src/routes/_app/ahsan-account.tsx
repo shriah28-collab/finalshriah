@@ -228,7 +228,11 @@ function AhsanAccountPage() {
 
   const [rows, setRows] = useState<Entry[] | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
-  const [lastCount, setLastCount] = useState<{ amount: number; counted_at: string } | null>(null);
+  const [lastCount, setLastCount] = useState<{
+    amount: number;
+    counted_at: string;
+    appBalance: number | null;
+  } | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
 
   const [detail, setDetail] = useState<Entry | null>(null);
@@ -291,7 +295,7 @@ function AhsanAccountPage() {
   };
 
   // The app balance counts everything since the start, not only the period on screen.
-  const loadBalance = async () => {
+  const loadBalance = async (): Promise<number | null> => {
     const { data, error } = await fetchAllRows<{ txn_type: TxType; amount: number }>(() =>
       (supabase as any)
         .from("ahsan_account_entries")
@@ -301,25 +305,35 @@ function AhsanAccountPage() {
     );
     if (error) {
       showActionError(error, "Could not load balance");
-      return;
+      return null;
     }
     let sum = 0;
     for (const r of data ?? []) sum += (r.txn_type === "income" ? 1 : -1) * Number(r.amount);
+    sum = Math.round(sum * 100) / 100;
     setBalance(sum);
+    return sum;
   };
 
   const loadLastCount = async () => {
     const { data, error } = await (supabase as any)
       .from("ahsan_cash_counts")
-      .select("amount, counted_at")
+      .select("amount, counted_at, breakdown")
       .order("counted_at", { ascending: false })
       .limit(1);
     if (error) {
       showActionError(error, "Could not load cash count");
       return;
     }
+    const row = data?.[0];
+    const appBalance = row?.breakdown?.app_balance;
     setLastCount(
-      data?.[0] ? { amount: Number(data[0].amount), counted_at: data[0].counted_at } : null,
+      row
+        ? {
+            amount: Number(row.amount),
+            counted_at: row.counted_at,
+            appBalance: typeof appBalance === "number" ? appBalance : null,
+          }
+        : null,
     );
   };
 
@@ -755,13 +769,19 @@ function AhsanAccountPage() {
     }
     setCountSaving(true);
     const total = Math.round(countTotal * 100) / 100;
+    // Keep the balance of this moment with the count, so later entries cannot fake a difference.
+    const appBalance = await loadBalance();
+    if (appBalance === null) {
+      setCountSaving(false);
+      return;
+    }
     const { error } = await (supabase as any).from("ahsan_cash_counts").insert({
       amount: total,
       counted_by: user.id,
       breakdown:
         countMode === "notes"
-          ? { mode: "notes", notes: cnt, bundles }
-          : { mode: "total", typed: typedTotal },
+          ? { mode: "notes", notes: cnt, bundles, app_balance: appBalance }
+          : { mode: "total", typed: typedTotal, app_balance: appBalance },
     });
     setCountSaving(false);
     if (error) {
@@ -782,8 +802,11 @@ function AhsanAccountPage() {
   }
 
   const catsOf = (k: TxType) => categories.filter((c) => c.kind === k);
+  // Once the balance has moved since the count, the difference stays hidden until cash is counted again.
   const diff =
-    lastCount && balance !== null ? Math.round((lastCount.amount - balance) * 100) / 100 : null;
+    lastCount && balance !== null && lastCount.appBalance === balance
+      ? Math.round((lastCount.amount - balance) * 100) / 100
+      : null;
   const diffKind = diff === null ? null : diff === 0 ? "ok" : diff < 0 ? "short" : "over";
   const countedAt = lastCount
     ? new Date(lastCount.counted_at).toLocaleString("en-GB", {
