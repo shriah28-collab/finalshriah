@@ -1673,3 +1673,35 @@ Wallet entry not saved	لم يتم حفظ قيد المحفظة	ওয়াল�
 Discard this entry?	هل تريد تجاهل هذا القيد؟	এই এন্ট্রি বাদ দেবে?
 This entry could not be changed.	تعذر تعديل هذا القيد.	এই এন্ট্রি বদলানো যায়নি।
 This photo could not be opened	تعذر فتح هذه الصورة	ছবিটা খোলা যায়নি
+Balance · since start	الرصيد · منذ البداية	ব্যালেন্স · শুরু থেকে
+Cash in hand	النقد في اليد	হাতে নগদ
+Count cash	عدّ النقد	ক্যাশ গুনুন
+Count again	عدّ مرة أخرى	আবার গুনুন
+Short	ناقص	কম
+Extra	زائد	বেশি
+Difference · Matched ✓	الفرق · مطابق ✓	পার্থক্য · মিলেছে ✓
+Difference · Short	الفرق · ناقص	পার্থক্য · কম
+Difference · Extra	الفرق · زائد	পার্থক্য · বেশি
+Count your cash	عدّ نقدك	আপনার ক্যাশ গুনুন
+Count notes	عدّ الأوراق	নোট গুনুন
+Type total	اكتب الإجمالي	মোট লিখুন
+In hand	في اليد	হাতে আছে
+Save cash count	حفظ عدّ النقد	ক্যাশ গোনা সেভ
+Cash count saved	تم حفظ عدّ النقد	ক্যাশ গোনা সেভ হয়েছে
+Bundles (e.g. 10 SAR notes)	حزم (مثل أوراق 10 ريال)	বান্ডিল (যেমন ১০ টাকার নোট)
+Note value	قيمة الورقة	নোটের মান
+Notes / bundle	أوراق / حزمة	নোট / বান্ডিল
+bundles	حزم	বান্ডিল
+Add bundle	إضافة حزمة	বান্ডিল যোগ
+Show results	عرض النتائج	রেজাল্ট দেখান
+Nothing found	لا شيء	কিছু পাওয়া যায়নি
+Search amount, shop, note…	ابحث عن مبلغ أو متجر أو ملاحظة…	পরিমাণ, দোকান, নোট খুঁজুন…
+Add Income	إضافة دخل	আয় যোগ
+Income Entry	قيد دخل	আয়ের এন্ট্রি
+Expense Entry	قيد مصروف	খরচের এন্ট্রি
+Save & add another	حفظ وإضافة آخر	সেভ করে আরেকটি
+Income categories	فئات الدخل	আয়ের ক্যাটাগরি
+Expense categories	فئات المصروف	খরচের ক্যাটাগরি
+Shop / Employee	المتجر / الموظف	দোকান / কর্মচারী
+Change date	تغيير التاريخ	তারিখ বদলান
+No entries for this filter. Use the buttons below to add one.	لا توجد قيود لهذا الفلتر. استخدم الأزرار أدناه للإضافة.	এই ফিল্টারে কোনো এন্ট্রি নেই। নিচের বাটন দিয়ে যোগ করুন।
