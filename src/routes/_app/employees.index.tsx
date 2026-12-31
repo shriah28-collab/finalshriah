@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, Search, ChevronRight, Users, FileText, MoreVertical, ShieldCheck, Power, Pencil, Wallet, SlidersHorizontal, MapPin } from "lucide-react";
+import { Plus, Search, ChevronRight, Users, FileText, Store, MoreVertical, ShieldCheck, Power, Pencil, Wallet, SlidersHorizontal, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SARAmount } from "@/components/sar-amount";
 import { useEmployeeBalances, sumEmployeeOutstanding } from "@/lib/employee-outstanding";
@@ -64,6 +64,7 @@ function EmployeesIndex() {
     const u = rba.data?.users.find(u => u.id === e.user_id);
     return [e.id, { user: u, roles: rba.data ? rolesOf(u, rba.data) : [], username: profiles.find(p => p.id === e.user_id)?.username }];
   })), [employees, rba.data, profiles]);
+  const shopNames = useMemo(() => new Map(shops.map(s => [s.id, s.name])), [shops]);
   const filtered = useMemo(() => employees.filter(e => {
     const inf = info.get(e.id); const q = search.trim().toLowerCase();
     const active = e.status !== "inactive";
@@ -71,8 +72,8 @@ function EmployeesIndex() {
     if (statusFilter === "no_role" && (inf?.user?.isAdmin || inf?.roles.length)) return false;
     if (roleFilter !== "all" && !inf?.roles.some(r => r.roleId === roleFilter)) return false;
     if (shopFilter !== "all" && e.shop_id !== shopFilter && !inf?.user?.assigns.some(a => a.status === "active" && rba.data?.roles.some(r => r.id === a.roleId && r.status === "active") && (a.scope === "all_view" || a.scope === "specific" && a.shopIds.includes(shopFilter)))) return false;
-    return !q || [e.name, e.id, employeeReference(e.id), e.mobile, e.iqama, e.shop_name, inf?.username, ...inf?.roles.map(r => r.name) ?? []].some(v => v?.toLowerCase().includes(q));
-  }), [employees, info, search, shopFilter, statusFilter, roleFilter, rba.data]);
+    return !q || [e.name, e.id, employeeReference(e.id), e.mobile, e.iqama, shopNames.get(e.shop_id ?? "") ?? e.shop_name, inf?.username, ...inf?.roles.map(r => r.name) ?? []].some(v => v?.toLowerCase().includes(q));
+  }), [employees, info, search, shopFilter, statusFilter, roleFilter, rba.data, shopNames]);
   const range = useMemo(() => {
     const d = new Date(); const ymd = (x: Date) => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
     if (datePreset === "this_month") return { from: ymd(new Date(d.getFullYear(), d.getMonth(), 1)), to: ymd(new Date(d.getFullYear(), d.getMonth()+1, 0)) };
@@ -112,10 +113,10 @@ function EmployeesIndex() {
         </div>
         <p className="text-xs text-muted-foreground">{filtered.length} employees{countFilters > 0 && <Button variant="link" size="sm" className="h-auto px-2 py-0 text-xs" onClick={() => { setStatusFilter("active"); setRoleFilter("all"); setShopFilter("all"); }}>Clear filters</Button>}</p>
         {isLoading ? <div className="h-48 animate-pulse rounded-2xl bg-muted" /> : !filtered.length ? <div className="py-10 text-center"><Users className="mx-auto mb-3 h-7 w-7 text-muted-foreground" /><p className="text-sm">{employees.length ? "No matching employees" : "No employees yet"}</p></div> : <div className="space-y-2">
-          {filtered.map(e => { const inf = info.get(e.id); const primary = inf?.user?.isAdmin ? "Admin" : inf?.roles[0]?.name ?? "No role assigned";
+          {filtered.map(e => { const inf = info.get(e.id); const shop = shopNames.get(e.shop_id ?? "") ?? e.shop_name;
             return <div key={e.id} className={cn("group relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center rounded-2xl border border-border/60 bg-card transition-colors hover:border-primary/30 active:bg-muted/50", selected?.id === e.id && "xl:border-primary/30 xl:bg-primary/5")}>
               <Link to="/employees/$employeeId" params={{ employeeId: e.id }} onClick={ev => { if (window.matchMedia("(min-width: 1280px)").matches && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); setSelectedId(e.id); } }} className="flex min-w-0 items-center gap-3 px-4 py-3">
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-3"><p className="flex min-w-0 items-center gap-1 text-sm font-semibold"><span className="truncate">{e.name}</span><FeatureHint id="emp.card" /></p><span className="shrink-0 text-right"><span className="flex items-center justify-end gap-0.5 text-[10px] text-muted-foreground">Outstanding<FeatureHint id="emp.card.outstanding" /></span><SARAmount value={Math.max(0, e.balance)} size="sm" whole className="text-sm" /></span></div>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3"><div className="min-w-0"><p className="flex min-w-0 items-center gap-1 text-sm font-semibold"><span className="truncate">{e.name}</span><FeatureHint id="emp.card" /></p><p className={cn("mt-1 flex min-w-0 items-center gap-1 text-xs font-medium", shop ? "text-primary" : "text-amber-600")}><Store className="h-3 w-3 shrink-0" /><span className="truncate">{shop || "No shop"}</span></p></div><span className="shrink-0 text-right"><span className="flex items-center justify-end gap-0.5 text-[10px] text-muted-foreground">Outstanding<FeatureHint id="emp.card.outstanding" /></span><SARAmount value={Math.max(0, e.balance)} size="sm" whole className="text-sm" /></span></div>
               </Link>
               <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="mr-1 shrink-0" aria-label={`Actions for ${e.name}`}><MoreVertical className="h-4 w-4 text-muted-foreground" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><p className="flex items-center justify-between gap-2 px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Quick actions<FeatureHint id="emp.card.menu" /></p>
                 <DropdownMenuItem asChild><Link to="/employees/$employeeId" params={{ employeeId: e.id }}><ChevronRight className="h-4 w-4" />View Details<FeatureHint id="emp.card.view" className="ml-auto" /></Link></DropdownMenuItem>
