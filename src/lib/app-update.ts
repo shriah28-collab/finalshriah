@@ -17,6 +17,11 @@ export function inAppUpdateAvailable(): boolean {
 
 export type UpdateCheck = { current: { code: number; name: string }; latest: { code: number; name: string; url: string; notes: string; size: number } | null; hasUpdate: boolean };
 
+/** The release body is the merge commit message: drop the Git lines so staff see only what changed. */
+export function releaseNotes(body: string): string {
+  return body.split(/\r?\n/).filter((l) => !/^(Merge (pull request|branch)\b|Task #\d+ from App Automation|Co-Authored-By:)/i.test(l.trim())).join("\n").trim();
+}
+
 export async function checkForUpdate(): Promise<UpdateCheck> {
   const me = await AppUpdate.info();
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, { headers: { Accept: "application/vnd.github+json" } });
@@ -28,7 +33,7 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
     const asset = (rel.assets ?? []).find((a: any) => /\.apk$/i.test(a.name));
     if (!m || !asset || rel.draft) continue;
     const code = Number(m[1]);
-    if (!latest || code > latest.code) latest = { code, name: String(rel.name ?? "").replace(/^ShRiAh ERP\s*/i, "") || `build ${code}`, url: asset.browser_download_url, notes: rel.body ?? "", size: asset.size ?? 0 };
+    if (!latest || code > latest.code) latest = { code, name: String(rel.name ?? "").replace(/^ShRiAh ERP\s*/i, "") || `build ${code}`, url: asset.browser_download_url, notes: releaseNotes(rel.body ?? ""), size: asset.size ?? 0 };
   }
   return { current: { code: Number(me.versionCode), name: me.versionName }, latest, hasUpdate: !!latest && latest.code > Number(me.versionCode) };
 }

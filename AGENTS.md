@@ -34,6 +34,7 @@
 - PT supplier sections share one controlled open-section state and remain mounted when collapsed; this preserves field/document state and avoids refetches, while save validation reveals and focuses the first invalid control.
 - The public.shops table is the single central shop directory for every module; shop profile fields (status, codes, contacts, address) are managed only through the Shop Management page (src/routes/_app/shop-management.tsx) and shared helpers in src/lib/shops.ts — new-entry pickers exclude status='archived' via .neq("status","archived") while historical/report queries keep archived shops; never create a second shop master.
 - Database changes (owner's rule, 29 Dec 2026): never apply a schema, data, policy or permission change to the live database directly. Put it in a file under `supabase/migrations/` in a pull request, test it in a rolled-back transaction, and wait for both the review and the owner's explicit yes. Then apply that exact file and merge — database changes go live at once and code review cannot undo them.
+- The Android update popup shows the release notes, which are the merge commit message (the PR title): when a PR changes `android/` (new APK), bump versionCode and write its title in simple words that say what is new for staff.
 
 ## মালিকের কাজের নিয়ম (Owner's working rules, 30 Dec 2026)
 

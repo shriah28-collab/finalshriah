@@ -21,6 +21,7 @@ import { FeatureHintHost } from "@/components/feature-hint";
 import { ConfirmProvider } from "@/hooks/use-confirm";
 import { InvoiceHostsBridge } from "@/components/invoice-hosts-bridge";
 import { GlobalPreferencesProvider } from '@/components/global-preferences-provider';
+import { AppUpdatePopup } from "@/components/app-update-popup";
 
 function NotFoundComponent() {
   return (
@@ -165,6 +166,7 @@ function RootComponent() {
               <Toaster richColors position="top-right" />
               <EnterNext />
               <FeatureHintHost />
+              <AppUpdatePopup />
             </ConfirmProvider>
             </I18nProvider>
           </ThemeProvider>
