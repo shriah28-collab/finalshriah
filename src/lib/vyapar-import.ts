@@ -21,8 +21,11 @@ export type VyaparRow = {
   search_keywords: string[];
 };
 
+/** `filled` = fields whose cell really had a value. A missing column or blank cell must not become 0 on an existing product. */
+export type ImportRow = VyaparRow & { filled: (keyof VyaparRow)[] };
+
 export type ParseResult = {
-  rows: VyaparRow[];
+  rows: ImportRow[];
   skipped: number;
   duplicates: number;
   missingPrice: number;
@@ -259,7 +262,7 @@ export async function parseVyaparFile(file: File): Promise<ParseResult> {
 
   const nameSet = new Set<string>();
   const codeSet = new Set<string>();
-  const out: VyaparRow[] = [];
+  const out: ImportRow[] = [];
   let skipped = 0;
   let duplicates = 0;
   let missingPrice = 0;
@@ -293,7 +296,8 @@ export async function parseVyaparFile(file: File): Promise<ParseResult> {
     if (price <= 0) missingPrice++;
     if (stock <= 0 && fieldIdx.stock === undefined) missingStock++;
 
-    const row: VyaparRow = {
+    const row: ImportRow = {
+      filled: FIELD_ORDER.filter((f) => toText(get(f)) !== ""),
       name,
       item_code: code,
       barcode: toText(get("barcode")) || null,
@@ -336,9 +340,19 @@ export type ImportSummary = {
 };
 
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+
+const NUMBER_FIELDS = ["price", "purchase_price", "tax_rate", "min_stock", "stock"] as const;
+
+/** Updates one existing product. The database changes 0 rows, without an error, when the user may not edit it. */
+async function updateProduct(id: string, patch: Record<string, unknown>) {
+  const { data, error } = await supabase.from("shop_products").update(patch as any).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Not saved. You do not have permission to change this product.");
+}
 
 export async function commitImport(
-  rows: VyaparRow[],
+  rows: ImportRow[],
   mode: ImportMode,
   options: {
     includeStock: boolean;
@@ -349,9 +363,10 @@ export async function commitImport(
   const summary: ImportSummary = { inserted: 0, updated: 0, skipped: 0, failed: 0, stockImported: 0, errors: [] };
   if (rows.length === 0) return summary;
 
-  const { data: existing, error: exErr } = await supabase
+  const { data: existing, error: exErr } = await fetchAllRows(() => supabase
     .from("shop_products_safe")
-    .select("id,name,item_code,barcode");
+    .select("id,name,item_code,barcode")
+    .eq("is_deleted", false));
   if (exErr) { summary.errors.push(exErr.message); return summary; }
 
   // Match priority: barcode → item_code → exact normalized name.
@@ -400,13 +415,9 @@ export async function commitImport(
         if (options.includeStock || mode === "stock_only") base.stock = safeStock;
 
         if (mode === "stock_only") {
-          if (!matchId) { summary.skipped++; return; }
+          if (!matchId || !r.filled.includes("stock")) { summary.skipped++; return; }
           // Pure inventory sync: REPLACE stock with imported value, nothing else.
-          const { error } = await supabase
-            .from("shop_products")
-            .update({ stock: safeStock })
-            .eq("id", matchId);
-          if (error) throw error;
+          await updateProduct(matchId, { stock: safeStock });
           summary.updated++;
           summary.stockImported += safeStock;
           return;
@@ -415,14 +426,14 @@ export async function commitImport(
         if (matchId && (mode === "merge" || mode === "replace")) {
           // Merge: skip empty/null fields so we don't blank existing data,
           // BUT always overwrite stock with the imported value (raw replace, no addition).
-          const patch: any = mode === "replace"
+          const patch: Record<string, unknown> = mode === "replace"
             ? { ...base, is_visible: true }
             : Object.fromEntries(Object.entries(base).filter(([, v]) => v !== null && v !== "" && v !== undefined));
-          if (options.includeStock) patch.stock = safeStock;
-          const { error } = await supabase.from("shop_products").update(patch).eq("id", matchId);
-          if (error) throw error;
+          // Prices and stock the file does not have stay as they are.
+          for (const f of NUMBER_FIELDS) if (!r.filled.includes(f)) delete patch[f];
+          await updateProduct(matchId, patch);
           summary.updated++;
-          if (options.includeStock) summary.stockImported += safeStock;
+          if ("stock" in patch) summary.stockImported += safeStock;
           return;
         }
 
@@ -454,10 +465,14 @@ export type StockPreviewRow = {
   importedStock: number;
 };
 
-export async function buildStockPreview(rows: VyaparRow[]): Promise<StockPreviewRow[]> {
-  const { data: existing } = await supabase
+export async function buildStockPreview(rows: ImportRow[]): Promise<StockPreviewRow[]> {
+  const { data: existing, error } = await fetchAllRows(() => supabase
     .from("shop_products_safe")
-    .select("id,name,item_code,barcode,stock");
+    .select("id,name,item_code,barcode,stock")
+    .eq("is_deleted", false));
+  if (error) throw error;
+  // No stock in the file = the current stock stays.
+  const after = (r: ImportRow, p: any) => (r.filled.includes("stock") ? r.stock : Number(p.stock ?? 0));
   const byBarcode = new Map<string, any>();
   const byCode = new Map<string, any>();
   const byName = new Map<string, any>();
@@ -468,11 +483,11 @@ export async function buildStockPreview(rows: VyaparRow[]): Promise<StockPreview
   });
   return rows.map<StockPreviewRow>((r) => {
     const bc = r.barcode && byBarcode.get(r.barcode.trim().toLowerCase());
-    if (bc) return { name: r.name, match: "barcode", currentStock: Number(bc.stock ?? 0), importedStock: r.stock };
+    if (bc) return { name: r.name, match: "barcode", currentStock: Number(bc.stock ?? 0), importedStock: after(r, bc) };
     const ic = r.item_code && byCode.get(r.item_code.trim().toLowerCase());
-    if (ic) return { name: r.name, match: "item_code", currentStock: Number(ic.stock ?? 0), importedStock: r.stock };
+    if (ic) return { name: r.name, match: "item_code", currentStock: Number(ic.stock ?? 0), importedStock: after(r, ic) };
     const nm = byName.get(r.name.trim().toLowerCase());
-    if (nm) return { name: r.name, match: "name", currentStock: Number(nm.stock ?? 0), importedStock: r.stock };
+    if (nm) return { name: r.name, match: "name", currentStock: Number(nm.stock ?? 0), importedStock: after(r, nm) };
     return { name: r.name, match: "new", currentStock: null, importedStock: r.stock };
   });
 }

@@ -115,12 +115,10 @@ export async function getStockCountSummary(sessionId: string): Promise<StockCoun
 }
 
 export async function getItemByBarcode(sessionId: string, barcode: string): Promise<StockCountItem | null> {
-  const { data, error } = await supabase
-    .from("stock_count_items")
-    .select("id,session_id,product_id,barcode,name,category,purchase_price,frozen_qty,physical_qty,counted_at,counted_by")
-    .eq("session_id", sessionId)
-    .eq("barcode", barcode.trim())
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("stock_count_item_by_code" as any, {
+    _session_id: sessionId,
+    _code: barcode.trim(),
+  });
   if (error) throw error;
   return (data as any) ?? null;
 }
@@ -158,17 +156,14 @@ export async function startNewStockCountSession(): Promise<StockCountSession> {
   });
 }
 
-export async function updateItemQty(itemId: string, physical_qty: number | null): Promise<void> {
-  const user = (await supabase.auth.getUser()).data.user;
-  const { error } = await supabase
-    .from("stock_count_items")
-    .update({
-      physical_qty,
-      counted_at: physical_qty === null ? null : new Date().toISOString(),
-      counted_by: physical_qty === null ? null : user?.id ?? null,
-    })
-    .eq("id", itemId);
+/** Saves one count and returns the system stock it is compared with (stock at the moment of counting). */
+export async function updateItemQty(itemId: string, physical_qty: number | null): Promise<number> {
+  const { data, error } = await supabase.rpc("save_stock_count_item" as any, {
+    _item_id: itemId,
+    _qty: physical_qty,
+  });
   if (error) throw error;
+  return Number(data ?? 0);
 }
 
 export async function refreshProgress(sessionId: string): Promise<void> {

@@ -84,6 +84,8 @@ import { Field, ToggleRow, SectionHeader, StatCard, ActionBtn, type Product, typ
 
 
 const Route = getRouteApi("/_app/store-admin");
+const NOT_ALLOWED = "Not saved. You do not have permission to change this product.";
+const STOCK_NOT_SAVED = "Not saved. The stock changed meanwhile, or you do not have permission. Open the product again.";
 const ProductExportDialog = lazy(() => import("@/components/product-export-dialog").then((m) => ({ default: m.ProductExportDialog })));
 
 export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onOpenBin?: () => void }) {
@@ -92,6 +94,12 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
   const activeCategoryId = search.category ?? null;
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
+  // The product exactly as it was when the form opened, to see what was really changed.
+  const openedRef = useRef<Partial<Product> | null>(null);
+  useEffect(() => {
+    openedRef.current = editing;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerDup, setScannerDup] = useState<{ id: string; name: string; barcode: string } | null>(null);
 
@@ -354,8 +362,17 @@ export function ProductsTab({ onImport, onOpenBin }: { onImport: () => void; onO
       };
       if (!payload.name) throw new Error("Name required");
       if (p.id) {
-        const { error } = await supabase.from("shop_products").update(payload).eq("id", p.id);
+        const opened = openedRef.current?.id === p.id ? openedRef.current : null;
+        // Cost was hidden from this user: never write it back as 0.
+        if (opened && opened.purchase_price == null && p.purchase_price == null) delete payload.purchase_price;
+        // Stock is written only when it was changed here, and only if nothing was sold or bought meanwhile.
+        const stockChanged = !!opened && p.stock != null && Number(opened.stock ?? 0) !== payload.stock;
+        if (!stockChanged) delete payload.stock;
+        let q = supabase.from("shop_products").update(payload).eq("id", p.id);
+        if (stockChanged) q = q.eq("stock", Number(opened?.stock ?? 0));
+        const { data, error } = await q.select("id");
         if (error) throw error;
+        if (!data?.length) throw new Error(stockChanged ? STOCK_NOT_SAVED : NOT_ALLOWED);
       } else {
         const { error } = await supabase.from("shop_products").insert(payload);
         if (error) throw error;

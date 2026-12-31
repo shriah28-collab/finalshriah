@@ -96,11 +96,11 @@ async function fetchCustomerDues(
 async function fetchProductStock(): Promise<
   { name: string; purchase: number; sale: number; stock: number }[]
 > {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows(() => supabase
     .from("shop_products_safe")
     .select("name,purchase_price,price,stock")
     .eq("is_deleted", false)
-    .gt("stock", 0);
+    .gt("stock", 0));
   if (error) throw error;
   const rows = (data ?? []).map((p: any) => ({
     name: p.name ?? "—",

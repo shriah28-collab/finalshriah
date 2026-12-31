@@ -1,4 +1,5 @@
 import { sumSar, diffSar } from "@/lib/money";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { PermissionError, showActionError, showPermissionWarning } from "@/lib/permission-warning";
 import { useEnteredBy } from "@/hooks/use-entered-by";
 import { useUserAccess } from "@/hooks/use-user-access";
@@ -38,7 +39,7 @@ type Sale = {
 
 type Product = {
   id: string; name: string; price: number; purchase_price: number;
-  stock: number; image_url: string | null; barcode: string | null;
+  stock: number; image_url: string | null; barcode: string | null; item_code: string | null;
 };
 
 type Props = {
@@ -106,10 +107,12 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     enabled: open && editing,
     staleTime: 60_000,
     queryFn: async (): Promise<Product[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await fetchAllRows(() => supabase
         .from("shop_products_safe")
-        .select("id,name,price,purchase_price,stock,image_url,barcode")
-        .order("name");
+        .select("id,name,price,purchase_price,stock,image_url,barcode,item_code")
+        .eq("is_deleted", false)
+        .neq("is_active", false)
+        .order("name"));
       if (error) throw error;
       return (data ?? []) as Product[];
     },
@@ -163,7 +166,7 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
     const tokens = q.split(/\s+/).filter(Boolean);
     return list
       .map(p => {
-        const hay = normStr(p.name) + " " + normStr(p.barcode ?? "");
+        const hay = normStr(p.name) + " " + normStr(p.barcode ?? "") + " " + normStr(p.item_code ?? "");
         let score = 0;
         for (const t of tokens) {
           if (!hay.includes(t)) return { p, score: -1 };
@@ -273,6 +276,9 @@ export function PosSaleDetailsDialog({ open, onOpenChange, saleId }: Props) {
       qc.invalidateQueries({ queryKey: ["pos-sale-detail", saleId] });
       qc.invalidateQueries({ queryKey: ["pos-sale-audit", saleId] });
       qc.invalidateQueries({ queryKey: ["admin-sales"] });
+      for (const k of ["admin-products", "store-products", "txn-products-browse", "low-stock-products", "pos-edit-products"]) {
+        qc.invalidateQueries({ queryKey: [k] });
+      }
       qc.invalidateQueries({ queryKey: ["pos-balance"] });
       qc.invalidateQueries({ queryKey: ["pos-customer-due-map"] });
       qc.invalidateQueries({ queryKey: POS_CUSTOMER_QUERY_KEY });

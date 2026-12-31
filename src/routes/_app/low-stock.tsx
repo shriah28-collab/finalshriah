@@ -25,7 +25,7 @@ type LowProduct = {
   stock: number;
   min_stock: number;
   price: number;
-  purchase_price: number;
+  purchase_price: number | null; // null = this user may not see cost
 };
 
 type Bucket = "all" | "negative" | "zero" | "low";
@@ -87,9 +87,14 @@ function LowStockPage() {
   useEffect(() => { setShown(PAGE); }, [bucket, search]);
 
   const save = useMutation({
-    mutationFn: async ({ id, stock }: { id: string; stock: number }) => {
-      const { error } = await supabase.from("shop_products").update({ stock }).eq("id", id);
+    mutationFn: async ({ id, stock, from }: { id: string; stock: number; from: number }) => {
+      // Saved only if the stock is still what was shown, so a sale made meanwhile is not wiped out.
+      const { data, error } = await supabase.from("shop_products").update({ stock }).eq("id", id).eq("stock", from).select("id");
       if (error) throw error;
+      if (!data?.length) {
+        qc.invalidateQueries({ queryKey: ["low-stock-products"] });
+        throw new Error("Not saved. The stock changed meanwhile, or you do not have permission. Open the product again.");
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["low-stock-products"] });
@@ -211,8 +216,7 @@ function LowStockPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {filtered.slice(0, shown).map((p) => {
             const t = tone(p);
-            const cost = Number(p.purchase_price ?? 0) || Number(p.price ?? 0);
-            const impact = Math.max(0, Number(p.stock ?? 0)) * cost;
+            const impact = Math.max(0, Number(p.stock ?? 0)) * Math.max(0, Number(p.purchase_price ?? 0));
             return (
               <Card key={p.id} className={`p-3 ring-1 ${t.ring}`}>
                 <div className="flex gap-3">
@@ -233,8 +237,10 @@ function LowStockPage() {
                     <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11.5px] text-muted-foreground">
                       <span>Stock: <b className={Number(p.stock) < 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"}>{p.stock}</b>{p.min_stock > 0 && <> / min {p.min_stock}</>}</span>
                       <span>Sale: <b className="text-foreground">{SAR(p.price)}</b></span>
-                      <span>Cost: <b className="text-foreground">{SAR(p.purchase_price)}</b></span>
-                      <span>Value: <b className="text-foreground">{SAR(impact)}</b></span>
+                      {p.purchase_price != null && <>
+                        <span>Cost: <b className="text-foreground">{SAR(p.purchase_price)}</b></span>
+                        <span>Value: <b className="text-foreground">{SAR(impact)}</b></span>
+                      </>}
                     </div>
                   </div>
                 </div>
@@ -290,8 +296,8 @@ function LowStockPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
             <Button
-              disabled={save.isPending}
-              onClick={() => editing && save.mutate({ id: editing.id, stock: Number(editStock || 0) })}
+              disabled={save.isPending || editStock.trim() === ""}
+              onClick={() => editing && save.mutate({ id: editing.id, stock: Number(editStock), from: Number(editing.stock ?? 0) })}
             >
               Save
             </Button>

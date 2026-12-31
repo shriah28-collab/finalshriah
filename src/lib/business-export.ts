@@ -104,23 +104,23 @@ type Summary = {
   counts: Record<string, number>;
 };
 
-type WholesaleRows = { sales: any[]; purchases: any[] };
+type WholesaleRows = { sales: any[]; purchases: any[]; products: any[] };
 
-/** Wholesale invoices are not in BACKUP_TABLES, so the summary reads them itself. */
+/** Wholesale invoices and products are not in BACKUP_TABLES, so the summary reads them itself. */
 async function fetchWholesaleRows(): Promise<WholesaleRows> {
-  const [sales, purchases] = await Promise.all([
+  const [sales, purchases, products] = await Promise.all([
     fetchAllRows(() => supabase.from("shop_sales").select("total,paid_amount,due_amount").eq("is_deleted", false).neq("status", "cancelled")),
     fetchAllRows(() => supabase.from("shop_purchases").select("total").eq("is_deleted", false).neq("status", "cancelled")),
+    fetchAllRows(() => supabase.from("shop_products_safe").select("name,stock,purchase_price").eq("is_deleted", false)),
   ]);
-  const error = sales.error ?? purchases.error;
+  const error = sales.error ?? purchases.error ?? products.error;
   if (error) throw new Error(`Wholesale data did not load: ${error.message}`);
-  return { sales: sales.data ?? [], purchases: purchases.data ?? [] };
+  return { sales: sales.data ?? [], purchases: purchases.data ?? [], products: products.data ?? [] };
 }
 
 function buildSummary(data: Record<string, any[]>, company: Record<string, any>, wholesale: WholesaleRows): Summary {
   const shopEntries = data.shop_entries ?? [];
   const shops = data.shops ?? [];
-  const items = data.warehouse_items ?? [];
   const parties = data.parties ?? [];
   const employees = data.employees ?? [];
   const closings = data.daily_closings ?? [];
@@ -146,7 +146,7 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>,
   for (const r of wholesale.purchases) wPurch += num(r.total);
 
   // Products
-  const activeItems = items.filter((i: any) => !i.is_deleted);
+  const activeItems = wholesale.products.map((p: any) => ({ product_name: p.name, quantity: num(p.stock), purchase_price: num(p.purchase_price) }));
   const lowStock = activeItems
     .filter((i: any) => num(i.quantity) > 0 && num(i.quantity) <= 10)
     .map((i: any) => ({ name: i.product_name, qty: num(i.quantity) }))
@@ -156,7 +156,8 @@ function buildSummary(data: Record<string, any[]>, company: Record<string, any>,
     .filter((i: any) => num(i.quantity) <= 0)
     .map((i: any) => ({ name: i.product_name, qty: num(i.quantity) }))
     .slice(0, 25);
-  const totalStockValue = activeItems.reduce((s: number, i: any) => s + num(i.quantity) * num(i.purchase_price), 0);
+  // Same rule as everywhere: negative stock or cost counts as zero.
+  const totalStockValue = activeItems.reduce((s: number, i: any) => s + Math.max(0, i.quantity) * Math.max(0, i.purchase_price), 0);
 
   // Customers / suppliers
   const customers = parties.filter((p: any) => !p.is_deleted && (p.party_type ?? "").toLowerCase().includes("cust"));
