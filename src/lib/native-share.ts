@@ -4,7 +4,12 @@
  * expose it as navigator.share / canShare, so all existing share code works in the app without changes.
  * Browsers are untouched.
  */
-type AppShareData = ShareData & { /** WhatsApp number (digits) to open directly; ignored by browsers. */ phone?: string };
+export type AppShareData = ShareData & {
+  /** WhatsApp number (digits) to open directly; ignored by browsers. */
+  phone?: string;
+  /** Open the Android app chooser instead of WhatsApp (APK 1.8+; older APKs still open WhatsApp). */
+  chooser?: boolean;
+};
 
 const toBase64 = (file: Blob) => new Promise<string>((resolve, reject) => {
   const r = new FileReader();
@@ -29,7 +34,7 @@ export function installNativeShare() {
       window.open(`https://wa.me/?text=${encodeURIComponent([text, d.url].filter(Boolean).join("\n"))}`, "_blank");
       return;
     }
-    await plugin.share({ data: await toBase64(file), fileName: file.name, mime: file.type || "application/octet-stream", text, phone: d.phone ?? "" });
+    await plugin.share({ data: await toBase64(file), fileName: file.name, mime: file.type || "application/octet-stream", text, phone: d.phone ?? "", chooser: d.chooser ?? false });
   };
   try {
     Object.defineProperty(navigator, "canShare", { value: canShare, configurable: true });

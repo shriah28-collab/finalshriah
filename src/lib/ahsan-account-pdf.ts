@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { riyadhToday } from "@/lib/riyadh-time";
 import { savePdfBlob } from "@/lib/company-transactions-pdf";
+import type { AppShareData } from "@/lib/native-share";
 
 export type AhsanPdfRow = {
   txn_date: string;
@@ -18,7 +19,7 @@ export type AhsanPdfRow = {
 const money = (n: number) =>
   (Number(n) || 0).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function exportAhsanAccountPdf(opts: {
+export async function exportAhsanAccountPdf(opts: {
   rows: AhsanPdfRow[];
   from: string;
   to: string;
@@ -97,5 +98,25 @@ export function exportAhsanAccountPdf(opts: {
   }
 
   const name = `ahsan-account-${from}-to-${to}.pdf`;
-  savePdfBlob(doc.output("blob"), name);
+  const blob = doc.output("blob");
+  // The Android app's WebView cannot download files: there the PDF goes to the Android app
+  // chooser (Drive / WhatsApp / any app). In a normal browser it downloads as before.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const inApp = !!(window as any).Capacitor?.isNativePlatform?.();
+  if (!inApp) {
+    savePdfBlob(blob, name);
+    return;
+  }
+  // An old APK without the share plugin has no navigator.share at all.
+  if (typeof navigator.share !== "function") throw new Error("Update the app to share files.");
+  const data: AppShareData = {
+    files: [new File([blob], name, { type: "application/pdf" })],
+    text: "Ahsan Account",
+    chooser: true,
+  };
+  try {
+    await navigator.share(data);
+  } catch (e) {
+    if ((e as DOMException)?.name !== "AbortError") throw e;
+  }
 }
