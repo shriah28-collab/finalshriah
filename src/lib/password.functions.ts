@@ -42,6 +42,10 @@ export const adminSetPassword = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     if (!(await isSuper(context.userId))) throw new Error("Only a Super Admin can do this");
     await setPassword(data.userId, data.password, context.userId);
+    if (data.userId !== context.userId) {
+      const { error } = await (await db()).rpc("erp_revoke_sessions", { _user_id: data.userId });
+      if (error) throw new Error("Saved, but old devices could not be signed out");
+    }
     return { ok: true as const };
   });
 

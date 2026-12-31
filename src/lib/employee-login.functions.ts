@@ -18,11 +18,20 @@ async function assertAdmin(context: any) {
   if (!roles.includes("admin") && !roles.includes("super_admin")) throw new Error("Admins only");
 }
 
-async function assertNotSuperAdminTarget(db: any, context: any, userId: string) {
-  const { data } = await db.from("user_roles").select("role").eq("user_id", userId).eq("role", "super_admin").maybeSingle();
-  if (!data) return;
-  const { data: mine } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "super_admin").maybeSingle();
-  if (!mine) throw new Error("Only a Super Admin can modify a Super Admin account");
+/** Manager (`admin`) and Super Admin accounts are changed only by a Super Admin, or by the person themselves. */
+async function assertCanChangeAccount(db: any, context: any, userId: string) {
+  if (userId === context.userId) return;
+  const { data, error } = await db.from("user_roles").select("user_id,role").in("user_id", [userId, context.userId]).in("role", ["admin", "super_admin"]);
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { user_id: string; role: string }[];
+  if (!rows.some((r) => r.user_id === userId)) return;
+  if (!rows.some((r) => r.user_id === context.userId && r.role === "super_admin")) throw new Error("Only a Super Admin can change a Manager or Super Admin account");
+}
+
+/** Ends every signed-in device of the account. */
+async function signOutEverywhere(db: any, userId: string) {
+  const { error } = await db.rpc("erp_revoke_sessions", { _user_id: userId });
+  if (error) throw new Error("Saved, but old devices could not be signed out");
 }
 
 async function getEmployee(db: any, id: string) {
@@ -169,9 +178,9 @@ export const linkEmployeeLogin = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const db = await admin();
     const emp = await getEmployee(db, data.employee_id);
-    if (emp.user_id) await assertNotSuperAdminTarget(db, context, emp.user_id);
+    if (emp.user_id) await assertCanChangeAccount(db, context, emp.user_id);
     if (data.user_id) {
-      await assertNotSuperAdminTarget(db, context, data.user_id);
+      await assertCanChangeAccount(db, context, data.user_id);
       const { data: other } = await db.from("employees").select("id").eq("user_id", data.user_id).neq("id", emp.id).limit(1);
       if (other?.length) throw new Error("That login is already linked to another employee");
     }
@@ -190,7 +199,7 @@ export const changeEmployeeUsername = createServerFn({ method: "POST" })
     const db = await admin();
     const emp = await getEmployee(db, data.employee_id);
     if (!emp.user_id) throw new Error("No login account");
-    await assertNotSuperAdminTarget(db, context, emp.user_id);
+    await assertCanChangeAccount(db, context, emp.user_id);
     if (await usernameTaken(db, data.username, emp.user_id)) throw new Error("This username is already taken");
     const { data: p } = await db.from("profiles").select("username,email").eq("id", emp.user_id).maybeSingle();
     const upd: any = { username: data.username };
@@ -214,13 +223,13 @@ export const resetEmployeePassword = createServerFn({ method: "POST" })
     const db = await admin();
     const emp = await getEmployee(db, data.employee_id);
     if (!emp.user_id) throw new Error("No login account");
-    await assertNotSuperAdminTarget(db, context, emp.user_id);
+    await assertCanChangeAccount(db, context, emp.user_id);
     const { error: ae } = await db.auth.admin.updateUserById(emp.user_id, { password: `Erp-${crypto.randomUUID()}-Session!9` });
     if (ae) throw new Error(ae.message);
     const { error } = await db.rpc("set_erp_user_password", { _user_id: emp.user_id, _password: data.password });
     if (error) throw new Error(error.message);
-    if (emp.user_id !== context.userId) await db.rpc("erp_revoke_sessions", { _user_id: emp.user_id });
     await log(db, context.userId, emp.user_id, "login_password_reset", emp);
+    if (emp.user_id !== context.userId) await signOutEverywhere(db, emp.user_id);
     return { ok: true };
   });
 
@@ -233,13 +242,15 @@ export const setEmployeeLoginDisabled = createServerFn({ method: "POST" })
     const emp = await getEmployee(db, data.employee_id);
     if (!emp.user_id) throw new Error("No login account");
     if (emp.user_id === context.userId && data.disabled) throw new Error("You cannot disable your own login");
-    await assertNotSuperAdminTarget(db, context, emp.user_id);
+    await assertCanChangeAccount(db, context, emp.user_id);
     const { data: st } = await db.from("employees").select("status").eq("id", emp.id).single();
     if (!data.disabled && st?.status === "inactive") throw new Error("Activate the employee first — inactive employees cannot log in");
     const { error } = await db.auth.admin.updateUserById(emp.user_id, { ban_duration: data.disabled ? "876000h" : "none" });
     if (error) throw new Error(error.message);
-    await db.from("profiles").update({ is_disabled: data.disabled }).eq("id", emp.user_id);
+    const { error: pe } = await db.from("profiles").update({ is_disabled: data.disabled }).eq("id", emp.user_id);
+    if (pe) throw new Error(pe.message);
     await log(db, context.userId, emp.user_id, data.disabled ? "login_disabled" : "login_enabled", emp);
+    if (data.disabled) await signOutEverywhere(db, emp.user_id);
     return { ok: true };
   });
 
@@ -253,18 +264,22 @@ export const setEmployeeStatus = createServerFn({ method: "POST" })
     const emp = await getEmployee(db, data.employee_id);
     if (emp.user_id) {
       if (emp.user_id === context.userId && !data.active) throw new Error("You cannot make yourself inactive");
-      await assertNotSuperAdminTarget(db, context, emp.user_id);
+      await assertCanChangeAccount(db, context, emp.user_id);
     }
     const { data: prev } = await db.from("employees").select("status").eq("id", emp.id).single();
     const { error } = await db.from("employees").update({ status: data.active ? "active" : "inactive" }).eq("id", emp.id);
     if (error) throw new Error(error.message);
     if (emp.user_id) {
       const { data: p } = await db.from("profiles").select("is_disabled").eq("id", emp.user_id).maybeSingle();
-      // Inactive: ban (ends refresh of existing sessions). Active: lift ban unless login itself is disabled.
+      // Inactive: ban (no new sign-in). Active: lift ban unless login itself is disabled.
       const ban = !data.active ? "876000h" : p?.is_disabled ? null : "none";
-      if (ban) await db.auth.admin.updateUserById(emp.user_id, { ban_duration: ban });
+      if (ban) {
+        const { error: be } = await db.auth.admin.updateUserById(emp.user_id, { ban_duration: ban });
+        if (be) throw new Error(be.message);
+      }
     }
     await log(db, context.userId, emp.user_id, data.active ? "employee_activated" : "employee_inactivated", emp,
       { from: prev?.status ?? null, to: data.active ? "active" : "inactive" });
+    if (emp.user_id && !data.active) await signOutEverywhere(db, emp.user_id);
     return { ok: true };
   });

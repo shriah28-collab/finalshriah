@@ -12,8 +12,10 @@ export type ProfitLine = { date: string; key: string; name: string; qty: number;
 
 type SaleRow = { id: string; txn_date: string; items: unknown; discount?: unknown };
 type ReturnItem = { product_id: string | null; name: string | null; qty: unknown; line_value: unknown };
-type ReturnRow = { created_at: string; shop_sales: { id: string; items: unknown }; sales_return_items: ReturnItem[] | null };
+type ReturnRow = { id: string; created_at: string; shop_sales: { id: string; items: unknown }; sales_return_items: ReturnItem[] | null };
 type CostRow = { sale_id: string; product_id: string | null; fifo_cost: unknown };
+/** Stock put back by a return, at the cost of the layer it came from. */
+type ReturnCostRow = { ref_id: string; product_id: string | null; qty: unknown; unit_cost: unknown };
 type SoldItem = { key: string; name: string; qty: number; gross: number; knownCost: number };
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
@@ -35,29 +37,38 @@ function soldItems(items: unknown, productCost: Map<string, number>): Map<string
 }
 
 export function wholesaleProfitLines(
-  { sales, returns, costs, productCost }: { sales: SaleRow[]; returns: ReturnRow[]; costs: CostRow[]; productCost: Map<string, number> },
+  { sales, returns, costs, returnCosts, productCost }: { sales: SaleRow[]; returns: ReturnRow[]; costs: CostRow[]; returnCosts: ReturnCostRow[]; productCost: Map<string, number> },
 ): ProfitLine[] {
-  const fifo = new Map<string, number>();
-  for (const c of costs) {
+  const add = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
+  const fifo = new Map<string, number>(); // sale|product → cost left after returns
+  for (const c of costs) if (c.product_id) add(fifo, `${c.sale_id}|${c.product_id}`, num(c.fifo_cost));
+
+  const saleOfReturn = new Map(returns.map((r) => [r.id, r.shop_sales.id]));
+  const backByReturn = new Map<string, number>(); // return|product → real cost of what came back
+  const backBySale = new Map<string, number>();
+  for (const c of returnCosts) {
     if (!c.product_id) continue;
-    const k = `${c.sale_id}|${c.product_id}`;
-    fifo.set(k, (fifo.get(k) ?? 0) + num(c.fifo_cost));
+    const cost = num(c.qty) * num(c.unit_cost);
+    add(backByReturn, `${c.ref_id}|${c.product_id}`, cost);
+    add(backBySale, `${saleOfReturn.get(c.ref_id)}|${c.product_id}`, cost);
   }
 
   const itemKey = (r: ReturnItem, sold: Map<string, SoldItem>) =>
     r.product_id || [...sold.values()].find((s) => s.name === r.name)?.key || String(r.name ?? "");
   const returnsWithItems = returns.map((r) => ({ ...r, sold: soldItems(r.shop_sales.items, productCost) }));
-  const returned = new Map<string, number>();
-  for (const r of returnsWithItems) for (const it of r.sales_return_items ?? []) {
-    const k = `${r.shop_sales.id}|${itemKey(it, r.sold)}`;
-    returned.set(k, (returned.get(k) ?? 0) + num(it.qty));
-  }
+  const returnedQty = new Map<string, number>(); // return|product → units
+  for (const r of returnsWithItems) for (const it of r.sales_return_items ?? []) add(returnedQty, `${r.id}|${itemKey(it, r.sold)}`, num(it.qty));
 
-  // The stored FIFO cost is what is left after returns, so it belongs to the units still sold.
-  const unitCost = (saleId: string, s: SoldItem) => {
-    const net = fifo.get(`${saleId}|${s.key}`);
-    const left = s.qty - (returned.get(`${saleId}|${s.key}`) ?? 0);
-    return net !== undefined && left > 0 ? net / left : s.knownCost / s.qty;
+  // Cost on the day of the sale = what is left now + what returns took back. A later return never changes it.
+  const saleCost = (saleId: string, s: SoldItem) => {
+    const k = `${saleId}|${s.key}`;
+    const left = fifo.get(k);
+    return left === undefined ? s.knownCost : left + (backBySale.get(k) ?? 0);
+  };
+  const returnCost = (r: { id: string; shop_sales: { id: string } }, s: SoldItem, qty: number) => {
+    if (!fifo.has(`${r.shop_sales.id}|${s.key}`)) return (s.knownCost / s.qty) * qty;
+    const units = returnedQty.get(`${r.id}|${s.key}`) ?? 0;
+    return units > 0 ? ((backByReturn.get(`${r.id}|${s.key}`) ?? 0) * qty) / units : 0;
   };
 
   const lines: ProfitLine[] = [];
@@ -66,7 +77,7 @@ export function wholesaleProfitLines(
     const gross = sold.reduce((n, s) => n + s.gross, 0);
     const afterDiscount = gross > 0 ? Math.max(0, gross - num(sale.discount)) / gross : 0;
     for (const s of sold) {
-      lines.push({ date: sale.txn_date, key: s.key, name: s.name, qty: s.qty, revenue: s.gross * afterDiscount, cost: unitCost(sale.id, s) * s.qty });
+      lines.push({ date: sale.txn_date, key: s.key, name: s.name, qty: s.qty, revenue: s.gross * afterDiscount, cost: saleCost(sale.id, s) });
     }
   }
   for (const r of returnsWithItems) for (const it of r.sales_return_items ?? []) {
@@ -74,7 +85,7 @@ export function wholesaleProfitLines(
     const s = r.sold.get(key);
     const qty = num(it.qty);
     // line_value is already after the discount
-    lines.push({ date: riyadhDateOf(r.created_at), key, name: s?.name ?? it.name ?? "—", qty: -qty, revenue: -num(it.line_value), cost: s ? -unitCost(r.shop_sales.id, s) * qty : 0 });
+    lines.push({ date: riyadhDateOf(r.created_at), key, name: s?.name ?? it.name ?? "—", qty: -qty, revenue: -num(it.line_value), cost: s ? -returnCost(r, s, qty) : 0 });
   }
   return lines;
 }
@@ -109,16 +120,32 @@ export async function fetchWholesaleProfit(range?: { from: string; to: string })
     const q = (supabase as any).from("sale_line_costs").select("id,sale_id,product_id,fifo_cost").eq("sale_table", "shop_sales");
     return ids ? q.in("sale_id", ids) : q;
   });
-  const costs: CostRow[] = [];
-  if (costVisible && !range) {
-    costs.push(...rowsOf(await costRows()));
-  } else if (costVisible) {
-    const ids = [...new Set([...sales.map((s) => s.id), ...returns.filter((r) => inRange(riyadhDateOf(r.created_at))).map((r) => r.shop_sales.id)])];
+  const returnCostRows = (ids?: string[]) => fetchAllRows<ReturnCostRow>(() => {
+    const q = (supabase as any).from("inventory_movements").select("id,ref_id,product_id,qty,unit_cost").eq("ref_type", "sale_return");
+    return ids ? q.in("ref_id", ids) : q;
+  });
+  const inChunks = async <T,>(ids: string[], load: (part: string[]) => Promise<{ data: T[] | null; error: any }>): Promise<T[]> => {
     const chunks: string[][] = [];
     for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
-    for (const part of await Promise.all(chunks.map((c) => costRows(c)))) costs.push(...rowsOf(part));
+    return (await Promise.all(chunks.map(load))).flatMap((part) => rowsOf(part));
+  };
+  let costs: CostRow[] = [];
+  let returnCosts: ReturnCostRow[] = [];
+  if (costVisible && !range) {
+    const [c, r] = await Promise.all([costRows(), returnCostRows()]);
+    costs = rowsOf(c);
+    returnCosts = rowsOf(r);
+  } else if (costVisible) {
+    const saleIds = new Set(sales.map((s) => s.id));
+    const returnedNow = returns.filter((r) => inRange(riyadhDateOf(r.created_at)));
+    // A sale in the range also needs the cost of its later returns.
+    const returnIds = returns.filter((r) => saleIds.has(r.shop_sales.id) || inRange(riyadhDateOf(r.created_at))).map((r) => r.id);
+    [costs, returnCosts] = await Promise.all([
+      inChunks([...new Set([...saleIds, ...returnedNow.map((r) => r.shop_sales.id)])], costRows),
+      inChunks(returnIds, returnCostRows),
+    ]);
   }
 
   const productCost = new Map<string, number>(products.map((p) => [String(p.id), num(p.purchase_price)]));
-  return { costVisible, lines: wholesaleProfitLines({ sales, returns, costs, productCost }).filter((l) => inRange(l.date)) };
+  return { costVisible, lines: wholesaleProfitLines({ sales, returns, costs, returnCosts, productCost }).filter((l) => inRange(l.date)) };
 }

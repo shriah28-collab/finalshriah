@@ -75,7 +75,10 @@ export const updateRbaUser = createServerFn({ method: "POST" })
     if (data.new_password) {
       const { error: pErr } = await (supabaseAdmin as any).rpc("set_erp_user_password", { _user_id: data.user_id, _password: data.new_password });
       if (pErr) throw new Error(pErr.message);
-      if (data.user_id !== context.userId) await (supabaseAdmin as any).rpc("erp_revoke_sessions", { _user_id: data.user_id });
+    }
+    if ((data.new_password || !data.active) && data.user_id !== context.userId) {
+      const { error: sErr } = await (supabaseAdmin as any).rpc("erp_revoke_sessions", { _user_id: data.user_id });
+      if (sErr) throw new Error("Saved, but old devices could not be signed out");
     }
     return { ok: true };
   });

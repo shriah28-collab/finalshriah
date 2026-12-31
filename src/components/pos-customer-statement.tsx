@@ -125,13 +125,29 @@ export function PosCustomerStatementDialog({ open, onOpenChange, customer, onPay
     },
   });
 
+  // Key starts like the sales query, so both refresh together.
+  const returns = useQuery({
+    queryKey: ["pos-cust-sales", customer?.id, "returns"],
+    enabled: open && !!customer?.id,
+    queryFn: async () => {
+      if (!customer) throw new Error("Select a customer");
+      const { data, error } = await fetchAllRows<any>(() => (supabase as any)
+        .from("sales_returns")
+        .select("id,sale_id,created_at,return_value,refund_amount,shop_sales!inner(customer_id)")
+        .eq("shop_sales.customer_id", customer.id));
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const rows: StatementRow[] = useMemo(() => {
     if (!customer) return [];
-    return customerStatementLedger(customer.opening_due, sales.data ?? [], payments.data ?? []);
-  }, [customer, sales.data, payments.data]);
+    return customerStatementLedger(customer.opening_due, sales.data ?? [], payments.data ?? [], returns.data ?? []);
+  }, [customer, sales.data, payments.data, returns.data]);
 
   async function handleShare() {
     if (!customer || !balance.data) return;
+    if (!sales.data || !payments.data || !returns.data) { toast.error("Statement is not fully loaded yet. Try again."); return; }
     await shareStatement({
       customerName: customer.name,
       customerMobile: customer.phone ?? undefined,

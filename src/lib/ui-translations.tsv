@@ -1626,4 +1626,9 @@ Sales return	مرتجع مبيعات	বিক্রি ফেরত
 Due adjustment	تعديل المستحق	বাকি সমন্বয়
 Some closing data did not load. Retry before saving.	لم يتم تحميل بعض بيانات الإغلاق. أعد المحاولة قبل الحفظ.	ক্লোজিংয়ের কিছু তথ্য লোড হয়নি। সেভ করার আগে আবার চেষ্টা করো।
 Customer dues did not load. Close and open again.	لم يتم تحميل مستحقات العملاء. أغلق وافتح مرة أخرى.	কাস্টমারের বাকি লোড হয়নি। বন্ধ করে আবার খোলো।
+Statement is not fully loaded yet. Try again.	لم يتم تحميل كشف الحساب بالكامل بعد. حاول مرة أخرى.	স্টেটমেন্ট এখনো পুরো লোড হয়নি। আবার চেষ্টা করো।
+Saved, but old devices could not be signed out	تم الحفظ، لكن تعذر تسجيل الخروج من الأجهزة القديمة	সেভ হয়েছে, কিন্তু পুরোনো ডিভাইস থেকে লগআউট করা যায়নি
+Only a Super Admin can change a Manager or Super Admin account	يمكن للمشرف العام فقط تعديل حساب مدير أو مشرف عام	শুধু Super Admin কোনো Manager বা Super Admin-এর অ্যাকাউন্ট বদলাতে পারে
+A deposit must be verified by an admin	يجب أن يتحقق المسؤول من الإيداع	জমা অ্যাডমিনকে যাচাই করতে হবে
+This entry cannot be moved to another employee	لا يمكن نقل هذا القيد إلى موظف آخر	এই এন্ট্রি অন্য কর্মচারীর নামে নেওয়া যাবে না
 Unable to load complete report data. Refresh Report to retry.	تعذر تحميل بيانات التقرير كاملة. حدّث التقرير لإعادة المحاولة.	রিপোর্টের সব তথ্য লোড হয়নি। Refresh Report চেপে আবার চেষ্টা করো।
