@@ -1298,6 +1298,7 @@ function AhsanAccountPage() {
                 <OptionPicker
                   title="Employee"
                   options={employeeOptions}
+                  className="gap-1 px-2.5 text-[13px]"
                   value={fltEmp === "all" ? "" : fltEmp}
                   noneLabel="All employees"
                   onChange={(v) => {
@@ -1460,42 +1461,48 @@ function AhsanAccountPage() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 border-b-2 border-border pb-1">
-              <span className="text-sm font-bold text-muted-foreground">SAR</span>
-              <input
-                ref={amountRef}
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-                aria-label="Amount (SAR)"
-                value={fAmount}
-                onChange={(e) => setFAmount(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-3xl font-bold tabular-nums outline-none"
+            <div className="grid grid-cols-[1.25fr_1fr] items-end gap-2.5">
+              <div className="flex min-w-0 items-center gap-2 border-b-2 border-border pb-1">
+                <span className="text-sm font-bold text-muted-foreground">SAR</span>
+                <input
+                  ref={amountRef}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  aria-label="Amount (SAR)"
+                  value={fAmount}
+                  onChange={(e) => setFAmount(e.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none"
+                />
+              </div>
+              <Input
+                type="date"
+                aria-label="Date"
+                value={fDate}
+                onChange={(e) => setFDate(e.target.value)}
+                className="h-11 min-w-0 rounded-xl px-2 text-sm"
               />
             </div>
-            <div>
-              <Label>Category</Label>
-              <OptionPicker
-                title="Category"
-                options={formCategoryOptions}
-                value={fCategory}
-                noneLabel="Select category"
-                onChange={setFCategory}
-              />
-              {formCategoryOptions.length === 0 && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  No categories yet. Add them from the ⋮ menu → Manage categories.
-                </p>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <div className="min-w-0">
+                <Label>Category</Label>
+                <OptionPicker
+                  title="Category"
+                  options={formCategoryOptions}
+                  className="gap-1 px-2.5 text-[13px]"
+                  value={fCategory}
+                  noneLabel="Select"
+                  onChange={setFCategory}
+                />
+              </div>
+              <div className="min-w-0">
                 <Label>Shop</Label>
                 <OptionPicker
                   title="Shop"
                   options={formShopOptions}
+                  className="gap-1 px-2.5 text-[13px]"
                   value={fShop}
                   noneLabel="None"
                   onChange={(v) => {
@@ -1504,7 +1511,7 @@ function AhsanAccountPage() {
                   }}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <Label>Employee</Label>
                 <OptionPicker
                   title="Employee"
@@ -1518,15 +1525,11 @@ function AhsanAccountPage() {
                 />
               </div>
             </div>
-            <div>
-              <Label>Date</Label>
-              <Input
-                type="date"
-                value={fDate}
-                onChange={(e) => setFDate(e.target.value)}
-                className="h-11 rounded-xl"
-              />
-            </div>
+            {formCategoryOptions.length === 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                No categories yet. Add them from the ⋮ menu → Manage categories.
+              </p>
+            )}
             <div>
               <Label>Note</Label>
               <Textarea
