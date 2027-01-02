@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, MessageCircle, CalendarPlus, ArrowLeft, Search, Check, MoreHorizontal } from "lucide-react";
+import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, MessageCircle, CalendarPlus, ArrowLeft, Search, Check, MoreHorizontal, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -98,7 +98,10 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     thisDue: n(r.thisDue), oldDue: n(r.prev), deducted: n(r.advance) }));
   const summaryPdf = () => { const t = toast.loading("Making summary PDF…"); manualSummaryPdf(summaryRows(filled), monthLabel(month), payDateLabel(month), `pay-summary-${month.slice(0, 7)}.pdf`).catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t)); };
   const summaryXlsx = () => manualSummaryXlsx(summaryRows(filled), monthLabel(month), `pay-summary-${month.slice(0, 7)}.xlsx`).catch((e) => toast.error(e?.message || "Excel failed"));
-  const filled = rows.filter((r) => r.name.trim() || n(r.salary));
+  // The shop filter also limits the totals, Print all, PDF and Excel. Saving always keeps every slip.
+  const [shopFilter, setShopFilter] = useState("");
+  const inShop = (r: Row) => !shopFilter || r.shopId === shopFilter;
+  const filled = rows.filter((r) => inShop(r) && (r.name.trim() || n(r.salary)));
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -116,20 +119,30 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const shopName = (r: Row) => shops.find((x) => x.id === r.shopId)?.name ?? "";
   const initials = (nm: string) => nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   const ql = q.trim().toLowerCase();
-  const shown = rows.filter((r) => !ql || r.name.toLowerCase().includes(ql) || shopName(r).toLowerCase().includes(ql) || r.iqama.includes(ql) || r.id === detailId);
-    const addSlip = () => { const b = blank(); setRows((p) => [...p, b]); setDetailId(b.id); };
+  const shown = rows.filter((r) => r.id === detailId || (inShop(r) && (!ql || r.name.toLowerCase().includes(ql) || shopName(r).toLowerCase().includes(ql) || r.iqama.includes(ql))));
+    const addSlip = () => { const b = { ...blank(), shopId: shopFilter }; setRows((p) => [...p, b]); setDetailId(b.id); };
   const dup = (r: Row) => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; });
   const del = (r: Row) => { if (window.confirm(`Remove ${r.name.trim() || "this slip"}?`)) setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()])); setDetailId(null); };
+  // Enter moves to the next field of the open card; after the last one it lands on Done.
+  const enterNext = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const from = e.target as HTMLElement;
+    if (e.key !== "Enter" || e.nativeEvent.isComposing || !from.matches("input,select")) return;
+    e.preventDefault();
+    const all = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("input,select,[data-done]"));
+    const next = all[all.indexOf(from) + 1];
+    next?.focus();
+    if (next instanceof HTMLInputElement) next.select();
+  };
   const field = (detail: Row, label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => (
     <div className="space-y-1"><Label className="text-[11px] text-muted-foreground">{label}</Label>
-      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)} /></div>
+      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} enterKeyHint="next" value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)} /></div>
   );
 
   // The fields of one employee, opened inside that employee's card.
   const editor = (detail: Row) => {
     const totalDue = n(detail.thisDue) + n(detail.prev);
     return (
-      <div data-editor className="mt-3 cursor-auto space-y-3 border-t pt-3">
+      <div data-editor onKeyDown={enterNext} className="mt-3 cursor-auto space-y-3 border-t pt-3">
         <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fixed (saved for every month)</p>
           <div className="grid grid-cols-2 gap-3">
@@ -155,7 +168,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           <div className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2.5 text-sm"><span>Total due <b>{money(totalDue)}</b></span><span>Still due <b className={stillOf(detail) ? "text-destructive" : "text-emerald-600"}>{money(stillOf(detail))}</b></span></div>
           <div className="flex items-center justify-between rounded-xl bg-primary px-3 py-3 text-sm text-primary-foreground"><span>Cash in envelope</span><b>SAR {money(net(detail))}</b></div>
         </section>
-        <Button type="button" variant="outline" className="h-11 w-full rounded-xl" onClick={() => setDetailId(null)}><Check className="mr-1.5 h-4 w-4" />Done</Button>
+        <Button data-done type="button" variant="outline" className="h-11 w-full rounded-xl" onClick={() => setDetailId(null)}><Check className="mr-1.5 h-4 w-4" />Done</Button>
       </div>
     );
   };
@@ -227,8 +240,17 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
         <div className="rounded-2xl border bg-card px-3 py-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Still due</p><p className="truncate text-base font-bold text-destructive">SAR {money(totalStill)}</p></div>
       </div>
 
-      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input className="h-11 rounded-xl pl-9" placeholder="Search name, shop, iqama…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input className="h-11 rounded-xl pl-9" placeholder="Search name, shop, iqama…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <label className={`relative flex h-11 min-w-11 max-w-[45%] shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold ${shopFilter ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>
+          <Filter className="h-4 w-4 shrink-0" />
+          {shopFilter && <span className="truncate">{shops.find((x) => x.id === shopFilter)?.name}</span>}
+          <select className="absolute inset-0 w-full cursor-pointer opacity-0" aria-label="Filter by shop" value={shopFilter} onChange={(e) => { setShopFilter(e.target.value); setDetailId(null); }}>
+            <option value="">All shops</option>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+      </div>
 
       <div className="space-y-2">
         {shown.map((r) => {
