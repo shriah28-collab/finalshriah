@@ -6,7 +6,6 @@ import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, Mess
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fillFixed } from "@/lib/manual-remember";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
 import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
@@ -63,14 +62,14 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
     setRows(rs.length ? rs : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
   };
-  // Next month: keep name / shop / iqama / phone, clear the amounts, and turn last month's "still due" into this month's "old due".
+  // Next month: keep name / shop / iqama / phone / salary, clear the other amounts, and turn last month's "still due" into this month's "old due".
   const nextMonth = (b: { title: string; rows: Row[] }) => {
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r })).filter((r) => r.name.trim()).map((r): Row => {
       const still = Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
       return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, salary: r.salary, prev: still ? String(still) : "" };
     });
     if (!rs.length) { toast.error("No employees in that list"); return; }
-    setRows(rs.map((r) => fillFixed(r, saved))); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
+    setRows(rs); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
     toast.success(`${rs.length} slips ready — fill the amounts, then Save list`);
   };
   const remove = async (id: string) => {
@@ -81,8 +80,6 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
   };
   const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  // A known employee's salary / iqama / phone appear once the name (and shop) are entered.
-  const fill = (id: string) => setRows((p) => p.map((r) => (r.id === id ? fillFixed(r, saved) : r)));
   const print = (list: Row[]) => {
     if (!list.length) return;
     const t = toast.loading("Making PDF…");
@@ -125,8 +122,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const del = (r: Row) => { if (window.confirm(`Remove ${r.name.trim() || "this slip"}?`)) setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()])); setDetailId(null); };
   const field = (detail: Row, label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => (
     <div className="space-y-1"><Label className="text-[11px] text-muted-foreground">{label}</Label>
-      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)}
-        onBlur={key === "name" ? () => fill(detail.id) : undefined} /></div>
+      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)} /></div>
   );
 
   // The fields of one employee, opened inside that employee's card.
@@ -139,7 +135,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 sm:col-span-1">{field(detail, "Employee name", "name", { muted: true })}</div>
             <div className="col-span-2 space-y-1 sm:col-span-1"><Label className="text-[11px] text-muted-foreground">Shop</Label>
-              <select className="h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm" value={detail.shopId} onChange={(e) => { set(detail.id, { shopId: e.target.value }); fill(detail.id); }}>
+              <select className="h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm" value={detail.shopId} onChange={(e) => set(detail.id, { shopId: e.target.value })}>
                 <option value="">— none —</option>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select></div>
             {field(detail, "Iqama no.", "iqama", { mode: "numeric", muted: true })}
