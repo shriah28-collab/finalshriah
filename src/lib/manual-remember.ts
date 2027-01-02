@@ -26,14 +26,17 @@ export function fillFixed<T extends Fixed>(rows: T[], lists: { rows: Partial<Fix
   return changed ? out : rows;
 }
 
-/** Copies newly typed fixed fields into a saved list; never adds, removes or blanks a row. Null = nothing to save. */
-export function mergeFixed<T extends Fixed>(stored: T[], current: T[]): T[] | null {
+/**
+ * Copies fixed fields typed in this session (`typed` = "rowId:field") into a saved list, so an old copy on
+ * this device never overwrites newer values. Never adds, removes or blanks a row. Null = nothing to save.
+ */
+export function mergeFixed<T extends Fixed>(stored: T[], current: T[], typed: ReadonlySet<string>): T[] | null {
   let changed = false;
   const out = stored.map((s) => {
     const r = current.find((x) => x.id === s.id);
     if (!r || key(r.name) !== key(s.name)) return s;
     const add: Partial<Fixed> = {};
-    for (const f of FIXED_KEYS) if (r[f] && r[f] !== s[f]) add[f] = r[f];
+    for (const f of FIXED_KEYS) if (typed.has(`${r.id}:${f}`) && r[f] && r[f] !== s[f]) add[f] = r[f];
     if (!Object.keys(add).length) return s;
     changed = true;
     return { ...s, ...add };

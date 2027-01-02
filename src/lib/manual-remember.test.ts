@@ -10,7 +10,11 @@ describe("manual pay slip fixed details", () => {
   });
   it("saves new values but never blanks or adds rows", () => {
     const stored = [row({ salary: "2200" })];
-    expect(mergeFixed(stored, [row({}), row({ id: "2", salary: "1" })])).toBeNull();
-    expect(mergeFixed(stored, [row({ salary: "2500" })])).toEqual([row({ salary: "2500" })]);
+    const typed = new Set(["1:salary", "2:salary"]);
+    expect(mergeFixed(stored, [row({}), row({ id: "2", salary: "1" })], typed)).toBeNull();
+    expect(mergeFixed(stored, [row({ salary: "2500" })], typed)).toEqual([row({ salary: "2500" })]);
+  });
+  it("does not write back an old value nobody typed", () => {
+    expect(mergeFixed([row({ salary: "2500" })], [row({ salary: "2200" })], new Set())).toBeNull();
   });
 });

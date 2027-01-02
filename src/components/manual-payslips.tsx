@@ -53,16 +53,21 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     filledOnce.current = true;
     setRows((p) => fillFixed(p, saved));
   }, [saved]);
-  // and new ones are written into the open saved list without pressing Save.
+  // and ones typed now are written into the open saved list without pressing Save.
+  const typed = useRef(new Set<string>());
   useEffect(() => {
-    const merged = current && mergeFixed(current.rows || [], rows);
-    if (!current || !merged) return;
+    if (!batchId || !typed.current.size) return;
     const t = setTimeout(async () => {
-      const { error } = await (supabase as any).from("manual_payslip_batches").update({ rows: merged, updated_at: new Date().toISOString() }).eq("id", current.id);
+      const table = () => (supabase as any).from("manual_payslip_batches");
+      // Read the list again first: another device may have saved it meanwhile.
+      const { data } = await table().select("rows").eq("id", batchId).single();
+      const merged = data && mergeFixed(data.rows || [], rows, typed.current);
+      if (!merged) return;
+      const { error } = await table().update({ rows: merged, updated_at: new Date().toISOString() }).eq("id", batchId);
       if (!error) qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
     }, 1500);
     return () => clearTimeout(t);
-  }, [rows, current, qc]);
+  }, [rows, batchId, qc]);
   const save = async (asNew = false) => {
     const list = rows.filter((r) => r.name.trim() || n(r.salary));
     if (!list.length) { toast.error("Nothing to save"); return; }
@@ -97,7 +102,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     if (id === batchId) setBatchId(null);
     qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
   };
-  const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const set = (id: string, patch: Partial<Row>) => { Object.keys(patch).forEach((k) => typed.current.add(`${id}:${k}`)); setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r))); };
   const print = (list: Row[]) => {
     if (!list.length) return;
     const t = toast.loading("Making PDF…");
@@ -140,7 +145,8 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const del = (r: Row) => { if (window.confirm(`Remove ${r.name.trim() || "this slip"}?`)) setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()])); setDetailId(null); };
   const field = (detail: Row, label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => (
     <div className="space-y-1"><Label className="text-[11px] text-muted-foreground">{label}</Label>
-      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)} /></div>
+      <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)}
+        onBlur={key === "name" ? () => setRows((p) => fillFixed(p, saved)) : undefined} /></div>
   );
 
   // The fields of one employee, opened inside that employee's card.
