@@ -62,11 +62,11 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
     setRows(rs.length ? rs : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
   };
-  // Next month: keep name / shop / iqama / phone, clear the amounts, and turn last month's "still due" into this month's "old due".
+  // Next month: keep name / shop / iqama / phone / salary, clear the other amounts, and turn last month's "still due" into this month's "old due".
   const nextMonth = (b: { title: string; rows: Row[] }) => {
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r })).filter((r) => r.name.trim()).map((r): Row => {
       const still = Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
-      return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, prev: still ? String(still) : "" };
+      return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, salary: r.salary, prev: still ? String(still) : "" };
     });
     if (!rs.length) { toast.error("No employees in that list"); return; }
     setRows(rs); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
@@ -129,7 +129,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const editor = (detail: Row) => {
     const totalDue = n(detail.thisDue) + n(detail.prev);
     return (
-      <div className="mt-3 space-y-3 border-t pt-3">
+      <div data-editor className="mt-3 cursor-auto space-y-3 border-t pt-3">
         <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fixed (saved for every month)</p>
           <div className="grid grid-cols-2 gap-3">
@@ -140,12 +140,12 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
               </select></div>
             {field(detail, "Iqama no.", "iqama", { mode: "numeric", muted: true })}
             {field(detail, "WhatsApp number", "phone", { mode: "tel", ph: "05xxxxxxxx", muted: true })}
+            {field(detail, "Salary (Basic)", "salary", { mode: "decimal", ph: "0", muted: true })}
           </div>
         </section>
         <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">This month — type only these</p>
           <div className="grid grid-cols-2 gap-3">
-            {field(detail, "Salary (Basic)", "salary", { mode: "decimal", ph: "0" })}
             {field(detail, "Overtime", "ot", { mode: "decimal", ph: "0" })}
             {field(detail, "Bonus", "bonus", { mode: "decimal", ph: "0" })}
             {field(detail, "This month due (এই মাসের বাকি)", "thisDue", { mode: "decimal", ph: "0" })}
@@ -211,7 +211,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                 </div>
               ))}
               {!saved.length && <p className="py-4 text-center text-sm text-muted-foreground">No saved lists yet</p>}
-              <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone), amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
+              <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone, salary), other amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
             </>
           )}
         </div>
@@ -235,14 +235,17 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           const has = n(r.salary) || n(r.ot) || n(r.bonus);
           const still = stillOf(r);
           return (
-            <div key={r.id} className={`scroll-mb-24 scroll-mt-20 rounded-2xl border bg-card p-3 ${r.id === detailId ? "border-primary" : ""}`} ref={r.id === detailId ? openRef : undefined}>
+            <div key={r.id} onClick={(e) => {
+              // A tap anywhere on the card opens / closes it, except on its buttons and fields.
+              if (!(e.target as HTMLElement).closest("button,input,select,label,[data-editor],[data-actions]")) setDetailId(r.id === detailId ? null : r.id);
+            }} className={`cursor-pointer scroll-mb-24 scroll-mt-20 rounded-2xl border bg-card p-3 ${r.id === detailId ? "border-primary" : ""}`} ref={r.id === detailId ? openRef : undefined}>
               <button type="button" className="flex w-full items-center gap-3 text-left" aria-expanded={r.id === detailId} onClick={() => setDetailId(r.id === detailId ? null : r.id)}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">{initials(r.name)}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{r.name.trim() || "New employee"}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">{[shopName(r), r.iqama].filter(Boolean).join(" · ") || "tap to fill details"}</span></span>
                 <span className="text-right">{has ? <><b className="block text-sm">{money(net(r))}</b><span className={`text-[10px] ${still ? "text-destructive" : "text-emerald-600"}`}>{still ? `due ${money(still)}` : "no due"}</span></> : <span className="text-[10px] text-amber-600">{n(r.prev) ? `old due ${money(n(r.prev))}` : "amounts empty"}</span>}</span>
               </button>
-              <div className="mt-2 flex justify-end gap-1.5">
+              <div data-actions className="mt-2 flex justify-end gap-1.5">
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg border-emerald-300 text-emerald-600" aria-label="Send on WhatsApp" onClick={() => sendWa(r)}><MessageCircle className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Duplicate" onClick={() => dup(r)}><Copy className="h-4 w-4" /></Button>
