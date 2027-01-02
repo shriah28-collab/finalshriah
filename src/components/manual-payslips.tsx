@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,6 +6,7 @@ import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, Mess
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fillFixed, mergeFixed } from "@/lib/manual-remember";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
 import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
@@ -45,6 +46,23 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     queryFn: async () => { const { data, error } = await (supabase as any).from("manual_payslip_batches").select("id,month,title,rows,updated_at").order("updated_at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return data as { id: string; month: string; title: string; rows: Row[]; updated_at: string }[]; },
   });
   const current = saved.find((b) => b.id === batchId);
+  // Salary / iqama / phone typed once are kept: empty ones are filled from saved lists,
+  const filledOnce = useRef(false);
+  useEffect(() => {
+    if (filledOnce.current || !saved.length) return;
+    filledOnce.current = true;
+    setRows((p) => fillFixed(p, saved));
+  }, [saved]);
+  // and new ones are written into the open saved list without pressing Save.
+  useEffect(() => {
+    const merged = current && mergeFixed(current.rows || [], rows);
+    if (!current || !merged) return;
+    const t = setTimeout(async () => {
+      const { error } = await (supabase as any).from("manual_payslip_batches").update({ rows: merged, updated_at: new Date().toISOString() }).eq("id", current.id);
+      if (!error) qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [rows, current, qc]);
   const save = async (asNew = false) => {
     const list = rows.filter((r) => r.name.trim() || n(r.salary));
     if (!list.length) { toast.error("Nothing to save"); return; }
@@ -60,16 +78,16 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   };
   const load = (b: { id: string; rows: Row[] }) => {
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
-    setRows(rs.length ? rs : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
+    setRows(rs.length ? fillFixed(rs, saved) : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
   };
   // Next month: keep name / shop / iqama / phone, clear the amounts, and turn last month's "still due" into this month's "old due".
   const nextMonth = (b: { title: string; rows: Row[] }) => {
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r })).filter((r) => r.name.trim()).map((r): Row => {
       const still = Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
-      return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, prev: still ? String(still) : "" };
+      return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, salary: r.salary, prev: still ? String(still) : "" };
     });
     if (!rs.length) { toast.error("No employees in that list"); return; }
-    setRows(rs); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
+    setRows(fillFixed(rs, saved)); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
     toast.success(`${rs.length} slips ready — fill the amounts, then Save list`);
   };
   const remove = async (id: string) => {
@@ -129,7 +147,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const editor = (detail: Row) => {
     const totalDue = n(detail.thisDue) + n(detail.prev);
     return (
-      <div className="mt-3 space-y-3 border-t pt-3">
+      <div data-editor className="mt-3 cursor-auto space-y-3 border-t pt-3">
         <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fixed (saved for every month)</p>
           <div className="grid grid-cols-2 gap-3">
@@ -140,12 +158,12 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
               </select></div>
             {field(detail, "Iqama no.", "iqama", { mode: "numeric", muted: true })}
             {field(detail, "WhatsApp number", "phone", { mode: "tel", ph: "05xxxxxxxx", muted: true })}
+            {field(detail, "Salary (Basic)", "salary", { mode: "decimal", ph: "0", muted: true })}
           </div>
         </section>
         <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">This month — type only these</p>
           <div className="grid grid-cols-2 gap-3">
-            {field(detail, "Salary (Basic)", "salary", { mode: "decimal", ph: "0" })}
             {field(detail, "Overtime", "ot", { mode: "decimal", ph: "0" })}
             {field(detail, "Bonus", "bonus", { mode: "decimal", ph: "0" })}
             {field(detail, "This month due (এই মাসের বাকি)", "thisDue", { mode: "decimal", ph: "0" })}
@@ -211,7 +229,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                 </div>
               ))}
               {!saved.length && <p className="py-4 text-center text-sm text-muted-foreground">No saved lists yet</p>}
-              <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone), amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
+              <p className="rounded-xl bg-primary/10 p-3 text-xs">📅 <b>Next month</b>: same employees (name, shop, iqama, phone, salary), other amounts empty, last month's <b>Still due</b> becomes this month's <b>Old due</b>.</p>
             </>
           )}
         </div>
@@ -235,7 +253,10 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           const has = n(r.salary) || n(r.ot) || n(r.bonus);
           const still = stillOf(r);
           return (
-            <div key={r.id} className={`scroll-mb-24 scroll-mt-20 rounded-2xl border bg-card p-3 ${r.id === detailId ? "border-primary" : ""}`} ref={r.id === detailId ? openRef : undefined}>
+            <div key={r.id} onClick={(e) => {
+              // A tap anywhere on the card opens / closes it, except on its buttons and fields.
+              if (!(e.target as HTMLElement).closest("button,input,select,label,[data-editor]")) setDetailId(r.id === detailId ? null : r.id);
+            }} className={`cursor-pointer scroll-mb-24 scroll-mt-20 rounded-2xl border bg-card p-3 ${r.id === detailId ? "border-primary" : ""}`} ref={r.id === detailId ? openRef : undefined}>
               <button type="button" className="flex w-full items-center gap-3 text-left" aria-expanded={r.id === detailId} onClick={() => setDetailId(r.id === detailId ? null : r.id)}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">{initials(r.name)}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{r.name.trim() || "New employee"}</span>
