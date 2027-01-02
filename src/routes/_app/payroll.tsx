@@ -106,7 +106,7 @@ function PayrollPage() {
     XLSX.writeFile(wb, `payroll-${month.slice(0, 7)}.xlsx`);
   };
 
-  if (manualOpen) return <ManualPayslips open onClose={() => setManualOpen(false)} shops={shops as any} month={month} />;
+  if (manualOpen) return <ManualPayslips open onClose={() => setManualOpen(false)} shops={shops as any} month={month} onMonth={setMonth} />;
 
   return (
     <div className="mx-auto max-w-2xl min-w-0 space-y-4 pb-10 animate-fade-in">
