@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Price Compare Mockup (TEST)</title>
+<!-- Standalone prototype: fake data in memory only. No login, database or network API. -->
+<style>
+:root{--bg:#f3f2f9;--fg:#15122e;--card:#fff;--primary:#6b4cff;--tint:#eeebff;--muted:#ebe9f5;--soft:#6a6785;--line:#e3e0f0;--green:#0b7d57;--red:#d01843;--orange:#b84308}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 "Plus Jakarta Sans",Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{max-width:480px;margin:auto;min-height:100vh}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:9px;padding:max(9px,env(safe-area-inset-top)) 12px 9px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{flex:1;min-width:0;margin:0;font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header img{height:36px}
+.test{padding:4px 8px;border-radius:9px;background:#fff0cc;color:#8a5700;font-size:11px;font-weight:800;white-space:nowrap}
+.sq{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;flex:none}
+main{padding:12px 12px calc(110px + env(safe-area-inset-bottom))}
+.search{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--soft)}
+.search input{flex:1;min-width:0;height:46px;padding:0 6px;border:0;outline:0;background:none;color:var(--fg);font-size:16px}
+.search:focus-within{border-color:var(--primary)}
+.search .scan{background:var(--primary);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:19px;overflow:hidden}
+.product{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;padding:10px;text-align:left}
+.pic{background:var(--muted);color:var(--soft)}
+.grow{flex:1;min-width:0}
+.name{font-size:14px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.sub{color:var(--soft);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:5px}
+.pill{padding:2px 7px;border-radius:7px;background:var(--muted);color:var(--soft);font-size:11px;font-weight:700;white-space:nowrap}
+.pill.pc{background:#ffeadb;color:var(--orange)}
+.pill.warn{background:#fff0cc;color:#8a5700}
+.price{margin-left:auto;padding:2px 8px;border-radius:10px;background:var(--tint);font-size:15px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+small{font-size:11px;color:var(--soft);font-weight:700}
+.head{display:flex;gap:12px;align-items:center;padding:13px}
+.head .pic{width:62px;height:62px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:11px 0}
+.stats>div{padding:10px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+.stats>div:first-child{border:0}
+.stats b{display:block;font-size:17px}
+.pcv{color:var(--orange);font-size:12px;font-weight:800}
+.good{color:var(--green)}.bad{color:var(--red)}
+.tabs{display:flex;margin-bottom:11px;padding:4px;border-radius:16px;background:var(--muted)}
+.tabs button{flex:1;min-height:44px;border-radius:12px;color:var(--soft);font-size:13px;font-weight:700}
+.tabs .on{background:var(--card);color:var(--fg);box-shadow:0 1px 3px #140a3c2e}
+.co{padding:12px;border-top:1px solid var(--line)}
+.co:first-child{border:0}
+.co.best{background:#f0faf6}
+.co .row{display:flex;gap:10px;align-items:flex-start}
+.rank{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--muted);color:var(--soft);font-size:13px;font-weight:800;flex:none}
+.best .rank{background:var(--green);color:#fff}
+.right{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.right b{font-size:16px}
+.right div{font-size:12px;font-weight:800}
+.more{min-height:44px;margin-left:40px;color:var(--primary);font-size:13px;font-weight:700}
+.past{display:flex;justify-content:space-between;gap:8px;margin-left:40px;padding:8px 0;border-top:1px solid var(--line);font-size:12px}
+.empty{padding:30px;text-align:center;color:var(--soft)}
+.bar{position:fixed;z-index:6;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;padding:12px 12px max(14px,env(safe-area-inset-bottom));text-align:right;pointer-events:none}
+.main{min-height:50px;padding:0 20px;border-radius:16px;background:var(--primary);color:#fff;font-weight:700;pointer-events:auto}
+.bar .main{box-shadow:0 10px 24px -8px var(--primary)}
+.wide{width:100%}
+dialog{width:100%;max-width:480px;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:24px 24px 0 0;background:var(--card);color:var(--fg)}
+dialog::backdrop{background:#0b092080}
+form{padding:16px 16px max(18px,env(safe-area-inset-bottom))}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.top h2{margin:0;font-size:18px}
+.top button{background:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;margin-bottom:11px;font-size:12px;font-weight:600}
+form input,select{display:block;width:100%;min-width:0;min-height:46px;margin-top:4px;padding:9px 11px;border:1px solid var(--line);border-radius:13px;background:var(--card);font-size:16px}
+.hint{min-height:18px;margin:-5px 0 6px;color:var(--orange);font-size:12px;font-weight:700}
+.err{min-height:19px;margin:0 0 5px;color:var(--red);font-size:12px}
+.toast{position:fixed;z-index:9;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:10px 17px;border-radius:13px;background:#15122e;color:#fff;font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="sq" id="back" aria-label="Back to products" hidden></button>
+    <img src="../brand/emblem.png" alt="ShRiAh Group">
+    <h1>Product Prices</h1><span class="test">TEST DATA</span>
+  </header>
+  <main>
+    <div id="listView">
+      <div class="search">
+        <span id="searchIcon"></span>
+        <input id="q" placeholder="Search name, barcode, company…" aria-label="Search products" autocomplete="off">
+        <button class="sq" id="clear" aria-label="Clear search" hidden></button>
+        <button class="sq" id="mic" data-real aria-label="Voice search"></button>
+        <button class="sq scan" id="scan" data-real aria-label="Scan barcode"></button>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div id="detail" hidden></div>
+  </main>
+  <div class="bar"><button class="main" id="add"></button></div>
+</div>
+
+<dialog id="dlg"><form id="form" novalidate>
+  <div class="top"><h2 id="formTitle"></h2><button type="button" class="sq" id="close" aria-label="Close"></button></div>
+  <div id="fields"></div>
+  <p class="err" id="err" role="alert"></p>
+  <button class="main wide">Save</button>
+</form></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const money = n => (Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const icon = {
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  box: '<path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',
+  scan: '<path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M8 8v8M12 8v8M16 8v8"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>`;
+
+// Business dates in Saudi time (UTC+3)
+const day = ago => new Date(Date.now() + 3 * 36e5 - ago * 864e5).toISOString().slice(0, 10);
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const nice = d => `${d.slice(8)} ${months[d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+
+// Fake TEST data. This page is public, so no real company, product or purchase price here.
+const companies = [
+  { short: "TEST Company A", legal: "TEST Company A Trading Est.", ar: "شركة تجريبية أ", vat: "TEST-VAT-001" },
+  { short: "TEST Company B", legal: "TEST Company B Foods Co.", ar: "شركة تجريبية ب", vat: "TEST-VAT-002" },
+  { short: "TEST Company C", legal: "TEST Company C Wholesale", ar: "شركة تجريبية ج", vat: "TEST-VAT-003" },
+  { short: "TEST Company D", legal: "TEST Company D Supply Co.", ar: "شركة تجريبية د", vat: "TEST-VAT-004" }
+];
+const products = [
+  { name: "TEST Orange Juice 200ML", pcs: 24, barcode: "0000000000017", sale: 27 },
+  { name: "TEST Basmati Rice 5KG", pcs: 4, barcode: "0000000000024", sale: 148 },
+  { name: "TEST Sunflower Oil 1.5L", pcs: 6, barcode: "0000000000031", sale: 78 },
+  { name: "TEST Milk Powder 900G", pcs: 12, barcode: "0000000000048", sale: 0 },
+  { name: "TEST Tissue Box", pcs: null, barcode: "0000000000055", sale: 0 }
+];
+// p = product, c = company, price as typed, unit = ctn or pc. Later rows are newer.
+const records = [
+  { p: 0, c: 0, date: day(48), price: 20.5, unit: "ctn", inv: "TEST-101" },
+  { p: 0, c: 1, date: day(30), price: 23, unit: "ctn", inv: "TEST-114" },
+  { p: 0, c: 0, date: day(6), price: 22.5, unit: "ctn", inv: "TEST-139" },
+  { p: 0, c: 1, date: day(4), price: 21.75, unit: "ctn", inv: "TEST-142" },
+  { p: 0, c: 2, date: day(2), price: 1, unit: "pc", inv: "TEST-150" },
+  { p: 1, c: 3, date: day(25), price: 128, unit: "ctn", inv: "TEST-118" },
+  { p: 1, c: 0, date: day(9), price: 132, unit: "ctn", inv: "TEST-133" },
+  { p: 1, c: 3, date: day(3), price: 130.5, unit: "ctn", inv: "TEST-146" },
+  { p: 2, c: 1, date: day(12), price: 11.25, unit: "pc", inv: "TEST-129" },
+  { p: 2, c: 2, date: day(5), price: 69, unit: "ctn", inv: "TEST-140" },
+  { p: 4, c: 3, date: day(7), price: 36, unit: "ctn", inv: "TEST-136" }
+];
+
+let open = null, mode = "latest", dirty = false;
+const shownPast = new Set();
+
+// Same rules as src/lib/price-compare/queries.ts: compare per carton, one row per company.
+const packName = p => p.pcs > 1 ? `${p.name} ×${p.pcs} pcs` : p.name;
+const perCtn = r => r.unit === "pc" ? r.price * products[r.p].pcs : r.price;
+const newest = (a, b) => b.date.localeCompare(a.date) || records.indexOf(b) - records.indexOf(a);
+const cheapest = (a, b) => perCtn(a) - perCtn(b) || newest(a, b);
+const rowsOf = i => records.filter(r => r.p === i);
+const piece = (v, p) => `PC ${p.pcs ? money(v / p.pcs) : "—"}`;
+const packPill = p => p.pcs ? `<span class="pill">📦 ${p.pcs} pcs/ctn</span>` : '<span class="pill warn">pcs/ctn not set</span>';
+
+function renderList() {
+  const words = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  $("clear").hidden = !$("q").value;
+  const found = products.map((p, i) => ({ p, i })).filter(({ p, i }) => {
+    const text = [p.name, p.barcode, ...rowsOf(i).flatMap(r => Object.values(companies[r.c]))].join(" ").toLowerCase();
+    return words.every(w => text.includes(w));
+  });
+  $("list").innerHTML = found.map(({ p, i }) => {
+    const low = rowsOf(i).sort(cheapest)[0];
+    return `<button class="card product" data-product="${i}"><span class="sq pic">${svg("box")}</span><span class="grow">
+      <div class="name">${esc(packName(p))}</div>
+      ${low ? `<div class="sub">${esc(companies[low.c].short)} · ${nice(low.date)}</div>` : ""}
+      <div class="line">${packPill(p)}${low && p.pcs ? `<span class="pill pc">${piece(perCtn(low), p)}</span>` : ""}
+      ${low ? `<span class="price"><small>SAR</small> ${money(perCtn(low))}<small>/ctn</small></span>` : '<small style="margin-left:auto">No price records yet.</small>'}</div></span></button>`;
+  }).join("") || '<div class="card empty">No products found.</div>';
+}
+
+function renderDetail() {
+  const p = products[open], all = rowsOf(open).sort(newest), sorted = [...all].sort(cheapest);
+  const low = sorted[0], high = sorted.at(-1), last = all[0];
+  const stat = (label, r, tone, sub) => `<div><small>${label}</small><b class="${tone}">${r ? money(perCtn(r)) : "—"}</b><span class="pcv">${r ? piece(perCtn(r), p) : ""}</span><div class="sub">${r ? esc(sub(r)) : "—"}</div></div>`;
+  const company = r => companies[r.c].short;
+  // "all" is newest first and "sorted" cheapest first, so the first row per company is the one to show.
+  const seen = new Set();
+  const rows = (mode === "latest" ? all : sorted).filter(r => !seen.has(r.c) && seen.add(r.c)).sort(cheapest);
+  const best = rows.length ? perCtn(rows[0]) : 0;
+  $("detail").innerHTML = `
+    <section class="card head"><span class="sq pic">${svg("box")}</span><div class="grow"><div class="name">${esc(packName(p))}</div>
+      <div class="line">${packPill(p)}${p.sale ? `<span class="pill">Sale ${money(p.sale)}/ctn</span>` : ""}</div>
+      ${p.barcode ? `<div class="sub" style="margin-top:4px">${esc(p.barcode)}</div>` : ""}</div></section>
+    <section class="card stats">${stat("Lowest /ctn", low, "good", company)}${stat("Latest /ctn", last, "", r => nice(r.date))}${stat("Highest /ctn", high, "bad", company)}</section>
+    <div class="tabs">${[["latest", "Latest Prices"], ["historical", "Historical Lowest"]].map(([k, l]) => `<button data-mode="${k}" class="${k === mode ? "on" : ""}" aria-pressed="${k === mode}">${l}</button>`).join("")}</div>
+    <section class="card">${rows.map((r, n) => {
+      const c = companies[r.c], v = perCtn(r), isBest = v === best;
+      const past = all.filter(x => x.c === r.c && x !== r);
+      return `<div class="co ${isBest ? "best" : ""}"><div class="row"><span class="rank">${n + 1}</span>
+        <div class="grow"><div class="name">${esc(c.short)}</div><div class="sub">${esc(c.legal)}</div><div class="sub">${nice(r.date)}${r.inv ? ` · Inv ${esc(r.inv)}` : ""}</div>
+        ${r.unit === "pc" ? `<span class="pill">entered per piece: ${money(r.price)}</span>` : ""}</div>
+        <div class="right"><b>${money(v)}</b><small>/ctn</small><div class="pcv">${piece(v, p)}</div>${isBest ? '<div class="good">Best price</div>' : `<div class="bad">+${money(v - best)}</div>`}</div></div>
+        ${past.length ? `<button class="more" data-past="${r.c}" aria-expanded="${shownPast.has(r.c)}">${shownPast.has(r.c) ? "▴ Hide" : "▾ Show"} earlier purchases (${past.length})</button>` : ""}
+        ${shownPast.has(r.c) ? past.map(x => `<div class="past"><span>${nice(x.date)}${x.inv ? ` · Inv ${esc(x.inv)}` : ""}</span><b>SAR ${money(x.price)}/${x.unit}</b></div>`).join("") : ""}</div>`;
+    }).join("") || '<div class="empty">No price records yet.</div>'}</section>`;
+}
+
+function render() {
+  const inside = open !== null;
+  $("listView").hidden = inside; $("detail").hidden = $("back").hidden = !inside;
+  $("add").textContent = inside ? "+ Add Another Company Price" : "+ Add Product";
+  $("add").classList.toggle("wide", inside);
+  if (inside) renderDetail(); else renderList();
+}
+
+function toast(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").hidden = true, 2200);
+}
+
+function openForm() {
+  dirty = false; $("err").textContent = "";
+  $("formTitle").textContent = open === null ? "Add Product" : "Add Another Company Price";
+  $("fields").innerHTML = open === null
+    ? `<label>Product Name + Size *<input id="fName" placeholder="TEST Water 330ML"></label>
+       <div class="two"><label>Pieces in 1 carton *<input id="fPcs" type="number" inputmode="numeric" min="1" step="1"></label><label>Barcode<input id="fBarcode" inputmode="numeric"></label></div>`
+    : `<label>Company Name *<select id="fCompany"><option value="">Select company</option>${companies.map((c, i) => `<option value="${i}">${esc(c.short)}</option>`).join("")}</select></label>
+       <div class="two"><label>Invoice No.<input id="fInv"></label><label>Invoice Date *<input id="fDate" type="date" value="${day(0)}"></label></div>
+       <div class="two"><label>Purchase Price *<input id="fPrice" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00"></label>
+       <label>Price per<select id="fUnit"><option value="ctn">Carton</option>${products[open].pcs ? '<option value="pc">Piece</option>' : ""}</select></label></div><p class="hint" id="hint"></p>`;
+  $("dlg").showModal();
+}
+function closeForm() {
+  if (!dirty || confirm("Discard what you typed?")) $("dlg").close();
+}
+$("form").oninput = () => {
+  dirty = true;
+  if (open === null) return;
+  const pcs = products[open].pcs, v = Number($("fPrice").value);
+  $("hint").textContent = v > 0 && pcs ? ($("fUnit").value === "pc" ? `= ${money(v * pcs)} per carton` : `= ${money(v / pcs)} per piece`) : "";
+};
+$("form").onsubmit = ev => {
+  ev.preventDefault();
+  if (!$("dlg").open) return; // a second tap on Save adds nothing
+  let error = "";
+  if (open === null) {
+    const name = $("fName").value.trim().replace(/\s+/g, " "), pcs = $("fPcs");
+    error = !name ? "Enter product name"
+      : products.some(p => p.name.toLowerCase() === name.toLowerCase()) ? "This product already exists"
+      : !pcs.value || !pcs.validity.valid ? "Enter pieces in 1 carton" : "";
+    if (!error) products.unshift({ name, pcs: Number(pcs.value), barcode: $("fBarcode").value.trim(), sale: 0 });
+    if (!error) records.forEach(r => r.p++); // products moved down by one
+  } else {
+    const price = $("fPrice");
+    error = !$("fCompany").value ? "Select a company"
+      : !$("fDate").value ? "Select invoice date"
+      : !price.value || !price.validity.valid ? "Enter a valid price" : "";
+    if (!error) records.push({ p: open, c: Number($("fCompany").value), date: $("fDate").value, price: Number(price.value), unit: $("fUnit").value, inv: $("fInv").value.trim() });
+  }
+  $("err").textContent = error;
+  if (error) return;
+  $("dlg").close(); $("q").value = ""; render(); toast("Saved in mockup only");
+};
+$("dlg").oncancel = ev => { ev.preventDefault(); closeForm(); };
+$("close").onclick = closeForm;
+$("add").onclick = openForm;
+$("q").oninput = renderList;
+$("clear").onclick = () => { $("q").value = ""; renderList(); $("q").focus(); };
+
+function show(i) { open = i; mode = "latest"; shownPast.clear(); render(); scrollTo(0, 0); }
+// Phone Back closes the product and returns to the list, like the app.
+$("back").onclick = () => history.back();
+window.onpopstate = () => { if ($("dlg").open) $("dlg").close(); show(null); };
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.product) { history.pushState({}, ""); show(Number(d.product)); }
+  else if (d.mode) { mode = d.mode; renderDetail(); }
+  else if (d.past) { const c = Number(d.past); if (!shownPast.delete(c)) shownPast.add(c); renderDetail(); }
+  else if ("real" in d) toast("Works in the real app only");
+});
+
+$("back").innerHTML = svg("back"); $("close").innerHTML = $("clear").innerHTML = svg("close");
+$("searchIcon").innerHTML = svg("search"); $("mic").innerHTML = svg("mic"); $("scan").innerHTML = svg("scan");
+render();
+</script>
+</body>
+</html>
