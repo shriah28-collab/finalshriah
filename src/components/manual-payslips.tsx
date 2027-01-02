@@ -110,7 +110,7 @@ export function ManualPayslips({ open, onClose, shops, month: pageMonth }: { ope
       .catch((e) => toast.error(e?.message || "PDF failed")).finally(() => toast.dismiss(t));
   };
   const sendWa = (r: Row) => {
-    if (!r.phone.replace(/\D/g, "")) { toast.error("Type this employee's WhatsApp number first"); setDetailId(r.id); return; }
+    // No number is fine: WhatsApp then asks whom to send it to.
     const t = toast.loading("Making slip…");
     whatsappPayslip(toSlip(r, month, shops), shops, r.phone, `payslip-${(r.name.trim() || "employee").replace(/\s+/g, "-")}-${month.slice(0, 7)}.png`)
       .then((m) => { if (m === "copied") toast.success("Picture copied — press Ctrl+V in the WhatsApp chat"); else if (m === "saved") toast.success("Picture saved — attach it in the WhatsApp chat"); })

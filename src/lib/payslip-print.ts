@@ -192,12 +192,13 @@ export async function whatsappPayslip(row: PayslipRow, shops: ShopLite[], phone:
   const text = `Pay slip - ${row.employee_name} - ${monthLabel(row.month)}`;
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!(window as any).Capacitor?.isNativePlatform?.();
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  const digits = phone.replace(/\D/g, "");
+  const num = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "966" + digits.slice(1) : digits.length === 9 && digits.startsWith("5") ? "966" + digits : digits;
   if (mobile && nav.share && nav.canShare?.({ files: [file] })) {
-    try { await nav.share({ files: [file], text, title: "Pay slip" }); return "shared"; }
+    // `phone` is used by the Android app to open that chat directly; browsers ignore it.
+    try { await nav.share({ files: [file], text, title: "Pay slip", phone: num } as ShareData); return "shared"; }
     catch (e: any) { if (e?.name === "AbortError") return "shared"; }
   }
-  const digits = phone.replace(/\D/g, "");
-  const num = digits.startsWith("00") ? digits.slice(2) : digits.startsWith("0") ? "966" + digits.slice(1) : digits;
   let result: "copied" | "saved" = "saved";
   try {
     await (navigator.clipboard as any).write([new (window as any).ClipboardItem({ "image/png": blob })]);
