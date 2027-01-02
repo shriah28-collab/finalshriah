@@ -245,7 +245,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                   <span className="block truncate text-[11px] text-muted-foreground">{[shopName(r), r.iqama].filter(Boolean).join(" · ") || "tap to fill details"}</span></span>
                 <span className="text-right">{has ? <><b className="block text-sm">{money(net(r))}</b><span className={`text-[10px] ${still ? "text-destructive" : "text-emerald-600"}`}>{still ? `due ${money(still)}` : "no due"}</span></> : <span className="text-[10px] text-amber-600">{n(r.prev) ? `old due ${money(n(r.prev))}` : "amounts empty"}</span>}</span>
               </button>
-              <div data-actions className="mt-2 flex justify-end gap-1.5">
+              <div data-actions className="ml-auto mt-2 flex w-fit gap-1.5">
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg border-emerald-300 text-emerald-600" aria-label="Send on WhatsApp" onClick={() => sendWa(r)}><MessageCircle className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Duplicate" onClick={() => dup(r)}><Copy className="h-4 w-4" /></Button>
