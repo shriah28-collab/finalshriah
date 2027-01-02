@@ -1,4 +1,5 @@
 // One-sheet summary of all manual pay slips (who is being paid how much) as PDF or Excel.
+import { withInlineProbeImg } from "@/lib/capture-fix";
 export type SummaryRow = {
   name: string; shop: string; iqama: string; salary: number; ot: number; bonus: number;
   thisDue: number; oldDue: number; deducted: number;
@@ -57,7 +58,7 @@ export async function manualSummaryPdf(rows: SummaryRow[], monthLabel: string, p
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
     const els = Array.from(host.querySelectorAll<HTMLElement>(".pg"));
     for (let i = 0; i < els.length; i++) {
-      const canvas = await html2canvas(els[i], { scale: 2.5, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } });
+      const canvas = await withInlineProbeImg(() => html2canvas(els[i], { scale: 2.5, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } }));
       if (i > 0) doc.addPage("a4", "landscape");
       doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 297, 210);
     }
