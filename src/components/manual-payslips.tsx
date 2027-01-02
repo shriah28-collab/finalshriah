@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -102,6 +102,8 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  // Bring the opened card into view (a new slip is added at the bottom of a long list).
+  const openRef = useCallback((el: HTMLDivElement | null) => { el?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, []);
   const [view, setView] = useState<"slips" | "saved">("slips");
   const [pass, setPass] = useState("");
   const unlocked = pass.trim().toLowerCase() === "open";
@@ -114,61 +116,49 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const shopName = (r: Row) => shops.find((x) => x.id === r.shopId)?.name ?? "";
   const initials = (nm: string) => nm.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
   const ql = q.trim().toLowerCase();
-  const shown = rows.filter((r) => !ql || r.name.toLowerCase().includes(ql) || shopName(r).toLowerCase().includes(ql) || r.iqama.includes(ql));
-  const detail = rows.find((r) => r.id === detailId) ?? null;
-  const addSlip = () => { const b = blank(); setRows((p) => [...p, b]); setDetailId(b.id); };
+  const shown = rows.filter((r) => !ql || r.name.toLowerCase().includes(ql) || shopName(r).toLowerCase().includes(ql) || r.iqama.includes(ql) || r.id === detailId);
+    const addSlip = () => { const b = blank(); setRows((p) => [...p, b]); setDetailId(b.id); };
   const dup = (r: Row) => setRows((p) => { const k = p.findIndex((x) => x.id === r.id); const c = { ...r, id: crypto.randomUUID() }; return [...p.slice(0, k + 1), c, ...p.slice(k + 1)]; });
   const del = (r: Row) => { if (window.confirm(`Remove ${r.name.trim() || "this slip"}?`)) setRows((p) => (p.length > 1 ? p.filter((x) => x.id !== r.id) : [blank()])); setDetailId(null); };
-  const field = (label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => detail && (
+  const field = (detail: Row, label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => (
     <div className="space-y-1"><Label className="text-[11px] text-muted-foreground">{label}</Label>
       <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)} /></div>
   );
 
-  // ── One employee ────────────────────────────────────────────────────────────
-  if (detail) {
+  // The fields of one employee, opened inside that employee's card.
+  const editor = (detail: Row) => {
     const totalDue = n(detail.thisDue) + n(detail.prev);
     return (
-      <div className="mx-auto flex min-h-[calc(100dvh-8rem)] max-w-2xl min-w-0 flex-col gap-3 pb-24 animate-fade-in">
-        <header className="flex items-center gap-3">
-          <Button type="button" variant="outline" size="icon" className="h-10 w-10 shrink-0 rounded-xl" aria-label="Back" onClick={() => setDetailId(null)}><ArrowLeft className="h-4 w-4" /></Button>
-          <div className="min-w-0"><p className="truncate text-lg font-bold">{detail.name.trim() || "New employee"}</p>
-            <p className="truncate text-xs text-muted-foreground">{[shopName(detail), detail.iqama && `Iqama ${detail.iqama}`, detail.phone].filter(Boolean).join(" · ") || "Fill the fixed details once — they are saved"}</p></div>
-        </header>
-        <section className="space-y-3 rounded-2xl border bg-card p-3.5">
+      <div className="mt-3 space-y-3 border-t pt-3">
+        <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fixed (saved for every month)</p>
           <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 sm:col-span-1">{field("Employee name", "name", { muted: true })}</div>
+            <div className="col-span-2 sm:col-span-1">{field(detail, "Employee name", "name", { muted: true })}</div>
             <div className="col-span-2 space-y-1 sm:col-span-1"><Label className="text-[11px] text-muted-foreground">Shop</Label>
               <select className="h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm" value={detail.shopId} onChange={(e) => set(detail.id, { shopId: e.target.value })}>
                 <option value="">— none —</option>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select></div>
-            {field("Iqama no.", "iqama", { mode: "numeric", muted: true })}
-            {field("WhatsApp number", "phone", { mode: "tel", ph: "05xxxxxxxx", muted: true })}
+            {field(detail, "Iqama no.", "iqama", { mode: "numeric", muted: true })}
+            {field(detail, "WhatsApp number", "phone", { mode: "tel", ph: "05xxxxxxxx", muted: true })}
           </div>
         </section>
-        <section className="space-y-3 rounded-2xl border bg-card p-3.5">
+        <section className="space-y-3 rounded-xl border p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">This month — type only these</p>
           <div className="grid grid-cols-2 gap-3">
-            {field("Salary (Basic)", "salary", { mode: "decimal", ph: "0" })}
-            {field("Overtime", "ot", { mode: "decimal", ph: "0" })}
-            {field("Bonus", "bonus", { mode: "decimal", ph: "0" })}
-            {field("This month due (এই মাসের বাকি)", "thisDue", { mode: "decimal", ph: "0" })}
-            {field("Old due (আগের বাকি)", "prev", { mode: "decimal", ph: "0" })}
-            {field("Deduction from total due (কাটা)", "advance", { mode: "decimal", ph: "0" })}
+            {field(detail, "Salary (Basic)", "salary", { mode: "decimal", ph: "0" })}
+            {field(detail, "Overtime", "ot", { mode: "decimal", ph: "0" })}
+            {field(detail, "Bonus", "bonus", { mode: "decimal", ph: "0" })}
+            {field(detail, "This month due (এই মাসের বাকি)", "thisDue", { mode: "decimal", ph: "0" })}
+            {field(detail, "Old due (আগের বাকি)", "prev", { mode: "decimal", ph: "0" })}
+            {field(detail, "Deduction from total due (কাটা)", "advance", { mode: "decimal", ph: "0" })}
           </div>
           <div className="flex items-center justify-between rounded-xl bg-primary/10 px-3 py-2.5 text-sm"><span>Total due <b>{money(totalDue)}</b></span><span>Still due <b className={stillOf(detail) ? "text-destructive" : "text-emerald-600"}>{money(stillOf(detail))}</b></span></div>
           <div className="flex items-center justify-between rounded-xl bg-primary px-3 py-3 text-sm text-primary-foreground"><span>Cash in envelope</span><b>SAR {money(net(detail))}</b></div>
         </section>
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur md:left-[var(--sidebar-width,0px)]">
-          <div className="mx-auto grid max-w-2xl grid-cols-3 gap-2">
-            <Button type="button" className="h-11 rounded-xl" onClick={() => print([detail])}><Printer className="mr-1.5 h-4 w-4" />Print</Button>
-            <Button type="button" variant="outline" className="h-11 rounded-xl border-emerald-300 text-emerald-700" onClick={() => sendWa(detail)}><MessageCircle className="mr-1.5 h-4 w-4" />WhatsApp</Button>
-            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => setDetailId(null)}><Check className="mr-1.5 h-4 w-4" />Done</Button>
-          </div>
-        </div>
+        <Button type="button" variant="outline" className="h-11 w-full rounded-xl" onClick={() => setDetailId(null)}><Check className="mr-1.5 h-4 w-4" />Done</Button>
       </div>
     );
-  }
+  };
 
   // ── Main page ───────────────────────────────────────────────────────────────
   return (
@@ -245,8 +235,8 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           const has = n(r.salary) || n(r.ot) || n(r.bonus);
           const still = stillOf(r);
           return (
-            <div key={r.id} className="rounded-2xl border bg-card p-3">
-              <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => setDetailId(r.id)}>
+            <div key={r.id} className={`scroll-mb-24 scroll-mt-20 rounded-2xl border bg-card p-3 ${r.id === detailId ? "border-primary" : ""}`} ref={r.id === detailId ? openRef : undefined}>
+              <button type="button" className="flex w-full items-center gap-3 text-left" aria-expanded={r.id === detailId} onClick={() => setDetailId(r.id === detailId ? null : r.id)}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">{initials(r.name)}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{r.name.trim() || "New employee"}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">{[shopName(r), r.iqama].filter(Boolean).join(" · ") || "tap to fill details"}</span></span>
@@ -258,6 +248,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Duplicate" onClick={() => dup(r)}><Copy className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg text-destructive" aria-label="Remove" onClick={() => del(r)}><Trash2 className="h-4 w-4" /></Button>
               </div>
+              {r.id === detailId && editor(r)}
             </div>
           );
         })}
