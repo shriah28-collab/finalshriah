@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,7 +6,7 @@ import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, Mess
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fillFixed, mergeFixed } from "@/lib/manual-remember";
+import { fillFixed } from "@/lib/manual-remember";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
 import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
 
@@ -46,28 +46,6 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     queryFn: async () => { const { data, error } = await (supabase as any).from("manual_payslip_batches").select("id,month,title,rows,updated_at").order("updated_at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return data as { id: string; month: string; title: string; rows: Row[]; updated_at: string }[]; },
   });
   const current = saved.find((b) => b.id === batchId);
-  // Salary / iqama / phone typed once are kept: empty ones are filled from saved lists,
-  const filledOnce = useRef(false);
-  useEffect(() => {
-    if (filledOnce.current || !saved.length) return;
-    filledOnce.current = true;
-    setRows((p) => fillFixed(p, saved));
-  }, [saved]);
-  // and ones typed now are written into the open saved list without pressing Save.
-  const typed = useRef(new Set<string>());
-  useEffect(() => {
-    if (!batchId || !typed.current.size) return;
-    const t = setTimeout(async () => {
-      const table = () => (supabase as any).from("manual_payslip_batches");
-      // Read the list again first: another device may have saved it meanwhile.
-      const { data } = await table().select("rows").eq("id", batchId).single();
-      const merged = data && mergeFixed(data.rows || [], rows, typed.current);
-      if (!merged) return;
-      const { error } = await table().update({ rows: merged, updated_at: new Date().toISOString() }).eq("id", batchId);
-      if (!error) qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
-    }, 1500);
-    return () => clearTimeout(t);
-  }, [rows, batchId, qc]);
   const save = async (asNew = false) => {
     const list = rows.filter((r) => r.name.trim() || n(r.salary));
     if (!list.length) { toast.error("Nothing to save"); return; }
@@ -83,7 +61,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   };
   const load = (b: { id: string; rows: Row[] }) => {
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
-    setRows(rs.length ? fillFixed(rs, saved) : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
+    setRows(rs.length ? rs : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
   };
   // Next month: keep name / shop / iqama / phone, clear the amounts, and turn last month's "still due" into this month's "old due".
   const nextMonth = (b: { title: string; rows: Row[] }) => {
@@ -92,7 +70,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
       return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, salary: r.salary, prev: still ? String(still) : "" };
     });
     if (!rs.length) { toast.error("No employees in that list"); return; }
-    setRows(fillFixed(rs, saved)); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
+    setRows(rs.map((r) => fillFixed(r, saved))); setDetailId(null); setBatchId(null); setTitle(`${monthLabel(month)} Manual Payslips`);
     toast.success(`${rs.length} slips ready — fill the amounts, then Save list`);
   };
   const remove = async (id: string) => {
@@ -102,7 +80,9 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
     if (id === batchId) setBatchId(null);
     qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
   };
-  const set = (id: string, patch: Partial<Row>) => { Object.keys(patch).forEach((k) => typed.current.add(`${id}:${k}`)); setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r))); };
+  const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  // A known employee's salary / iqama / phone appear once the name (and shop) are entered.
+  const fill = (id: string) => setRows((p) => p.map((r) => (r.id === id ? fillFixed(r, saved) : r)));
   const print = (list: Row[]) => {
     if (!list.length) return;
     const t = toast.loading("Making PDF…");
@@ -146,7 +126,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
   const field = (detail: Row, label: string, key: keyof Row, o?: { mode?: "text" | "decimal" | "numeric" | "tel"; ph?: string; muted?: boolean }) => (
     <div className="space-y-1"><Label className="text-[11px] text-muted-foreground">{label}</Label>
       <Input className={`h-11 rounded-xl ${o?.muted ? "bg-muted/40" : ""}`} inputMode={o?.mode ?? "text"} value={detail[key] as string} placeholder={o?.ph} onChange={(e) => set(detail.id, { [key]: e.target.value } as Partial<Row>)}
-        onBlur={key === "name" ? () => setRows((p) => fillFixed(p, saved)) : undefined} /></div>
+        onBlur={key === "name" ? () => fill(detail.id) : undefined} /></div>
   );
 
   // The fields of one employee, opened inside that employee's card.
@@ -159,7 +139,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 sm:col-span-1">{field(detail, "Employee name", "name", { muted: true })}</div>
             <div className="col-span-2 space-y-1 sm:col-span-1"><Label className="text-[11px] text-muted-foreground">Shop</Label>
-              <select className="h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm" value={detail.shopId} onChange={(e) => set(detail.id, { shopId: e.target.value })}>
+              <select className="h-11 w-full rounded-xl border bg-muted/40 px-3 text-sm" value={detail.shopId} onChange={(e) => { set(detail.id, { shopId: e.target.value }); fill(detail.id); }}>
                 <option value="">— none —</option>{shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select></div>
             {field(detail, "Iqama no.", "iqama", { mode: "numeric", muted: true })}
@@ -261,7 +241,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
           return (
             <div key={r.id} onClick={(e) => {
               // A tap anywhere on the card opens / closes it, except on its buttons and fields.
-              if (!(e.target as HTMLElement).closest("button,input,select,label,[data-editor]")) setDetailId(r.id === detailId ? null : r.id);
+              if (!(e.target as HTMLElement).closest("button,input,select,label,[data-editor],[data-actions]")) setDetailId(r.id === detailId ? null : r.id);
             }} className={`cursor-pointer scroll-mb-24 scroll-mt-20 rounded-2xl border bg-card p-3 ${r.id === detailId ? "border-primary" : ""}`} ref={r.id === detailId ? openRef : undefined}>
               <button type="button" className="flex w-full items-center gap-3 text-left" aria-expanded={r.id === detailId} onClick={() => setDetailId(r.id === detailId ? null : r.id)}>
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">{initials(r.name)}</span>
@@ -269,7 +249,7 @@ export function ManualPayslips({ open, onClose, shops, month }: { open: boolean;
                   <span className="block truncate text-[11px] text-muted-foreground">{[shopName(r), r.iqama].filter(Boolean).join(" · ") || "tap to fill details"}</span></span>
                 <span className="text-right">{has ? <><b className="block text-sm">{money(net(r))}</b><span className={`text-[10px] ${still ? "text-destructive" : "text-emerald-600"}`}>{still ? `due ${money(still)}` : "no due"}</span></> : <span className="text-[10px] text-amber-600">{n(r.prev) ? `old due ${money(n(r.prev))}` : "amounts empty"}</span>}</span>
               </button>
-              <div className="mt-2 flex justify-end gap-1.5">
+              <div data-actions className="mt-2 flex justify-end gap-1.5">
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Print this slip" onClick={() => print([r])}><Printer className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg border-emerald-300 text-emerald-600" aria-label="Send on WhatsApp" onClick={() => sendWa(r)}><MessageCircle className="h-4 w-4" /></Button>
                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 rounded-lg" aria-label="Duplicate" onClick={() => dup(r)}><Copy className="h-4 w-4" /></Button>
