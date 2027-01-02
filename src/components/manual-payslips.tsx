@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,6 +6,7 @@ import { Plus, Printer, Copy, Trash2, FileText, Download, Save, FolderOpen, Mess
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useConfirm } from "@/hooks/use-confirm";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { manualSummaryPdf, manualSummaryXlsx, type SummaryRow } from "@/lib/manual-summary";
 import { monthLabel, payDateLabel, printPayslips, whatsappPayslip, type PayslipRow, type ShopLite } from "@/lib/payslip-print";
@@ -29,7 +30,7 @@ function toSlip(r: Row, month: string, shops: ShopLite[]): PayslipRow {
 }
 
 /** Pay slips typed by hand (nothing is read from Employee Wallet). Kept on this device so many can be printed together. */
-export function ManualPayslips({ open, onClose, shops, month, onMonth }: { open: boolean; onClose: () => void; shops: ShopLite[]; month: string; onMonth: (iso: string) => void }) {
+export function ManualPayslips({ open, onClose, shops, month: pageMonth }: { open: boolean; onClose: () => void; shops: ShopLite[]; month: string }) {
   const [rows, setRows] = useState<Row[]>(() => {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || "[]");
@@ -43,19 +44,19 @@ export function ManualPayslips({ open, onClose, shops, month, onMonth }: { open:
   useEffect(() => { try { batchId ? localStorage.setItem(KEY + "-batch", batchId) : localStorage.removeItem(KEY + "-batch"); } catch { /* ignore */ } }, [batchId]);
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
   const { data: saved = [] } = useQuery({
     queryKey: ["manual-payslip-batches"], enabled: open,
     queryFn: async () => { const { data, error } = await (supabase as any).from("manual_payslip_batches").select("id,month,title,rows,updated_at").order("updated_at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return data as { id: string; month: string; title: string; rows: Row[]; updated_at: string }[]; },
   });
   const current = saved.find((b) => b.id === batchId);
-  // The page shows the month of the open list (also after a reload).
-  const synced = useRef(false);
-  useEffect(() => {
-    if (synced.current || !current) return;
-    synced.current = true;
-    onMonth(`${current.month}-01`);
-  }, [current, onMonth]);
-
+  // The slips belong to the month of their list, not to the month picked on the Payroll page (kept across reloads).
+  const [listMonth, setListMonth] = useState(() => { try { return localStorage.getItem(KEY + "-month") || ""; } catch { return ""; } });
+  useEffect(() => { try { listMonth ? localStorage.setItem(KEY + "-month", listMonth) : localStorage.removeItem(KEY + "-month"); } catch { /* ignore */ } }, [listMonth]);
+  const month = `${current?.month || listMonth || pageMonth.slice(0, 7)}-01`;
+  // Months offered on save: a year back from today (and next month), plus the open list's and every saved month.
+  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 7);
+  const monthOptions = [...new Set([...Array.from({ length: 14 }, (_, i) => addMonth(today, 1 - i)), month.slice(0, 7), ...saved.map((b) => b.month)])].sort().reverse();
   const [saveMonth, setSaveMonth] = useState<string | null>(null); // "YYYY-MM" while the month picker is open
   const askSave = () => {
     if (!rows.some((r) => r.name.trim() || n(r.salary))) { toast.error("Nothing to save"); return; }
@@ -69,40 +70,36 @@ export function ManualPayslips({ open, onClose, shops, month, onMonth }: { open:
       const found = await table().select("id,title,rows").eq("month", target).order("updated_at", { ascending: false });
       if (found.error) throw new Error(found.error.message);
       const old = found.data.find((b: { id: string }) => b.id === batchId) ?? found.data[0];
-      if (old && old.id !== batchId) {
-        const count = (old.rows || []).filter((r: Row) => (r.name || "").trim()).length;
-        if (!window.confirm(`${monthLabel(`${target}-01`)} already has a saved list (${count} slips). Replace it with these slips?`)) return;
-      }
-      const name = (old?.id === batchId && title.trim()) || old?.title || `${monthLabel(`${target}-01`)} Manual Payslips`;
+      if (old && old.id !== batchId && !(await confirm({ title: "Replace the saved list?", description: "This month already has a saved list. It will be replaced with these slips.", confirmText: "Replace", tone: "warning" }))) return;
+      const name = (old ? old.id === batchId && title.trim() : title.trim()) || old?.title || `${monthLabel(`${target}-01`)} Manual Payslips`;
       const payload = { month: target, title: name, rows, updated_at: new Date().toISOString() };
       if (old) { const { error } = await table().update(payload).eq("id", old.id); if (error) throw new Error(error.message); setBatchId(old.id); }
       else { const { data, error } = await table().insert(payload).select("id").single(); if (error) throw new Error(error.message); setBatchId(data.id); }
-      synced.current = true;
-      onMonth(`${target}-01`);
+      setListMonth(target);
       setSaveMonth(null); setTitle(""); await qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] }); toast.success(`Saved ${monthLabel(`${target}-01`)}`);
     } catch (e: any) { toast.error(e?.message || "Save failed"); } finally { setSaving(false); }
   };
   const load = (b: { id: string; month: string; rows: Row[] }) => {
-    synced.current = true; onMonth(`${b.month}-01`); setTitle("");
+    setListMonth(b.month); setTitle("");
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r, id: r.id || crypto.randomUUID() }));
     setRows(rs.length ? rs : [blank()]); setDetailId(null); setBatchId(b.id); toast.success("Opened");
   };
   // Next month: keep name / shop / iqama / phone / salary, clear the other amounts, and turn last month's "still due" into this month's "old due".
   const nextMonth = (b: { month: string; rows: Row[] }) => {
-    const next = `${addMonth(b.month, 1)}-01`;
+    const next = addMonth(b.month, 1);
     const rs = (b.rows || []).map((r) => ({ ...blank(), ...r })).filter((r) => r.name.trim()).map((r): Row => {
       const still = Math.max(0, Math.round((n(r.thisDue) + n(r.prev) - n(r.advance)) * 100) / 100);
       return { ...blank(), name: r.name, shopId: r.shopId, iqama: r.iqama, phone: r.phone, salary: r.salary, prev: still ? String(still) : "" };
     });
     if (!rs.length) { toast.error("No employees in that list"); return; }
-    setRows(rs); setDetailId(null); setBatchId(null); synced.current = true; onMonth(next); setTitle("");
+    setRows(rs); setDetailId(null); setBatchId(null); setListMonth(next); setTitle("");
     toast.success(`${rs.length} slips ready — fill the amounts, then Save`);
   };
   const remove = async (id: string) => {
     if (!window.confirm("Delete this saved list?")) return;
     const { error } = await (supabase as any).from("manual_payslip_batches").delete().eq("id", id);
     if (error) { toast.error(error.message); return; }
-    if (id === batchId) setBatchId(null);
+    if (id === batchId) { setListMonth(month.slice(0, 7)); setBatchId(null); }
     qc.invalidateQueries({ queryKey: ["manual-payslip-batches"] });
   };
   const set = (id: string, patch: Partial<Row>) => setRows((p) => p.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -209,8 +206,8 @@ export function ManualPayslips({ open, onClose, shops, month, onMonth }: { open:
         <div className="relative">
           <Button type="button" variant="outline" size="icon" className="h-10 w-10 rounded-xl" aria-label="More" onClick={() => setMenuOpen((v) => !v)}><MoreHorizontal className="h-4 w-4" /></Button>
           {menuOpen && <div className="absolute right-0 z-20 mt-1 w-44 rounded-xl border bg-popover p-1 shadow-lg">
-            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setMenuOpen(false); setRows([blank()]); setBatchId(null); setTitle(""); }}>New empty list</button>
-            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-muted" onClick={() => { setMenuOpen(false); if (window.confirm("Clear all manual slips?")) { setRows([blank()]); setBatchId(null); } }}>Clear all</button>
+            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setMenuOpen(false); setRows([blank()]); setBatchId(null); setListMonth(""); setTitle(""); }}>New empty list</button>
+            <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-muted" onClick={() => { setMenuOpen(false); if (window.confirm("Clear all manual slips?")) { setRows([blank()]); setBatchId(null); setListMonth(""); } }}>Clear all</button>
           </div>}
         </div>
       </header>
@@ -316,11 +313,11 @@ export function ManualPayslips({ open, onClose, shops, month, onMonth }: { open:
       </>)}
 
       <Dialog open={saveMonth !== null} onOpenChange={(o) => { if (!o) setSaveMonth(null); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" asksOnClose>
           <DialogHeader><DialogTitle>Save for which month?</DialogTitle></DialogHeader>
           {saveMonth && <div className="space-y-3">
             <select className="h-11 w-full rounded-xl border bg-card px-3 text-sm" aria-label="Month" value={saveMonth} onChange={(e) => setSaveMonth(e.target.value)}>
-              {Array.from({ length: 14 }, (_, i) => addMonth(month.slice(0, 7), 1 - i)).map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`)}{saved.some((b) => b.month === m) ? " ✓" : ""}</option>)}
+              {monthOptions.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`)}{saved.some((b) => b.month === m) ? " ✓" : ""}</option>)}
             </select>
             {saved.some((b) => b.month === saveMonth) && <p className="text-xs text-muted-foreground">This month already has a list. It will be updated.</p>}
             <Button type="button" className="h-11 w-full rounded-xl" disabled={saving} onClick={() => save(saveMonth)}><Save className="mr-1.5 h-4 w-4" />Save</Button>
