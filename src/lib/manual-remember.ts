@@ -13,7 +13,7 @@ export function fillFixed<T extends Fixed>(row: T, lists: { rows: Partial<Fixed>
   if (!name) return row;
   let same = lists.flatMap((l) => l.rows || []).filter((r) => key(r.name ?? "") === name);
   if (row.shopId) same = same.filter((r) => r.shopId === row.shopId);
-  else if (new Set(same.map((r) => r.shopId || "")).size > 1) return row;
+  else if (new Set(same.map((r) => r.shopId).filter(Boolean)).size > 1) return row;
   const add: Partial<Fixed> = {};
   for (const f of FIXED_KEYS) {
     if (row[f].trim()) continue;
