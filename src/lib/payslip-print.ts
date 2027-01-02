@@ -1,4 +1,5 @@
 // Envelope pay slip (115 × 225 mm, landscape). Plain black & white so it prints well.
+import { withInlineProbeImg } from "@/lib/capture-fix";
 export type PayslipRow = {
   id: string; employee_name: string; iqama: string | null; shop_id: string | null; shop_name: string | null; month: string;
   basic: number; absent_days: number; absence_deduction: number; overtime_hours: number; overtime_amount: number;
@@ -133,7 +134,7 @@ export async function payslipsPdfBlob(rows: PayslipRow[], shops: ShopLite[]): Pr
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [115, 225] });
     const pages = Array.from(host.querySelectorAll<HTMLElement>(".page"));
     for (let i = 0; i < pages.length; i++) {
-      const canvas = await html2canvas(pages[i], { scale: 3, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } });
+      const canvas = await withInlineProbeImg(() => html2canvas(pages[i], { scale: 3, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } }));
       if (i > 0) doc.addPage([115, 225], "landscape");
       doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 225, 115);
     }
@@ -179,7 +180,7 @@ export async function payslipImageBlob(row: PayslipRow, shops: ShopLite[]): Prom
   document.body.appendChild(host);
   try {
     const page = host.querySelector<HTMLElement>(".page")!;
-    const canvas = await html2canvas(page, { scale: 3, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } });
+    const canvas = await withInlineProbeImg(() => html2canvas(page, { scale: 3, backgroundColor: "#ffffff", onclone: (d) => { d.querySelectorAll("style,link[rel=stylesheet]").forEach((s) => { if (!s.closest(".sm,.slipwrap")) s.remove(); }); } }));
     return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Could not make picture"))), "image/png"));
   } finally { host.remove(); }
 }
